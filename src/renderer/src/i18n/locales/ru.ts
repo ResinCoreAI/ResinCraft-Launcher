@@ -810,6 +810,10 @@ const dict: Dict = {
     other: 'Установка {count} элемента'
   },
   'discover.pick.subtitleOne': 'Выбери, в какую сборку установить.',
+  "discover.pick.subtitleServer": "Выберите сборку или сервер, куда его поставить.",
+  "discover.pick.instances": "Сборки",
+  "discover.pick.servers": "Ваши серверы",
+  "discover.pick.serverDone": { one: "{count} мод добавлен на {server}. Он загрузится при следующем запуске сервера.", few: "{count} мода добавлено на {server}. Они загрузятся при следующем запуске сервера.", many: "{count} модов добавлено на {server}. Они загрузятся при следующем запуске сервера.", other: "{count} мода добавлено на {server}. Они загрузятся при следующем запуске сервера." },
   'discover.pick.subtitleMany': '{titles}. Для каждого будет установлена последняя совместимая версия.',
   'discover.pick.installLatest': 'Установить последнюю',
   'discover.pick.noModInstance': 'У тебя пока нет сборки с поддержкой модов. <link>Создать сборку с модами</link>',

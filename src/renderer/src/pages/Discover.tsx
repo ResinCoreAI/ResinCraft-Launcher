@@ -39,11 +39,13 @@ import type {
   ModPick,
   ProjectHit,
   ProjectVersion,
+  ServerInfo,
   SortMode
 } from '@shared/types'
+import { BEDROCK_SERVERS, HYBRID_SERVERS, PLUGIN_SERVERS } from '@shared/types'
 import { api } from '../api'
 import { AutoLoadMore } from '../components/AutoLoadMore'
-import { celebrate, Empty, InstanceTile, Modal, openContextMenu, Segmented, Switch, useCopy, type ContextEntry } from '../components/ui'
+import { BlockArt, celebrate, Empty, InstanceTile, Modal, openContextMenu, Segmented, Switch, useCopy, type ContextEntry } from '../components/ui'
 import { SourceBadge, SourceMark } from '../components/SourceMark'
 import VersionPicker from '../components/VersionPicker'
 import {
@@ -58,7 +60,7 @@ import {
   type DupRow
 } from '../components/DuplicatesDialog'
 import { useStore } from '../store'
-import { compact, describe, timeAgo } from '../util'
+import { compact, describe, LOADER_LABEL, timeAgo } from '../util'
 import { currentLanguage, engineError, rich, t, type Key } from '../i18n'
 import { PackBuilderBanner } from '../components/OwnPack'
 import { ProjectPage } from '../components/ProjectPage'
@@ -220,6 +222,20 @@ function savedSource(): Site {
 
 /** A result; in "All", the same project found on other sites rides along in `also`. */
 type Hit = ProjectHit & { also?: ProjectHit[] }
+
+/** A server that takes mods: a mod loader's, or a hybrid's Mods side (not plugin-only, Bedrock or vanilla ones). */
+const takesMods = (s: ServerInfo) => !PLUGIN_SERVERS.includes(s.type) && !BEDROCK_SERVERS.includes(s.type) && !!s.loader
+/**
+ * How a server's Mods tab installs a Discover mod: Modrinth's id, or CurseForge's as "cf:<id>" (the result's own site
+ * first, then the same mod on the other); `own` says the id is the result's own, so a version picked on it fits.
+ */
+function serverProject(h: Hit): { id: string; own: boolean } | undefined {
+  const idOf = (x: ProjectHit) => (x.source === 'modrinth' ? x.id : x.source === 'curseforge' ? `cf:${x.id}` : undefined)
+  const own = idOf(h)
+  if (own) return { id: own, own: true }
+  const other = (h.also ?? []).map(idOf).find(Boolean)
+  return other ? { id: other, own: false } : undefined
+}
 const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 const isLink = (q: string) => /^https?:\/\/\S+$/i.test(q.trim())
 
@@ -702,6 +718,28 @@ export default function Discover({
     }
   }
 
+  /** Mods onto one of this PC's servers, through its Mods tab's own install (it picks the build for the server). */
+  const installOnServer = async (list: Hit[], server: ServerInfo, versionId?: string) => {
+    const area = HYBRID_SERVERS.includes(server.type) ? 'mods' : undefined
+    let ok = 0
+    for (const h of list) {
+      const p = serverProject(h)
+      if (!p) continue
+      setInstalling((s) => ({ ...s, [h.id]: 'busy' }))
+      try {
+        await api.server.addonInstall(server.id, p.id, list.length === 1 && p.own ? versionId : undefined, area)
+        ok++
+      } catch (e) {
+        toast(t('discover.toast.installFailed', { title: h.title, error: (e as Error).message }), 'error')
+      } finally {
+        setInstalling((s) => ({ ...s, [h.id]: undefined }))
+      }
+    }
+    if (ok) {
+      toast(t('discover.pick.serverDone', { count: ok, server: server.name }))
+      setSelected(new Map())
+    }
+  }
   const installMany = (list: ProjectHit[], inst: Instance) => installPicks(list, inst, undefined, undefined, () => setSelected(new Map()))
 
   /** The scrolling area the page sits in, so the results come back where they were. */
@@ -1306,6 +1344,7 @@ export default function Discover({
             setPickedVersion(undefined)
           }}
           onInstall={(inst) => (picking.length === 1 ? void install(picking[0], inst, pickedVersion?.id) : void installMany(picking, inst))}
+          onInstallServer={(server) => void installOnServer(picking, server, pickedVersion?.id)}
           onChooseVersion={(inst) => setChoosing({ hit: picking[0], inst })}
         />
       )}
@@ -1382,24 +1421,50 @@ function PickInstance({
   hits,
   onClose,
   onInstall,
+  onInstallServer,
   onChooseVersion,
   version
 }: {
-  hits: ProjectHit[]
+  hits: Hit[]
   onClose: () => void
   onInstall: (inst: Instance) => void
+  /** Mods only: onto one of this PC's servers instead. */
+  onInstallServer: (server: ServerInfo) => void
   onChooseVersion: (inst: Instance) => void
   /** A version already chosen (from a details page): installed instead of the latest. */
   version?: string
 }) {
   const { instances, setNewInstanceOpen } = useStore()
   const [selected, setSelected] = useState<Instance>()
+  const [server, setServer] = useState<ServerInfo>()
   const needsLoader = hits.some((h) => h.kind === 'mod')
   const usable = instances.filter((i) => i.loader !== 'horizon' && (!needsLoader || i.loader !== 'vanilla'))
   const single = hits.length === 1
+  // Servers take mods from Modrinth and CurseForge (what their Mods tab installs from).
+  const forServers = hits.every((h) => h.kind === 'mod' && !!serverProject(h))
+  const [servers, setServers] = useState<ServerInfo[]>([])
+  useEffect(() => {
+    if (!forServers) return
+    let live = true
+    api.server
+      .list()
+      .then((list) => live && setServers(list.filter(takesMods)))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [forServers])
   const done = (fn: (i: Instance) => void) => () => {
     fn(selected!)
     onClose()
+  }
+  const pickInstance = (i: Instance) => {
+    setSelected(i)
+    setServer(undefined)
+  }
+  const pickServer = (s: ServerInfo) => {
+    setServer(s)
+    setSelected(undefined)
   }
 
   return (
@@ -1407,7 +1472,7 @@ function PickInstance({
       title={single ? t('discover.pick.titleOne', { title: hits[0].title }) : t('discover.pick.titleMany', { count: hits.length })}
       subtitle={
         single
-          ? t('discover.pick.subtitleOne')
+          ? t(servers.length ? 'discover.pick.subtitleServer' : 'discover.pick.subtitleOne')
           : t('discover.pick.subtitleMany', {
               titles: new Intl.ListFormat(currentLanguage(), { style: 'short', type: 'unit' }).format(hits.map((h) => h.title))
             })
@@ -1423,7 +1488,15 @@ function PickInstance({
               {t('discover.result.chooseVersion')} <ChevronDown />
             </button>
           )}
-          <button className="btn primary" disabled={!selected} onClick={done(onInstall)}>
+          <button
+            className="btn primary"
+            disabled={!selected && !server}
+            onClick={() => {
+              if (server) onInstallServer(server)
+              else onInstall(selected!)
+              onClose()
+            }}
+          >
             <Download />{' '}
             {version
               ? t('versionPicker.install', { version })
@@ -1434,7 +1507,7 @@ function PickInstance({
         </>
       }
     >
-      {usable.length === 0 ? (
+      {usable.length === 0 && servers.length === 0 ? (
         <div className="callout">
           <Blocks />
           <div>
@@ -1454,14 +1527,25 @@ function PickInstance({
           </div>
         </div>
       ) : (
-        <div className="version-list" style={{ maxHeight: 280 }}>
+        <div className="version-list pick-list" style={{ maxHeight: 320 }}>
+          {servers.length > 0 && usable.length > 0 && <div className="pick-head">{t('discover.pick.instances')}</div>}
           {usable.map((i) => (
-            <button key={i.id} className={selected?.id === i.id ? 'on' : ''} onClick={() => setSelected(i)}>
-              <span className="nav-dot" style={{ background: i.color }}>
-                {i.name[0]?.toUpperCase()}
-              </span>
+            <button key={i.id} className={selected?.id === i.id ? 'on' : ''} onClick={() => pickInstance(i)}>
+              <InstanceTile inst={i} className="pick-tile" />
               {i.name}
               <span className="date">{describe(i)}</span>
+            </button>
+          ))}
+          {servers.length > 0 && <div className="pick-head">{t('discover.pick.servers')}</div>}
+          {servers.map((s) => (
+            <button key={s.id} className={server?.id === s.id ? 'on' : ''} onClick={() => pickServer(s)}>
+              <span className="tile pick-tile">
+                {s.iconUrl ? <img src={s.iconUrl} alt="" draggable={false} /> : <BlockArt seed={s.id} color="#b26bff" />}
+              </span>
+              {s.name}
+              <span className="date">
+                {s.mcVersion} · {LOADER_LABEL[s.loader!]}
+              </span>
             </button>
           ))}
         </div>

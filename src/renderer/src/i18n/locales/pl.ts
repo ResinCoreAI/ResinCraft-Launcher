@@ -816,6 +816,10 @@ const dict: Dict = {
     other: 'Zainstaluj {count} elementu'
   },
   'discover.pick.subtitleOne': 'Wybierz, do której instancji trafi.',
+  "discover.pick.subtitleServer": "Wybierz instancję lub serwer, do którego trafi.",
+  "discover.pick.instances": "Instancje",
+  "discover.pick.servers": "Twoje serwery",
+  "discover.pick.serverDone": { one: "Dodano {count} moda do {server}. Wczyta się przy następnym starcie serwera.", few: "Dodano {count} mody do {server}. Wczytają się przy następnym starcie serwera.", many: "Dodano {count} modów do {server}. Wczytają się przy następnym starcie serwera.", other: "Dodano {count} moda do {server}. Wczytają się przy następnym starcie serwera." },
   'discover.pick.subtitleMany': '{titles}. Każdy otrzyma najnowszą zgodną wersję.',
   'discover.pick.installLatest': 'Zainstaluj najnowszą',
   'discover.pick.noModInstance': 'Nie masz jeszcze instancji, która obsługuje mody. <link>Utwórz instancję z modami</link>',
