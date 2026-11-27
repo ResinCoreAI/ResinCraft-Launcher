@@ -4,6 +4,8 @@
  *   resincraft://join/<address>?name=<name>&edition=bedrock   a server: Quick join opens with it ready to add
  *   resincraft://friend/<code>                                 a friend's world: the invite code is filled in
  *   resincraft://mod/<project id>                              a mod or modpack: its page in Discover, to install
+ *   resincraft://open                                          just brings ResinCraft to the front (the website's
+ *                                                              /open page, from the Discord status button)
  *   resincraft://play/<instance id>                            a desktop shortcut: the instance starts. The engine
  *                                                              makes this one itself from a shortcut's `--play=`
  *                                                              argument and never accepts it as a real link.
@@ -14,6 +16,7 @@ export type LinkTarget =
   | { kind: 'friend'; code: string }
   | { kind: 'play'; id: string }
   | { kind: 'mod'; id: string }
+  | { kind: 'open' }
 
 const SCHEME = 'resincraft://'
 
@@ -46,6 +49,8 @@ export function parseLink(url: string): LinkTarget | undefined {
       const id = value.trim()
       return /^[a-z]{2,10}:[\w.\-/]{1,100}$|^[\w.\-]{1,100}$/i.test(id) && !id.includes('..') ? { kind: 'mod', id } : undefined
     }
+    case 'open':
+      return { kind: 'open' }
     case 'play':
       // An instance's id (its folder name); OpenLinks looks it up among the instances that exist. Only the exact
       // form the engine makes from a shortcut counts (it refuses every spelling of a real play link).

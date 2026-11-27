@@ -28,6 +28,8 @@ export function OpenLinks() {
     const open = (url: string) => {
       const target = parseLink(url)
       if (!target) return toast(t('links.unknown'), 'error')
+      // The window is already in front: nothing else to do.
+      if (target.kind === 'open') return
       if (target.kind === 'play') return setStarting(target.id)
       if (target.kind === 'mod') return go({ page: 'discover', project: target.id })
       if (target.kind === 'join') go({ page: 'quickjoin', add: { name: target.name, address: target.address, edition: target.edition } })

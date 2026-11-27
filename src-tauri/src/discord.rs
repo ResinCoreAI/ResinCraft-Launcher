@@ -113,8 +113,11 @@ fn field(s: &str) -> String {
     out
 }
 
-/// Where friends get the launcher (the presence's "Get ResinCraft" button).
+/// Where friends get the launcher.
 pub const DOWNLOAD_URL: &str = "https://rscraft.resincore.tech";
+/// The presence's "ResinCraft Launcher vX" button: the website's /open page opens the launcher when it's installed
+/// (resincraft://open) and the download when it isn't. Discord buttons only take web addresses.
+pub const OPEN_URL: &str = "https://rscraft.resincore.tech/open/";
 /// The ResinCraft Discord server (the presence's "Join our community" button).
 pub const COMMUNITY_URL: &str = "https://discord.gg/Xdfuj3WxDm";
 
@@ -135,7 +138,7 @@ fn version_label() -> String {
 /// Buttons under the presence (Discord shows them to others, up to two): the launcher with its version, which leads
 /// to where to get it, and the modpack's page when there is one, else the ResinCraft Discord server.
 fn buttons(pack_url: Option<&str>) -> Value {
-    let get = json!({ "label": version_label(), "url": DOWNLOAD_URL });
+    let get = json!({ "label": version_label(), "url": OPEN_URL });
     match pack_url {
         Some(url) => json!([{ "label": "View modpack", "url": url }, get]),
         None => json!([get, { "label": "Join our community", "url": COMMUNITY_URL }]),
@@ -526,7 +529,7 @@ mod tests {
 
     #[test]
     fn buttons_link_the_modpack_and_the_download() {
-        let get = json!({ "label": version_label(), "url": DOWNLOAD_URL });
+        let get = json!({ "label": version_label(), "url": OPEN_URL });
         let join = json!({ "label": "Join our community", "url": COMMUNITY_URL });
         let a = activity(Some(&Playing::new("abc", &instance(), None, 0)), ON, 0, None).unwrap();
         assert_eq!(a["buttons"], json!([get, join]));
@@ -665,7 +668,7 @@ mod tests {
         assert_eq!(a["details"], "Browsing Modpacks");
         assert_eq!(a["state"], "Looking for modpacks");
         assert_eq!(a["timestamps"]["start"], 5);
-        assert_eq!(a["buttons"], json!([{ "label": version_label(), "url": DOWNLOAD_URL }, { "label": "Join our community", "url": COMMUNITY_URL }]));
+        assert_eq!(a["buttons"], json!([{ "label": version_label(), "url": OPEN_URL }, { "label": "Join our community", "url": COMMUNITY_URL }]));
         // Nothing about the relay's admin page; an empty second line is left out.
         let admin = page_lines("admin", None, None);
         assert_eq!(admin.0, "In the launcher");
