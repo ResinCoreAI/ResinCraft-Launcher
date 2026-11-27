@@ -146,6 +146,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       create: fn('instances:create'),
       update: fn('instances:update'),
       collectPending: fn('instances:collectPending'),
+      pendingInWindow: fn('instances:pendingInWindow'),
       addWatchFolder: fn('instances:addWatchFolder'),
       duplicate: fn('instances:duplicate'),
       reinstall: fn('instances:reinstall'),

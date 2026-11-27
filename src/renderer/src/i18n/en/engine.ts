@@ -674,6 +674,7 @@ export default {
   'engine.worlds.sameInstance': 'Pick a different instance',
   'engine.worlds.unsafeZip': "That zip has a file outside its own folders ({path}), so it wasn't unpacked",
   'engine.worlds.writeFailed': 'Could not write level.dat',
+  'engine.manual.window': '{name}: press Download on the page',
   'engine.worlds.writingZip': 'Writing zip…',
   "engine.chat.noRelay": "This build of ResinCraft has no relay, so it has no chat.",
   "engine.chat.unreachable": "Couldn't reach ResinCraft Relay ({error}).",

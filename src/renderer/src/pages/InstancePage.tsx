@@ -35,7 +35,7 @@ import {
   Trash2,
   Wrench
 } from 'lucide-react'
-import type { ContentItem, ContentKind, Instance, InstanceImage, JavaInstall } from '@shared/types'
+import type { ContentItem, ContentKind, Instance, InstanceImage, JavaInstall, PendingDownload } from '@shared/types'
 import { api } from '../api'
 import {
   ConfirmModal,
@@ -744,9 +744,10 @@ const downloadPage = (url: string) => url.replace(/^(https:\/\/www\.curseforge\.
 const PENDING_LOOK_MS = 2000
 
 /**
- * Files a modpack needs whose authors only allow downloads from their website. The player downloads them in their
- * own browser (Download all opens one page after another, the next once the last file arrived); the launcher
- * finds each one in Downloads and puts it in place. It never downloads them itself.
+ * Files a modpack needs whose authors only allow downloads from their website. The engine gets the ones Modrinth also
+ * has by itself (the same file, by SHA-1). For the rest, Get file opens the author's page in a ResinCraft window where
+ * the player presses Download (Download all goes through them one by one); the file is caught and put in place. Files
+ * the player downloads in their own browser are found in Downloads too. The click on the author's page is theirs.
  */
 function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void }) {
   const { refreshInstances, toast, settings, updateSettings } = useStore()
@@ -757,6 +758,18 @@ function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void
   const [auto, setAuto] = useState(false)
   // The file whose page Download all opened last (it waits for that one before opening the next).
   const [opened, setOpened] = useState<string>()
+  const lookNow = useRef<() => void>(() => {})
+  /** The author's page in a ResinCraft window (the browser where there's none); false: closed without a download. */
+  const getFile = useCallback(async (p: PendingDownload) => {
+    try {
+      const got = await api.instances.pendingInWindow(downloadPage(p.url), p.title)
+      if (got) lookNow.current()
+      return got
+    } catch {
+      void api.app.openExternal(downloadPage(p.url))
+      return true
+    }
+  }, [])
 
   useEffect(() => {
     if (!list.length) return
@@ -773,6 +786,7 @@ function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void
         // Downloads unreadable for a moment: the next look tries again.
       }
     }
+    lookNow.current = () => void look()
     void look()
     const timer = setInterval(() => void look(), PENDING_LOOK_MS)
     return () => {
@@ -790,8 +804,11 @@ function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void
     }
     if (opened === next.fileName) return
     setOpened(next.fileName)
-    void api.app.openExternal(downloadPage(next.url))
-  }, [auto, next, opened])
+    // Closing the window without downloading stops going through the list.
+    void getFile(next).then((got) => {
+      if (!got) setAuto(false)
+    })
+  }, [auto, next, opened, getFile])
 
   return (
     <div className="callout pending" style={{ marginBottom: 16 }}>
@@ -805,7 +822,7 @@ function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void
               <span className="hint row" style={{ gap: 6 }}>
                 <Loader2 className="spin" /> {t('instance.pending.waiting', { file: next.fileName })}
               </span>
-              <button className="btn sm" onClick={() => void api.app.openExternal(downloadPage(next.url))}>
+              <button className="btn sm" onClick={() => void getFile(next)}>
                 <ExternalLink /> {t('instance.pending.openAgain')}
               </button>
               <button className="btn sm ghost" onClick={() => setAuto(false)}>
@@ -860,7 +877,7 @@ function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void
               <button className="btn sm" onClick={() => void api.instances.openFolder(inst.id, p.folder)}>
                 <FolderOpen /> {p.folder}
               </button>
-              <button className="btn sm" onClick={() => void api.app.openExternal(downloadPage(p.url))}>
+              <button className="btn sm" onClick={() => void getFile(p)}>
                 {t('instance.pending.getFile')} <ExternalLink />
               </button>
             </div>

@@ -1,17 +1,23 @@
-//! Files whose authors only allow downloads from their own website (`Instance.pending_downloads`). The player
-//! downloads each one in their own browser; ResinCraft then finds it in the Downloads folder, checks it's the
-//! right file, and puts it where it belongs. A copy is kept, so another instance or modpack that needs the same
-//! file gets it without another download. ResinCraft itself never downloads these files.
+//! Files whose authors only allow downloads from their own website (`Instance.pending_downloads`).
+//! - Many authors put the very same file on Modrinth too, which lets launchers download it: ResinCraft looks each
+//!   file's SHA-1 up there and gets the identical file by itself.
+//! - The rest the player downloads from the author's page: in a ResinCraft window (Get file), where the player presses
+//!   Download and the launcher catches the file, or in their own browser, where it's found in Downloads.
+//! Either way ResinCraft checks it's the right file and puts it where it belongs. A copy is kept, so another instance
+//! or modpack that needs the same file gets it without another download. ResinCraft never downloads from CurseForge
+//! for the player: the click on the author's page is always theirs.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use serde::Serialize;
 use serde_json::json;
 
 use super::index::{index_key, load_index, safe_name, save_index, IndexEntry};
 use crate::core::fsutil::safe_join;
-use crate::core::net::{hash_file, HashAlgo};
+use crate::core::net::{download_file, hash_file, DownloadItem, Hash, HashAlgo};
 use crate::core::types::{ContentKind, PendingDownload};
 use crate::core::{instances, paths, settings, shell};
 
@@ -88,9 +94,119 @@ pub async fn add_watch_folder() -> Result<Option<Vec<String>>> {
     Ok(Some(list))
 }
 
+/// SHA-1s Modrinth doesn't have (this run of the launcher), so the look every few seconds doesn't ask again.
+static NOT_ON_MODRINTH: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+/// Gets the pending files Modrinth has (the identical file, by SHA-1) into the kept copies, where `place` finds
+/// them. Files without a SHA-1, or that Modrinth doesn't have, are left for the player. Network trouble: next look.
+async fn from_modrinth(pending: &[PendingDownload]) {
+    let kept = kept_dir();
+    let wanted: Vec<(&PendingDownload, String)> = {
+        let mut not = NOT_ON_MODRINTH.lock().unwrap();
+        let not = not.get_or_insert_with(HashSet::new);
+        pending
+            .iter()
+            .filter_map(|p| p.sha1.as_ref().map(|h| (p, h.to_ascii_lowercase())))
+            .filter(|(p, h)| h.len() == 40 && !not.contains(h) && safe_name(&p.file_name).is_ok_and(|n| !kept.join(n).is_file()))
+            .collect()
+    };
+    if wanted.is_empty() {
+        return;
+    }
+    let hashes: Vec<String> = wanted.iter().map(|(_, h)| h.clone()).collect();
+    let Ok(hits) = super::modrinth::lookup_hashes(&hashes).await else { return };
+    for (p, h) in wanted {
+        let Some(hit) = hits.get(&h) else {
+            NOT_ON_MODRINTH.lock().unwrap().get_or_insert_with(HashSet::new).insert(h);
+            continue;
+        };
+        let Ok(name) = safe_name(&p.file_name) else { continue };
+        let _ = tokio::fs::create_dir_all(&kept).await;
+        let item = DownloadItem::new(hit.url.clone(), kept.join(name)).hash(Some(Hash::sha1(h.clone()))).size(Some(hit.size).filter(|n| *n > 0));
+        // A failed download stays on the list: the player can still get it from the author's page.
+        let _ = download_file(&item).await;
+    }
+}
+
+const WINDOW: &str = "manual-download";
+
+fn close_window() {
+    use tauri::Manager;
+    if let Some(w) = crate::core::ctx::app().and_then(|a| a.get_webview_window(WINDOW)) {
+        let _ = w.close();
+    }
+}
+
+/// Opens the author's download page (`url`, https) in a ResinCraft window for the player to press Download there;
+/// the file goes to the kept copies, where the next look finds it and puts it in place. True once a download
+/// finished; false when the window was closed first.
+pub async fn get_in_window(url: &str, title: &str) -> Result<bool> {
+    use tauri::webview::DownloadEvent;
+    use tauri::{WebviewUrl, WebviewWindowBuilder, WindowEvent};
+    let page: tauri::Url = url.parse().map_err(|_| anyhow!("Not a web address: {url}"))?;
+    if page.scheme() != "https" {
+        crate::bail_tr!("siteDownload.https", "Only https:// pages can be opened for a download.");
+    }
+    let kept = kept_dir();
+    tokio::fs::create_dir_all(&kept).await?;
+    close_window();
+    let app = crate::core::ctx::app().ok_or_else(|| anyhow!("Not available without the app window"))?;
+    let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
+    let tx = Arc::new(Mutex::new(Some(tx)));
+    let (dl_tx, close_tx) = (tx.clone(), tx.clone());
+    let dir = kept.clone();
+    let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(page));
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(crate::webview::BROWSER_ARGS);
+    let window = builder
+        .title(crate::tr!("manual.window", "{name}: press Download on the page", name = title).to_string())
+        .inner_size(1100.0, 800.0)
+        .center()
+        // The same profile as the plugin-site window: a site check passed once stays passed.
+        .data_directory(paths::root().join("site-browser"))
+        .on_download(move |_, event| {
+            match event {
+                DownloadEvent::Requested { url, destination } => {
+                    let name = destination
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .or_else(|| url.path_segments().and_then(|s| s.last().map(str::to_string)))
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or_else(|| "download.jar".into());
+                    *destination = match safe_name(&name) {
+                        Ok(n) => dir.join(n),
+                        Err(_) => dir.join(format!("download-{}.jar", &uuid::Uuid::new_v4().simple().to_string()[..8])),
+                    };
+                }
+                DownloadEvent::Finished { success, .. } => {
+                    if success {
+                        if let Some(tx) = dl_tx.lock().unwrap().take() {
+                            let _ = tx.send(true);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            true
+        })
+        .build()?;
+    window.on_window_event(move |e| {
+        if matches!(e, WindowEvent::Destroyed) {
+            if let Some(tx) = close_tx.lock().unwrap().take() {
+                let _ = tx.send(false);
+            }
+        }
+    });
+    let got = rx.await.unwrap_or(false);
+    close_window();
+    Ok(got)
+}
+
 /// Puts the pending files found in the kept copies, `extra` folders, Downloads or the watch folders into `root`
 /// (each under its own folder). Returns them with where each went, and the ones still missing.
 async fn place(pending: Vec<PendingDownload>, root: &Path, extra: Vec<PathBuf>) -> Result<(Vec<(PendingDownload, PathBuf)>, Vec<PendingDownload>)> {
+    // The ones Modrinth has come first, into the kept copies.
+    from_modrinth(&pending).await;
     let kept = kept_dir();
     // Kept copies first, then the caller's folders, Downloads and the player's own watch folders.
     let mut dirs = vec![kept.clone()];

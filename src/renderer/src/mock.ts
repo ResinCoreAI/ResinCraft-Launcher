@@ -436,6 +436,11 @@ export function mockApi(): ResinApi {
         settings = { ...settings, watchFolders: [...settings.watchFolders, 'D:\\Mods\\Browser downloads'] }
         return settings.watchFolders
       },
+      // The preview's window "downloads" the file at once, like the browser's CurseForge page does here.
+      pendingInWindow: async () => {
+        mockBrowserDownloads++
+        return true
+      },
       collectPending: async (id) => {
         const list = instances.find((i) => i.id === id)?.pendingDownloads ?? []
         if (!mockBrowserDownloads || !list.length) return { found: [], remaining: list }

@@ -3383,6 +3383,9 @@ export interface ResinApi {
     update(id: string, patch: InstancePatch): Promise<Instance>
     /** Puts the manual downloads that arrived in the Downloads folder into the instance. */
     collectPending(id: string): Promise<PendingCollected>
+    /** Opens the author's download page (https) in a ResinCraft window; true once the player's download finished there
+     * (the next collectPending puts it in place), false when they closed the window first. */
+    pendingInWindow(url: string, title: string): Promise<boolean>
     /** Asks for another folder for Download all to look in; the updated list, or null if cancelled. */
     addWatchFolder(): Promise<string[] | null>
     duplicate(id: string): Promise<Instance>
