@@ -1,7 +1,7 @@
 // The Inbox's Friends page, like Discord's: Online, All, Pending and Blocked tabs, a search, and Add friend (a name
 // or a friend code). Each friend has Message and a "…" menu (profile, remove, block).
 import { useState } from 'react'
-import { Ban, Check, MessageCircle, MoreHorizontal, Search, UserMinus, UserPlus, UserRound, Users, X } from 'lucide-react'
+import { Ban, Check, EyeOff, MessageCircle, MoreHorizontal, Pin, PinOff, Search, UserMinus, UserPlus, UserRound, Users, X } from 'lucide-react'
 import type { ChatPerson } from '@shared/types'
 import { chat, useChat } from '../../chatState'
 import { useStore } from '../../store'
@@ -9,6 +9,7 @@ import { t } from '../../i18n'
 import { ConfirmModal, openContextMenu, type ContextEntry } from '../ui'
 import { ChatAvatar } from './ChatMedia'
 import { ProfileCard, STATUS_LABEL } from './ChatProfile'
+import { closeRow, pinnedRowsFirst, toggleRowPin, usePinnedRows } from '../../inboxPins'
 
 type Tab = 'online' | 'all' | 'pending' | 'blocked' | 'add'
 const FRIEND_CODE = /^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/
@@ -28,12 +29,23 @@ export default function FriendsHome({ onMessage }: { onMessage: (conv: string) =
   const statusOf = (p: ChatPerson) => p.status ?? (p.online ? 'online' : 'offline')
   const match = (p: ChatPerson) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())
   const byName = (a: ChatPerson, b: ChatPerson) => a.name.localeCompare(b.name)
-  const friends = [...v.friends.friends].sort(byName)
+  // A friend's chat pinned in the Inbox list comes first here too.
+  const pins = usePinnedRows()
+  const friends = pinnedRowsFirst([...v.friends.friends].sort(byName), (p) => p.conv ?? '', pins)
+  const lastAt = (conv: string) => {
+    const c = v.convs[conv]
+    return c?.length ? c[c.length - 1].at : 0
+  }
   const list = (tab === 'online' ? friends.filter((p) => statusOf(p) !== 'offline') : tab === 'all' ? friends : tab === 'blocked' ? [...v.friends.blocked].sort(byName) : []).filter(match)
 
   const moreMenu = (p: ChatPerson): ContextEntry[] => [
     { label: t('chat.profile.view'), icon: <UserRound size={14} />, onSelect: () => setProfile(p) },
     !!p.conv && { label: t('inbox.friends.message'), icon: <MessageCircle size={14} />, onSelect: () => onMessage(p.conv!) },
+    !!p.conv &&
+      (pins.includes(p.conv)
+        ? { label: t('inbox.pin.unpin'), icon: <PinOff size={14} />, onSelect: () => toggleRowPin(p.conv!) }
+        : { label: t('inbox.pin.pin'), icon: <Pin size={14} />, onSelect: () => toggleRowPin(p.conv!) }),
+    !!p.conv && { label: t('inbox.close'), icon: <EyeOff size={14} />, onSelect: () => closeRow(p.conv!, lastAt(p.conv!)) },
     '-',
     { label: t('inbox.friends.remove'), icon: <UserMinus size={14} />, danger: true, onSelect: () => setConfirm({ p, action: 'remove' }) },
     { label: t('inbox.friends.block'), icon: <Ban size={14} />, danger: true, onSelect: () => setConfirm({ p, action: 'block' }) }
@@ -170,7 +182,10 @@ export default function FriendsHome({ onMessage }: { onMessage: (conv: string) =
                     >
                       <ChatAvatar uuid={p.uuid} size={36} dot status={statusOf(p)} />
                       <span className="fh-text">
-                        <b className="ellipsis">{p.name}</b>
+                        <b className="ellipsis">
+                          {p.name}
+                          {!!p.conv && pins.includes(p.conv) && <Pin className="fh-pin" aria-label={t('inbox.pin.pinned')} />}
+                        </b>
                         <span className="hint ellipsis">{p.statusText || t(STATUS_LABEL[statusOf(p)])}</span>
                       </span>
                       <button

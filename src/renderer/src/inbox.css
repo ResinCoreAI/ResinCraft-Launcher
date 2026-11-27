@@ -1384,6 +1384,15 @@
 .fh-text .hint {
   font-size: 12.5px;
 }
+/* A friend whose chat is pinned. */
+.fh-text .fh-pin {
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  vertical-align: -1px;
+  color: var(--text-faint);
+  transform: rotate(45deg);
+}
 .fh-act {
   display: grid;
   place-items: center;

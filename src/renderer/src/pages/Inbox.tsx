@@ -22,6 +22,7 @@ import { GroupTile, NewGroupModal } from '../components/chat/ChatGroups'
 import { ProfileModal, STATUS_LABEL, StatusTextModal, statusMenu } from '../components/chat/ChatProfile'
 import GiftsModal from '../components/chat/GiftsModal'
 import FriendsHome from '../components/chat/FriendsHome'
+import { closeRow as closeStoredRow, toggleRowPin, useClosedRows, usePinnedRows } from '../inboxPins'
 import '../inbox.css'
 
 const CATEGORY: Record<Exclude<InboxMessage['category'], ''>, Key> = {
@@ -144,26 +145,6 @@ const savedFilter = (): Filter => {
     return 'all'
   }
 }
-/** Rows kept at the top of the list (their keys: "m:<id>" mail, "t:<id>" tickets, a chat's conv), on this PC only. */
-const PINS_KEY = 'resin.inbox.pinned'
-const savedPins = (): string[] => {
-  try {
-    const v = JSON.parse(localStorage.getItem(PINS_KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-/** Chats and tickets closed from the list, like a Discord DM (key → when): back once something newer comes, on this PC. */
-const CLOSED_KEY = 'resin.inbox.closed'
-const savedClosed = (): Record<string, number> => {
-  try {
-    const v = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '{}')
-    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
-  } catch {
-    return {}
-  }
-}
 const FRIEND_CODE = /^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/
 const GROUP_CODE = /^G-?[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/i
 
@@ -210,28 +191,18 @@ export default function InboxPage() {
       localStorage.setItem(FILTER_KEY, f)
     } catch {}
   }
-  const [pins, setPinsState] = useState<string[]>(savedPins)
-  const togglePin = (key: string) => {
-    const next = pins.includes(key) ? pins.filter((k) => k !== key) : [key, ...pins]
-    setPinsState(next)
-    try {
-      localStorage.setItem(PINS_KEY, JSON.stringify(next))
-    } catch {}
-  }
+  // Pins and closed rows, shared with the Chat tab's list.
+  const pins = usePinnedRows()
+  const togglePin = toggleRowPin
   const pinEntry = (key: string): ContextEntry =>
     pins.includes(key) ? { label: t('inbox.pin.unpin'), icon: <PinOff size={14} />, onSelect: () => togglePin(key) } : { label: t('inbox.pin.pin'), icon: <Pin size={14} />, onSelect: () => togglePin(key) }
   const pinMenu = (key: string, title: string, close: () => void) => (e: MouseEvent) => {
     e.preventDefault()
     openContextMenu(e, [pinEntry(key), '-', { label: t('inbox.close'), icon: <X size={14} />, onSelect: close }], title)
   }
-  const [closed, setClosedState] = useState<Record<string, number>>(savedClosed)
+  const closed = useClosedRows()
   const closeRow = (key: string, at: number, conv?: string) => {
-    const next = { ...closed, [key]: at }
-    setClosedState(next)
-    try {
-      localStorage.setItem(CLOSED_KEY, JSON.stringify(next))
-    } catch {}
-    if (pins.includes(key)) togglePin(key)
+    closeStoredRow(key, at)
     if (conv && v.open === conv) chat.open(null)
   }
   const [data, setData] = useState<InboxData>()
