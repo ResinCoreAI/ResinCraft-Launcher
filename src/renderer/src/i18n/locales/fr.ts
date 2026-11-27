@@ -1004,7 +1004,7 @@ const dict: Dict = {
     many: '{count} de fichiers doivent être téléchargés manuellement',
     other: '{count} fichiers doivent être téléchargés manuellement'
   },
-  'instance.pending.body': "Leurs auteurs n'autorisent le téléchargement que depuis leur site. ResinCraft récupère lui-même ceux qui sont aussi sur Modrinth. Pour les autres, Obtenir le fichier ouvre la page de l'auteur dans une fenêtre ResinCraft : cliquez sur Télécharger et le fichier est mis en place. Les fichiers téléchargés dans votre navigateur sont aussi trouvés dans Téléchargements.",
+  'instance.pending.body': "Leurs auteurs n'autorisent le téléchargement que depuis leur site. ResinCraft récupère lui-même ceux qui sont aussi sur Modrinth. Pour les autres, Obtenir le fichier ouvre la page CurseForge du fichier dans une fenêtre ResinCraft : le téléchargement démarre tout seul après le compte à rebours de la page, le fichier est mis en place et la fenêtre se ferme. Tout télécharger les traite l'un après l'autre. Les fichiers téléchargés dans votre navigateur sont aussi trouvés dans Téléchargements.",
   'instance.pending.getFile': 'Obtenir le fichier',
   'instance.pending.done': 'Je les ai ajoutés',
   'instance.pending.downloadAll': "Tout télécharger",
@@ -4306,6 +4306,7 @@ const dict: Dict = {
   "engine.siteDownload.notPlugin": "Ce téléchargement n'est pas un plugin (.jar). Choisissez le téléchargement principal du plugin sur le site.",
   "engine.siteDownload.window": "{name} : connectez-vous et appuyez sur Télécharger",
   "engine.manual.window": "{name} : cliquez sur Télécharger sur la page",
+  "engine.manual.windowAuto": "{name} : le téléchargement démarre tout seul",
   "engine.siteDownload.zipChoice": "Le téléchargement est un .zip contenant {count} fichiers jar. Décompressez-le et ajoutez le bon avec Ajouter un fichier.",
   "servers.addons.sourceHint.builtbybit": "BuiltByBit : vos plugins (payants et gratuits), depuis votre propre compte BuiltByBit.",
   "servers.addons.bbb.title": "Se connecter avec BuiltByBit",

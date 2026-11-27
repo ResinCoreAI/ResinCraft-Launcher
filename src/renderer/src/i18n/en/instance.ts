@@ -67,7 +67,7 @@ export default {
   'instance.content.removeTitle': 'Remove {name}?',
   'instance.content.removeBody': 'The file will be moved to your Recycle Bin.',
   'instance.pending.title': { one: '{count} file needs a manual download', other: '{count} files need a manual download' },
-  'instance.pending.body': "Their authors only allow downloads from their website. ResinCraft gets the ones Modrinth also has by itself. For the rest, Get file opens the author's page in a ResinCraft window: press Download there and the file goes in place. Files you download in your browser are found in Downloads too.",
+  'instance.pending.body': "Their authors only allow downloads from their website. ResinCraft gets the ones Modrinth also has by itself. For the rest, Get file opens the file's CurseForge page in a ResinCraft window: the download starts by itself after the page's countdown, the file goes in place and the window closes. Download all does them one after another. Files you download in your browser are found in Downloads too.",
   'instance.pending.getFile': 'Get file',
   'instance.pending.done': "I've added them",
   'instance.pending.downloadAll': "Download all",

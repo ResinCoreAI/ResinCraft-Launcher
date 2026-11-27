@@ -1020,7 +1020,7 @@ const dict: Dict = {
     many: '{count} файлов нужно скачать вручную',
     other: '{count} файла нужно скачать вручную'
   },
-  'instance.pending.body': "Их авторы разрешают скачивание только со своего сайта. То, что есть и на Modrinth, ResinCraft скачает сам. Для остальных «Получить файл» откроет страницу автора в окне ResinCraft: нажмите там «Скачать», и файл встанет на место. Файлы, скачанные в браузере, тоже найдутся в «Загрузках».",
+  'instance.pending.body': "Их авторы разрешают скачивание только со своего сайта. То, что есть и на Modrinth, ResinCraft скачает сам. Для остальных «Скачать» откроет страницу файла на CurseForge в окне ResinCraft: после обратного отсчёта на странице скачивание начнётся само, файл встанет на место, а окно закроется. «Скачать все» делает это по очереди для каждого файла. Файлы, скачанные в браузере, тоже найдутся в «Загрузках».",
   'instance.pending.getFile': 'Скачать',
   'instance.pending.done': 'Файлы добавлены',
   'instance.pending.downloadAll': "Скачать все",
@@ -4306,6 +4306,7 @@ const dict: Dict = {
   "engine.siteDownload.notPlugin": "Эта загрузка не плагин (.jar). Выберите на сайте основную загрузку плагина.",
   "engine.siteDownload.window": "{name}: войдите и нажмите «Скачать»",
   "engine.manual.window": "{name}: нажмите «Скачать» на странице",
+  "engine.manual.windowAuto": "{name}: скачивание начнётся само",
   "engine.siteDownload.zipChoice": "Загрузка — это .zip с {count} jar-файлами. Распакуйте его и добавьте нужный через «Добавить файл».",
   "servers.addons.sourceHint.builtbybit": "BuiltByBit: ваши плагины (платные и бесплатные) из вашего аккаунта BuiltByBit.",
   "servers.addons.bbb.title": "Войти через BuiltByBit",

@@ -140,9 +140,28 @@ fn close_window() {
 /// Opens the author's download page (`url`, https) in a ResinCraft window for the player to press Download there;
 /// the file goes to the kept copies, where the next look finds it and puts it in place. True once a download
 /// finished; false when the window was closed first.
+/// A CurseForge file's page (`…/files/<id>`) as its download page (`…/download/<id>`), where CurseForge itself starts
+/// the download after its countdown, so nobody has to press anything. The page is still CurseForge's own, shown in a
+/// window, as its authors want. Other pages stay as they are. Returns the page and whether it downloads by itself.
+fn download_page(url: &str) -> (String, bool) {
+    let Ok(mut u) = tauri::Url::parse(url) else { return (url.to_string(), false) };
+    let cf = u.host_str().is_some_and(|h| h == "www.curseforge.com" || h == "curseforge.com");
+    let segs: Vec<String> = u.path_segments().map(|s| s.map(str::to_string).collect()).unwrap_or_default();
+    match segs.iter().position(|s| s == "files") {
+        Some(i) if cf && i + 2 == segs.len() && segs[i + 1].chars().all(|c| c.is_ascii_digit()) && !segs[i + 1].is_empty() => {
+            let mut path = segs.clone();
+            path[i] = "download".into();
+            u.set_path(&path.join("/"));
+            (u.to_string(), true)
+        }
+        _ => (url.to_string(), cf && segs.iter().any(|s| s == "download")),
+    }
+}
+
 pub async fn get_in_window(url: &str, title: &str) -> Result<bool> {
     use tauri::webview::DownloadEvent;
     use tauri::{WebviewUrl, WebviewWindowBuilder, WindowEvent};
+    let (url, auto) = download_page(url);
     let page: tauri::Url = url.parse().map_err(|_| anyhow!("Not a web address: {url}"))?;
     if page.scheme() != "https" {
         crate::bail_tr!("siteDownload.https", "Only https:// pages can be opened for a download.");
@@ -159,7 +178,11 @@ pub async fn get_in_window(url: &str, title: &str) -> Result<bool> {
     #[cfg(windows)]
     let builder = builder.additional_browser_args(crate::webview::BROWSER_ARGS);
     let window = builder
-        .title(crate::tr!("manual.window", "{name}: press Download on the page", name = title).to_string())
+        .title(if auto {
+            crate::tr!("manual.windowAuto", "{name}: the download starts by itself", name = title).to_string()
+        } else {
+            crate::tr!("manual.window", "{name}: press Download on the page", name = title).to_string()
+        })
         .inner_size(1100.0, 800.0)
         .center()
         // The same profile as the plugin-site window: a site check passed once stays passed.
@@ -331,6 +354,17 @@ pub async fn collect_for_server(dir: &Path, pending: Vec<PendingDownload>, pack:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn curseforge_file_pages_become_their_download_pages() {
+        assert_eq!(
+            download_page("https://www.curseforge.com/minecraft/mc-mods/realistic-terrain-generation/files/3195563"),
+            ("https://www.curseforge.com/minecraft/mc-mods/realistic-terrain-generation/download/3195563".to_string(), true)
+        );
+        assert_eq!(download_page("https://www.curseforge.com/minecraft/mc-mods/jei").1, false);
+        assert_eq!(download_page("https://www.feed-the-beast.com/x/files/12").1, false);
+        assert_eq!(download_page("https://www.curseforge.com/minecraft/mc-mods/x/files/all").1, false);
+    }
 
     #[test]
     fn matches_browser_copies_only() {

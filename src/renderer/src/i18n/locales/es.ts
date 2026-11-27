@@ -996,7 +996,7 @@ const dict: Dict = {
     one: '{count} archivo necesita descarga manual',
     other: '{count} archivos necesitan descarga manual'
   },
-  'instance.pending.body': "Sus autores solo permiten descargas desde su web. ResinCraft descarga por sí mismo los que también están en Modrinth. Para el resto, Obtener archivo abre la página del autor en una ventana de ResinCraft: pulsa Descargar allí y el archivo se coloca en su sitio. Los archivos que descargues en tu navegador también se encuentran en Descargas.",
+  'instance.pending.body': "Sus autores solo permiten descargas desde su web. ResinCraft descarga por sí mismo los que también están en Modrinth. Para el resto, Obtener archivo abre la página de CurseForge del archivo en una ventana de ResinCraft: la descarga empieza sola tras la cuenta atrás de la página, el archivo se coloca en su sitio y la ventana se cierra. Descargar todo los hace uno tras otro. Los archivos que descargues en tu navegador también se encuentran en Descargas.",
   'instance.pending.getFile': 'Obtener archivo',
   'instance.pending.done': 'Ya los añadí',
   'instance.pending.downloadAll': "Descargar todo",
@@ -4290,6 +4290,7 @@ const dict: Dict = {
   "engine.siteDownload.notPlugin": "Esa descarga no es un plugin (.jar). Elige la descarga principal del plugin en el sitio.",
   "engine.siteDownload.window": "{name}: inicia sesión y pulsa Descargar",
   "engine.manual.window": "{name}: pulsa Descargar en la página",
+  "engine.manual.windowAuto": "{name}: la descarga empieza sola",
   "engine.siteDownload.zipChoice": "La descarga es un .zip con {count} archivos jar. Descomprímelo y añade el correcto con Añadir archivo.",
   "servers.addons.sourceHint.builtbybit": "BuiltByBit: los plugins que tienes (de pago y gratis), desde tu propia cuenta de BuiltByBit.",
   "servers.addons.bbb.title": "Iniciar sesión con BuiltByBit",

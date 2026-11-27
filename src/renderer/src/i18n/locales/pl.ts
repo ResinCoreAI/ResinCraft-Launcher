@@ -1026,7 +1026,7 @@ const dict: Dict = {
     many: '{count} plików wymaga ręcznego pobrania',
     other: '{count} pliku wymaga ręcznego pobrania'
   },
-  'instance.pending.body': "Ich autorzy pozwalają pobierać pliki tylko ze swojej strony. Te, które są też na Modrinth, ResinCraft pobiera sam. Dla pozostałych Pobierz plik otwiera stronę autora w oknie ResinCraft: kliknij tam Pobierz, a plik trafi na miejsce. Pliki pobrane w przeglądarce też zostaną znalezione w Pobranych.",
+  'instance.pending.body': "Ich autorzy pozwalają pobierać pliki tylko ze swojej strony. Te, które są też na Modrinth, ResinCraft pobiera sam. Dla pozostałych Pobierz plik otwiera stronę pliku na CurseForge w oknie ResinCraft: pobieranie rusza samo po odliczaniu na stronie, plik trafia na miejsce, a okno się zamyka. Pobierz wszystko robi to po kolei z każdym plikiem. Pliki pobrane w przeglądarce też zostaną znalezione w Pobranych.",
   'instance.pending.getFile': 'Pobierz plik',
   'instance.pending.done': 'Gotowe, dodane',
   'instance.pending.downloadAll': "Pobierz wszystko",
@@ -4338,6 +4338,7 @@ const dict: Dict = {
   "engine.siteDownload.notPlugin": "To pobranie nie jest pluginem (.jar). Wybierz na stronie główne pobranie pluginu.",
   "engine.siteDownload.window": "{name}: zaloguj się i naciśnij Pobierz",
   "engine.manual.window": "{name}: kliknij Pobierz na stronie",
+  "engine.manual.windowAuto": "{name}: pobieranie rusza samo",
   "engine.siteDownload.zipChoice": "Pobrany plik to .zip z {count} plikami jar. Rozpakuj go i dodaj właściwy przez Dodaj plik.",
   "servers.addons.sourceHint.builtbybit": "BuiltByBit: twoje pluginy (płatne i darmowe), z twojego własnego konta BuiltByBit.",
   "servers.addons.bbb.title": "Zaloguj się przez BuiltByBit",
