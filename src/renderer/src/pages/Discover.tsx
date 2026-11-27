@@ -44,6 +44,7 @@ import type {
 } from '@shared/types'
 import { BEDROCK_SERVERS, HYBRID_SERVERS, PLUGIN_SERVERS } from '@shared/types'
 import { api } from '../api'
+import { pinnedFirst, usePinnedInstances } from '../instancePins'
 import { AutoLoadMore } from '../components/AutoLoadMore'
 import { BlockArt, celebrate, Empty, InstanceTile, Modal, openContextMenu, Segmented, Switch, useCopy, type ContextEntry } from '../components/ui'
 import { SourceBadge, SourceMark } from '../components/SourceMark'
@@ -65,7 +66,7 @@ import { currentLanguage, engineError, rich, t, type Key } from '../i18n'
 import { PackBuilderBanner } from '../components/OwnPack'
 import { ProjectPage } from '../components/ProjectPage'
 import { NativeInstallNotice } from '../components/HorizonNative'
-import { Send } from 'lucide-react'
+import { Pin, Send } from 'lucide-react'
 import { sendProject } from '../components/chat/SendToChat'
 import { CommunityProjects } from '../components/CommunityProjects'
 
@@ -1438,7 +1439,11 @@ function PickInstance({
   const [selected, setSelected] = useState<Instance>()
   const [server, setServer] = useState<ServerInfo>()
   const needsLoader = hits.some((h) => h.kind === 'mod')
-  const usable = instances.filter((i) => i.loader !== 'horizon' && (!needsLoader || i.loader !== 'vanilla'))
+  const pins = usePinnedInstances()
+  const usable = pinnedFirst(
+    instances.filter((i) => i.loader !== 'horizon' && (!needsLoader || i.loader !== 'vanilla')),
+    pins
+  )
   const single = hits.length === 1
   // Servers take mods from Modrinth and CurseForge (what their Mods tab installs from).
   const forServers = hits.every((h) => h.kind === 'mod' && !!serverProject(h))
@@ -1533,6 +1538,7 @@ function PickInstance({
             <button key={i.id} className={selected?.id === i.id ? 'on' : ''} onClick={() => pickInstance(i)}>
               <InstanceTile inst={i} className="pick-tile" />
               {i.name}
+              {pins.includes(i.id) && <Pin className="pick-pin" aria-label={t('menu.instance.pinned')} />}
               <span className="date">{describe(i)}</span>
             </button>
           ))}

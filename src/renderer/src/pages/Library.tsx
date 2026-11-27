@@ -20,6 +20,8 @@ import {
   PackageOpen,
   Palette,
   Pencil,
+  Pin,
+  PinOff,
   Play,
   Plus,
   RotateCcw,
@@ -33,6 +35,7 @@ import {
 import { createPortal } from 'react-dom'
 import type { Instance, InstancePatch } from '@shared/types'
 import { api } from '../api'
+import { pinnedFirst, toggleInstancePin, usePinnedInstances } from '../instancePins'
 import ExportModal from '../components/ExportModal'
 import OverviewModal from '../components/Overview'
 import { pictureAsPng } from '../components/BasicIcons'
@@ -97,6 +100,7 @@ export default function Library() {
     saveSort(next)
   }
   const order = useInstanceOrder()
+  const pins = usePinnedInstances()
   const [importing, setImporting] = useState(false)
   const [creating, setCreating] = useState(false)
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -113,8 +117,8 @@ export default function Library() {
       playtime: (a, b) => b.playtime - a.playtime,
       custom: byOrder(order)
     }
-    return list.sort(cmp[sort])
-  }, [instances, q, sort, order])
+    return pinnedFirst(list.sort(cmp[sort]), pins)
+  }, [instances, q, sort, order, pins])
 
   // Groups in the player's order, Ungrouped ('') among them wherever it was put. Headers appear once any group exists.
   const grouped = names.length > 0
@@ -264,7 +268,7 @@ export default function Library() {
       try {
         // Dropped next to a card: save that spot as the custom order and show the Library in it.
         if (d.target) {
-          const base = [...instances].sort(sort === 'custom' ? byOrder(order) : sortCompare(sort)).map((i) => i.id)
+          const base = pinnedFirst([...instances].sort(sort === 'custom' ? byOrder(order) : sortCompare(sort)), pins).map((i) => i.id)
           const ids = base.filter((id) => id !== d.inst.id)
           const at = ids.indexOf(d.target.id)
           ids.splice(at < 0 ? ids.length : at + (d.target.after ? 1 : 0), 0, d.inst.id)
@@ -573,6 +577,7 @@ export function InstanceCard({
   const { go, games, play, stop } = useStore()
   const task = useInstanceTask(inst.id)
   const menu = useInstanceMenu(inst)
+  const pinned = usePinnedInstances().includes(inst.id)
   const sel = useSelection()
   const picked = !!sel?.has(inst.id)
   // On a card in a selection of several, the menu (right-click and "…") is the selection's.
@@ -673,7 +678,10 @@ export function InstanceCard({
         <div className="body">
           <div className="row">
             <div className="grow">
-              <div className="name ellipsis">{inst.name}</div>
+              <div className="name ellipsis">
+                {pinned && <Pin className="icard-pin" aria-label={t('menu.instance.pinned')} />}
+                {inst.name}
+              </div>
               <div className="sub">
                 {working ? (
                   <span className="ellipsis" style={{ color: 'var(--accent)' }}>
@@ -715,6 +723,7 @@ export function useInstanceMenu(inst: Instance) {
   const [dialog, setDialog] = useState<'delete' | 'rename' | 'newGroup' | 'export' | 'reinstallGame' | 'reinstallPack' | 'overview'>()
   const close = () => setDialog(undefined)
   const state = games[inst.id]
+  const pinned = usePinnedInstances().includes(inst.id)
 
   const update = async (patch: InstancePatch, done?: string) => {
     try {
@@ -782,6 +791,12 @@ export function useInstanceMenu(inst: Instance) {
       },
       { label: t('menu.overview'), hint: t('menu.hint.overview'), icon: <ChartNoAxesColumn />, onSelect: () => setDialog('overview') },
       '-',
+      {
+        label: t(pinned ? 'menu.instance.unpin' : 'menu.instance.pin'),
+        hint: t('menu.hint.pin'),
+        icon: pinned ? <PinOff /> : <Pin />,
+        onSelect: () => toggleInstancePin(inst.id)
+      },
       {
         label: t('menu.instance.group'),
         hint: t('menu.hint.group'),

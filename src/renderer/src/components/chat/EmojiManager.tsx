@@ -200,7 +200,7 @@ export default function EmojiManager({ onClose }: { onClose: () => void }) {
               return (
                 <section key={g.conv} className="em-group">
                   <div className="em-group-head">
-                    <GroupTile name={g.name} size={26} />
+                    <GroupTile name={g.name} size={26} icon={g.icon} />
                     <b className="grow ellipsis">{g.name}</b>
                     <span className="hint mono">{t('chat.emoji.ofMax', { count: g.emoji?.length ?? 0, max: MAX })}</span>
                   </div>

@@ -261,6 +261,7 @@ export function ProfileCard({ uuid, conv, onClose, onGift }: { uuid: string; con
  */
 export function ProfileSide({ uuid, conv, onClose, onGift, onRemove, onBlock }: { uuid: string; conv: string; onClose: () => void; onGift?: () => void; onRemove?: () => void; onBlock?: () => void }) {
   const { toast } = useStore()
+  const v = useChat()
   const [p, setP] = useState<ChatProfile | null>(null)
   const [nick, setNick] = useState(false)
   useEffect(() => {
@@ -299,7 +300,7 @@ export function ProfileSide({ uuid, conv, onClose, onGift, onRemove, onBlock }: 
           ) : (
             p.mutualGroups.map((g) => (
               <button key={g.conv} className="chat-side-link" onClick={() => chat.open(g.conv)}>
-                <GroupTile name={g.name} size={26} />
+                <GroupTile name={g.name} size={26} icon={v.groups.find((x) => x.conv === g.conv)?.icon} />
                 <span className="ellipsis">{g.name}</span>
               </button>
             ))

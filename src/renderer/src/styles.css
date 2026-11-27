@@ -1650,6 +1650,15 @@ button.stat b {
   width: 17px;
   height: 17px;
 }
+/* A pinned instance's mark, before its name. */
+.icard .icard-pin {
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  color: var(--accent);
+  transform: rotate(45deg);
+}
 .icard .badge-live {
   position: absolute;
   top: 8px;
@@ -2533,6 +2542,13 @@ label.more-filters-row {
   height: 100%;
   object-fit: cover;
   image-rendering: pixelated;
+}
+.pick-list .pick-pin {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--text-faint);
+  transform: rotate(45deg);
 }
 .pick-list .pick-head {
   padding: 10px 12px 4px;

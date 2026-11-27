@@ -2182,8 +2182,10 @@ export interface ChatGiftData {
 }
 /** A note in a group's chat: it was made, someone joined, left, was added or removed, it was renamed, a role changed. */
 export interface ChatSystemData {
-  event: 'created' | 'joined' | 'left' | 'added' | 'removed' | 'renamed' | 'role' | 'nickname' | 'timeout' | 'untimeout' | 'banned' | 'pinned'
+  event: 'created' | 'joined' | 'left' | 'added' | 'removed' | 'renamed' | 'role' | 'nickname' | 'timeout' | 'untimeout' | 'banned' | 'pinned' | 'icon'
   by: string
+  /** The group's picture was taken away (event icon). */
+  removed?: boolean
   /** What was pinned (event pinned). */
   message?: number
   who?: string[]
@@ -2193,7 +2195,7 @@ export interface ChatSystemData {
   until?: number
   reason?: string
 }
-export type ChatFileKind = 'image' | 'voice' | 'file' | 'avatar' | 'emoji'
+export type ChatFileKind = 'image' | 'voice' | 'file' | 'avatar' | 'emoji' | 'icon'
 /** A file on the relay's Telegram drive: in a message, a profile picture or a group's emoji. */
 export interface ChatFile {
   id: string
@@ -2254,6 +2256,8 @@ export interface ChatGroup {
   created: number
   role: 'owner' | 'admin' | 'member'
   invite: string | null
+  /** The group's picture (a chat file), like a Discord server's icon; absent: its letter tile. */
+  icon?: string | null
   members: ChatMember[]
   /** The group's own emoji, written :name: in messages. */
   emoji?: { name: string; file: string }[]

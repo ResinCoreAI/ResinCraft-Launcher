@@ -448,7 +448,7 @@ export const chat = {
     return r
   },
   /** rename {name}, add {members}, remove {uuid}, leave, role {uuid, role}, invite {reset?}. */
-  async group(action: 'rename' | 'add' | 'remove' | 'leave' | 'role' | 'invite' | 'emoji' | 'emoji/rename' | 'emoji/remove' | 'kick' | 'timeout' | 'untimeout' | 'ban' | 'unban', conv: string, extra: Record<string, unknown> = {}) {
+  async group(action: 'rename' | 'icon' | 'add' | 'remove' | 'leave' | 'role' | 'invite' | 'emoji' | 'emoji/rename' | 'emoji/remove' | 'kick' | 'timeout' | 'untimeout' | 'ban' | 'unban', conv: string, extra: Record<string, unknown> = {}) {
     const r = await call<{ groups: ChatGroup[]; code?: string }>('POST', `/api/chat/groups/${action}`, { conv, ...extra })
     set({ groups: r.groups, names: namesFrom(view.friends, view.names, r.groups), ...(action === 'leave' && view.open === conv ? { open: null } : {}) })
     return r

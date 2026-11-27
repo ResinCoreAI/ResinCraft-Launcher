@@ -1,9 +1,9 @@
 // The Inbox: mail from ResinCraft (relay-server mail.rs; the same mail may also arrive by email at a confirmed address)
 // and chats with friends and groups (components/chat), in one list. Laid out as a rail of filters and groups, the list,
 // and the open mail or chat (with the friend's profile or the group's members beside it).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { plainEmoji } from '../components/chat/chatEmoji'
-import { ArrowLeft, BellRing, Copy, Download, Eye, EyeOff, Gift, Inbox as InboxIcon, LifeBuoy, Mail, MailOpen, MessageCircle, MoreHorizontal, PenLine, Plus, RefreshCw, Search, Trash2, Upload, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, BellRing, Copy, Download, Eye, EyeOff, Gift, Inbox as InboxIcon, LifeBuoy, Mail, MailOpen, MessageCircle, MoreHorizontal, PenLine, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Upload, UserPlus, X } from 'lucide-react'
 import type { ChatGiftData, ChatGroup, ChatMessage, ChatPerson, InboxData, InboxMessage, InboxReward, TeamMailData, TeamThread } from '@shared/types'
 import { api } from '../api'
 import { inbox, setInbox, setTeamUnread } from '../inboxState'
@@ -21,6 +21,7 @@ import { ChatAvatar } from '../components/chat/ChatMedia'
 import { GroupTile, NewGroupModal } from '../components/chat/ChatGroups'
 import { ProfileModal, STATUS_LABEL, StatusTextModal, statusMenu } from '../components/chat/ChatProfile'
 import GiftsModal from '../components/chat/GiftsModal'
+import FriendsHome from '../components/chat/FriendsHome'
 import '../inbox.css'
 
 const CATEGORY: Record<Exclude<InboxMessage['category'], ''>, Key> = {
@@ -143,6 +144,26 @@ const savedFilter = (): Filter => {
     return 'all'
   }
 }
+/** Rows kept at the top of the list (their keys: "m:<id>" mail, "t:<id>" tickets, a chat's conv), on this PC only. */
+const PINS_KEY = 'resin.inbox.pinned'
+const savedPins = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PINS_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+/** Chats and tickets closed from the list, like a Discord DM (key → when): back once something newer comes, on this PC. */
+const CLOSED_KEY = 'resin.inbox.closed'
+const savedClosed = (): Record<string, number> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '{}')
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
 const FRIEND_CODE = /^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/
 const GROUP_CODE = /^G-?[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/i
 
@@ -188,6 +209,30 @@ export default function InboxPage() {
     try {
       localStorage.setItem(FILTER_KEY, f)
     } catch {}
+  }
+  const [pins, setPinsState] = useState<string[]>(savedPins)
+  const togglePin = (key: string) => {
+    const next = pins.includes(key) ? pins.filter((k) => k !== key) : [key, ...pins]
+    setPinsState(next)
+    try {
+      localStorage.setItem(PINS_KEY, JSON.stringify(next))
+    } catch {}
+  }
+  const pinEntry = (key: string): ContextEntry =>
+    pins.includes(key) ? { label: t('inbox.pin.unpin'), icon: <PinOff size={14} />, onSelect: () => togglePin(key) } : { label: t('inbox.pin.pin'), icon: <Pin size={14} />, onSelect: () => togglePin(key) }
+  const pinMenu = (key: string, title: string, close: () => void) => (e: MouseEvent) => {
+    e.preventDefault()
+    openContextMenu(e, [pinEntry(key), '-', { label: t('inbox.close'), icon: <X size={14} />, onSelect: close }], title)
+  }
+  const [closed, setClosedState] = useState<Record<string, number>>(savedClosed)
+  const closeRow = (key: string, at: number, conv?: string) => {
+    const next = { ...closed, [key]: at }
+    setClosedState(next)
+    try {
+      localStorage.setItem(CLOSED_KEY, JSON.stringify(next))
+    } catch {}
+    if (pins.includes(key)) togglePin(key)
+    if (conv && v.open === conv) chat.open(null)
   }
   const [data, setData] = useState<InboxData>()
   const [error, setError] = useState('')
@@ -362,6 +407,7 @@ export default function InboxPage() {
     toast(t('inbox.deleted'), 'info')
   }
   const mailMenu = (m: InboxMessage): ContextEntry[] => [
+    pinEntry(`m:${m.id}`),
     m.read ? { label: t('inbox.markUnread'), icon: <Mail />, onSelect: () => mark(m, false) } : { label: t('inbox.markRead'), icon: <MailOpen />, onSelect: () => mark(m, true) },
     unclaimed(m) && { label: t(receivable(m) ? 'chat.gift.receive' : 'inbox.claim'), icon: <Gift />, onSelect: () => void claim(m.id) },
     '-',
@@ -394,8 +440,10 @@ export default function InboxPage() {
         : r.kind === 'team'
           ? `${r.th.subject}\n${r.th.messages.map((m) => m.body).join('\n')}`
           : r.kind === 'dm' ? `${r.p.name}\n${displayName(r.conv, r.p.uuid)}` : r.g.name
-    return out.filter((r) => !q || text(r).toLowerCase().includes(q)).sort((a, b) => b.at - a.at)
-  }, [data, team, v.friends.friends, v.groups, v.convs, v.unread, filter, query, chatOn])
+    // A closed chat or ticket stays out of the list until something newer comes (a search still finds it).
+    const shown = (r: Row) => (q ? text(r).toLowerCase().includes(q) : r.kind === 'mail' || !(closed[r.key] >= r.at))
+    return out.filter(shown).sort((a, b) => b.at - a.at)
+  }, [data, team, v.friends.friends, v.groups, v.convs, v.unread, filter, query, chatOn, closed])
 
   const mailUnread = data?.unread ?? 0
   const teamOn = !!team && (team.on || team.threads.length > 0)
@@ -478,7 +526,21 @@ export default function InboxPage() {
   const showingChat = !open && !showingTeam && !!v.open
   const title = { all: t('inbox.title'), mail: t('inbox.rail.mail'), team: t('inbox.support.title'), friends: t('inbox.rail.friends'), groups: t('chat.groups'), requests: t('inbox.rail.requests') }[filter]
   const RailButton = ({ f, icon, label, count }: { f: Filter; icon: ReactNode; label: string; count: number }) => (
-    <button className={`ib2-rb ${filter === f ? 'on' : ''}`} title={label} aria-label={label} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+    <button
+      className={`ib2-rb ${filter === f ? 'on' : ''}`}
+      title={label}
+      aria-label={label}
+      aria-pressed={filter === f}
+      onClick={() => {
+        setFilter(f)
+        // Friends opens the friends page, like Discord's: whatever was open closes.
+        if (f === 'friends') {
+          setOpenId(undefined)
+          closeTeam()
+          chat.open(null)
+        }
+      }}
+    >
       {icon}
       {count > 0 && <span className="ib2-n">{count > 99 ? '99+' : count}</span>}
       <span className="ib2-rl">{label}</span>
@@ -486,12 +548,29 @@ export default function InboxPage() {
   )
   const timeOf = (secs: number) => (bucketOf(secs) === 'today' ? new Date(secs * 1000).toLocaleTimeString(currentLanguage(), { hour: '2-digit', minute: '2-digit' }) : shortTime(secs))
 
+  /** The row's X on hover: closes a chat or ticket (back when something new comes), deletes a mail. */
+  const closeX = (label: string, run: () => void) => (
+    <span
+      className="ib2-x"
+      role="button"
+      tabIndex={-1}
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation()
+        run()
+      }}
+    >
+      <X />
+    </span>
+  )
+  const pinMark = (key: string) => pins.includes(key) && <Pin className="ib2-pin" aria-label={t('inbox.pin.pinned')} />
   const rowEl = (r: Row) => {
     if (r.kind === 'team') {
       const th = r.th
       const last = th.messages[th.messages.length - 1]
       return (
-        <button key={r.key} className={`ib2-row ${r.unread ? 'unread' : ''} ${teamOpen === th.id ? 'on' : ''}`} onClick={() => openTeam(th)}>
+        <button key={r.key} className={`ib2-row ${r.unread ? 'unread' : ''} ${teamOpen === th.id ? 'on' : ''}`} onClick={() => openTeam(th)} onContextMenu={pinMenu(r.key, th.subject, () => (closeRow(r.key, th.lastAt), teamOpen === th.id && closeTeam()))}>
           <span className="ib-mark ib-team-mark" aria-hidden>
             <Logo />
           </span>
@@ -507,9 +586,13 @@ export default function InboxPage() {
             </span>
           </span>
           <span className="ib2-r">
-            <span title={longTime(th.lastAt)}>{timeOf(th.lastAt)}</span>
+            <span className="ib2-time" title={longTime(th.lastAt)}>
+              {pinMark(r.key)}
+              {timeOf(th.lastAt)}
+            </span>
             {r.unread > 0 && <span className="ib-badge">{r.unread}</span>}
           </span>
+          {closeX(t('inbox.close'), () => (closeRow(r.key, th.lastAt), teamOpen === th.id && closeTeam()))}
         </button>
       )
     }
@@ -534,17 +617,21 @@ export default function InboxPage() {
             </span>
           </span>
           <span className="ib2-r">
-            <span title={longTime(m.sentAt)}>{timeOf(m.sentAt)}</span>
+            <span className="ib2-time" title={longTime(m.sentAt)}>
+              {pinMark(r.key)}
+              {timeOf(m.sentAt)}
+            </span>
             {r.unread && <span className="ib-dot" />}
           </span>
+          {!unclaimed(m) && closeX(t('common.delete'), () => setDeleting(m))}
         </button>
       )
     }
     const conv = r.kind === 'dm' ? r.conv : r.g.conv
     const waiting = (v.convs[conv] ?? []).some((x) => x.kind === 'gift' && !x.deleted && (x.data as ChatGiftData | null)?.expires && !(x.data as ChatGiftData).claimedBy && !(x.data as ChatGiftData).reversed && !(x.data as ChatGiftData).returned && ((x.data as ChatGiftData).to === v.me || ((x.data as ChatGiftData).open && x.sender !== v.me)))
     return (
-      <button key={r.key} className={`ib2-row ${r.unread ? 'unread' : ''} ${showingChat && v.open === conv ? 'on' : ''}`} onClick={() => openChat(conv)}>
-        {r.kind === 'dm' ? <ChatAvatar uuid={r.p.uuid} size={40} dot status={r.p.status ?? (r.p.online ? 'online' : 'offline')} /> : <GroupTile name={r.g.name} size={40} />}
+      <button key={r.key} className={`ib2-row ${r.unread ? 'unread' : ''} ${showingChat && v.open === conv ? 'on' : ''}`} onClick={() => openChat(conv)} onContextMenu={pinMenu(r.key, r.kind === 'dm' ? displayName(conv, r.p.uuid) : r.g.name, () => closeRow(r.key, r.at, conv))}>
+        {r.kind === 'dm' ? <ChatAvatar uuid={r.p.uuid} size={40} dot status={r.p.status ?? (r.p.online ? 'online' : 'offline')} /> : <GroupTile name={r.g.name} size={40} icon={r.g.icon} />}
         <span className="ib2-row-text">
           <span className="ib2-l1">
             <b className="ellipsis">{r.kind === 'dm' ? displayName(conv, r.p.uuid) : r.g.name}</b>
@@ -558,16 +645,24 @@ export default function InboxPage() {
           <span className="ib2-l2 ellipsis">{chatLine(r.last, v.me, conv, r.kind === 'group') || (r.kind === 'dm' ? t(STATUS_LABEL[r.p.status ?? (r.p.online ? 'online' : 'offline')]) : t('chat.group.members', { count: r.g.members.length }))}</span>
         </span>
         <span className="ib2-r">
-          {r.last && <span>{timeOf(r.last.at)}</span>}
+          <span className="ib2-time">
+            {pinMark(r.key)}
+            {r.last && timeOf(r.last.at)}
+          </span>
           {r.unread > 0 && <span className="ib-badge">{r.unread > 99 ? '99+' : r.unread}</span>}
         </span>
+        {closeX(t('inbox.close'), () => closeRow(r.key, r.at, conv))}
       </button>
     )
   }
+  // Pinned rows first (newest pin on top), then the rest by time.
+  const pinned = rows.filter((r) => pins.includes(r.key)).sort((a, b) => pins.indexOf(a.key) - pins.indexOf(b.key))
+  const rest = rows.filter((r) => !pins.includes(r.key))
   const sections: [string, Row[]][] = [
-    [t('chat.today'), rows.filter((r) => bucketOf(r.at) === 'today')],
-    [t('chat.yesterday'), rows.filter((r) => bucketOf(r.at) === 'yesterday')],
-    [t('inbox.earlier'), rows.filter((r) => bucketOf(r.at) === 'earlier')]
+    [t('inbox.pin.section'), pinned],
+    [t('chat.today'), rest.filter((r) => bucketOf(r.at) === 'today')],
+    [t('chat.yesterday'), rest.filter((r) => bucketOf(r.at) === 'yesterday')],
+    [t('inbox.earlier'), rest.filter((r) => bucketOf(r.at) === 'earlier')]
   ]
 
   return (
@@ -596,7 +691,7 @@ export default function InboxPage() {
             v.groups.map((g) => (
               <button key={g.conv} className={`ib2-group ${showingChat && v.open === g.conv ? 'on' : ''}`} title={g.name} aria-label={g.name} onClick={() => openChat(g.conv)}>
                 {(v.unread[g.conv] ?? 0) > 0 && <span className="ib2-mark" />}
-                <GroupTile name={g.name} size={44} />
+                <GroupTile name={g.name} size={44} icon={g.icon} />
               </button>
             ))}
           {chatOn && (
@@ -769,6 +864,8 @@ export default function InboxPage() {
                 </section>
               )}
             </article>
+          ) : chatOn && filter === 'friends' ? (
+            <FriendsHome onMessage={openChat} />
           ) : (
             <div className="ib-none ib-pick">
               <InboxIcon aria-hidden />

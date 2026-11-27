@@ -1,7 +1,7 @@
 // Group chats in the Inbox's Chat tab: the group's tile, a new group, adding friends, the members panel (invite code,
 // roles, rename, leave) and the notes a group's chat shows (made, joined, left, …).
-import { useState } from 'react'
-import { Ban, Clock, Copy, Crown, Gift, LogOut, MoreHorizontal, Pencil, RefreshCw, Shield, Smile, UserPlus, Users, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Ban, Clock, Copy, Crown, Eye, EyeOff, Gift, ImagePlus, Loader2, LogOut, MoreHorizontal, Pencil, RefreshCw, Shield, Smile, UserPlus, Users, X } from 'lucide-react'
 import type { ChatGroup, ChatMessage, ChatSystemData } from '@shared/types'
 import { chat, displayName, nameOf, useChat } from '../../chatState'
 import { ChatAvatar, FileImage } from './ChatMedia'
@@ -11,7 +11,8 @@ import { ConfirmModal, Modal, openContextMenu, type ContextEntry } from '../ui'
 import PlayerHead from '../PlayerHead'
 import EmojiManager, { EmojiAdd } from './EmojiManager'
 
-export function GroupTile({ name, size = 32 }: { name: string; size?: number }) {
+export function GroupTile({ name, size = 32, icon }: { name: string; size?: number; icon?: string | null }) {
+  if (icon) return <FileImage id={icon} className="chat-group-tile pic" style={{ width: size, height: size }} />
   const letters = name
     .split(/\s+/)
     .filter(Boolean)
@@ -170,12 +171,34 @@ export function GroupPanel({ g, onClose, onProfile, onNick, onGift }: { g: ChatG
       onSelect: () => setBanning({ uuid, name: displayName(g.conv, uuid) || nameOf(uuid) })
     }
   ]
+  // Hidden until asked for, like the friend code, so it isn't shown on a stream or a screenshot by accident.
+  const [showInvite, setShowInvite] = useState(false)
+  // The group's picture, like a Discord server's icon: owners and admins change or remove it.
+  const iconInput = useRef<HTMLInputElement>(null)
+  const [iconBusy, setIconBusy] = useState(false)
+  const setIcon = async (file: File | undefined | null) => {
+    if (file === undefined) return
+    if (file && (!/^image\/(png|jpeg|gif|webp)$/.test(file.type) || file.size > 8_000_000)) {
+      toast(t('chat.profile.pictureRule'), 'error')
+      return
+    }
+    setIconBusy(true)
+    try {
+      const icon = file ? (await chat.uploadBlob(g.conv, file, file.name, 'icon')).id : null
+      await chat.group('icon', g.conv, { icon })
+      toast(t(icon ? 'chat.group.iconChanged' : 'chat.group.iconRemoved'), 'success')
+    } catch (e) {
+      fail(e)
+    } finally {
+      setIconBusy(false)
+    }
+  }
   const invite = async (reset: boolean) => {
     try {
       const r = await chat.group('invite', g.conv, reset ? { reset: true } : {})
       if (r.code) {
         await navigator.clipboard.writeText(r.code)
-        toast(t(reset ? 'chat.group.codeChanged' : 'chat.group.codeCopied', { code: r.code }), 'success')
+        toast(t(reset ? 'chat.group.codeChanged' : 'chat.group.codeCopied', { code: showInvite ? r.code : 'G-••••-••••' }), 'success')
       }
     } catch (e) {
       fail(e)
@@ -194,7 +217,10 @@ export function GroupPanel({ g, onClose, onProfile, onNick, onGift }: { g: ChatG
       {boss && (
         <div className="chat-invite">
           <span className="hint">{t('chat.group.inviteCode')}</span>
-          <b className="data">{g.invite ?? '—'}</b>
+          <b className={`data ${showInvite ? '' : 'chat-code-hidden'}`}>{!g.invite ? '—' : showInvite ? g.invite : 'G-••••-••••'}</b>
+          <button className="btn ghost icon sm" title={t(showInvite ? 'chat.group.hideInvite' : 'chat.group.showInvite')} aria-label={t(showInvite ? 'chat.group.hideInvite' : 'chat.group.showInvite')} disabled={!g.invite} onClick={() => setShowInvite(!showInvite)}>
+            {showInvite ? <EyeOff /> : <Eye />}
+          </button>
           <button className="btn ghost icon sm" title={t('chat.group.copyInvite')} aria-label={t('chat.group.copyInvite')} onClick={() => void invite(false)}>
             <Copy />
           </button>
@@ -213,6 +239,31 @@ export function GroupPanel({ g, onClose, onProfile, onNick, onGift }: { g: ChatG
             <Pencil /> {t('chat.group.rename')}
           </button>
         )}
+        {boss && (
+          <button
+            className="btn sm ghost"
+            disabled={iconBusy}
+            onClick={() => iconInput.current?.click()}
+            onContextMenu={(e) => g.icon && openContextMenu(e, [{ label: t('chat.group.iconRemove'), icon: <X size={14} />, danger: true, onSelect: () => void setIcon(null) }])}
+          >
+            {iconBusy ? <Loader2 className="spin" /> : <ImagePlus />} {t('chat.group.icon')}
+          </button>
+        )}
+        {boss && g.icon && (
+          <button className="btn sm ghost" disabled={iconBusy} onClick={() => void setIcon(null)}>
+            <X /> {t('chat.group.iconRemove')}
+          </button>
+        )}
+        <input
+          ref={iconInput}
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp"
+          hidden
+          onChange={(e) => {
+            void setIcon(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
       </div>
       <div className="chat-member-list">
         {g.members.map((m) => {
@@ -409,6 +460,8 @@ export function SystemNote({ m }: { m: ChatMessage }) {
                   ? t('chat.note.banned', { by, who })
                 : d.event === 'pinned'
                   ? t('chat.note.pinned', { by })
+                : d.event === 'icon'
+                  ? t(d.removed ? 'chat.note.iconRemoved' : 'chat.note.icon', { by })
                 : d.role === 'admin'
                   ? t('chat.note.madeAdmin', { by, who })
                   : t('chat.note.madeMember', { by, who })

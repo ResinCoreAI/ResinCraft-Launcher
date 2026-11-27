@@ -336,6 +336,7 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
       return { conv, name: 'Redstone club', groups }
     }
     case 'POST /api/chat/groups/rename':
+    case 'POST /api/chat/groups/icon':
     case 'POST /api/chat/groups/add':
     case 'POST /api/chat/groups/remove':
     case 'POST /api/chat/groups/leave':
@@ -347,6 +348,9 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
       if (action === 'rename') {
         g.name = String(b.name)
         add(g.conv, ME, '', 0, { kind: 'system', data: { event: 'renamed', by: ME, name: g.name } })
+      } else if (action === 'icon') {
+        g.icon = (b.icon as string | null) ?? null
+        add(g.conv, ME, '', 0, { kind: 'system', data: { event: 'icon', by: ME, removed: !g.icon } })
       } else if (action === 'add') {
         const who = (b.members as string[]).filter((u) => !g.members.some((m) => m.uuid === u))
         g.members.push(...who.map((u) => ({ uuid: u, name: names[u] ?? u.slice(0, 8), role: 'member' as const, joined: now(), online: false })))

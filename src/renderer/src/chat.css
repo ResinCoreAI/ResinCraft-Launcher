@@ -31,7 +31,8 @@
   letter-spacing: 0.06em;
   font-size: 14px;
 }
-.chat-code b.chat-code-hidden {
+.chat-code b.chat-code-hidden,
+.chat-invite b.chat-code-hidden {
   color: var(--text-dim, var(--muted));
 }
 .chat-add {
@@ -725,6 +726,10 @@
   color: var(--accent);
   font-weight: 700;
 }
+.chat-group-tile.pic {
+  object-fit: cover;
+  background: var(--surface-2);
+}
 .chat-main {
   position: relative;
 }
@@ -760,8 +765,15 @@
 }
 .chat-invite b {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--mono);
   font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-invite .hint {
+  white-space: nowrap;
 }
 .chat-member-list {
   display: grid;

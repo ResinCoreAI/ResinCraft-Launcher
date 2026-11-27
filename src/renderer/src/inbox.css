@@ -1211,3 +1211,241 @@
 .ib-team-who .player-head {
   border-radius: 4px;
 }
+
+/* A pinned row's mark, beside its time. */
+.ib2-r .ib2-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ib2-r .ib2-pin {
+  width: 12px;
+  height: 12px;
+  color: var(--text-faint);
+  transform: rotate(45deg);
+}
+
+/* The row's X, on hover (like closing a Discord DM): over the time, which fades. */
+.ib2-row {
+  position: relative;
+}
+.ib2-x {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.ib2-x svg {
+  width: 14px;
+  height: 14px;
+}
+.ib2-x:hover {
+  background: var(--surface-3, var(--surface-2));
+  color: var(--text);
+}
+.ib2-row:hover .ib2-x,
+.ib2-row:focus-visible .ib2-x {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ib2-row:hover .ib2-r,
+.ib2-row:focus-visible .ib2-r {
+  opacity: 0;
+}
+
+/* ----- Friends page (the pane when Friends is picked), like Discord's ----- */
+.fh {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.fh-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.fh-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.fh-title svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-dim);
+}
+.fh-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 8px;
+  background: var(--border);
+}
+.fh-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-weight: 600;
+}
+.fh-tab:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.fh-tab.on {
+  background: var(--surface-3, var(--surface-2));
+  color: var(--text);
+}
+.fh-add {
+  margin-left: 4px;
+}
+.fh-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 16px 4px;
+  padding: 0 6px 0 10px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.fh-search > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-faint);
+}
+.fh-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.fh-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 12px;
+}
+.fh-head {
+  margin: 14px 8px 8px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.fh-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+  border-radius: 8px;
+}
+.fh-head + .fh-row {
+  border-top-color: transparent;
+}
+.fh-row.click {
+  cursor: pointer;
+}
+.fh-row:hover {
+  border-top-color: transparent;
+  background: var(--surface-2);
+}
+.fh-row:hover + .fh-row {
+  border-top-color: transparent;
+}
+.fh-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.fh-text .hint {
+  font-size: 12.5px;
+}
+.fh-act {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+.fh-row:hover .fh-act {
+  background: var(--bg);
+}
+.fh-act:hover:not(:disabled) {
+  color: var(--text);
+}
+.fh-act.ok:hover {
+  color: var(--success, #3ba55d);
+}
+.fh-act.no:hover {
+  color: var(--danger, #ed4245);
+}
+.fh-act svg {
+  width: 16px;
+  height: 16px;
+}
+.fh-none {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 16px;
+  color: var(--text-faint);
+  text-align: center;
+}
+.fh-none svg {
+  width: 40px;
+  height: 40px;
+  opacity: 0.5;
+}
+.fh-addbox {
+  padding: 18px 20px;
+}
+.fh-addbox h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.fh-addrow {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-1, var(--bg));
+}
+.fh-addrow:focus-within {
+  border-color: var(--accent);
+}
+.fh-addrow .input {
+  flex: 1;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}

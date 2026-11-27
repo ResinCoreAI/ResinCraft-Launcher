@@ -642,7 +642,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
             const line = lastMsg ? `${lastMsg.sender === v.me ? t('chat.you') : displayName(g.conv, lastMsg.sender)}: ${snippet(lastMsg, '')}` : t('chat.group.members', { count: g.members.length })
             return (
               <button key={g.conv} role="option" aria-selected={g.conv === open} className={`chat-friend ${g.conv === open ? 'open' : ''} ${unread ? 'unread' : ''}`} onClick={() => chat.open(g.conv)}>
-                <GroupTile name={g.name} />
+                <GroupTile name={g.name} icon={g.icon} />
                 <span className="chat-friend-text">
                   <span className="chat-friend-top">
                     <b className="ellipsis">{g.name}</b>
@@ -733,7 +733,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
               </button>
               {group ? (
                 <>
-                  <GroupTile name={group.name} size={36} />
+                  <GroupTile name={group.name} size={36} icon={group.icon} />
                   <span className="grow">
                     <b>{group.name}</b>
                     <span className="hint">
