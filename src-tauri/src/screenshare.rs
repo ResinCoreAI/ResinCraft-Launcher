@@ -108,8 +108,15 @@ mod win {
 
     type Error = Box<dyn std::error::Error + Send + Sync>;
 
+    /// Asked on a thread of its own: the caller's may have COM set up in a way Windows' capture check doesn't like.
     pub fn supported() -> bool {
-        windows_capture::graphics_capture_api::GraphicsCaptureApi::is_supported().unwrap_or(false)
+        match std::thread::spawn(windows_capture::graphics_capture_api::GraphicsCaptureApi::is_supported).join() {
+            Ok(Ok(ok)) => ok,
+            other => {
+                eprintln!("[screen] capture check failed: {other:?}");
+                false
+            }
+        }
     }
 
     // ---- the list ----
@@ -573,6 +580,13 @@ mod win {
             let mut same = vec![0u8; 4 * 4];
             scale(&src, 20, &mut same, 4, 1, 1);
             assert_eq!(&same[..4], &[10, 10, 10, 255]);
+        }
+
+        #[test]
+        #[ignore]
+        fn supported_on_a_plain_thread() {
+            let r = std::thread::spawn(|| windows_capture::graphics_capture_api::GraphicsCaptureApi::is_supported()).join().unwrap();
+            eprintln!("plain thread: {r:?}");
         }
 
         /// Lists this PC's windows and screens with their pictures (run by hand: needs a desktop).
