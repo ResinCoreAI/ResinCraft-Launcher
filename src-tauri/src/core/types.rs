@@ -212,9 +212,14 @@ pub struct Instance {
     /// The player's own changes to the version the game starts with (instance settings → Version).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version_patch: Option<VersionPatch>,
-    /// Game settings shared with the other instances (player/settingsync.rs); None follows Settings.
+    /// Before sharing groups: whether game settings were shared (None followed Settings). Still read for instances
+    /// that never chose a group (player/settingsync.rs `group_of`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync_settings: Option<bool>,
+    /// The sharing group whose game settings this instance shares (player/settingsync.rs). "" shares nothing; None
+    /// is an instance from before groups (see `sync_settings`), and a new one, which shares nothing either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_group: Option<String>,
 }
 
 /// One environment variable the player set for the game and its commands.

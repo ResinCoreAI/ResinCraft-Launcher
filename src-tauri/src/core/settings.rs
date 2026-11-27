@@ -101,13 +101,28 @@ pub struct Settings {
     pub env: Vec<EnvVar>,
     /// Pre-launch, wrapper and post-exit commands for instances without their own (Settings → Commands).
     pub commands: LaunchCommands,
-    /// Game settings (options.txt) shared by every instance, as the Modrinth App does (an instance can choose its own;
-    /// see player/settingsync.rs). Off by default.
+    /// Before sharing groups (2.1.1): game settings shared by every instance that didn't choose. Now only read by
+    /// `upgrade`, which keeps the instances from then sharing (see `sync_legacy_until`); always off afterwards.
     pub sync_settings: bool,
+    /// Sharing groups for game settings (player/settingsync.rs): instances in the same group share them. The first
+    /// group, `main`, always exists; it's listed here only once renamed. An instance shares nothing until it's put in one.
+    pub sync_groups: Vec<SyncGroup>,
+    /// Instances made before this time (ms) that never chose share in `main`: they did when sharing was one switch
+    /// for every instance. 0: none.
+    pub sync_legacy_until: i64,
     /// With it: the server list, command history and creative hotbars are shared too.
     pub sync_servers: bool,
     pub sync_command_history: bool,
     pub sync_hotbars: bool,
+}
+
+/// A sharing group for game settings (Settings → Sync game settings).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncGroup {
+    pub id: String,
+    /// Empty for `main` until it's renamed: the UI shows its own name for it then.
+    pub name: String,
 }
 
 pub fn total_memory_mb() -> u64 {
@@ -165,6 +180,8 @@ impl Default for Settings {
             env: Vec::new(),
             commands: LaunchCommands::default(),
             sync_settings: false,
+            sync_groups: Vec::new(),
+            sync_legacy_until: 0,
             sync_servers: true,
             sync_command_history: true,
             sync_hotbars: true,
@@ -217,7 +234,7 @@ pub fn redacted(mut s: Settings) -> Settings {
 }
 
 /// Bumped when a default changes in a way that should also reach existing settings files, once.
-const DEFAULTS_VERSION: u32 = 1;
+const DEFAULTS_VERSION: u32 = 2;
 
 /// Applies the default changes a settings file from an older version hasn't had yet. Returns whether anything changed.
 fn upgrade(s: &mut Settings) -> bool {
@@ -228,6 +245,12 @@ fn upgrade(s: &mut Settings) -> bool {
     // 1: "In the launcher" on Discord became on by default (1.2.4 rebuild); before, settings files saved it as off.
     if from < 1 {
         s.discord_in_launcher = true;
+    }
+    // 2: sharing groups, and new instances share nothing until they're put in one. Instances that shared through the
+    // old switch keep sharing, in the first group.
+    if from < 2 && s.sync_settings {
+        s.sync_legacy_until = super::fsutil::now_ms();
+        s.sync_settings = false;
     }
     s.defaults_version = DEFAULTS_VERSION;
     true

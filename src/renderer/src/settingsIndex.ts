@@ -50,6 +50,7 @@ export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'settings.discordServer', hint: 'settings.discordServer.hint', section: 'game' },
   { label: 'settings.discordLauncher', hint: 'settings.discordLauncher.hint', section: 'game' },
 
+  { label: 'gameSync.group.new', hint: 'gameSync.lead', section: 'sync' },
   { label: 'gameSync.share', hint: 'gameSync.share.hint', section: 'sync' },
   { label: 'gameSync.servers', hint: 'gameSync.servers.hint', section: 'sync' },
   { label: 'gameSync.history', hint: 'gameSync.history.hint', section: 'sync' },

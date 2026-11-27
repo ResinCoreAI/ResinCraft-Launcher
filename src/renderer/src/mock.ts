@@ -162,12 +162,14 @@ export function mockApi(): ResinApi {
     env: [],
     commands: { preLaunch: '', wrapper: '', postExit: '' },
     syncSettings: false,
+    syncGroups: [{ id: 'pvp', name: 'PvP packs' }],
     syncServers: true,
     syncCommandHistory: true,
     syncHotbars: true
   }
   // Shared game settings (player/settingsync.rs): nothing until an instance is played or picked.
-  let syncInfo: SyncInfo = { settings: 0, files: [], from: '', updated: 0 }
+  const syncInfos: Record<string, SyncInfo> = {}
+  const noSyncInfo: SyncInfo = { settings: 0, files: [], from: '', updated: 0 }
   const ownSettings = new Set<string>()
   const defaultSettings: Settings = { ...settings }
   const versions: McVersion[] = [
@@ -357,13 +359,18 @@ export function mockApi(): ResinApi {
       set: (p) => wait((settings = { ...settings, ...p }), 150),
       // Like settings.rs reset(): back to the defaults, the player's own themes kept.
       reset: () => wait((settings = { ...defaultSettings, customThemes: settings.customThemes }), 150),
-      syncInfo: () => wait(syncInfo, 80),
-      syncFrom: (id) => {
+      syncInfo: (group = 'main') => wait(syncInfos[group] ?? noSyncInfo, 80),
+      syncFrom: (id, group = 'main') => {
         const inst = instances.find((i) => i.id === id)!
-        syncInfo = { settings: 112, files: ['servers.dat', 'command_history.txt'], from: inst.name, updated: Date.now() }
-        // Every other instance kept its own settings when it joined.
-        instances.filter((i) => i.id !== id).forEach((i) => ownSettings.add(i.id))
-        return wait(syncInfo, 400)
+        syncInfos[group] = { settings: 112, files: ['servers.dat', 'command_history.txt'], from: inst.name, updated: Date.now() }
+        // Every other instance in the group kept its own settings when it joined.
+        instances.filter((i) => i.id !== id && i.syncGroup === group).forEach((i) => ownSettings.add(i.id))
+        return wait(syncInfos[group], 400)
+      },
+      syncRemoveGroup: (group) => {
+        settings = { ...settings, syncGroups: (settings.syncGroups ?? []).filter((g) => g.id !== group) }
+        delete syncInfos[group]
+        return wait(undefined, 150)
       }
     },
     storage: mockStorage(),

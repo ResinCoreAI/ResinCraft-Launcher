@@ -7994,3 +7994,18 @@ button.island-toggle:focus-visible {
   font-size: 12px;
 }
 
+/* Settings → Sync game settings: sharing groups (SettingsSync.tsx). */
+.sync-groups { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.sync-group { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.sync-group-head { display: flex; align-items: center; gap: 10px; }
+.sync-group-name { flex: 0 1 260px; font-weight: 600; background: transparent; border-color: transparent; }
+.sync-group-name:hover, .sync-group-name:focus { background: var(--surface-2); }
+.sync-group-count { margin-left: auto; font-size: 12.5px; }
+.sync-members { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sync-member { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }
+.sync-member button { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 50%; background: transparent; color: inherit; opacity: 0.6; cursor: pointer; }
+.sync-member button:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+.sync-member button svg { width: 12px; height: 12px; }
+.sync-add-member { width: auto; min-width: 180px; height: 28px; font-size: 12.5px; }
+.sync-group .setting { padding: 10px 0 0; border-top: 1px solid var(--border); }
+.sync-add { align-self: flex-start; }

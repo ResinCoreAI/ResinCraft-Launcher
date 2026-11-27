@@ -55,7 +55,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       showItem: fn('app:showItem'),
       pathForFile
     },
-    settings: { get: fn('settings:get'), set: fn('settings:set'), reset: fn('settings:reset'), syncInfo: fn('settings:syncInfo'), syncFrom: fn('settings:syncFrom') },
+    settings: { get: fn('settings:get'), set: fn('settings:set'), reset: fn('settings:reset'), syncInfo: fn('settings:syncInfo'), syncFrom: fn('settings:syncFrom'), syncRemoveGroup: fn('settings:syncRemoveGroup') },
     storage: {
       info: fn('storage:info'),
       drives: fn('storage:drives'),

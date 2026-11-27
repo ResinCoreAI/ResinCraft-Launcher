@@ -3,6 +3,7 @@ import { Accessibility, Ellipsis, Keyboard, Loader2, MessageSquare, Monitor, Mou
 import type { FileRoot, Instance } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
+import { syncGroupOf } from './SettingsSync'
 import { t, type Key } from '../i18n'
 import { Switch } from './ui'
 import '../instance-tabs.css'
@@ -270,7 +271,7 @@ function KeyButton({ value, clash, disabled, label, onChange }: { value: string;
  */
 export default function GameOptionsTab({ inst }: { inst: Instance }) {
   const { games, toast, settings } = useStore()
-  const synced = inst.loader !== 'horizon' && (inst.syncSettings ?? settings?.syncSettings ?? false)
+  const synced = syncGroupOf(inst, settings) != null
   const root = useMemo<FileRoot>(() => ({ kind: 'instance', id: inst.id }), [inst.id])
   const [lines, setLines] = useState<Line[]>()
   /** The file's last-modified time when it was read, or undefined when there is no file yet. */

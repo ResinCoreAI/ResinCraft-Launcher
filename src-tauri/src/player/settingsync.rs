@@ -1,8 +1,10 @@
-//! Game settings shared by every instance (Settings → Instances → Sync game settings, and each instance's own
-//! switch), as the Modrinth App does it: options.txt one setting at a time, OptiFine's settings, and optionally the
-//! server list, command history and creative hotbars as whole files.
+//! Game settings shared between instances (Settings → Sync game settings, and each instance's Settings tab), as the
+//! Modrinth App does it: options.txt one setting at a time, OptiFine's settings, and optionally the server list,
+//! command history and creative hotbars as whole files.
 //!
-//! The shared copy lives in `<games>/synced-settings`. Before a launch it is written into the instance; after the game
+//! Instances share in sharing groups: each group has its own shared copy, and an instance shares nothing until it's
+//! put in one. The first group, `main`, keeps the copy from before groups in `<games>/synced-settings`; the others
+//! are in `<games>/synced-settings/groups/<id>`. Before a launch the group's copy is written into the instance; after the game
 //! closes, whatever the player changed there goes back into it. "Changed" is measured against what the launch wrote
 //! (`settings-sync.json` in the instance folder), so a game that only knows some of the settings, or two instances
 //! played at once, don't undo each other's changes.
@@ -67,6 +69,9 @@ struct State {
     optifine: BTreeMap<String, String>,
     /// Whole files by name → SHA-1.
     files: BTreeMap<String, String>,
+    /// The group it was written from ("" from before groups: `main`). Moved to another group, the instance takes that
+    /// group's settings instead of giving it what it had.
+    group: String,
 }
 
 /// Which parts are shared (from Settings).
@@ -98,8 +103,21 @@ const FLATTENING: u32 = 1451;
 
 static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-fn store_dir() -> PathBuf {
-    paths::games().join("synced-settings")
+/// The first sharing group, which always exists.
+pub const MAIN: &str = "main";
+
+fn store_dir(group: &str) -> PathBuf {
+    let root = paths::games().join("synced-settings");
+    if group == MAIN {
+        root
+    } else {
+        root.join("groups").join(safe_id(group))
+    }
+}
+
+/// A group id as a folder name: letters, digits, - and _ only.
+fn safe_id(id: &str) -> String {
+    id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(40).collect()
 }
 fn state_file(id: &str) -> PathBuf {
     paths::instance_dir(id).join("settings-sync.json")
@@ -108,9 +126,39 @@ fn own_dir(id: &str) -> PathBuf {
     paths::instance_dir(id).join("own-settings")
 }
 
-/// Whether this instance's game settings are synced: its own choice, else Settings. Horizon has its own settings.
+/// Whether `group` is one of the sharing groups.
+pub fn group_exists(group: &str, s: &Settings) -> bool {
+    group == MAIN || s.sync_groups.iter().any(|g| g.id == group)
+}
+
+/// The sharing group this instance shares game settings in, if any. Its own choice; an instance from before groups
+/// that never chose shares in `main` if it shared then. Horizon has its own settings.
+pub fn group_of(inst: &Instance, s: &Settings) -> Option<String> {
+    if inst.loader == LoaderType::Horizon {
+        return None;
+    }
+    match inst.sync_group.as_deref() {
+        Some("") => None,
+        Some(g) => group_exists(g, s).then(|| g.to_string()),
+        None => match inst.sync_settings {
+            Some(on) => on.then(|| MAIN.to_string()),
+            None => (inst.created_at < s.sync_legacy_until).then(|| MAIN.to_string()),
+        },
+    }
+}
+
+/// Whether this instance's game settings are shared.
 pub fn enabled(inst: &Instance, s: &Settings) -> bool {
-    inst.loader != LoaderType::Horizon && inst.sync_settings.unwrap_or(s.sync_settings)
+    group_of(inst, s).is_some()
+}
+
+/// The group a launch wrote from ("" was `main`).
+fn state_group(state: &State) -> &str {
+    if state.group.is_empty() {
+        MAIN
+    } else {
+        &state.group
+    }
 }
 
 // ---- options.txt ----
@@ -329,7 +377,7 @@ fn snapshot(game: &Path, parts: Parts) -> State {
     options.retain(|k, _| !NOT_SHARED.contains(&k.as_str()));
     let optifine = read_text(&game.join(OPTIFINE)).as_deref().map(pairs).unwrap_or_default();
     let files = parts.files().into_iter().filter_map(|n| read(&game.join(n)).map(|b| (n.to_string(), sha(&b)))).collect();
-    State { options, optifine, files }
+    State { options, optifine, files, group: String::new() }
 }
 
 /// Takes what the player changed in a game folder since `before` into the shared settings. Returns how many
@@ -396,17 +444,18 @@ pub struct Synced {
 /// it back on later takes the shared settings instead of pushing old ones.
 pub async fn before_launch(inst: &Instance, s: &Settings) -> Result<Option<Synced>> {
     let _lock = LOCK.lock().await;
-    let (id, mc, name, parts, on) = (inst.id.clone(), inst.mc_version.clone(), inst.name.clone(), Parts::of(s), enabled(inst, s));
+    let (id, mc, name, parts, group) = (inst.id.clone(), inst.mc_version.clone(), inst.name.clone(), Parts::of(s), group_of(inst, s));
     tokio::task::spawn_blocking(move || -> Result<Option<Synced>> {
         let state_path = state_file(&id);
-        if !on {
+        let Some(group) = group else {
             let _ = std::fs::remove_file(&state_path);
             return Ok(None);
-        }
-        let (game, shared) = (paths::game_dir(&id), store_dir());
+        };
+        let (game, shared) = (paths::game_dir(&id), store_dir(&group));
         let store_path = shared.join("store.json");
         let mut store: Store = load(&store_path);
-        let first = !state_path.exists();
+        // Moved to another group: it takes that group's settings, like a first launch.
+        let first = !state_path.exists() || state_group(&load::<State>(&state_path)) != group;
         if store.is_empty() {
             // Nothing shared yet: this instance's settings become the shared ones.
             pull(&game, &shared, &mut store, &State::default(), parts, &mc, &name)?;
@@ -422,7 +471,8 @@ pub async fn before_launch(inst: &Instance, s: &Settings) -> Result<Option<Synce
         } else {
             keep_own(&game, &own_dir(&id))?;
         }
-        let state = push(&game, &shared, &store, parts, &mc)?;
+        let mut state = push(&game, &shared, &store, parts, &mc)?;
+        state.group = group;
         save(&state_path, &state)?;
         Ok(Some(Synced { settings: store.options.len(), first }))
     })
@@ -434,21 +484,28 @@ pub async fn before_launch(inst: &Instance, s: &Settings) -> Result<Option<Synce
 pub async fn after_exit(id: &str) -> Result<usize> {
     let Ok(inst) = instances::get(id).await else { return Ok(0) };
     let s = crate::core::settings::get().await;
-    if !enabled(&inst, &s) || !state_file(id).exists() {
+    let Some(group) = group_of(&inst, &s) else { return Ok(0) };
+    if !state_file(id).exists() {
         return Ok(0);
     }
     let _lock = LOCK.lock().await;
     let (id, parts) = (id.to_string(), Parts::of(&s));
     tokio::task::spawn_blocking(move || -> Result<usize> {
-        let (game, shared, state_path) = (paths::game_dir(&id), store_dir(), state_file(&id));
+        let (game, shared, state_path) = (paths::game_dir(&id), store_dir(&group), state_file(&id));
         let store_path = shared.join("store.json");
         let mut store: Store = load(&store_path);
         let before: State = load(&state_path);
+        // Moved to another group while it ran: what it played with doesn't go to the new group.
+        if state_group(&before) != group {
+            return Ok(0);
+        }
         let n = pull(&game, &shared, &mut store, &before, parts, &inst.mc_version, &inst.name)?;
         if n > 0 {
             save(&store_path, &store)?;
         }
-        save(&state_path, &snapshot(&game, parts))?;
+        let mut state = snapshot(&game, parts);
+        state.group = group;
+        save(&state_path, &state)?;
         Ok(n)
     })
     .await?
@@ -464,24 +521,28 @@ pub struct Info {
     pub updated: i64,
 }
 
-pub async fn info() -> Info {
-    let shared = store_dir();
+/// A sharing group's shared settings.
+pub async fn info(group: &str) -> Info {
+    let shared = store_dir(group);
     let store: Store = load(&shared.join("store.json"));
     let files = [SERVERS, HISTORY, HOTBAR].iter().filter(|f| shared.join(f).is_file()).map(|f| f.to_string()).collect();
     Info { settings: store.options.len() + store.optifine.len(), files, from: store.from, updated: store.updated }
 }
 
-/// Settings → Start from: the shared settings become this instance's (everything shared before is replaced).
-pub async fn start_from(id: &str) -> Result<Info> {
+/// Settings → Start from: a group's shared settings become this instance's (everything it shared before is replaced).
+pub async fn start_from(id: &str, group: &str) -> Result<Info> {
     let inst = instances::get(id).await?;
     let s = crate::core::settings::get().await;
+    if !group_exists(group, &s) {
+        bail_tr!("settingsSync.noGroup", "That sharing group no longer exists");
+    }
     let parts = Parts { servers: true, history: true, hotbars: true };
     let sync_parts = Parts::of(&s);
     {
         let _lock = LOCK.lock().await;
-        let id = inst.id.clone();
+        let (id, group) = (inst.id.clone(), group.to_string());
         tokio::task::spawn_blocking(move || -> Result<()> {
-            let (game, shared) = (paths::game_dir(&id), store_dir());
+            let (game, shared) = (paths::game_dir(&id), store_dir(&group));
             for f in parts.files() {
                 let _ = std::fs::remove_file(shared.join(f));
             }
@@ -490,15 +551,34 @@ pub async fn start_from(id: &str) -> Result<Info> {
             store.from = inst.name.clone();
             store.updated = now_ms();
             save(&shared.join("store.json"), &store)?;
-            // This instance now matches the shared settings.
-            if enabled(&inst, &s) {
-                save(&state_file(&id), &snapshot(&game, sync_parts))?;
+            // This instance now matches the shared settings, if it's in that group.
+            if group_of(&inst, &s).as_deref() == Some(group.as_str()) {
+                let mut state = snapshot(&game, sync_parts);
+                state.group = group;
+                save(&state_file(&id), &state)?;
             }
             Ok(())
         })
         .await??;
     }
-    Ok(info().await)
+    Ok(info(group).await)
+}
+
+/// Removes a sharing group (not `main`) and its shared settings. Its instances share nothing afterwards and keep
+/// the settings they have.
+pub async fn remove_group(group: &str) -> Result<()> {
+    if group == MAIN {
+        bail_tr!("settingsSync.mainStays", "The first sharing group can't be removed");
+    }
+    let s = crate::core::settings::get().await;
+    let groups: Vec<_> = s.sync_groups.into_iter().filter(|g| g.id != group).collect();
+    crate::core::settings::set(serde_json::json!({ "syncGroups": groups })).await?;
+    let _lock = LOCK.lock().await;
+    let dir = store_dir(group);
+    if !safe_id(group).is_empty() && dir.is_dir() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    Ok(())
 }
 
 /// Whether the instance's own settings from before it was first synced are kept.
@@ -659,6 +739,33 @@ mod tests {
         for d in [a, b, shared] {
             let _ = std::fs::remove_dir_all(d);
         }
+    }
+
+    #[test]
+    fn instances_share_in_their_group_and_new_ones_share_nothing() {
+        let mut s = Settings::default();
+        s.sync_groups.push(crate::core::settings::SyncGroup { id: "pvp".into(), name: "PvP".into() });
+        let mut inst: Instance = serde_json::from_value(serde_json::json!({
+            "id": "a", "name": "A", "mcVersion": "1.21.1", "loader": "fabric", "color": "#fff", "createdAt": 1000
+        }))
+        .unwrap();
+        assert_eq!(group_of(&inst, &s), None, "a new instance shares nothing");
+        inst.sync_group = Some("pvp".into());
+        assert_eq!(group_of(&inst, &s).as_deref(), Some("pvp"));
+        inst.sync_group = Some("gone".into());
+        assert_eq!(group_of(&inst, &s), None, "a removed group shares nothing");
+        inst.sync_group = Some(String::new());
+        assert_eq!(group_of(&inst, &s), None);
+        // From before groups: the old switch, or the instance's own choice.
+        inst.sync_group = None;
+        s.sync_legacy_until = 2000;
+        assert_eq!(group_of(&inst, &s).as_deref(), Some(MAIN));
+        inst.sync_settings = Some(false);
+        assert_eq!(group_of(&inst, &s), None);
+        s.sync_legacy_until = 0;
+        inst.sync_settings = Some(true);
+        assert_eq!(group_of(&inst, &s).as_deref(), Some(MAIN));
+        assert_eq!(safe_id("../x y"), "xy");
     }
 
     #[test]

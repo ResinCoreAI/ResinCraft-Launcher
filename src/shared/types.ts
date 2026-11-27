@@ -138,8 +138,10 @@ export interface Instance {
   jarMods?: JarMod[]
   /** The player's own changes to the version the game starts with (instance settings → Version). */
   versionPatch?: VersionPatch
-  /** Game settings shared with the other instances; unset follows Settings. */
+  /** Before sharing groups: whether game settings were shared (unset followed Settings). */
   syncSettings?: boolean
+  /** The sharing group whose game settings it shares; '' or unset shares nothing (see SettingsSync.tsx syncGroupOf). */
+  syncGroup?: string
 }
 
 /** One environment variable for the game and its commands. */
@@ -256,6 +258,8 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   commands?: LaunchCommands | null
   /** `null` follows Settings again. */
   syncSettings?: boolean | null
+  /** '' shares nothing. */
+  syncGroup?: string | null
 }
 
 export interface McVersion {
@@ -486,8 +490,12 @@ export interface Settings {
   env: EnvVar[]
   /** Pre-launch, wrapper and post-exit commands for instances without their own. */
   commands: LaunchCommands
-  /** Game settings (options.txt) shared by every instance, as the Modrinth App does (an instance can choose its own). */
+  /** Before sharing groups: one switch for every instance (always off now). */
   syncSettings: boolean
+  /** Sharing groups for game settings; `main` always exists and is listed only once renamed. */
+  syncGroups?: SyncGroup[]
+  /** Instances made before this time (ms) that never chose share in `main`, as they did with the old switch. */
+  syncLegacyUntil?: number
   /** With it: the server list, command history and creative hotbars are shared too. */
   syncServers: boolean
   syncCommandHistory: boolean
@@ -495,6 +503,12 @@ export interface Settings {
 }
 
 /** What the shared game settings hold (Settings → Sync game settings). */
+/** A sharing group for game settings (Settings → Sync game settings). */
+export interface SyncGroup {
+  id: string
+  name: string
+}
+
 export interface SyncInfo {
   /** Shared options.txt and OptiFine settings. */
   settings: number
@@ -3206,10 +3220,12 @@ export interface ResinApi {
     set(patch: Partial<Settings>): Promise<Settings>
     /** Every setting back to its default; the player's own themes stay. */
     reset(): Promise<Settings>
-    /** What the shared game settings hold. */
-    syncInfo(): Promise<SyncInfo>
-    /** The shared game settings become this instance's (everything shared before is replaced). */
-    syncFrom(id: string): Promise<SyncInfo>
+    /** What a sharing group's shared game settings hold (the first group without one). */
+    syncInfo(group?: string): Promise<SyncInfo>
+    /** A sharing group's shared game settings become this instance's (everything it shared before is replaced). */
+    syncFrom(id: string, group?: string): Promise<SyncInfo>
+    /** Removes a sharing group and its shared settings; its instances keep theirs and share nothing. */
+    syncRemoveGroup(group: string): Promise<void>
   }
   /** Where instances and game files are kept, and moving them (Settings → Storage). */
   storage: {

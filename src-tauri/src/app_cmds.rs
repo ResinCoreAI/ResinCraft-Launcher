@@ -163,8 +163,18 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
                 json(crate::player::settingsync::after_exit(&id).await?)
             }
         }
-        "settings:syncInfo" => json(crate::player::settingsync::info().await),
-        "settings:syncFrom" => json(crate::player::settingsync::start_from(&args.get::<String>(0)?).await?),
+        "settings:syncInfo" => {
+            let group = args.get::<Option<String>>(0).ok().flatten().unwrap_or_else(|| crate::player::settingsync::MAIN.to_string());
+            json(crate::player::settingsync::info(&group).await)
+        }
+        "settings:syncFrom" => {
+            let group = args.get::<Option<String>>(1).ok().flatten().unwrap_or_else(|| crate::player::settingsync::MAIN.to_string());
+            json(crate::player::settingsync::start_from(&args.get::<String>(0)?, &group).await?)
+        }
+        "settings:syncRemoveGroup" => {
+            crate::player::settingsync::remove_group(&args.get::<String>(0)?).await?;
+            done()
+        }
         "instances:setImage" => {
             let id: String = args.get(0)?;
             crate::player::files::instance_root(&id).await?;
