@@ -13,10 +13,12 @@ use super::types::{EnvVar, LaunchCommands};
 pub struct Settings {
     /// "system" or a theme id (see src/renderer/src/themes.ts).
     pub theme: String,
-    /// Holiday themes turn on by themselves for the 15 days before Halloween and Christmas.
+    /// Holiday themes turn on by themselves: Halloween from 16 October, Christmas from 20 to 31 December (themes.ts).
     pub seasonal_themes: bool,
     /// The year's holiday the player picked their own theme for (e.g. "halloween-2026"), so it isn't forced.
     pub season_off: String,
+    /// Snow falling over the launcher through December (Settings → Appearance; Snow.tsx).
+    pub snowfall: bool,
     /// The player's own CSS, applied over any theme.
     pub custom_css: String,
     /// Themes the player made in Settings → Appearance → Create theme (the UI owns their shape; see themes.ts).
@@ -138,6 +140,7 @@ impl Default for Settings {
             theme: "dark".into(),
             seasonal_themes: true,
             season_off: String::new(),
+            snowfall: true,
             custom_css: String::new(),
             custom_themes: Vec::new(),
             auto_backup: true,

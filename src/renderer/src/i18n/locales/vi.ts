@@ -338,6 +338,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "Dịp lễ",
   'settings.season': "Giao diện dịp lễ",
   'settings.season.hint': "Giao diện của một dịp lễ tự bật trong suốt dịp lễ đó. Giao diện của bạn trở lại vào ngày hôm sau.",
+  'settings.snow': 'Tuyết rơi',
+  'settings.snow.hint': 'Tuyết rơi trên launcher suốt tháng Mười Hai. Bạn vẫn bấm xuyên qua được, và tuyết dừng khi launcher bị ẩn.',
   'settings.season.on': "Giao diện {name} được bật đến {date}.",
   'settings.season.off': "Lần này bạn dùng giao diện của mình thay cho {name}.",
   'settings.season.useMine': "Dùng giao diện của tôi",

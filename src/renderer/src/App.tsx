@@ -61,6 +61,7 @@ import { money, useStoreOpen, useWalletOf } from './storeStatus'
 import './resin-credit.css'
 import { decideWelcome, useWelcome } from './welcomeState'
 import { SendToChatHost } from './components/chat/SendToChat'
+import { Snow } from './components/Snow'
 import { plainEmoji } from './components/chat/chatEmoji'
 
 /**
@@ -397,6 +398,7 @@ export default function App() {
       <ContextMenuHost />
       {/* A chat call going on, and a friend calling (components/chat/VoiceCall.tsx). */}
       <CallDock />
+      <Snow />
       <DropImport />
       <OpenFiles />
       <OpenLinks />

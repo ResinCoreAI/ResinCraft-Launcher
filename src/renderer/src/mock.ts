@@ -131,6 +131,7 @@ export function mockApi(): ResinApi {
     theme: 'dark',
     seasonalThemes: true,
     seasonOff: '',
+    snowfall: true,
     customCss: '',
     remoteControl: false,
     remoteFullControl: false,

@@ -338,6 +338,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "Tatil",
   'settings.season': "Tatil temaları",
   'settings.season.hint': "Bir tatilin teması, tatil sürdüğü sürece kendiliğinden açılır. Ertesi gün kendi temana dönersin.",
+  'settings.snow': 'Kar yağışı',
+  'settings.snow.hint': 'Aralık boyunca başlatıcının üzerine kar yağar. Tıklamalar içinden geçer ve başlatıcı gizliyken durur.',
   'settings.season.on': "{name} teması {date} tarihine kadar açık.",
   'settings.season.off': "Bu sefer {name} yerine kendi temanı kullanıyorsun.",
   'settings.season.useMine': "Kendi temamı kullan",

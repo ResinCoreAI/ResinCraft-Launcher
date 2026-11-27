@@ -338,6 +338,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "기념일",
   'settings.season': "기념일 테마",
   'settings.season.hint': "기념일 기간에는 그 기념일 테마가 자동으로 켜져요. 기념일이 끝난 다음 날에는 원래 테마로 돌아와요.",
+  'settings.snow': '눈 내리기',
+  'settings.snow.hint': '12월 동안 런처에 눈이 내립니다. 클릭은 그대로 통과하고, 런처가 숨겨져 있을 때는 멈춥니다.',
   'settings.season.on': "{name} 테마가 {date}까지 켜져 있어요.",
   'settings.season.off': "이번에는 {name} 대신 내 테마를 쓰고 있어요.",
   'settings.season.useMine': "내 테마 쓰기",

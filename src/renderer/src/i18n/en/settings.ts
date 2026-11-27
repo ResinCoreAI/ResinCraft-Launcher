@@ -93,6 +93,8 @@ export default {
   'settings.theme.seasonal': "Holiday",
   'settings.season': "Holiday themes",
   'settings.season.hint': "A holiday's theme turns on by itself while the holiday lasts. Your own theme comes back the day after.",
+  'settings.snow': 'Snowfall',
+  'settings.snow.hint': 'Snow falls over the launcher through December. It lets clicks through and stops while the launcher is hidden.',
   'settings.season.on': "The {name} theme is on until {date}.",
   'settings.season.off': "You're using your own theme instead of the {name} theme this time.",
   'settings.season.useMine': "Use my theme",

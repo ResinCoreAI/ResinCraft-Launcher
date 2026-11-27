@@ -338,6 +338,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "เทศกาล",
   'settings.season': "ธีมเทศกาล",
   'settings.season.hint': "ธีมเทศกาลจะเปิดขึ้นเองตลอดช่วงเทศกาล พอเทศกาลจบ ธีมของคุณจะกลับมาในวันถัดไป",
+  'settings.snow': 'หิมะตก',
+  'settings.snow.hint': 'หิมะตกบนตัวเปิดเกมตลอดเดือนธันวาคม คลิกผ่านได้ตามปกติ และหยุดเมื่อซ่อนตัวเปิดเกมไว้',
   'settings.season.on': "ธีม{name}เปิดอยู่ถึง {date}",
   'settings.season.off': "รอบนี้คุณใช้ธีมของตัวเองแทนธีม{name}",
   'settings.season.useMine': "ใช้ธีมของฉัน",

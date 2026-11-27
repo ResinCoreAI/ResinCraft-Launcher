@@ -419,6 +419,8 @@ export interface Settings {
   seasonalThemes?: boolean
   /** This year's holiday the player chose their own theme for ("halloween-2026"): it stays theirs. */
   seasonOff?: string
+  /** Snow falling over the launcher through December (on unless switched off; Snow.tsx). */
+  snowfall?: boolean
   /** The player's own CSS, applied over any theme (Settings → Appearance → Custom CSS). */
   customCss?: string
   /** Themes the player made (Settings → Appearance → Create theme). */

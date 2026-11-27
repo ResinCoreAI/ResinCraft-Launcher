@@ -342,6 +342,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "Feiertag",
   'settings.season': "Feiertags-Themes",
   'settings.season.hint': "Das Theme eines Feiertags schaltet sich von selbst ein, solange der Feiertag dauert. Am Tag danach kommt dein eigenes Theme zurück.",
+  'settings.snow': 'Schneefall',
+  'settings.snow.hint': 'Im Dezember fällt Schnee über den Launcher. Klicks gehen durch, und er hält an, solange der Launcher verborgen ist.',
   'settings.season.on': "Das {name}-Theme ist bis {date} aktiv.",
   'settings.season.off': "Du nutzt diesmal dein eigenes Theme statt {name}.",
   'settings.season.useMine': "Mein Theme nutzen",

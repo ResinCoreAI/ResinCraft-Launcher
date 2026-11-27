@@ -342,6 +342,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "Feriado",
   'settings.season': "Temas de feriados",
   'settings.season.hint': "O tema de um feriado liga sozinho enquanto o feriado durar. Seu tema volta no dia seguinte.",
+  'settings.snow': 'Neve caindo',
+  'settings.snow.hint': 'Em dezembro, neve cai sobre o launcher. Os cliques passam direto, e ela para enquanto o launcher está escondido.',
   'settings.season.on': "O tema {name} fica ativo até {date}.",
   'settings.season.off': "Desta vez você está usando seu próprio tema em vez de {name}.",
   'settings.season.useMine': "Usar meu tema",

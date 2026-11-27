@@ -343,6 +343,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "Święta",
   'settings.season': "Motywy świąteczne",
   'settings.season.hint': "Motyw danego święta włącza się sam na czas jego trwania. Twój motyw wraca następnego dnia.",
+  'settings.snow': 'Padający śnieg',
+  'settings.snow.hint': 'Przez cały grudzień na launcherze pada śnieg. Kliknięcia przechodzą przez niego, a gdy launcher jest ukryty, śnieg się zatrzymuje.',
   'settings.season.on': "Motyw {name} jest włączony do {date}.",
   'settings.season.off': "Tym razem używasz własnego motywu zamiast {name}.",
   'settings.season.useMine': "Użyj mojego motywu",

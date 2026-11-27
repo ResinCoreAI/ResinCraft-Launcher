@@ -338,6 +338,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "イベント",
   'settings.season': "イベントテーマ",
   'settings.season.hint': "イベント期間中は、そのイベントのテーマに自動で切り替わります。終わった翌日にはいつものテーマに戻ります。",
+  'settings.snow': '雪',
+  'settings.snow.hint': '12月の間、ランチャーに雪が降ります。クリックはそのまま通り、ランチャーが隠れている間は止まります。',
   'settings.season.on': "{name}テーマは{date}まで有効です。",
   'settings.season.off': "今回は{name}ではなく自分のテーマを使っています。",
   'settings.season.useMine': "自分のテーマを使う",

@@ -338,6 +338,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "节日",
   'settings.season': "节日主题",
   'settings.season.hint': "节日期间会自动开启该节日的主题。节日结束后的第二天会换回你自己的主题。",
+  'settings.snow': '飘雪',
+  'settings.snow.hint': '整个十二月，启动器上都会飘雪。点击可以直接穿过，启动器隐藏时雪会暂停。',
   'settings.season.on': "{name}主题将开启到 {date}。",
   'settings.season.off': "这次你用的是自己的主题，而不是{name}主题。",
   'settings.season.useMine': "用我的主题",

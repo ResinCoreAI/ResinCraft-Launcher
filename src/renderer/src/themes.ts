@@ -35,11 +35,27 @@ export interface Season {
 
 export const SEASONS: Season[] = [
   { theme: 'halloween', month: 10, day: 31, from: [10, 16] },
-  { theme: 'christmas', month: 12, day: 25, from: [12, 1] }
+  { theme: 'christmas', month: 12, day: 31, from: [12, 20] }
 ]
 
+/** Today. In a dev build `localStorage['resin.debug.date']` (like "2026-12-21") stands in for it, to see a holiday early. */
+export function today(): Date {
+  if (import.meta.env.DEV) {
+    try {
+      const d = localStorage.getItem('resin.debug.date')
+      if (d && !Number.isNaN(Date.parse(d))) return new Date(`${d}T12:00:00`)
+    } catch {}
+  }
+  return new Date()
+}
+
+/** Snow falls over the launcher from the first of December to New Year's Eve (Snow.tsx), the Christmas theme too. */
+export function snowNow(now = today()): boolean {
+  return now.getMonth() === 11
+}
+
 /** The holiday whose theme is on today, and a key for this year's one (to remember "not this time"). */
-export function activeSeason(now = new Date()): (Season & { key: string; until: Date }) | undefined {
+export function activeSeason(now = today()): (Season & { key: string; until: Date }) | undefined {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   for (const s of SEASONS) {
     const day = new Date(now.getFullYear(), s.month - 1, s.day)
@@ -50,7 +66,7 @@ export function activeSeason(now = new Date()): (Season & { key: string; until: 
 }
 
 /** The themes to offer today: every everyday theme, and a holiday's only while it lasts. */
-export function themesNow(now = new Date()): ThemeInfo[] {
+export function themesNow(now = today()): ThemeInfo[] {
   const season = activeSeason(now)
   return THEMES.filter((t) => !t.seasonal || t.id === season?.theme)
 }
@@ -59,7 +75,7 @@ export function themesNow(now = new Date()): ThemeInfo[] {
 export function effectiveTheme(
   s: { theme: string; seasonalThemes?: boolean; seasonOff?: string; customThemes?: { id: string }[] },
   prefersLight: boolean,
-  now = new Date()
+  now = today()
 ): string {
   const season = activeSeason(now)
   if (season && s.seasonalThemes !== false && s.seasonOff !== season.key) return season.theme

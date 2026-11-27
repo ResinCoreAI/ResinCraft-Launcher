@@ -338,6 +338,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "Hari raya",
   'settings.season': "Tema hari raya",
   'settings.season.hint': "Tema hari raya aktif sendiri selama hari raya berlangsung. Temamu kembali sehari setelahnya.",
+  'settings.snow': 'Salju turun',
+  'settings.snow.hint': 'Salju turun di launcher sepanjang Desember. Klik tetap tembus, dan berhenti saat launcher disembunyikan.',
   'settings.season.on': "Tema {name} aktif sampai {date}.",
   'settings.season.off': "Kali ini kamu memakai temamu sendiri, bukan {name}.",
   'settings.season.useMine': "Pakai temaku",

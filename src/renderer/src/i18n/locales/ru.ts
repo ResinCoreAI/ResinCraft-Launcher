@@ -343,6 +343,8 @@ const dict: Dict = {
   'settings.theme.seasonal': "Праздник",
   'settings.season': "Праздничные темы",
   'settings.season.hint': "Тема праздника включается сама, пока идёт праздник. На следующий день вернётся твоя тема.",
+  'settings.snow': 'Снегопад',
+  'settings.snow.hint': 'Весь декабрь над лаунчером идёт снег. Клики проходят сквозь него, а пока лаунчер скрыт, снег останавливается.',
   'settings.season.on': "Тема «{name}» включена до {date}.",
   'settings.season.off': "В этот раз у тебя своя тема вместо «{name}».",
   'settings.season.useMine': "Моя тема",

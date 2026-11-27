@@ -8,7 +8,7 @@ import { cssVarIn, draftFromScreen, forgetPicture, importThemeText, notATheme, p
 import { CssGuide } from './CssGuide'
 import { ThemeMaker } from './ThemeMaker'
 import { t } from '../i18n'
-import { activeSeason, effectiveTheme, THEMES, themesNow } from '../themes'
+import { activeSeason, effectiveTheme, snowNow, THEMES, themesNow } from '../themes'
 import { ConfirmModal, Switch } from './ui'
 
 /** The colour variables a custom theme usually changes, filled in with the current theme's values. */
@@ -222,6 +222,16 @@ export function ThemePicker({ s, set }: { s: Settings; set: (patch: Partial<Sett
             <span>{t('settings.season.hint')}</span>
           </div>
           <Switch on={s.seasonalThemes !== false} onChange={(v) => set({ seasonalThemes: v })} label={t('settings.season')} />
+        </div>
+      )}
+      {/* Only in December, while it snows. */}
+      {snowNow() && (
+        <div className="setting">
+          <div className="text">
+            <b>{t('settings.snow')}</b>
+            <span>{t('settings.snow.hint')}</span>
+          </div>
+          <Switch on={s.snowfall !== false} onChange={(v) => set({ snowfall: v })} label={t('settings.snow')} />
         </div>
       )}
       <CustomCss s={s} set={set} />
