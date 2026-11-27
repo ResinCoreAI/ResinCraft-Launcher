@@ -373,6 +373,13 @@ export function mockApi(): ResinApi {
         return wait(undefined, 150)
       }
     },
+    // The launcher's own screen picker (screenshare.rs): made-up windows and screens with drawn pictures.
+    screen: {
+      supported: () => wait(true, 0),
+      sources: () => wait(mockScreenSources(), 700),
+      start: () => wait({ width: 1920, height: 1080 }, 200),
+      stop: () => wait(undefined, 0)
+    },
     storage: mockStorage(),
     // The preview can't open file dialogs: it pretends a backup was saved, and that one was picked.
     backup: {
@@ -811,7 +818,7 @@ export function mockApi(): ResinApi {
           off()
           timers.forEach((t) => window.clearTimeout(t))
         }
-      }, update: updates.onUpdate, listChanged: () => noop(), remote: () => noop(), remoteAction: () => noop(), remoteViewPush: () => noop(), remoteViewGone: () => noop(), openFile: () => noop(), openLink: () => noop(), memoryTrim: () => noop(), chatOpen: () => noop() },
+      }, update: updates.onUpdate, listChanged: () => noop(), remote: () => noop(), remoteAction: () => noop(), remoteViewPush: () => noop(), remoteViewGone: () => noop(), openFile: () => noop(), openLink: () => noop(), memoryTrim: () => noop(), chatOpen: () => noop(), screenShare: () => noop(), screenAudio: () => noop() },
     remote: {
       status: async () => ({ state: settings.remoteControl ? 'online' : 'off', viewers: settings.remoteControl ? 1 : 0, account: 'Puirkle', url: 'https://console.rscraft.resincore.tech' }),
       grants: async () => grants,
@@ -845,4 +852,52 @@ export function mockApi(): ResinApi {
       }
     }
   }
+}
+
+/** Windows and screens for the preview's screen picker, each with a drawn picture. */
+function mockScreenSources(): import('@shared/types').ScreenSource[] {
+  const draw = (title: string, a: string, b: string, kind: 'window' | 'screen') => {
+    const c = document.createElement('canvas')
+    c.width = 480
+    c.height = 270
+    const g = c.getContext('2d')!
+    const grad = g.createLinearGradient(0, 0, 480, 270)
+    grad.addColorStop(0, a)
+    grad.addColorStop(1, b)
+    g.fillStyle = grad
+    g.fillRect(0, 0, 480, 270)
+    g.fillStyle = 'rgba(0,0,0,.35)'
+    g.fillRect(0, 0, 480, kind === 'screen' ? 0 : 22)
+    if (kind === 'screen') {
+      g.fillStyle = 'rgba(0,0,0,.45)'
+      g.fillRect(0, 250, 480, 20)
+    }
+    g.fillStyle = 'rgba(255,255,255,.14)'
+    for (let i = 0; i < 5; i++) g.fillRect(24, 44 + i * 34, 140 + ((i * 53) % 200), 18)
+    g.fillStyle = '#fff'
+    g.font = '600 13px system-ui'
+    g.fillText(title, 10, kind === 'screen' ? 265 : 15)
+    return c.toDataURL('image/jpeg', 0.8)
+  }
+  const icon = (color: string) => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 32
+    const g = c.getContext('2d')!
+    g.fillStyle = color
+    g.beginPath()
+    g.roundRect(2, 2, 28, 28, 7)
+    g.fill()
+    return c.toDataURL()
+  }
+  const win = (id: string, title: string, app: string, a: string, b: string, color: string) =>
+    ({ id, kind: 'window' as const, title, app, icon: icon(color), thumb: draw(title, a, b, 'window'), width: 1600, height: 900 })
+  return [
+    { id: 'm:0', kind: 'screen', title: 'Generic PnP Monitor', app: '', icon: null, thumb: draw('', '#1e3a8a', '#0f172a', 'screen'), width: 2560, height: 1440 },
+    { id: 'm:1', kind: 'screen', title: 'DELL U2419H', app: '', icon: null, thumb: draw('', '#14532d', '#052e16', 'screen'), width: 1920, height: 1080 },
+    win('w:1', 'Minecraft* 1.21.4 - Singleplayer', 'javaw.exe', '#3f6212', '#713f12', '#65a30d'),
+    win('w:2', 'ResinCraft Launcher', 'resincraft.exe', '#312e81', '#1e1b4b', '#7c3aed'),
+    win('w:3', 'Discord', 'Discord.exe', '#3730a3', '#111827', '#5865f2'),
+    win('w:4', 'Downloads - File Explorer', 'explorer.exe', '#334155', '#0f172a', '#eab308'),
+    win('w:5', 'YouTube - Microsoft Edge', 'msedge.exe', '#7f1d1d', '#1f2937', '#0ea5e9')
+  ]
 }

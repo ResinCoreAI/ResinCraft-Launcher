@@ -691,6 +691,7 @@ export default {
   'engine.settingsSync.closeFirst': 'Close {name} before you put its own settings back',
   'engine.settingsSync.noOwn': '{name} has no settings of its own kept',
   'engine.settingsSync.noGroup': 'That sharing group no longer exists',
+  'engine.screen.gone': 'That window has closed',
   'engine.settingsSync.mainStays': "The first sharing group can't be removed",
   "engine.backup.sharing": "Packing {name}",
   "engine.backup.addingShare": "Adding {name}",

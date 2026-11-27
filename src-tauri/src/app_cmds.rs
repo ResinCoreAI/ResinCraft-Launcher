@@ -171,6 +171,17 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             let group = args.get::<Option<String>>(1).ok().flatten().unwrap_or_else(|| crate::player::settingsync::MAIN.to_string());
             json(crate::player::settingsync::start_from(&args.get::<String>(0)?, &group).await?)
         }
+        // Screen share in calls with the launcher's own picker (screenshare.rs).
+        "screen:supported" => json(crate::screenshare::supported()),
+        "screen:sources" => json(crate::screenshare::sources().await?),
+        "screen:start" => {
+            let (w, h) = crate::screenshare::start(args.get(0)?).await?;
+            json(serde_json::json!({ "width": w, "height": h }))
+        }
+        "screen:stop" => {
+            crate::screenshare::stop();
+            done()
+        }
         "settings:syncRemoveGroup" => {
             crate::player::settingsync::remove_group(&args.get::<String>(0)?).await?;
             done()

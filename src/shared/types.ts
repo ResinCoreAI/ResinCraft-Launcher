@@ -503,6 +503,21 @@ export interface Settings {
 }
 
 /** What the shared game settings hold (Settings → Sync game settings). */
+/** A window or screen the launcher can share in a call itself (screenshare.rs), without the browser's picker. */
+export interface ScreenSource {
+  /** `w:<hwnd>` or `m:<index>`. */
+  id: string
+  kind: 'window' | 'screen'
+  title: string
+  /** The app's file name. */
+  app: string
+  /** Data URLs, where they could be had. */
+  icon: string | null
+  thumb: string | null
+  width: number
+  height: number
+}
+
 /** A sharing group for game settings (Settings → Sync game settings). */
 export interface SyncGroup {
   id: string
@@ -3227,6 +3242,16 @@ export interface ResinApi {
     /** Removes a sharing group and its shared settings; its instances keep theirs and share nothing. */
     syncRemoveGroup(group: string): Promise<void>
   }
+  /** Screen share in calls with the launcher's own picker (Windows; screenshare.rs). */
+  screen: {
+    /** Whether this launcher captures screens itself; elsewhere the browser's picker is used. */
+    supported(): Promise<boolean>
+    /** The windows and screens to pick from, each with a picture of it now. */
+    sources(): Promise<ScreenSource[]>
+    /** Starts capturing; frames come as WebView2 shared buffers, sound as on.screenAudio. */
+    start(opts: { id: string; height: number; fps: number; audio: boolean }): Promise<{ width: number; height: number }>
+    stop(): Promise<void>
+  }
   /** Where instances and game files are kept, and moving them (Settings → Storage). */
   storage: {
     info(): Promise<StorageInfo>
@@ -3974,5 +3999,9 @@ export interface ResinApi {
     memoryTrim(cb: () => void): () => void
     /** A chat's Windows pop-up was clicked: open that chat. */
     chatOpen(cb: (e: { conv: string }) => void): () => void
+    /** The shared window closed. */
+    screenShare(cb: (e: { ended: boolean }) => void): () => void
+    /** 20 ms of the shared window's or screen's sound: 48 kHz stereo float, base64. */
+    screenAudio(cb: (pcm: string) => void): () => void
   }
 }

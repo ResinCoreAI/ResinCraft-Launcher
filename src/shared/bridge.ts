@@ -55,6 +55,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       showItem: fn('app:showItem'),
       pathForFile
     },
+    screen: { supported: fn('screen:supported'), sources: fn('screen:sources'), start: fn('screen:start'), stop: fn('screen:stop') },
     settings: { get: fn('settings:get'), set: fn('settings:set'), reset: fn('settings:reset'), syncInfo: fn('settings:syncInfo'), syncFrom: fn('settings:syncFrom'), syncRemoveGroup: fn('settings:syncRemoveGroup') },
     storage: {
       info: fn('storage:info'),
@@ -437,6 +438,6 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       reveal: fn('files:reveal')
     },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },
-    on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen') }
+    on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
   } as ResinApi
 }

@@ -249,6 +249,7 @@ export async function joinCall(conv: string): Promise<void> {
       .on(RoomEvent.Reconnected, () => set({ state: 'connected' }))
       .on(RoomEvent.Disconnected, (reason) => {
         if (room !== r) return
+        stopNative()
         room = null
         clearSounds()
         playLeave()
@@ -289,6 +290,7 @@ export async function leaveCall(quiet = false): Promise<void> {
     mock = null
     if (conv) void api.chat.call('POST', '/api/chat/voice/leave', { conv }).catch(() => {})
   }
+  stopNative()
   const r = room
   room = null
   if (r) await r.disconnect().catch(() => {})
@@ -331,12 +333,133 @@ export async function toggleDeaf(): Promise<void> {
   refresh()
 }
 
-/** How to share a screen (the Go Live panel): a window or a whole screen, its quality and its sound. */
+/** How to share a screen (the Go Live picker): a window or a whole screen, its quality and its sound. `source` is
+ * the window or screen the launcher's own picker chose (screenshare.rs); without it the browser asks. */
 export interface ShareOptions {
   surface: 'window' | 'monitor'
   height: number
   fps: number
   audio: boolean
+  source?: string
+}
+
+/** Whether the launcher shares windows and screens itself here (Windows), so its own picker is used. */
+let nativeOk: Promise<boolean> | null = null
+export function nativeShareSupported(): Promise<boolean> {
+  const w = window as unknown as { MediaStreamTrackGenerator?: unknown; chrome?: { webview?: unknown } }
+  nativeOk ??= mock
+    ? Promise.resolve(true)
+    : w.MediaStreamTrackGenerator && w.chrome?.webview
+      ? api.screen.supported().catch(() => false)
+      : Promise.resolve(false)
+  return nativeOk
+}
+
+interface TrackWriter {
+  desiredSize: number | null
+  write(chunk: unknown): Promise<void>
+  close(): Promise<void>
+}
+interface Generator extends MediaStreamTrack {
+  writable: { getWriter(): TrackWriter }
+}
+type GeneratorCtor = new (o: { kind: 'video' | 'audio' }) => Generator
+interface SharedBufferEvent extends Event {
+  additionalData: { screen?: number; w: number; h: number; t: number } | null
+  getBuffer(): ArrayBuffer
+}
+interface WebView {
+  addEventListener(type: 'sharedbufferreceived', cb: (e: SharedBufferEvent) => void): void
+  removeEventListener(type: 'sharedbufferreceived', cb: (e: SharedBufferEvent) => void): void
+  releaseBuffer(b: ArrayBuffer): void
+}
+
+/** The share the launcher captures itself: its tracks, and how to stop feeding them. */
+let native: { video: Generator; audio: Generator | null; end: () => void } | null = null
+
+/** Shares a window or screen the launcher captures itself: its frames come as shared buffers and become a video
+ * track, its sound a second track, both published as the screen share. */
+async function shareNative(o: ShareOptions): Promise<void> {
+  if (!room || !lk || !o.source) return
+  const w = window as unknown as { MediaStreamTrackGenerator: GeneratorCtor; chrome: { webview: WebView } }
+  const webview = w.chrome.webview
+  const video = new w.MediaStreamTrackGenerator({ kind: 'video' })
+  video.contentHint = o.fps >= 60 ? 'motion' : 'detail'
+  const vw = video.writable.getWriter()
+  const onBuffer = (e: SharedBufferEvent) => {
+    const d = e.additionalData
+    if (!d || typeof d.screen !== 'number') return
+    const buf = e.getBuffer()
+    try {
+      // Busy: this frame is dropped, the next one comes soon.
+      if (vw.desiredSize === null || vw.desiredSize > 0) {
+        const frame = new VideoFrame(new Uint8Array(buf, 0, d.w * d.h * 4), { format: 'RGBA', codedWidth: d.w, codedHeight: d.h, timestamp: d.t })
+        void vw.write(frame).catch(() => frame.close())
+      }
+    } catch {
+      // A frame the page couldn't take.
+    } finally {
+      webview.releaseBuffer(buf)
+    }
+  }
+  webview.addEventListener('sharedbufferreceived', onBuffer)
+  let audio: Generator | null = null
+  let offAudio = () => {}
+  if (o.audio) {
+    audio = new w.MediaStreamTrackGenerator({ kind: 'audio' })
+    const aw = audio.writable.getWriter()
+    let at = 0
+    offAudio = api.on.screenAudio((pcm) => {
+      const bytes = Uint8Array.from(atob(pcm), (c) => c.charCodeAt(0))
+      const data = new Float32Array(bytes.buffer)
+      const frames = data.length / 2
+      try {
+        void aw.write(new AudioData({ format: 'f32', sampleRate: 48_000, numberOfFrames: frames, numberOfChannels: 2, timestamp: at, data })).catch(() => {})
+      } catch {
+        // Not taken.
+      }
+      at += (frames / 48_000) * 1_000_000
+    })
+  }
+  const offEnded = api.on.screenShare(() => void stopShare())
+  const end = () => {
+    webview.removeEventListener('sharedbufferreceived', onBuffer)
+    offAudio()
+    offEnded()
+    void vw.close().catch(() => {})
+    video.stop()
+    audio?.stop()
+    void api.screen.stop().catch(() => {})
+  }
+  native = { video, audio, end }
+  try {
+    await api.screen.start({ id: o.source, height: o.height, fps: o.fps, audio: o.audio })
+    const { Track, AudioPresets } = lk
+    await room.localParticipant.publishTrack(video, {
+      source: Track.Source.ScreenShare,
+      name: 'screen',
+      simulcast: false,
+      videoEncoding: { maxBitrate: shareBitrate(o.height, o.fps), maxFramerate: o.fps },
+      degradationPreference: o.fps >= 60 ? 'maintain-framerate' : 'maintain-resolution'
+    })
+    if (audio) await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio', dtx: false, red: false, forceStereo: true, audioPreset: AudioPresets.musicHighQualityStereo })
+  } catch (e) {
+    stopNative()
+    throw e
+  }
+}
+
+/** Stops the launcher's own capture and takes its tracks out of the call. */
+function stopNative() {
+  const n = native
+  if (!n) return
+  native = null
+  n.end()
+  const me = room?.localParticipant
+  if (me) {
+    void me.unpublishTrack(n.video).catch(() => {})
+    if (n.audio) void me.unpublishTrack(n.audio).catch(() => {})
+  }
 }
 
 /** Bitrate for a screen at this quality: text stays sharp, games stay smooth. */
@@ -363,6 +486,17 @@ export async function toggleShare(opts?: ShareOptions): Promise<void> {
     }
     void api.chat.call('POST', '/api/chat/voice/share', { conv: view.conv, on }).catch(() => {})
     set({ sharing: on, screensV: view.screensV + 1 })
+    return refresh()
+  }
+  if (native || (on && o.source)) {
+    try {
+      if (on) await shareNative(o)
+      else stopNative()
+      ;(on ? playShareOn : playShareOff)()
+    } catch {
+      // The window closed, or capturing it failed.
+    }
+    set({ screensV: view.screensV + 1 })
     return refresh()
   }
   try {

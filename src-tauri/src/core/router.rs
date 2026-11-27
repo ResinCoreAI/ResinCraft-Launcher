@@ -36,7 +36,7 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
     let group = channel.split(':').next().unwrap_or_default();
     match (group, channel) {
         (_, "instances:launch" | "instances:kill" | "instances:running" | "instances:runs" | "instances:crashFix" | "instances:reinstall") => crate::game::handle(channel, args).await,
-        ("app" | "settings" | "instances", _) => crate::app_cmds::handle(channel, args).await,
+        ("app" | "settings" | "instances" | "screen", _) => crate::app_cmds::handle(channel, args).await,
         ("versions" | "java", _) => crate::game::handle(channel, args).await,
         ("optifine", _) => crate::game::optifine::handle(channel, args).await,
         ("content", _) => crate::content::handle(channel, args).await,

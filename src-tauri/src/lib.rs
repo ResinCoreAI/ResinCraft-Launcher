@@ -25,6 +25,7 @@ pub mod mcp;
 pub mod migrate;
 pub mod openfile;
 pub mod player;
+pub mod screenshare;
 pub mod server;
 pub mod remote;
 pub mod remoteview;

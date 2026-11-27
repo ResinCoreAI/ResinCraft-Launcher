@@ -2,8 +2,8 @@
 // small card that keeps a call going while you're elsewhere in the launcher, a friend's call ringing (with a Windows
 // notification while the launcher isn't in front), the call's message in the chat, and the Go Live panel.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AppWindow, AudioLines, Headphones, HeadphoneOff, Lock, Maximize2, Mic, MicOff, Monitor, MonitorOff, MonitorUp, Phone, PhoneIncoming, PhoneMissed, PhoneOff, Radio, Settings2, Video, VideoOff, Volume2 } from 'lucide-react'
-import type { ChatMessage, ChatSystemData, ChatVoicePerson } from '@shared/types'
+import { AppWindow, AudioLines, Gauge, Volume1, VolumeX, Headphones, HeadphoneOff, Lock, Maximize2, Mic, MicOff, Monitor, MonitorOff, MonitorUp, Phone, PhoneIncoming, PhoneMissed, PhoneOff, Radio, Settings2, Video, VideoOff, Volume2 } from 'lucide-react'
+import type { ChatMessage, ChatSystemData, ChatVoicePerson, ScreenSource } from '@shared/types'
 import { api } from '../../api'
 import { displayName, isGroup, peerOf, showChat, useChat, type ChatView } from '../../chatState'
 import {
@@ -13,6 +13,7 @@ import {
   callsSupported,
   joinCall,
   leaveCall,
+  nativeShareSupported,
   playRing,
   playRingback,
   setNoiseSuppression,
@@ -94,7 +95,7 @@ function Controls({ c, compact, onSettings }: { c: CallView; compact?: boolean; 
           {c.sharing ? <MonitorOff /> : <MonitorUp />}
         </button>
       )}
-      {goLive && <GoLiveModal c={c} onClose={() => setGoLive(false)} />}
+      {goLive && <GoLive c={c} onClose={() => setGoLive(false)} />}
       {onSettings && (
         <button className="call-ctl" aria-label={t('voice.settings')} title={t('voice.settings')} onClick={onSettings}>
           <Settings2 />
@@ -521,9 +522,8 @@ const HEIGHTS = [480, 720, 1080] as const
 const RATES = [15, 30, 60] as const
 const SHARE_KEY = 'resin.voice.share'
 
-/** Before Windows' own window picker, like Discord's Go Live: what kind of thing to share, its quality (more with a
- * Store plan, like Nitro) and its sound. Windows then asks which window or screen, opened on that kind. */
-function GoLiveModal({ c, onClose }: { c: CallView; onClose: () => void }) {
+/** The share options last used (kept on this PC), held to this account's limit. */
+function useShareOptions(c: CallView) {
   const limit = c.screen ?? { height: 720, fps: 30, plan: false }
   const [o, setO] = useState<ShareOptions>(() => {
     let saved: Partial<ShareOptions> = {}
@@ -537,14 +537,166 @@ function GoLiveModal({ c, onClose }: { c: CallView; onClose: () => void }) {
       audio: saved.audio ?? true
     }
   })
-  const go = () => {
+  const save = (next: ShareOptions) => {
     try {
-      localStorage.setItem(SHARE_KEY, JSON.stringify(o))
+      localStorage.setItem(SHARE_KEY, JSON.stringify({ ...next, source: undefined }))
     } catch {}
+  }
+  return { o, setO, save, limit }
+}
+
+/** The quality and sound settings of Go Live: resolution and frame rate (more with a Store plan, like Nitro). */
+function ShareQuality({ o, setO, limit }: { o: ShareOptions; setO: (o: ShareOptions) => void; limit: { height: number; fps: number; plan: boolean } }) {
+  const lock = <Lock className="golive-lock" aria-label={t('voice.golive.planLock')} />
+  return (
+    <>
+      <div className="golive-quality">
+        <span className="golive-label">{t('voice.golive.resolution')}</span>
+        <div className="golive-pills" role="radiogroup" aria-label={t('voice.golive.resolution')}>
+          {HEIGHTS.map((h) => (
+            <button key={h} role="radio" aria-checked={o.height === h} disabled={h > limit.height} className={`golive-pill ${o.height === h ? 'on' : ''}`} onClick={() => setO({ ...o, height: h })}>
+              {h}p {h > limit.height && lock}
+            </button>
+          ))}
+        </div>
+        <span className="golive-label">{t('voice.golive.fps')}</span>
+        <div className="golive-pills" role="radiogroup" aria-label={t('voice.golive.fps')}>
+          {RATES.map((f) => (
+            <button key={f} role="radio" aria-checked={o.fps === f} disabled={f > limit.fps} className={`golive-pill ${o.fps === f ? 'on' : ''}`} onClick={() => setO({ ...o, fps: f })}>
+              {f} FPS {f > limit.fps && lock}
+            </button>
+          ))}
+        </div>
+        {!limit.plan && (limit.height < 1080 || limit.fps < 60) && <p className="hint golive-plan">{t('voice.golive.planHint')}</p>}
+      </div>
+      <div className="row call-setting">
+        <span className="grow">
+          <b>{t('voice.golive.sound')}</b>
+          <span className="hint">{t('voice.golive.soundHint')}</span>
+        </span>
+        <Switch on={o.audio} label={t('voice.golive.sound')} onChange={(audio) => setO({ ...o, audio })} />
+      </div>
+    </>
+  )
+}
+
+/** Go Live: the launcher's own picker where it captures screens itself (Windows), else the browser's after a choice of
+ * kind and quality. */
+function GoLive({ c, onClose }: { c: CallView; onClose: () => void }) {
+  const [native, setNative] = useState<boolean>()
+  useEffect(() => {
+    void nativeShareSupported().then(setNative)
+  }, [])
+  if (native === undefined) return null
+  return native ? <SharePicker c={c} onClose={onClose} /> : <GoLiveModal c={c} onClose={onClose} />
+}
+
+/** Like Discord's screen picker: Applications and Entire Screen, a live picture of each, and the quality at the
+ * bottom (the gear opens it). Picking one goes live at once; no box from Windows after it. */
+function SharePicker({ c, onClose }: { c: CallView; onClose: () => void }) {
+  const { o, setO, save, limit } = useShareOptions(c)
+  const [tab, setTab] = useState<'window' | 'screen'>(o.surface === 'monitor' ? 'screen' : 'window')
+  const [sources, setSources] = useState<ScreenSource[]>()
+  const [failed, setFailed] = useState(false)
+  const [settings, setSettings] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    const load = () =>
+      api.screen
+        .sources()
+        .then((s) => alive && (setSources(s), setFailed(false)))
+        .catch(() => alive && setFailed(true))
+    void load()
+    // The pictures stay current while the picker is open.
+    const timer = window.setInterval(() => void load(), 4000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [])
+
+  const update = (next: ShareOptions) => {
+    setO(next)
+    save(next)
+  }
+  const pick = (s: ScreenSource) => {
+    const next: ShareOptions = { ...o, surface: s.kind === 'screen' ? 'monitor' : 'window', source: s.id }
+    save(next)
+    onClose()
+    void toggleShare(next)
+  }
+  const shown = (sources ?? []).filter((s) => s.kind === tab)
+  const screens = (sources ?? []).filter((s) => s.kind === 'screen')
+  const title = (s: ScreenSource) => (s.kind === 'screen' ? t('voice.picker.screenN', { n: screens.indexOf(s) + 1 }) : s.title)
+
+  return (
+    <Modal title={t('voice.golive.title')} onClose={onClose} wide>
+      <div className="picker">
+        <div className="picker-tabs" role="tablist" aria-label={t('voice.golive.title')}>
+          {(['window', 'screen'] as const).map((k) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={`picker-tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>
+              {k === 'window' ? <AppWindow /> : <Monitor />} {t(k === 'window' ? 'voice.picker.apps' : 'voice.picker.screens')}
+            </button>
+          ))}
+        </div>
+        <div className="picker-grid" role="tabpanel">
+          {!sources &&
+            !failed &&
+            [0, 1, 2, 3].map((i) => (
+              <div key={i} className="picker-tile skeleton" aria-hidden>
+                <div className="picker-thumb" />
+                <div className="picker-name" />
+              </div>
+            ))}
+          {failed && !sources && <p className="hint picker-empty">{t('voice.picker.failed')}</p>}
+          {sources && shown.length === 0 && <p className="hint picker-empty">{t(tab === 'window' ? 'voice.picker.noApps' : 'voice.picker.noScreens')}</p>}
+          {shown.map((s) => (
+            <button key={s.id} className="picker-tile" onClick={() => pick(s)} title={s.title}>
+              <div className="picker-thumb">
+                {s.thumb ? <img src={s.thumb} alt="" draggable={false} /> : <span className="picker-nothumb">{s.kind === 'screen' ? <Monitor /> : <AppWindow />}</span>}
+                <span className="picker-go">
+                  <Radio /> {t('voice.golive.go')}
+                </span>
+              </div>
+              <div className="picker-name">
+                {s.kind === 'screen' ? <Monitor className="picker-icon" /> : s.icon ? <img className="picker-icon" src={s.icon} alt="" /> : <AppWindow className="picker-icon" />}
+                <span className="picker-title">{title(s)}</span>
+                {s.kind === 'screen' && s.width > 0 && <span className="picker-size">{`${s.width}×${s.height}`}</span>}
+              </div>
+            </button>
+          ))}
+        </div>
+        {settings && (
+          <div className="picker-settings">
+            <ShareQuality o={o} setO={update} limit={limit} />
+          </div>
+        )}
+        <div className="picker-foot">
+          <div className="grow picker-quality">
+            <b>{t(o.fps >= 60 ? 'voice.picker.smooth' : 'voice.picker.sharp')}</b>
+            <span>
+              {o.height}p · {o.fps} FPS · {o.audio ? <Volume1 aria-label={t('voice.picker.soundOn')} /> : <VolumeX aria-label={t('voice.picker.soundOff')} />}
+            </span>
+          </div>
+          <button className={`btn icon picker-gear ${settings ? 'on' : ''}`} aria-pressed={settings} onClick={() => setSettings(!settings)} title={t('voice.picker.quality')} aria-label={t('voice.picker.quality')}>
+            <Gauge />
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/** Before the browser's own window picker (where the launcher can't capture by itself): what kind of thing to share,
+ * its quality and its sound. The browser then asks which window or screen, opened on that kind. */
+function GoLiveModal({ c, onClose }: { c: CallView; onClose: () => void }) {
+  const { o, setO, save, limit } = useShareOptions(c)
+  const go = () => {
+    save(o)
     onClose()
     void toggleShare(o)
   }
-  const lock = <Lock className="golive-lock" aria-label={t('voice.golive.planLock')} />
   return (
     <Modal
       title={t('voice.golive.title')}
@@ -573,32 +725,7 @@ function GoLiveModal({ c, onClose }: { c: CallView; onClose: () => void }) {
             </button>
           ))}
         </div>
-        <div className="golive-quality">
-          <span className="golive-label">{t('voice.golive.resolution')}</span>
-          <div className="golive-pills" role="radiogroup" aria-label={t('voice.golive.resolution')}>
-            {HEIGHTS.map((h) => (
-              <button key={h} role="radio" aria-checked={o.height === h} disabled={h > limit.height} className={`golive-pill ${o.height === h ? 'on' : ''}`} onClick={() => setO({ ...o, height: h })}>
-                {h}p {h > limit.height && lock}
-              </button>
-            ))}
-          </div>
-          <span className="golive-label">{t('voice.golive.fps')}</span>
-          <div className="golive-pills" role="radiogroup" aria-label={t('voice.golive.fps')}>
-            {RATES.map((f) => (
-              <button key={f} role="radio" aria-checked={o.fps === f} disabled={f > limit.fps} className={`golive-pill ${o.fps === f ? 'on' : ''}`} onClick={() => setO({ ...o, fps: f })}>
-                {f} FPS {f > limit.fps && lock}
-              </button>
-            ))}
-          </div>
-          {!limit.plan && (limit.height < 1080 || limit.fps < 60) && <p className="hint golive-plan">{t('voice.golive.planHint')}</p>}
-        </div>
-        <div className="row call-setting">
-          <span className="grow">
-            <b>{t('voice.golive.sound')}</b>
-            <span className="hint">{t('voice.golive.soundHint')}</span>
-          </span>
-          <Switch on={o.audio} label={t('voice.golive.sound')} onChange={(audio) => setO({ ...o, audio })} />
-        </div>
+        <ShareQuality o={o} setO={setO} limit={limit} />
       </div>
     </Modal>
   )

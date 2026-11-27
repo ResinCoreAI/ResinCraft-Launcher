@@ -67,5 +67,16 @@ export default {
   'voice.golive.sound': 'Share sound',
   'voice.golive.soundHint': "What the window or screen plays, like the game's music.",
   'voice.golive.go': 'Go Live',
-  'voice.golive.pickerHint': 'Next, Windows asks which one.'
+  'voice.golive.pickerHint': 'Next, Windows asks which one.',
+  'voice.picker.apps': 'Applications',
+  'voice.picker.screens': 'Entire Screen',
+  'voice.picker.screenN': 'Screen {n}',
+  'voice.picker.noApps': 'No windows to share. Open the app you want to show, and it appears here.',
+  'voice.picker.noScreens': 'No screens found.',
+  'voice.picker.failed': "The windows and screens couldn't be listed. Try again in a moment.",
+  'voice.picker.smooth': 'Smoother video',
+  'voice.picker.sharp': 'Sharper text',
+  'voice.picker.quality': 'Quality and sound',
+  'voice.picker.soundOn': 'Sound on',
+  'voice.picker.soundOff': 'Sound off'
 } as const

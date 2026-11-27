@@ -87,6 +87,11 @@ tauri-winrt-notification = "0.7"
 webview2-com = "0.39"
 windows-core = "0.62"
 windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_NetworkManagement_Dns", "Win32_Storage_FileSystem", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Storage_Packaging_Appx", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# Screen share without the browser picker (screenshare.rs): Windows.Graphics.Capture, an app's or all sound but ours,
+# and the same windows version as webview2-com for the window icons.
+windows-capture = "2.0.1"
+wasapi = "0.27"
+windows62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 codegen-units = 1
