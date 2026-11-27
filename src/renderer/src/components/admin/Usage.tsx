@@ -14,6 +14,8 @@ interface AccountRow {
   cap: number
   extra: number
   topups: number
+  /** Add data for single servers: each one's own data, outside the cap. */
+  servers?: { name: string; extra: number; used: number }[]
   unlimited: boolean
   unlimitedTime: boolean
   percent: number
@@ -138,6 +140,7 @@ export function UsageAdmin() {
                   {size(a.bytes)} {a.cap ? `/ ${size(a.cap)}` : `· ${t('servers.admin.relay.noCap')}`}
                   {a.extra > 0 && ` · ${t('servers.admin.relay.extra', { size: size(a.extra) })}`}
                   {a.topups > 0 && ` · ${t('servers.admin.relay.topupsUsed', { count: a.topups })}`}
+                  {(a.servers ?? []).map((s) => ` · ${t('servers.admin.relay.serverExtra', { size: size(s.extra), name: s.name })}`).join('')}
                 </span>
                 {a.cap > 0 && (
                   <span className="admin-meter" aria-label={`${Math.round(a.percent)}%`}>

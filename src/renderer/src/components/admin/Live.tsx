@@ -45,6 +45,8 @@ interface Tunnel {
   continues: number
   bedrockPort: number | null
   bedrockOnly: boolean
+  /** Its own data this month (Add data on this server), outside the owner's monthly data. */
+  ownData?: { extra: number; used: number } | null
 }
 
 const TONE = { on: 'ok', paused: 'warn', off: 'bad' } as const
@@ -146,6 +148,7 @@ export function LiveTunnels() {
                 <span>
                   {tu.ownerName ?? tu.owner} · {t('servers.admin.relay.onlineSince', { when: ago(tu.since) })} · {t('servers.admin.relay.playersNow', { count: tu.players })} ·{' '}
                   ↓ {size(tu.bytesIn)} ↑ {size(tu.bytesOut)}
+                  {tu.ownData && ` · ${t('servers.admin.relay.ownData', { used: size(tu.ownData.used), extra: size(tu.ownData.extra) })}`}
                 </span>
                 <span className={`hint ${tu.secsLeft != null && tu.secsLeft <= 600 ? 'bad' : ''}`}>
                   <Clock className="inline" /> {tu.secsLeft == null ? t('servers.admin.relay.noLimit') : t('servers.admin.relay.left', { time: duration(tu.secsLeft) })}
@@ -166,11 +169,11 @@ export function LiveTunnels() {
       )}
       {adding && (
         <AskModal
-          title={t('servers.admin.relay.addDataFor', { name: adding.ownerName ?? adding.owner })}
+          title={t('servers.admin.relay.addDataFor', { name: adding.name })}
           fields={[{ key: 'gb', label: t('servers.admin.relay.addDataGb'), type: 'number', value: '10' }]}
           confirm={t('servers.admin.relay.addData')}
           body={<p className="hint">{t('servers.admin.relay.addDataTunnelHint')}</p>}
-          onSubmit={(v) => act('/api/usage/add', { uuid: adding.owner, gb: Number(v.gb) }, 'servers.admin.relay.dataAdded', { gb: v.gb, name: adding.ownerName ?? adding.owner })}
+          onSubmit={(v) => act('/api/usage/add', { uuid: adding.owner, server: adding.name, gb: Number(v.gb) }, 'servers.admin.relay.dataAdded', { gb: v.gb, name: adding.name })}
           onClose={() => setAdding(undefined)}
         />
       )}

@@ -195,7 +195,7 @@ function relayMock(method: string, path: string, b: Record<string, any>): unknow
     case '/api/tunnels':
       return [
         { name: 'puirkle3', address: 'puirkle3.rscraft.resincore.tech', owner: '8667ba71-b85a-4004-af54-457a9734eed7', ownerName: 'Puirkle_Gamer', since: now() - 3600, players: 3, bytesIn: 21_000_000, bytesOut: 310_000_000, secsLeft: null, unlimited: true, unlimitedTime: false, continues: 0, bedrockPort: 24011, bedrockOnly: false },
-        { name: 'create-lab', address: 'create-lab.rscraft.resincore.tech', owner: '069a79f4-44e9-4726-a5be-fca90e38aaf5', ownerName: 'Alex', since: now() - 5400, players: 4, bytesIn: 9_000_000, bytesOut: 120_000_000, secsLeft: 480, unlimited: false, unlimitedTime: false, continues: 1, bedrockPort: null, bedrockOnly: false }
+        { name: 'create-lab', address: 'create-lab.rscraft.resincore.tech', owner: '069a79f4-44e9-4726-a5be-fca90e38aaf5', ownerName: 'Alex', since: now() - 5400, players: 4, bytesIn: 9_000_000, bytesOut: 120_000_000, secsLeft: 480, unlimited: false, unlimitedTime: false, continues: 1, bedrockPort: null, bedrockOnly: false, ownData: { extra: 20_000_000_000, used: 3_500_000_000 } }
       ]
     case '/api/names':
       return {
@@ -222,7 +222,7 @@ function relayMock(method: string, path: string, b: Record<string, any>): unknow
         topupsPerMonth: 3,
         lowBytes: 1_000_000_000,
         accounts: [
-          { uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5', name: 'Alex', bytes: 82_000_000_000, cap: 100_000_000_000, extra: 0, topups: 0, unlimited: false, unlimitedTime: false, percent: 82, online: 1 },
+          { uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5', name: 'Alex', bytes: 82_000_000_000, cap: 100_000_000_000, extra: 0, topups: 0, servers: [{ name: 'create-lab', extra: 20_000_000_000, used: 3_500_000_000 }], unlimited: false, unlimitedTime: false, percent: 82, online: 1 },
           { uuid: '8667ba71-b85a-4004-af54-457a9734eed7', name: 'Puirkle_Gamer', bytes: 12_000_000_000, cap: 0, extra: 0, topups: 0, unlimited: true, unlimitedTime: false, percent: 0, online: 1 }
         ]
       }
