@@ -1,3 +1,5 @@
+import { buildKind } from './versionName'
+import { ALL_THEMES_EVENT, setDevBuild } from './themes'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AccountView, AppInfo, ContentKind, GameEvent, Instance, LogLine, QuickJoinRequest, Settings, TaskInfo } from '@shared/types'
 import { api } from './api'
@@ -176,7 +178,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    void api.app.info().then(setInfo)
+    void api.app.info().then((i) => {
+      setInfo(i)
+      setDevBuild(i.dev || buildKind(i.version) === 'dev')
+    })
     void api.settings.get().then(setSettings)
     void Promise.allSettled([refreshInstances(), refreshAccounts()]).then(() => setReady(true))
     void api.instances.runs().then((list) => {
@@ -235,8 +240,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     apply()
     media.addEventListener('change', apply)
+    window.addEventListener(ALL_THEMES_EVENT, apply)
     const hourly = window.setInterval(apply, 60 * 60 * 1000)
-    return () => (media.removeEventListener('change', apply), window.clearInterval(hourly))
+    return () => (media.removeEventListener('change', apply), window.removeEventListener(ALL_THEMES_EVENT, apply), window.clearInterval(hourly))
   }, [settings?.theme, settings?.seasonalThemes, settings?.seasonOff, settings?.customThemes])
 
   // The player's own CSS, after the app's so it wins.

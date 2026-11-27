@@ -8,7 +8,7 @@ import { cssVarIn, draftFromScreen, forgetPicture, importThemeText, notATheme, p
 import { CssGuide } from './CssGuide'
 import { ThemeMaker } from './ThemeMaker'
 import { t } from '../i18n'
-import { activeSeason, effectiveTheme, snowNow, THEMES, themesNow } from '../themes'
+import { activeSeason, allThemesOn, effectiveTheme, isDevBuild, setAllThemes, snowNow, THEMES, themesNow } from '../themes'
 import { ConfirmModal, Switch } from './ui'
 
 /** The colour variables a custom theme usually changes, filled in with the current theme's values. */
@@ -43,6 +43,12 @@ function CustomSwatch({ th }: { th: CustomTheme }) {
 /** Settings → Appearance: the theme cards, the holiday themes, and the player's own CSS. */
 export function ThemePicker({ s, set }: { s: Settings; set: (patch: Partial<Settings>) => void }) {
   const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches
+  // Dev builds: Show all themes (themes.ts), re-read when it changes.
+  const [allThemes, setAll] = useState(allThemesOn)
+  const toggleAll = () => {
+    setAllThemes(!allThemes)
+    setAll(allThemesOn())
+  }
   const season = activeSeason()
   const seasonOn = !!season && s.seasonalThemes !== false && s.seasonOff !== season.key
   const shown = effectiveTheme(s, prefersLight)
@@ -109,6 +115,15 @@ export function ThemePicker({ s, set }: { s: Settings; set: (patch: Partial<Sett
           <b>{t('settings.theme')}</b>
           <span>{t('settings.theme.hint')}</span>
         </div>
+        {isDevBuild() && (
+          <div className="theme-season theme-dev">
+            <span className="chip warn">Dev</span>
+            <span className="grow">{t('settings.theme.devAllHint')}</span>
+            <button className="btn sm" aria-pressed={allThemes} onClick={toggleAll}>
+              {t(allThemes ? 'settings.theme.devAllOff' : 'settings.theme.devAll')}
+            </button>
+          </div>
+        )}
         {season && (
           <div className="theme-season">
             <Sparkles size={15} />

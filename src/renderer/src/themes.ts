@@ -38,6 +38,39 @@ export const SEASONS: Season[] = [
   { theme: 'christmas', month: 12, day: 31, from: [12, 20] }
 ]
 
+// ---- Dev builds: every theme, whatever the date ----
+
+let devBuild = false
+const ALL_KEY = 'resin.dev.allThemes'
+/** Fired when Show all themes is turned on or off, so the theme and the snow are worked out again. */
+export const ALL_THEMES_EVENT = 'resin-all-themes'
+
+/** Set by the store from the app's version: a Dev build (2.1.1-dev.N) or `npm run dev`. */
+export function setDevBuild(on: boolean): void {
+  if (devBuild === on) return
+  devBuild = on
+  window.dispatchEvent(new Event(ALL_THEMES_EVENT))
+}
+export const isDevBuild = (): boolean => devBuild
+
+/** Settings → Appearance → Show all themes (Dev builds only, kept on this PC): the holiday themes can be picked and
+ * the snow falls on any day, to see them before their dates. */
+export function allThemesOn(): boolean {
+  if (!devBuild) return false
+  try {
+    return localStorage.getItem(ALL_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function setAllThemes(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(ALL_KEY, '1')
+    else localStorage.removeItem(ALL_KEY)
+  } catch {}
+  window.dispatchEvent(new Event(ALL_THEMES_EVENT))
+}
+
 /** Today. In a dev build `localStorage['resin.debug.date']` (like "2026-12-21") stands in for it, to see a holiday early. */
 export function today(): Date {
   if (import.meta.env.DEV) {
@@ -51,7 +84,7 @@ export function today(): Date {
 
 /** Snow falls over the launcher from the first of December to New Year's Eve (Snow.tsx), the Christmas theme too. */
 export function snowNow(now = today()): boolean {
-  return now.getMonth() === 11
+  return now.getMonth() === 11 || allThemesOn()
 }
 
 /** The holiday whose theme is on today, and a key for this year's one (to remember "not this time"). */
@@ -67,6 +100,7 @@ export function activeSeason(now = today()): (Season & { key: string; until: Dat
 
 /** The themes to offer today: every everyday theme, and a holiday's only while it lasts. */
 export function themesNow(now = today()): ThemeInfo[] {
+  if (allThemesOn()) return THEMES
   const season = activeSeason(now)
   return THEMES.filter((t) => !t.seasonal || t.id === season?.theme)
 }

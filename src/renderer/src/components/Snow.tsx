@@ -3,15 +3,18 @@
 // notes, over everything else. Settings → Appearance → Snowfall turns it off.
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
-import { snowNow } from '../themes'
+import { ALL_THEMES_EVENT, snowNow } from '../themes'
 
 export function Snow() {
   const { settings } = useStore()
   const [season, setSeason] = useState(() => snowNow())
   // A launcher left open starts snowing on the first of December (and stops after New Year's Eve).
   useEffect(() => {
-    const hourly = window.setInterval(() => setSeason(snowNow()), 60 * 60 * 1000)
-    return () => window.clearInterval(hourly)
+    const check = () => setSeason(snowNow())
+    const hourly = window.setInterval(check, 60 * 60 * 1000)
+    // A Dev build's Show all themes.
+    window.addEventListener(ALL_THEMES_EVENT, check)
+    return () => (window.clearInterval(hourly), window.removeEventListener(ALL_THEMES_EVENT, check))
   }, [])
   const on = season && !!settings && settings.snowfall !== false
 
