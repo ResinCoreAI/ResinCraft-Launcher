@@ -1,11 +1,12 @@
 // Calls in chat (voiceCall.ts): the header's call button, the call on top of a chat (people, screens, controls), the
 // small card that keeps a call going while you're elsewhere in the launcher, and a friend's call ringing.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AudioLines, Headphones, HeadphoneOff, Maximize2, Mic, MicOff, MonitorOff, MonitorUp, Phone, PhoneOff, Settings2, Volume2 } from 'lucide-react'
+import { AudioLines, Headphones, HeadphoneOff, Maximize2, Mic, MicOff, MonitorOff, MonitorUp, Phone, PhoneOff, Settings2, Video, VideoOff, Volume2 } from 'lucide-react'
 import type { ChatVoicePerson } from '@shared/types'
 import { displayName, isGroup, peerOf, showChat, useChat, type ChatView } from '../../chatState'
 import {
   allowSound,
+  attachCamera,
   attachScreen,
   callsSupported,
   joinCall,
@@ -14,6 +15,7 @@ import {
   setNoiseSuppression,
   setPersonVolume,
   setVoiceDevice,
+  toggleCam,
   toggleDeaf,
   toggleMic,
   toggleShare,
@@ -21,7 +23,8 @@ import {
   useVoiceSettings,
   voiceDevices,
   type CallPerson,
-  type CallView
+  type CallView,
+  type VoiceDevices
 } from '../../voiceCall'
 import { useStore } from '../../store'
 import { t } from '../../i18n'
@@ -76,6 +79,11 @@ function Controls({ c, compact, onSettings }: { c: CallView; compact?: boolean; 
         {c.deaf ? <HeadphoneOff /> : <Headphones />}
       </button>
       {!compact && (
+        <button className={`call-ctl ${c.cam ? 'on' : ''}`} aria-pressed={c.cam} disabled={!live} aria-label={t(c.cam ? 'voice.camOff' : 'voice.camOn')} title={t(c.cam ? 'voice.camOff' : 'voice.camOn')} onClick={() => void toggleCam()}>
+          {c.cam ? <Video /> : <VideoOff />}
+        </button>
+      )}
+      {!compact && (
         <button className={`call-ctl ${c.sharing ? 'on' : ''}`} aria-pressed={c.sharing} disabled={!live} aria-label={t(c.sharing ? 'voice.stopShare' : 'voice.share')} title={t(c.sharing ? 'voice.stopShare' : 'voice.share')} onClick={() => void toggleShare()}>
           {c.sharing ? <MonitorOff /> : <MonitorUp />}
         </button>
@@ -108,11 +116,18 @@ function Screen({ uuid, name, ver, focus, onFocus }: { uuid: string; name: strin
   )
 }
 
-function Person({ conv, p }: { conv: string; p: CallPerson }) {
+/** Someone's camera, in their tile (mine mirrored, like a mirror). */
+function Camera({ uuid, ver, me }: { uuid: string; ver: number; me: boolean }) {
+  const el = useRef<HTMLVideoElement>(null)
+  useEffect(() => (el.current ? attachCamera(uuid, el.current) : undefined), [uuid, ver])
+  return <video ref={el} className={me ? 'mirror' : ''} autoPlay playsInline muted />
+}
+
+function Person({ conv, p, ver }: { conv: string; p: CallPerson; ver: number }) {
   return (
-    <li className={`call-person ${p.speaking ? 'speaking' : ''}`}>
+    <li className={`call-person ${p.speaking ? 'speaking' : ''} ${p.cam ? 'cam' : ''}`}>
       <span className="call-face">
-        <ChatAvatar uuid={p.uuid} size={52} />
+        {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={52} />}
         {(!p.mic || p.deaf) && <span className="call-badge">{p.deaf ? <HeadphoneOff aria-label={t('voice.deafened')} /> : <MicOff aria-label={t('voice.muted')} />}</span>}
       </span>
       <span className="ellipsis">{p.me ? t('voice.you') : displayName(conv, p.uuid)}</span>
@@ -164,7 +179,7 @@ export function CallStage({ conv }: { conv: string }) {
       )}
       <ul className="call-people">
         {c.people.map((p) => (
-          <Person key={p.uuid} conv={conv} p={p} />
+          <Person key={p.uuid} conv={conv} p={p} ver={c.screensV} />
         ))}
       </ul>
       <div className="call-bar">
@@ -186,7 +201,7 @@ export function CallStage({ conv }: { conv: string }) {
 
 function VoiceSettingsModal({ conv, c, onClose }: { conv: string; c: CallView; onClose: () => void }) {
   const s = useVoiceSettings()
-  const [devices, setDevices] = useState<{ mics: MediaDeviceInfo[]; speakers: MediaDeviceInfo[] }>({ mics: [], speakers: [] })
+  const [devices, setDevices] = useState<VoiceDevices>({ mics: [], speakers: [], cameras: [] })
   useEffect(() => {
     void voiceDevices().then(setDevices)
   }, [])
@@ -211,6 +226,19 @@ function VoiceSettingsModal({ conv, c, onClose }: { conv: string; c: CallView; o
             <select className="select" value={s.speaker} onChange={(e) => void setVoiceDevice('speaker', e.target.value)}>
               <option value="">{t('voice.systemDefault')}</option>
               {devices.speakers.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label || d.deviceId.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {devices.cameras.length > 0 && (
+          <label className="field">
+            <span>{t('voice.camera')}</span>
+            <select className="select" value={s.camera} onChange={(e) => void setVoiceDevice('camera', e.target.value)}>
+              <option value="">{t('voice.systemDefault')}</option>
+              {devices.cameras.map((d) => (
                 <option key={d.deviceId} value={d.deviceId}>
                   {d.label || d.deviceId.slice(0, 8)}
                 </option>

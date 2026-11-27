@@ -490,3 +490,29 @@
 .call-settings .call-volume {
   margin-top: 0;
 }
+
+/* A camera instead of the picture: a 16:9 tile, the speaking ring around it. */
+.call-person.cam {
+  width: 176px;
+}
+.call-person.cam .call-face {
+  border-radius: 10px;
+}
+.call-face video {
+  display: block;
+  width: 176px;
+  height: 99px;
+  border-radius: 10px;
+  background: #000;
+  object-fit: cover;
+}
+.call-face video.mirror {
+  transform: scaleX(-1);
+}
+.call-stage.with-screens .call-person.cam {
+  width: 112px;
+}
+.call-stage.with-screens .call-face video {
+  width: 112px;
+  height: 63px;
+}

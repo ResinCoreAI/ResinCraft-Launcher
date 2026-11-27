@@ -18,6 +18,8 @@ export interface CallPerson {
   /** They turned their sound off (deafened); only known for me. */
   deaf: boolean
   sharing: boolean
+  /** Their camera is on. */
+  cam: boolean
 }
 
 export interface CallView {
@@ -31,6 +33,8 @@ export interface CallView {
   mic: boolean
   deaf: boolean
   sharing: boolean
+  /** My camera is on. */
+  cam: boolean
   /** This account's screen-share quality. */
   screen: ChatVoicePass['screen'] | null
   /** The webview blocked the call's sound until a click. */
@@ -39,7 +43,7 @@ export interface CallView {
   screensV: number
 }
 
-const IDLE: CallView = { state: 'idle', conv: null, error: '', since: 0, people: [], mic: true, deaf: false, sharing: false, screen: null, needsClick: false, screensV: 0 }
+const IDLE: CallView = { state: 'idle', conv: null, error: '', since: 0, people: [], mic: true, deaf: false, sharing: false, cam: false, screen: null, needsClick: false, screensV: 0 }
 let view: CallView = IDLE
 const listeners = new Set<() => void>()
 function set(next: Partial<CallView>) {
@@ -63,6 +67,7 @@ const SETTINGS_KEY = 'resin.voice.settings'
 export interface VoiceSettings {
   mic: string
   speaker: string
+  camera: string
   noise: boolean
   /** 0–2 per person (1: as sent). */
   volumes: Record<string, number>
@@ -70,9 +75,9 @@ export interface VoiceSettings {
 function readSettings(): VoiceSettings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<VoiceSettings>
-    return { mic: s.mic ?? '', speaker: s.speaker ?? '', noise: s.noise ?? true, volumes: s.volumes ?? {} }
+    return { mic: s.mic ?? '', speaker: s.speaker ?? '', camera: s.camera ?? '', noise: s.noise ?? true, volumes: s.volumes ?? {} }
   } catch {
-    return { mic: '', speaker: '', noise: true, volumes: {} }
+    return { mic: '', speaker: '', camera: '', noise: true, volumes: {} }
   }
 }
 let settings = readSettings()
@@ -134,24 +139,25 @@ function volumeOf(uuid: string) {
 
 function refresh() {
   if (mock) {
-    set({ people: mock.people.map((p) => (p.me ? { ...p, mic: view.mic, deaf: view.deaf, sharing: view.sharing, speaking: p.speaking && view.mic } : p)) })
+    set({ people: mock.people.map((p) => (p.me ? { ...p, mic: view.mic, deaf: view.deaf, sharing: view.sharing, cam: view.cam, speaking: p.speaking && view.mic } : p)) })
     return
   }
   if (!room || !lk) return
   const { Track } = lk
   const me = room.localParticipant
   const people: CallPerson[] = [
-    { uuid: me.identity, me: true, speaking: me.isSpeaking, mic: me.isMicrophoneEnabled, deaf: view.deaf, sharing: me.isScreenShareEnabled },
+    { uuid: me.identity, me: true, speaking: me.isSpeaking, mic: me.isMicrophoneEnabled, deaf: view.deaf, sharing: me.isScreenShareEnabled, cam: me.isCameraEnabled },
     ...[...room.remoteParticipants.values()].map((p) => ({
       uuid: p.identity,
       me: false,
       speaking: p.isSpeaking,
       mic: !!p.getTrackPublication(Track.Source.Microphone) && !p.getTrackPublication(Track.Source.Microphone)?.isMuted,
       deaf: false,
-      sharing: !!p.getTrackPublication(Track.Source.ScreenShare)?.track
+      sharing: !!p.getTrackPublication(Track.Source.ScreenShare)?.track,
+      cam: !!p.getTrackPublication(Track.Source.Camera)?.track && !p.getTrackPublication(Track.Source.Camera)?.isMuted
     }))
   ]
-  set({ people, mic: me.isMicrophoneEnabled, sharing: me.isScreenShareEnabled, needsClick: !room.canPlaybackAudio })
+  set({ people, mic: me.isMicrophoneEnabled, sharing: me.isScreenShareEnabled, cam: me.isCameraEnabled, needsClick: !room.canPlaybackAudio })
 }
 
 function clearSounds() {
@@ -177,6 +183,7 @@ export async function joinCall(conv: string): Promise<void> {
       dynacast: true,
       audioCaptureDefaults: { echoCancellation: true, noiseSuppression: settings.noise, autoGainControl: true, deviceId: settings.mic || undefined },
       audioOutput: settings.speaker ? { deviceId: settings.speaker } : undefined,
+      videoCaptureDefaults: { resolution: { width: 1280, height: 720, frameRate: 30 }, deviceId: settings.camera || undefined },
       publishDefaults: {
         dtx: true,
         red: true,
@@ -209,8 +216,14 @@ export async function joinCall(conv: string): Promise<void> {
         refresh()
       })
       .on(RoomEvent.ActiveSpeakersChanged, refresh)
-      .on(RoomEvent.TrackMuted, refresh)
-      .on(RoomEvent.TrackUnmuted, refresh)
+      .on(RoomEvent.TrackMuted, () => {
+        set({ screensV: view.screensV + 1 })
+        refresh()
+      })
+      .on(RoomEvent.TrackUnmuted, () => {
+        set({ screensV: view.screensV + 1 })
+        refresh()
+      })
       .on(RoomEvent.LocalTrackPublished, () => {
         set({ screensV: view.screensV + 1 })
         refresh()
@@ -328,10 +341,42 @@ export async function toggleShare(): Promise<void> {
   refresh()
 }
 
+/** Turns my camera on or off. */
+export async function toggleCam(): Promise<void> {
+  if (view.state !== 'connected') return
+  const on = !view.cam
+  if (mock) {
+    if (on) mock.screens.set('cam:me', drawnScreen('', '#16a34a', true))
+    else {
+      stopDrawn(mock.screens.get('cam:me'))
+      mock.screens.delete('cam:me')
+    }
+    set({ cam: on, screensV: view.screensV + 1 })
+    return refresh()
+  }
+  try {
+    await room?.localParticipant.setCameraEnabled(on)
+  } catch {
+    // No camera, or it's not allowed.
+  }
+  set({ screensV: view.screensV + 1 })
+  refresh()
+}
+
 /** Shows `uuid`'s screen in `el` (mine too); the returned function stops. */
 export function attachScreen(uuid: string, el: HTMLVideoElement): () => void {
+  return attachVideo(uuid, el, 'screen')
+}
+
+/** Shows `uuid`'s camera in `el` (mine too); the returned function stops. */
+export function attachCamera(uuid: string, el: HTMLVideoElement): () => void {
+  return attachVideo(uuid, el, 'camera')
+}
+
+function attachVideo(uuid: string, el: HTMLVideoElement, what: 'screen' | 'camera'): () => void {
   if (mock) {
-    const stream = mock.screens.get(uuid === mock.people.find((p) => p.me)?.uuid ? 'me' : uuid)
+    const mine = uuid === mock.people.find((p) => p.me)?.uuid
+    const stream = mock.screens.get(what === 'screen' ? (mine ? 'me' : uuid) : `cam:${mine ? 'me' : uuid}`)
     el.srcObject = stream ?? null
     void el.play().catch(() => {})
     return () => {
@@ -340,7 +385,7 @@ export function attachScreen(uuid: string, el: HTMLVideoElement): () => void {
   }
   if (!room || !lk) return () => {}
   const p = room.localParticipant.identity === uuid ? room.localParticipant : room.remoteParticipants.get(uuid)
-  const track = p?.getTrackPublication(lk.Track.Source.ScreenShare)?.track
+  const track = p?.getTrackPublication(what === 'screen' ? lk.Track.Source.ScreenShare : lk.Track.Source.Camera)?.track
   if (!track) return () => {}
   track.attach(el)
   return () => {
@@ -353,18 +398,25 @@ export function allowSound() {
   void room?.startAudio().then(refresh)
 }
 
-export async function voiceDevices(): Promise<{ mics: MediaDeviceInfo[]; speakers: MediaDeviceInfo[] }> {
+export interface VoiceDevices {
+  mics: MediaDeviceInfo[]
+  speakers: MediaDeviceInfo[]
+  cameras: MediaDeviceInfo[]
+}
+export async function voiceDevices(): Promise<VoiceDevices> {
   try {
     const all = await navigator.mediaDevices.enumerateDevices()
-    return { mics: all.filter((d) => d.kind === 'audioinput' && d.deviceId), speakers: all.filter((d) => d.kind === 'audiooutput' && d.deviceId) }
+    const of = (kind: MediaDeviceKind) => all.filter((d) => d.kind === kind && d.deviceId)
+    return { mics: of('audioinput'), speakers: of('audiooutput'), cameras: of('videoinput') }
   } catch {
-    return { mics: [], speakers: [] }
+    return { mics: [], speakers: [], cameras: [] }
   }
 }
 
-export async function setVoiceDevice(kind: 'mic' | 'speaker', id: string) {
-  saveSettings(kind === 'mic' ? { mic: id } : { speaker: id })
-  await room?.switchActiveDevice(kind === 'mic' ? 'audioinput' : 'audiooutput', id || 'default').catch(() => {})
+export async function setVoiceDevice(kind: 'mic' | 'speaker' | 'camera', id: string) {
+  saveSettings({ [kind]: id })
+  const device = kind === 'mic' ? 'audioinput' : kind === 'speaker' ? 'audiooutput' : 'videoinput'
+  await room?.switchActiveDevice(device, id || 'default').catch(() => {})
 }
 
 export async function setNoiseSuppression(on: boolean) {
@@ -382,7 +434,7 @@ export function setPersonVolume(uuid: string, volume: number) {
 
 // ----- The preview -----
 /** A drawn, moving "screen" for the preview. */
-function drawnScreen(label: string, color: string): MediaStream {
+function drawnScreen(label: string, color: string, face = false): MediaStream {
   const c = document.createElement('canvas')
   c.width = 1280
   c.height = 720
@@ -401,6 +453,16 @@ function drawnScreen(label: string, color: string): MediaStream {
       const y = 120 + ((i * 97) % 460)
       g.fillStyle = `rgba(255,255,255,${0.05 + (i % 4) * 0.04})`
       g.fillRect(x, y, 70, 70)
+    }
+    if (face) {
+      // A camera: a blocky head bobbing a little.
+      const y = 330 + Math.sin(t / 12) * 14
+      g.fillStyle = 'rgba(255,255,255,0.85)'
+      g.fillRect(540, y - 120, 200, 200)
+      g.fillStyle = 'rgba(0,0,0,0.75)'
+      g.fillRect(585, y - 60, 30, 30)
+      g.fillRect(665, y - 60, 30, 30)
+      g.fillRect(610, y + 10, 60, 20)
     }
     g.fillStyle = 'rgba(255,255,255,0.9)'
     g.font = 'bold 44px sans-serif'
@@ -423,10 +485,12 @@ function startMock(conv: string, pass: ChatVoicePass) {
   const others = (chatPeople(conv) ?? []).filter((p) => p.uuid !== chatMe())
   const screens = new Map<string, MediaStream>()
   for (const p of others) if (p.sharing) screens.set(p.uuid, drawnScreen('Alex_Builds is building', '#7c3aed'))
+  // The first one has a camera on.
+  if (others[0]) screens.set(`cam:${others[0].uuid}`, drawnScreen('', '#0e7490', true))
   mock = {
     timer: 0,
     screens,
-    people: [{ uuid: chatMe(), me: true, speaking: false, mic: true, deaf: false, sharing: false }, ...others.map((p) => ({ uuid: p.uuid, me: false, speaking: false, mic: true, deaf: false, sharing: p.sharing }))]
+    people: [{ uuid: chatMe(), me: true, speaking: false, mic: true, deaf: false, sharing: false, cam: false }, ...others.map((p, i) => ({ uuid: p.uuid, me: false, speaking: false, mic: true, deaf: false, sharing: p.sharing, cam: i === 0 }))]
   }
   mock.timer = window.setInterval(() => {
     if (!mock) return
