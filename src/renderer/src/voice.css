@@ -1,0 +1,492 @@
+/* Calls in chat (components/chat/VoiceCall.tsx). Green is a call that's live (the theme's play colour), red is leaving. */
+
+/* ----- The header's call button ----- */
+.call-btn {
+  position: relative;
+}
+.call-btn.live {
+  color: var(--play);
+}
+.call-btn-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--play);
+  color: var(--play-fg);
+  font: 700 10px/15px var(--font);
+  text-align: center;
+}
+
+/* ----- Someone's in this chat's call (I'm not) ----- */
+.call-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 12px 0;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--play);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.call-strip-heads {
+  display: flex;
+}
+.call-strip-heads > * + * {
+  margin-left: -8px;
+}
+.call-strip-heads :is(img, canvas, .chat-head, .chat-avatar-img) {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.call-strip-text {
+  display: grid;
+  min-width: 0;
+}
+.call-strip-text b {
+  font-size: 13px;
+}
+.call-strip.ringing .call-strip-heads {
+  animation: call-pulse 1.4s var(--ease) infinite;
+  border-radius: 50%;
+}
+.btn.call-join {
+  background: var(--play);
+  border-color: var(--play);
+  color: var(--play-fg);
+}
+.btn.call-join:hover:not(:disabled) {
+  background: var(--play-hover);
+  border-color: var(--play-hover);
+}
+
+/* ----- The call, on top of its chat ----- */
+.call-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 62%;
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-sidebar);
+}
+.call-stage.with-screens {
+  flex: 0 1 auto;
+  min-height: 260px;
+}
+.call-screens {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+.call-screens.n2,
+.call-screens.n3,
+.call-screens.n4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.call-screens.focused {
+  grid-template-columns: 1fr;
+}
+.call-screen {
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #000;
+}
+.call-screen video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.call-screen.focus video {
+  cursor: zoom-out;
+}
+.call-screen figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+.call-screen figcaption svg {
+  width: 13px;
+  height: 13px;
+}
+.call-screen-full {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s var(--ease);
+}
+.call-screen-full svg {
+  width: 14px;
+  height: 14px;
+}
+.call-screen:hover .call-screen-full,
+.call-screen-full:focus-visible {
+  opacity: 1;
+}
+
+.call-people {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 18px;
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.call-stage.with-screens .call-people {
+  gap: 10px;
+}
+.call-person {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 76px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.call-person > .ellipsis {
+  max-width: 100%;
+}
+.call-face {
+  position: relative;
+  display: grid;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px transparent;
+  transition: box-shadow 0.12s var(--ease);
+}
+.call-face :is(img, canvas, .chat-head, .chat-avatar-img) {
+  border-radius: 50%;
+}
+.call-person.speaking .call-face {
+  box-shadow:
+    0 0 0 2px var(--bg-sidebar),
+    0 0 0 4px var(--play);
+}
+.call-person.speaking > .ellipsis {
+  color: var(--text);
+}
+.call-stage.with-screens .call-face :is(img, canvas, .chat-head, .chat-avatar-img) {
+  width: 36px !important;
+  height: 36px !important;
+}
+.call-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--bg-sidebar);
+}
+.call-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.call-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.call-status {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  color: var(--play);
+  font: 600 12px/1 var(--font-display);
+}
+.call-status svg {
+  width: 15px;
+  height: 15px;
+}
+.call-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.call-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.call-ctl {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color 0.12s var(--ease),
+    color 0.12s var(--ease),
+    transform 0.22s var(--spring);
+}
+.call-ctl svg {
+  width: 17px;
+  height: 17px;
+}
+.call-ctl:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.call-ctl:active:not(:disabled) {
+  transform: scale(0.92);
+  transition-duration: 0.06s;
+}
+.call-ctl:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.call-ctl:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Microphone or sound off: shown as off (red mark), like Discord. */
+.call-ctl.off {
+  border-color: transparent;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.call-ctl.on {
+  border-color: transparent;
+  background: var(--play);
+  color: var(--play-fg);
+}
+.call-ctl.leave {
+  border-color: transparent;
+  background: var(--danger);
+  color: #fff;
+}
+.call-ctl.leave:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 85%, #fff);
+}
+.call-ctl.accept {
+  border-color: transparent;
+  background: var(--play);
+  color: var(--play-fg);
+}
+.call-ctl.accept:hover {
+  background: var(--play-hover);
+}
+
+/* ----- Settings ----- */
+.call-setting {
+  align-items: center;
+  gap: 12px;
+}
+.call-setting .grow {
+  display: grid;
+  gap: 2px;
+}
+.call-volume {
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.call-volume > .ellipsis {
+  width: 120px;
+  font-size: 13px;
+}
+.call-volume input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.call-volume-n {
+  width: 42px;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ----- Anywhere in the launcher: the call you're in, a friend calling ----- */
+.call-dock-host {
+  position: fixed;
+  left: calc(var(--sidebar-w) + 18px);
+  bottom: var(--float-bottom);
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: 280px;
+}
+.call-dock,
+.call-ring {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: call-in 0.22s var(--ease);
+}
+.call-dock {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+.call-dock-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.call-dock-top:hover {
+  background: var(--surface-2);
+}
+.call-dock-top :is(img, canvas, .chat-head, .chat-avatar-img) {
+  border-radius: 50%;
+}
+.call-dock-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.call-dock-text b {
+  font: 600 13px/1.2 var(--font-display);
+}
+.call-dock-text b.live {
+  color: var(--play);
+}
+.call-dock-text .hint {
+  font-size: 12px;
+}
+.call-dock-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+.call-dock-people li {
+  display: grid;
+  border-radius: 50%;
+  transition: box-shadow 0.12s var(--ease);
+}
+.call-dock-people li :is(img, canvas, .chat-head, .chat-avatar-img) {
+  border-radius: 50%;
+}
+.call-dock-people li.speaking {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--play);
+}
+.call-dock .call-controls {
+  justify-content: flex-end;
+}
+.call-dock .call-ctl {
+  width: 32px;
+  height: 32px;
+}
+.call-ring {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--play);
+}
+.call-ring-face {
+  display: grid;
+  border-radius: 50%;
+  animation: call-pulse 1.4s var(--ease) infinite;
+}
+.call-ring-face :is(img, canvas, .chat-head, .chat-avatar-img) {
+  border-radius: 50%;
+}
+.call-ring-text {
+  display: grid;
+  min-width: 0;
+}
+.call-ring-text b {
+  font-size: 14px;
+}
+
+@keyframes call-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--play) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@keyframes call-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-strip.ringing .call-strip-heads,
+  .call-ring-face,
+  .call-dock,
+  .call-ring {
+    animation: none;
+  }
+}
+
+/* In the Inbox's list, at its bottom (CallPanel): part of the column, not floating. */
+.call-dock.inline {
+  margin: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: var(--bg-sidebar);
+  box-shadow: none;
+  animation: none;
+}
+
+.call-settings {
+  display: grid;
+  gap: 18px;
+}
+.call-settings .field {
+  display: grid;
+  gap: 6px;
+}
+.call-settings .call-volume {
+  margin-top: 0;
+}

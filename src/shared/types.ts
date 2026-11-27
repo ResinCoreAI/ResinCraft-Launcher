@@ -2308,6 +2308,26 @@ export interface ChatSync {
   /** The relay takes files (it has its Telegram drive), up to this size. */
   drive?: boolean
   maxUploadMb?: number
+  /** Chat calls going on that the account can see: conv → who's in it (voice.rs on the relay). */
+  voice?: Record<string, ChatVoicePerson[]>
+  /** The relay has calls (a voice server). */
+  voiceOn?: boolean
+}
+/** Someone in a chat's call. */
+export interface ChatVoicePerson {
+  uuid: string
+  /** When they joined (Unix seconds). */
+  since: number
+  sharing: boolean
+}
+/** A pass into a chat's call (`POST /api/chat/voice/join`): the voice server's address and a token for it. */
+export interface ChatVoicePass {
+  url: string
+  token: string
+  room: string
+  /** Screen share quality for this account (more with a Store plan). */
+  screen: { height: number; fps: number; plan: boolean }
+  maxPeople: number
 }
 /** The launcher's own copy (`chat:load`): the newest messages of each conversation, oldest first. */
 export interface ChatLocal {

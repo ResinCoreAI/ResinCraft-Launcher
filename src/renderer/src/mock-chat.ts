@@ -1,6 +1,6 @@
 // The browser preview's friends and chat: a small stand-in for the relay's /api/chat… (relay chat.rs) and the
 // launcher's own copy (src-tauri chat.rs). Steve answers a few seconds after each message, so live updates show.
-import type { ChatFile, ChatFriends, ChatGiftOptions, ChatGroup, ChatLocal, ChatMessage, ChatPerson, ChatProfile, ResinApi } from '@shared/types'
+import type { ChatFile, ChatFriends, ChatGiftOptions, ChatGroup, ChatLocal, ChatMessage, ChatPerson, ChatProfile, ChatVoicePerson, ResinApi } from '@shared/types'
 
 const ME = '8667ba71b85a4004af54457a9734eed7'
 const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
@@ -173,6 +173,24 @@ function changed() {
   w.forEach((f) => f())
 }
 
+// Calls: Steve and Alex are in the build crew's voice channel (Alex sharing her screen); Steve calls when a message to
+// him says "call". The preview's voiceCall.ts plays them without a voice server (its pass is mock://).
+const voice: Record<string, ChatVoicePerson[]> = {}
+setTimeout(() => {
+  voice[CREW] = [
+    { uuid: STEVE, since: now() - 600, sharing: false },
+    { uuid: ALEX, since: now() - 300, sharing: true }
+  ]
+  changed()
+}, 0)
+function voiceSet(conv: string, uuid: string, on: boolean) {
+  const list = (voice[conv] ?? []).filter((p) => p.uuid !== uuid)
+  if (on) list.push({ uuid, since: now(), sharing: false })
+  if (list.length) voice[conv] = list
+  else delete voice[conv]
+  changed()
+}
+
 function unread(): Record<string, number> {
   const out: Record<string, number> = {}
   for (const m of messages) {
@@ -240,7 +258,7 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
         })
       }
       const list = messages.filter((m) => m.seq > after).sort((x, y) => x.seq - y.seq)
-      return { me: ME, v, cursor: list.length ? list[list.length - 1].seq : after, more: false, messages: list, unread: unread(), reads, friends, enabled: true, muted: null, code: myCode, groups, profile: profileOf(ME), nicknames, drive: true, maxUploadMb: 50 }
+      return { me: ME, v, cursor: list.length ? list[list.length - 1].seq : after, more: false, messages: list, unread: unread(), reads, friends, enabled: true, muted: null, code: myCode, groups, profile: profileOf(ME), nicknames, drive: true, maxUploadMb: 50, voice, voiceOn: true }
     }
     case 'GET /api/chat/history':
       return { messages: messages.filter((m) => m.conv === q.get('conv') && m.id < Number(q.get('before') || Infinity)).reverse().slice(0, 50), more: false }
@@ -257,7 +275,32 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
       reads[m.conv] = { ...reads[m.conv], [ME]: m.id }
       changed()
       if (conv === dm(ME, STEVE) || conv === CREW) reply(m.conv, STEVE)
+      // "call me": Steve rings a few seconds later, and hangs up after a minute if nobody answers.
+      if (conv === dm(ME, STEVE) && /\bcall/i.test(text)) {
+        setTimeout(() => voiceSet(conv, STEVE, true), 3000)
+        setTimeout(() => {
+          if (!(voice[conv] ?? []).some((p) => p.uuid === ME)) voiceSet(conv, STEVE, false)
+        }, 63000)
+      }
       return { message: m }
+    }
+    case 'POST /api/chat/voice/join': {
+      const conv = String(b.conv ?? '')
+      if (!conv.startsWith('g:') && !conv.startsWith('dm:')) return err("there's no such conversation")
+      voiceSet(conv, ME, true)
+      return { url: 'mock://voice', token: 'preview', room: conv, screen: { height: 720, fps: 30, plan: false }, maxPeople: 25 }
+    }
+    // The preview only: the relay hears about leaving from its voice server.
+    case 'POST /api/chat/voice/leave': {
+      voiceSet(String(b.conv ?? ''), ME, false)
+      return { ok: true }
+    }
+    case 'POST /api/chat/voice/share': {
+      const list = voice[String(b.conv ?? '')] ?? []
+      const me = list.find((p) => p.uuid === ME)
+      if (me) me.sharing = !!b.on
+      changed()
+      return { ok: true }
     }
     case 'POST /api/chat/status': {
       const p = profileOf(ME)

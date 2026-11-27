@@ -938,8 +938,12 @@
 }
 @media (min-width: 821px) {
   .chat-main.with-members .chat-list,
-  .chat-main.with-members .chat-compose {
+  .chat-main.with-members .chat-compose,
+  .chat-main.with-members .call-stage {
     margin-right: 260px;
+  }
+  .chat-main.with-members .call-strip {
+    margin-right: 272px;
   }
 }
 @media (max-width: 820px) {

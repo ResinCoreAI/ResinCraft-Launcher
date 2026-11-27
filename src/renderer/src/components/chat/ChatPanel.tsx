@@ -45,6 +45,7 @@ import GiftModal from './GiftModal'
 import Embeds from './Embeds'
 import { GroupPanel, GroupTile, NewGroupModal, SystemNote } from './ChatGroups'
 import { ChatAvatar, MessageFiles, VoiceRecorder } from './ChatMedia'
+import { CallButton, CallStage } from './VoiceCall'
 import { NicknameModal, ProfileCard, ProfileModal, ProfileSide, STATUS_LABEL, StatusTextModal, statusMenu } from './ChatProfile'
 import '../../chat.css'
 import PlayerHead from '../PlayerHead'
@@ -756,6 +757,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                   >
                     <Gift /> {t('chat.sendGift')}
                   </button>
+                  <CallButton conv={group.conv} disabled={!v.enabled || !!v.muted} />
                   <button className="btn ghost icon sm" aria-label={t('chat.pin.list')} title={t('chat.pin.list')} onClick={() => setPinsOpen(true)}>
                     <Pin />
                   </button>
@@ -777,6 +779,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                   <Gift /> {t('chat.sendGift')}
                 </button>
               )}
+              {friend && <CallButton conv={open} disabled={!v.enabled || !!v.muted} />}
               {friend && (
                 <button className="btn ghost icon sm" aria-label={t('chat.pin.list')} title={t('chat.pin.list')} onClick={() => setPinsOpen(true)}>
                   <Pin />
@@ -801,6 +804,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                 </>
               )}
             </header>
+            <CallStage conv={open} />
             <div
               className="chat-list"
               ref={list}

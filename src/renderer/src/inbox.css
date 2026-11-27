@@ -1218,7 +1218,21 @@
   align-items: center;
   gap: 4px;
 }
-.ib2-r .ib2-pin {
+.ib2-r /* A call going on in this chat. */
+.ib2-voice {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--play);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ib2-voice svg {
+  width: 13px;
+  height: 13px;
+}
+.ib2-pin {
   width: 12px;
   height: 12px;
   color: var(--text-faint);

@@ -29,6 +29,7 @@ import updates from './updates'
 import gamepad from './gamepad'
 import welcome from './welcome'
 import extras from './extras'
+import voice from './voice'
 
 const en = {
   ...common,
@@ -59,6 +60,7 @@ const en = {
   ...commands,
   ...updates,
   ...gamepad,
+  ...voice,
   ...engine
 }
 export default en

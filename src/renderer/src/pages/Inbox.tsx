@@ -3,7 +3,7 @@
 // and the open mail or chat (with the friend's profile or the group's members beside it).
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { plainEmoji } from '../components/chat/chatEmoji'
-import { ArrowLeft, BellRing, Copy, Download, Eye, EyeOff, Gift, Inbox as InboxIcon, LifeBuoy, Mail, MailOpen, MessageCircle, MoreHorizontal, PenLine, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Upload, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, BellRing, Copy, Download, Eye, EyeOff, Gift, Inbox as InboxIcon, LifeBuoy, Mail, MailOpen, MessageCircle, MoreHorizontal, PenLine, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Upload, UserPlus, Volume2, X } from 'lucide-react'
 import type { ChatGiftData, ChatGroup, ChatMessage, ChatPerson, InboxData, InboxMessage, InboxReward, TeamMailData, TeamThread } from '@shared/types'
 import { api } from '../api'
 import { inbox, setInbox, setTeamUnread } from '../inboxState'
@@ -19,6 +19,7 @@ import ChatPanel, { Requests } from '../components/chat/ChatPanel'
 import { chat, displayName, popupsOn, setPopups, setSound, soundOn, useChat } from '../chatState'
 import { ChatAvatar } from '../components/chat/ChatMedia'
 import { GroupTile, NewGroupModal } from '../components/chat/ChatGroups'
+import { CallPanel } from '../components/chat/VoiceCall'
 import { ProfileModal, STATUS_LABEL, StatusTextModal, statusMenu } from '../components/chat/ChatProfile'
 import GiftsModal from '../components/chat/GiftsModal'
 import FriendsHome from '../components/chat/FriendsHome'
@@ -607,6 +608,11 @@ export default function InboxPage() {
           <span className="ib2-l1">
             <b className="ellipsis">{r.kind === 'dm' ? displayName(conv, r.p.uuid) : r.g.name}</b>
             {r.kind === 'group' && <span className="hint">· {r.g.members.length}</span>}
+            {(v.voice[conv]?.length ?? 0) > 0 && (
+              <span className="ib2-voice" title={t('voice.inCall', { count: v.voice[conv].length })}>
+                <Volume2 aria-hidden /> {v.voice[conv].length}
+              </span>
+            )}
             {waiting && (
               <span className="chip compact ib2-gift">
                 <Gift /> {t('inbox.giftWaiting')}
@@ -768,6 +774,7 @@ export default function InboxPage() {
               )
             )}
           </div>
+          {chatOn && <CallPanel />}
         </div>
 
         <div className="ib2-pane">

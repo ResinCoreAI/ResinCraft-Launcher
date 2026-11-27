@@ -53,6 +53,7 @@ import { useInboxBadge, useInboxWatch } from './inboxState'
 import { Celebrate } from './components/Celebrate'
 import ErrorBoundary from './components/ErrorBoundary'
 import { onPopupOpen, showChat, useChatWatch } from './chatState'
+import { CallDock } from './components/chat/VoiceCall'
 import { useClassicLayout } from './classicLayoutState'
 import { ClassicSidebar, ClassicTopBar } from './components/ClassicShell'
 import './classic.css'
@@ -394,6 +395,8 @@ export default function App() {
       <JoinAnswersNotice />
       <RelayWatcher />
       <ContextMenuHost />
+      {/* A chat call going on, and a friend calling (components/chat/VoiceCall.tsx). */}
+      <CallDock />
       <DropImport />
       <OpenFiles />
       <OpenLinks />

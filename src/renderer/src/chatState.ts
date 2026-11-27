@@ -3,7 +3,7 @@
 // (src-tauri chat.rs) in step. The Inbox's Chat tab reads it with useChat() and acts through `chat`.
 import { useEffect, useSyncExternalStore } from 'react'
 import { plainEmoji } from './components/chat/chatEmoji'
-import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, ChatGiftsList, ChatGroup, ChatMessage, ChatPerson, ChatProfile, ChatStatus, ChatSync } from '@shared/types'
+import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, ChatGiftsList, ChatGroup, ChatMessage, ChatPerson, ChatProfile, ChatStatus, ChatSync, ChatVoicePass, ChatVoicePerson } from '@shared/types'
 import { api } from './api'
 import { setChatBadge } from './inboxState'
 import { t } from './i18n'
@@ -34,10 +34,14 @@ export interface ChatView {
   /** The relay takes files, up to this many MB. */
   drive: boolean
   maxUploadMb: number
+  /** Calls going on in the account's chats: conv → who's in it. */
+  voice: Record<string, ChatVoicePerson[]>
+  /** The relay has calls. */
+  voiceOn: boolean
 }
 
 const NO_FRIENDS: ChatFriends = { friends: [], incoming: [], outgoing: [], blocked: [] }
-const EMPTY: ChatView = { status: 'off', error: '', me: '', friends: NO_FRIENDS, convs: {}, older: {}, names: {}, unread: {}, reads: {}, enabled: true, muted: null, open: null, code: '', groups: [], profile: null, nicknames: {}, drive: false, maxUploadMb: 50 }
+const EMPTY: ChatView = { status: 'off', error: '', me: '', friends: NO_FRIENDS, convs: {}, older: {}, names: {}, unread: {}, reads: {}, enabled: true, muted: null, open: null, code: '', groups: [], profile: null, nicknames: {}, drive: false, maxUploadMb: 50, voice: {}, voiceOn: false }
 
 let view: ChatView = EMPTY
 const listeners = new Set<() => void>()
@@ -54,6 +58,8 @@ const subscribe = (cb: () => void) => {
 export function useChat(): ChatView {
   return useSyncExternalStore(subscribe, () => view)
 }
+/** The chat as it is now (outside React). */
+export const chatNow = () => view
 
 export const dmId = (a: string, b: string) => (a < b ? `dm:${a}:${b}` : `dm:${b}:${a}`)
 /** The other account of a one-on-one conversation. */
@@ -324,6 +330,8 @@ export function useChatWatch(accountId: string | undefined, onNew: (m: ChatMessa
             nicknames: r.nicknames ?? {},
             drive: !!r.drive,
             maxUploadMb: r.maxUploadMb ?? 50,
+            voice: r.voice ?? {},
+            voiceOn: !!r.voiceOn,
             names: namesFrom(r.friends, view.names, r.groups ?? [])
           })
           cursor = Math.max(cursor, r.cursor)
@@ -427,6 +435,10 @@ export const chat = {
   },
   /** The gift code (GIFT-XXXX-XXXX) others type in the Store to send this player a gift; `reset`: a new one. */
   giftCode: async (reset = false) => (await call<{ code: string }>(reset ? 'POST' : 'GET', reset ? '/api/chat/gift-code/reset' : '/api/chat/gift-code', reset ? {} : undefined)).code,
+  /** A pass into `conv`'s call (voiceCall.ts joins with it). */
+  voicePass(conv: string) {
+    return call<ChatVoicePass>('POST', '/api/chat/voice/join', { conv })
+  },
   async setNickname(conv: string, uuid: string, nick: string) {
     const r = await call<{ nicknames: Record<string, Record<string, string>> }>('POST', '/api/chat/nickname', { conv, uuid, nick })
     set({ nicknames: r.nicknames ?? view.nicknames })
