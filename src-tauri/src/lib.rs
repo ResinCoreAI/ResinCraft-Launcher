@@ -109,6 +109,8 @@ pub fn run() {
             // Play starts with a valid Minecraft token instead of signing in first.
             player::accounts::keep_token_fresh();
             webview::started();
+            // Calls and voice messages use the microphone and camera without WebView2's own question.
+            webview::allow_own_media();
             tauri::async_runtime::spawn(server::discordbot::init());
             tauri::async_runtime::spawn(remote::init());
             tauri::async_runtime::spawn(mcp::init());

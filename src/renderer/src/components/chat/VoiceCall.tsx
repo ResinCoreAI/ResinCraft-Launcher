@@ -1,8 +1,10 @@
 // Calls in chat (voiceCall.ts): the header's call button, the call on top of a chat (people, screens, controls), the
-// small card that keeps a call going while you're elsewhere in the launcher, and a friend's call ringing.
+// small card that keeps a call going while you're elsewhere in the launcher, a friend's call ringing (with a Windows
+// notification while the launcher isn't in front), the call's message in the chat, and the Go Live panel.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AudioLines, Headphones, HeadphoneOff, Maximize2, Mic, MicOff, MonitorOff, MonitorUp, Phone, PhoneOff, Settings2, Video, VideoOff, Volume2 } from 'lucide-react'
-import type { ChatVoicePerson } from '@shared/types'
+import { AppWindow, AudioLines, Headphones, HeadphoneOff, Lock, Maximize2, Mic, MicOff, Monitor, MonitorOff, MonitorUp, Phone, PhoneIncoming, PhoneMissed, PhoneOff, Radio, Settings2, Video, VideoOff, Volume2 } from 'lucide-react'
+import type { ChatMessage, ChatSystemData, ChatVoicePerson } from '@shared/types'
+import { api } from '../../api'
 import { displayName, isGroup, peerOf, showChat, useChat, type ChatView } from '../../chatState'
 import {
   allowSound,
@@ -12,18 +14,21 @@ import {
   joinCall,
   leaveCall,
   playRing,
+  playRingback,
   setNoiseSuppression,
   setPersonVolume,
   setVoiceDevice,
   toggleCam,
   toggleDeaf,
   toggleMic,
+  stopShare,
   toggleShare,
   useCall,
   useVoiceSettings,
   voiceDevices,
   type CallPerson,
   type CallView,
+  type ShareOptions,
   type VoiceDevices
 } from '../../voiceCall'
 import { useStore } from '../../store'
@@ -70,6 +75,7 @@ export function CallButton({ conv, disabled }: { conv: string; disabled?: boolea
 /** The controls every call view has: microphone, sound, screen, settings, leave. */
 function Controls({ c, compact, onSettings }: { c: CallView; compact?: boolean; onSettings?: () => void }) {
   const live = c.state === 'connected'
+  const [goLive, setGoLive] = useState(false)
   return (
     <div className="call-controls">
       <button className={`call-ctl ${c.mic ? '' : 'off'}`} aria-pressed={!c.mic} aria-label={t(c.mic ? 'voice.mute' : 'voice.unmute')} title={t(c.mic ? 'voice.mute' : 'voice.unmute')} onClick={() => void toggleMic()}>
@@ -84,10 +90,11 @@ function Controls({ c, compact, onSettings }: { c: CallView; compact?: boolean; 
         </button>
       )}
       {!compact && (
-        <button className={`call-ctl ${c.sharing ? 'on' : ''}`} aria-pressed={c.sharing} disabled={!live} aria-label={t(c.sharing ? 'voice.stopShare' : 'voice.share')} title={t(c.sharing ? 'voice.stopShare' : 'voice.share')} onClick={() => void toggleShare()}>
+        <button className={`call-ctl ${c.sharing ? 'on' : ''}`} aria-pressed={c.sharing} disabled={!live} aria-label={t(c.sharing ? 'voice.stopShare' : 'voice.share')} title={t(c.sharing ? 'voice.stopShare' : 'voice.share')} onClick={() => (c.sharing ? void stopShare() : setGoLive(true))}>
           {c.sharing ? <MonitorOff /> : <MonitorUp />}
         </button>
       )}
+      {goLive && <GoLiveModal c={c} onClose={() => setGoLive(false)} />}
       {onSettings && (
         <button className="call-ctl" aria-label={t('voice.settings')} title={t('voice.settings')} onClick={onSettings}>
           <Settings2 />
@@ -307,18 +314,33 @@ export function CallDock() {
     if (v.status !== 'ready' && c.state !== 'idle') void leaveCall(true)
   }, [v.status, c.state])
   const now = Date.now() / 1000
-  const ring = v.voiceOn && callsSupported() ? ringingCall(v, c, now) : null
-  const ringKey = ring ? `${ring.conv}@${ring.person.since}` : ''
-  // Ring every 2.5 seconds while it rings (not on Do Not Disturb), and stop after RING_SECS.
+  // Ringing: the sound and the notification even while its chat is open (that shows a Join strip, not this card).
+  const ringing = v.voiceOn && callsSupported() ? ringingCall(v, c, now) : null
+  const ring = ringing && !(v.open === ringing.conv && !document.hidden) ? ringing : null
+  const ringKey = ringing ? `${ringing.conv}@${ringing.person.since}` : ''
+  const dnd = v.profile?.status === 'dnd'
+  // Ring every 2.5 seconds while it rings (not on Do Not Disturb), and stop after RING_SECS. A Windows notification
+  // when the launcher isn't in front; clicking it opens the chat.
   useEffect(() => {
-    if (!ring) return
-    if (v.profile?.status !== 'dnd') playRing()
-    const id = window.setInterval(() => {
-      if (v.profile?.status !== 'dnd') playRing()
-    }, 2500)
-    const stop = window.setTimeout(() => rerender((n) => n + 1), Math.max(0, (ring.person.since + RING_SECS - Date.now() / 1000) * 1000))
+    if (!ringing || dnd) return
+    playRing()
+    const id = window.setInterval(playRing, 2500)
+    const stop = window.setTimeout(() => rerender((n) => n + 1), Math.max(0, (ringing.person.since + RING_SECS - Date.now() / 1000) * 1000))
+    if (document.hidden || !document.hasFocus()) {
+      void api.chat.notify(t('voice.calling', { name: displayName(ringing.conv, ringing.person.uuid) }), t('voice.notifyHint'), ringing.conv).catch(() => {})
+      void api.chat.attention().catch(() => {})
+    }
     return () => (clearInterval(id), clearTimeout(stop))
-  }, [ringKey])
+  }, [ringKey, dnd])
+  // My call to a friend rings on my side too until they join (RING_SECS at most).
+  const alone = c.state === 'connected' && !!c.conv && !isGroup(c.conv) && c.people.length <= 1 && Date.now() - c.since < RING_SECS * 1000
+  useEffect(() => {
+    if (!alone) return
+    playRingback()
+    const id = window.setInterval(playRingback, 3000)
+    const stop = window.setTimeout(() => rerender((n) => n + 1), Math.max(0, c.since + RING_SECS * 1000 - Date.now()))
+    return () => (clearInterval(id), clearTimeout(stop))
+  }, [alone, c.since])
   const showCall = c.state !== 'idle' && !!c.conv && v.open !== c.conv
   // The Inbox has the call at the bottom of its list (CallPanel): no floating card over it.
   const inline = useSyncExternalStore(inlineSub, () => inlineHosts > 0)
@@ -420,9 +442,164 @@ function ringingCall(v: ChatView, c: CallView, now: number): { conv: string; per
     if (isGroup(conv) || c.conv === conv || people.some((p) => p.uuid === v.me)) continue
     const peer = people.find((p) => p.uuid === peerOf(conv, v.me))
     if (!peer || now - peer.since > RING_SECS || declined.has(`${conv}@${peer.since}`)) continue
-    // On screen already: the chat's own strip says so.
-    if (v.open === conv && !document.hidden) continue
     return { conv, person: peer }
   }
   return null
+}
+
+
+// ----- The call's message in the chat -----
+
+/** "5 min", "1 h 20 min", "less than a minute". */
+function callLength(secs: number): string {
+  const min = Math.round(secs / 60)
+  if (min < 1) return t('voice.dur.short')
+  if (min < 60) return t('voice.dur.min', { n: min })
+  return t('voice.dur.hm', { h: Math.floor(min / 60), m: min % 60 })
+}
+
+/** A call in the chat, like Discord's and Instagram's: going on (with Join), how long it lasted, or missed (Call back). */
+export function CallNote({ m, conv }: { m: ChatMessage; conv: string }) {
+  const v = useChat()
+  const c = useCall()
+  const d = m.data as ChatSystemData
+  const mine = d.by === v.me
+  const name = displayName(conv, d.by)
+  const live = (v.voice[conv] ?? []).length > 0 && d.ended == null
+  const inIt = c.conv === conv && c.state !== 'idle'
+  const missed = !!d.missed
+  const text = live
+    ? mine
+      ? t('voice.note.youStarted')
+      : t('voice.note.started', { name })
+    : missed
+      ? mine
+        ? t('voice.note.noAnswer', { name: displayName(conv, peerOf(conv, v.me)) })
+        : t('voice.note.missed', { name })
+      : d.duration != null
+        ? mine
+          ? t('voice.note.youLasted', { time: callLength(d.duration) })
+          : t('voice.note.lasted', { name, time: callLength(d.duration) })
+        : mine
+          ? t('voice.note.youStarted')
+          : t('voice.note.started', { name })
+  const when = new Date(m.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  const canCall = v.voiceOn && callsSupported() && !inIt
+  return (
+    <div className={`call-note ${live ? 'live' : ''} ${missed && !mine ? 'missed' : ''}`}>
+      <span className="call-note-icon" aria-hidden>
+        {live ? <PhoneIncoming /> : missed ? <PhoneMissed /> : <Phone />}
+      </span>
+      <span className="grow call-note-text">
+        <b>{text}</b>
+        <span className="hint">{when}</span>
+      </span>
+      {(d.people?.length ?? 0) > 1 && (
+        <span className="call-strip-heads">
+          {d.people!.slice(0, 5).map((u) => (
+            <ChatAvatar key={u} uuid={u} size={22} />
+          ))}
+        </span>
+      )}
+      {live && canCall && (
+        <button className="btn sm call-join" onClick={() => void joinCall(conv)}>
+          <Phone /> {t('voice.join')}
+        </button>
+      )}
+      {!live && canCall && (
+        <button className="btn sm" onClick={() => void joinCall(conv)}>
+          <Phone /> {t(missed && !mine ? 'voice.callBack' : 'voice.callAgain')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ----- Go Live -----
+
+const HEIGHTS = [480, 720, 1080] as const
+const RATES = [15, 30, 60] as const
+const SHARE_KEY = 'resin.voice.share'
+
+/** Before Windows' own window picker, like Discord's Go Live: what kind of thing to share, its quality (more with a
+ * Store plan, like Nitro) and its sound. Windows then asks which window or screen, opened on that kind. */
+function GoLiveModal({ c, onClose }: { c: CallView; onClose: () => void }) {
+  const limit = c.screen ?? { height: 720, fps: 30, plan: false }
+  const [o, setO] = useState<ShareOptions>(() => {
+    let saved: Partial<ShareOptions> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem(SHARE_KEY) ?? '{}') as Partial<ShareOptions>
+    } catch {}
+    return {
+      surface: saved.surface ?? 'window',
+      height: Math.min(saved.height ?? limit.height, limit.height),
+      fps: Math.min(saved.fps ?? limit.fps, limit.fps),
+      audio: saved.audio ?? true
+    }
+  })
+  const go = () => {
+    try {
+      localStorage.setItem(SHARE_KEY, JSON.stringify(o))
+    } catch {}
+    onClose()
+    void toggleShare(o)
+  }
+  const lock = <Lock className="golive-lock" aria-label={t('voice.golive.planLock')} />
+  return (
+    <Modal
+      title={t('voice.golive.title')}
+      onClose={onClose}
+      footer={
+        <>
+          <span className="hint grow">{t('voice.golive.pickerHint')}</span>
+          <button className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" onClick={go}>
+            <Radio /> {t('voice.golive.go')}
+          </button>
+        </>
+      }
+    >
+      <div className="golive">
+        <div className="golive-kinds" role="radiogroup" aria-label={t('voice.golive.title')}>
+          {(['window', 'monitor'] as const).map((k) => (
+            <button key={k} role="radio" aria-checked={o.surface === k} className={`golive-kind ${o.surface === k ? 'on' : ''}`} onClick={() => setO({ ...o, surface: k })}>
+              <span className="golive-art" aria-hidden>
+                {k === 'window' ? <AppWindow /> : <Monitor />}
+              </span>
+              <b>{t(k === 'window' ? 'voice.golive.window' : 'voice.golive.screen')}</b>
+              <span className="hint">{t(k === 'window' ? 'voice.golive.windowHint' : 'voice.golive.screenHint')}</span>
+            </button>
+          ))}
+        </div>
+        <div className="golive-quality">
+          <span className="golive-label">{t('voice.golive.resolution')}</span>
+          <div className="golive-pills" role="radiogroup" aria-label={t('voice.golive.resolution')}>
+            {HEIGHTS.map((h) => (
+              <button key={h} role="radio" aria-checked={o.height === h} disabled={h > limit.height} className={`golive-pill ${o.height === h ? 'on' : ''}`} onClick={() => setO({ ...o, height: h })}>
+                {h}p {h > limit.height && lock}
+              </button>
+            ))}
+          </div>
+          <span className="golive-label">{t('voice.golive.fps')}</span>
+          <div className="golive-pills" role="radiogroup" aria-label={t('voice.golive.fps')}>
+            {RATES.map((f) => (
+              <button key={f} role="radio" aria-checked={o.fps === f} disabled={f > limit.fps} className={`golive-pill ${o.fps === f ? 'on' : ''}`} onClick={() => setO({ ...o, fps: f })}>
+                {f} FPS {f > limit.fps && lock}
+              </button>
+            ))}
+          </div>
+          {!limit.plan && (limit.height < 1080 || limit.fps < 60) && <p className="hint golive-plan">{t('voice.golive.planHint')}</p>}
+        </div>
+        <div className="row call-setting">
+          <span className="grow">
+            <b>{t('voice.golive.sound')}</b>
+            <span className="hint">{t('voice.golive.soundHint')}</span>
+          </span>
+          <Switch on={o.audio} label={t('voice.golive.sound')} onChange={(audio) => setO({ ...o, audio })} />
+        </div>
+      </div>
+    </Modal>
+  )
 }

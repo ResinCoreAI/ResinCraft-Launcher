@@ -516,3 +516,165 @@
   width: 112px;
   height: 63px;
 }
+
+
+/* ----- The call's message in the chat ----- */
+.call-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  margin: 6px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.call-note-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+.call-note-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.call-note.live {
+  border-color: color-mix(in srgb, var(--play) 45%, var(--border));
+}
+.call-note.live .call-note-icon {
+  background: var(--play);
+  color: var(--play-fg);
+  animation: call-pulse 1.4s var(--ease) infinite;
+}
+.call-note.missed .call-note-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.call-note-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.call-note-text b {
+  font-size: 13px;
+}
+.call-note-text .hint {
+  font-size: 12px;
+}
+
+/* ----- Go Live ----- */
+.golive {
+  display: grid;
+  gap: 18px;
+}
+.golive-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.golive-kind {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s var(--ease),
+    background-color 0.12s var(--ease);
+}
+.golive-kind:hover {
+  border-color: var(--border-strong);
+}
+.golive-kind.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.golive-kind:focus-visible,
+.golive-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.golive-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 84px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--surface-3), var(--bg-sidebar));
+  color: var(--text-dim);
+}
+.golive-kind.on .golive-art {
+  color: var(--accent);
+}
+.golive-art svg {
+  width: 34px;
+  height: 34px;
+}
+.golive-kind .hint {
+  font-size: 12px;
+}
+.golive-quality {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 14px;
+}
+.golive-label {
+  color: var(--text-dim);
+  font: 600 12px/1 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.golive-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.golive-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 12px/1 var(--font-display);
+  cursor: pointer;
+}
+.golive-pill.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.golive-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.golive-lock {
+  width: 12px;
+  height: 12px;
+}
+.golive-plan {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-note.live .call-note-icon {
+    animation: none;
+  }
+}

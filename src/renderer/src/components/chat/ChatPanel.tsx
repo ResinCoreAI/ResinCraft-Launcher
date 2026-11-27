@@ -45,7 +45,7 @@ import GiftModal from './GiftModal'
 import Embeds from './Embeds'
 import { GroupPanel, GroupTile, NewGroupModal, SystemNote } from './ChatGroups'
 import { ChatAvatar, MessageFiles, VoiceRecorder } from './ChatMedia'
-import { CallButton, CallStage } from './VoiceCall'
+import { CallButton, CallNote, CallStage } from './VoiceCall'
 import { NicknameModal, ProfileCard, ProfileModal, ProfileSide, STATUS_LABEL, StatusTextModal, statusMenu } from './ChatProfile'
 import '../../chat.css'
 import PlayerHead from '../PlayerHead'
@@ -837,7 +837,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                           <span>{day(m.at)}</span>
                         </div>
                       )}
-                      <SystemNote m={m} />
+                      {(m.data as { event?: string } | null)?.event === 'call' ? <CallNote m={m} conv={open} /> : <SystemNote m={m} />}
                     </div>
                   )
                 }

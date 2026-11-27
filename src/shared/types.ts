@@ -2182,8 +2182,15 @@ export interface ChatGiftData {
 }
 /** A note in a group's chat: it was made, someone joined, left, was added or removed, it was renamed, a role changed. */
 export interface ChatSystemData {
-  event: 'created' | 'joined' | 'left' | 'added' | 'removed' | 'renamed' | 'role' | 'nickname' | 'timeout' | 'untimeout' | 'banned' | 'pinned' | 'icon'
+  event: 'created' | 'joined' | 'left' | 'added' | 'removed' | 'renamed' | 'role' | 'nickname' | 'timeout' | 'untimeout' | 'banned' | 'pinned' | 'icon' | 'call'
   by: string
+  /** A call (event call): when it started, everyone who was in it, and once it's over when, how long, and whether
+   * nobody answered (a friend's call only its caller was in). */
+  started?: number
+  people?: string[]
+  ended?: number
+  duration?: number
+  missed?: boolean
   /** The group's picture was taken away (event icon). */
   removed?: boolean
   /** What was pinned (event pinned). */

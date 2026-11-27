@@ -28,6 +28,56 @@ pub fn set_low_memory(low: bool) {
 #[cfg(not(windows))]
 pub fn set_low_memory(_low: bool) {}
 
+/// The launcher's own page may use the microphone and the camera without WebView2's grey "wants to use your
+/// cameras" box, like any desktop app: they only turn on when the player presses a button for them (a call, a voice
+/// message), and Windows still shows its own camera and microphone marks. Other addresses keep WebView2's question,
+/// and so do the plugin-site and download windows (other webviews).
+#[cfg(windows)]
+pub fn allow_own_media() {
+    use tauri::Manager;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_CAMERA, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE, COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+    };
+    use webview2_com::{take_pwstr, PermissionRequestedEventHandler};
+
+    let Some(window) = crate::core::ctx::app().and_then(|a| a.get_webview_window("main")) else { return };
+    let _ = window.with_webview(|w| unsafe {
+        let Ok(core) = w.controller().CoreWebView2() else { return };
+        let mut token = Default::default();
+        let _ = core.add_PermissionRequested(
+            &PermissionRequestedEventHandler::create(Box::new(|_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                args.PermissionKind(&mut kind)?;
+                if kind != COREWEBVIEW2_PERMISSION_KIND_MICROPHONE && kind != COREWEBVIEW2_PERMISSION_KIND_CAMERA {
+                    return Ok(());
+                }
+                let mut uri = windows_core::PWSTR::null();
+                args.Uri(&mut uri)?;
+                if is_own_page(&take_pwstr(uri)) {
+                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        );
+    });
+}
+
+#[cfg(not(windows))]
+pub fn allow_own_media() {}
+
+/// The launcher's own page: the app's address (and the dev server's in a test build).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_own_page(uri: &str) -> bool {
+    let Ok(u) = tauri::Url::parse(uri) else { return false };
+    match u.host_str() {
+        Some("tauri.localhost") => matches!(u.scheme(), "http" | "https"),
+        Some("localhost") | Some("127.0.0.1") => cfg!(debug_assertions) && u.scheme() == "http",
+        _ => false,
+    }
+}
+
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 

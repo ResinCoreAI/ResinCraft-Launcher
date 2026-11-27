@@ -120,9 +120,21 @@ function tones(notes: [number, number][], gain = 0.06) {
     }
   } catch {}
 }
+// Each action has its own short sound, like Discord's: up for on, down for off.
 export const playJoin = () => tones([[523, 0.12], [784, 0.18]])
 export const playLeave = () => tones([[659, 0.12], [440, 0.2]])
+/** A friend calling me (again every 2.5 seconds while it rings). */
 export const playRing = () => tones([[880, 0.22], [988, 0.22], [880, 0.22], [988, 0.3]], 0.05)
+/** My call ringing on the other side (every 3 seconds until someone joins). */
+export const playRingback = () => tones([[440, 0.45], [494, 0.6]], 0.03)
+const playMute = () => tones([[620, 0.07], [420, 0.1]], 0.05)
+const playUnmute = () => tones([[420, 0.07], [620, 0.1]], 0.05)
+const playDeafen = () => tones([[520, 0.08], [330, 0.08], [260, 0.12]], 0.05)
+const playUndeafen = () => tones([[260, 0.08], [330, 0.08], [520, 0.12]], 0.05)
+const playCamOn = () => tones([[698, 0.08], [1047, 0.14]], 0.045)
+const playCamOff = () => tones([[1047, 0.08], [698, 0.14]], 0.045)
+const playShareOn = () => tones([[523, 0.09], [659, 0.09], [784, 0.09], [1047, 0.16]], 0.045)
+const playShareOff = () => tones([[1047, 0.09], [784, 0.09], [659, 0.09], [523, 0.16]], 0.045)
 
 // ----- The call -----
 let room: Room | null = null
@@ -288,6 +300,7 @@ export async function leaveCall(quiet = false): Promise<void> {
 export async function toggleMic(): Promise<void> {
   if (view.state === 'idle') return
   const on = !view.mic
+  ;(on ? playUnmute : playMute)()
   // Turning the microphone on hears everyone again too.
   if (on && view.deaf) setDeaf(false)
   if (mock) {
@@ -309,6 +322,7 @@ function setDeaf(deaf: boolean) {
 export async function toggleDeaf(): Promise<void> {
   if (view.state === 'idle') return
   const deaf = !view.deaf
+  ;(deaf ? playDeafen : playUndeafen)()
   setDeaf(deaf)
   if (deaf && view.mic) {
     if (mock) set({ mic: false })
@@ -317,11 +331,31 @@ export async function toggleDeaf(): Promise<void> {
   refresh()
 }
 
-/** Starts or stops sharing my screen (with its sound, where the system gives it). */
-export async function toggleShare(): Promise<void> {
+/** How to share a screen (the Go Live panel): a window or a whole screen, its quality and its sound. */
+export interface ShareOptions {
+  surface: 'window' | 'monitor'
+  height: number
+  fps: number
+  audio: boolean
+}
+
+/** Bitrate for a screen at this quality: text stays sharp, games stay smooth. */
+const shareBitrate = (height: number, fps: number) => Math.round((height >= 1080 ? 3_500_000 : height >= 720 ? 2_000_000 : 1_000_000) * (fps >= 60 ? 1.6 : fps <= 15 ? 0.7 : 1))
+
+/** Stops sharing my screen. */
+export async function stopShare(): Promise<void> {
+  if (view.sharing) await toggleShare()
+}
+
+/** Starts sharing my screen with `opts` (Windows then asks which window or screen), or stops sharing it. The quality
+ * is held to this account's limit (more with a Store plan). */
+export async function toggleShare(opts?: ShareOptions): Promise<void> {
   if (view.state !== 'connected') return
   const on = !view.sharing
+  const limit = view.screen ?? { height: 720, fps: 30, plan: false }
+  const o: ShareOptions = { surface: opts?.surface ?? 'window', height: Math.min(opts?.height ?? limit.height, limit.height), fps: Math.min(opts?.fps ?? limit.fps, limit.fps), audio: opts?.audio ?? true }
   if (mock) {
+    ;(on ? playShareOn : playShareOff)()
     if (on) mock.screens.set('me', drawnScreen('Your screen', '#3b82f6'))
     else {
       stopDrawn(mock.screens.get('me'))
@@ -331,9 +365,21 @@ export async function toggleShare(): Promise<void> {
     set({ sharing: on, screensV: view.screensV + 1 })
     return refresh()
   }
-  const s = view.screen ?? { height: 720, fps: 30, plan: false }
   try {
-    await room?.localParticipant.setScreenShareEnabled(on, on ? { audio: true, systemAudio: 'include', resolution: { width: Math.round((s.height * 16) / 9), height: s.height, frameRate: s.fps }, contentHint: 'detail' } : undefined)
+    await room?.localParticipant.setScreenShareEnabled(
+      on,
+      on
+        ? {
+            audio: o.audio,
+            systemAudio: o.audio ? 'include' : 'exclude',
+            video: { displaySurface: o.surface },
+            resolution: { width: Math.round((o.height * 16) / 9), height: o.height, frameRate: o.fps },
+            contentHint: o.fps >= 60 ? 'motion' : 'detail'
+          }
+        : undefined,
+      on ? { screenShareEncoding: { maxBitrate: shareBitrate(o.height, o.fps), maxFramerate: o.fps } } : undefined
+    )
+    if (room?.localParticipant.isScreenShareEnabled === on) (on ? playShareOn : playShareOff)()
   } catch {
     // Cancelled in the picker.
   }
@@ -346,6 +392,7 @@ export async function toggleCam(): Promise<void> {
   if (view.state !== 'connected') return
   const on = !view.cam
   if (mock) {
+    ;(on ? playCamOn : playCamOff)()
     if (on) mock.screens.set('cam:me', drawnScreen('', '#16a34a', true))
     else {
       stopDrawn(mock.screens.get('cam:me'))
@@ -356,6 +403,7 @@ export async function toggleCam(): Promise<void> {
   }
   try {
     await room?.localParticipant.setCameraEnabled(on)
+    ;(on ? playCamOn : playCamOff)()
   } catch {
     // No camera, or it's not allowed.
   }

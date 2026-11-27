@@ -181,13 +181,30 @@ setTimeout(() => {
     { uuid: STEVE, since: now() - 600, sharing: false },
     { uuid: ALEX, since: now() - 300, sharing: true }
   ]
+  callLogs[CREW] = add(CREW, STEVE, '', 600, { kind: 'system', data: { event: 'call', by: STEVE, started: now() - 600, people: [STEVE, ALEX] } })
+  // Earlier: a call with Steve that lasted 25 minutes, and one from Alex nobody answered.
+  add(dm(ME, STEVE), STEVE, '', 5000, { kind: 'system', data: { event: 'call', by: STEVE, started: now() - 5000, people: [STEVE, ME], ended: now() - 3500, duration: 1500, missed: false } })
+  add(dm(ME, ALEX), ALEX, '', 4000, { kind: 'system', data: { event: 'call', by: ALEX, started: now() - 4000, people: [ALEX], ended: now() - 3970, duration: 30, missed: true } })
   changed()
 }, 0)
+// Each call's message in its chat, like the relay's (voice.rs voice_log): started, then how long or missed.
+const callLogs: Record<string, ChatMessage> = {}
 function voiceSet(conv: string, uuid: string, on: boolean) {
   const list = (voice[conv] ?? []).filter((p) => p.uuid !== uuid)
   if (on) list.push({ uuid, since: now(), sharing: false })
   if (list.length) voice[conv] = list
   else delete voice[conv]
+  const log = callLogs[conv]
+  if (list.length && !log) {
+    callLogs[conv] = add(conv, list[0].uuid, '', 0, { kind: 'system', data: { event: 'call', by: list[0].uuid, started: now(), people: list.map((p) => p.uuid) } })
+  } else if (log) {
+    const d = log.data as { by: string; started: number; people: string[] }
+    const people = [...new Set([...d.people, ...list.map((p) => p.uuid)])]
+    const ended = list.length ? {} : { ended: now(), duration: now() - d.started, missed: !conv.startsWith('g:') && people.length < 2 }
+    log.data = { event: 'call', by: d.by, started: d.started, people, ...ended }
+    log.seq = ++seq
+    if (!list.length) delete callLogs[conv]
+  }
   changed()
 }
 
