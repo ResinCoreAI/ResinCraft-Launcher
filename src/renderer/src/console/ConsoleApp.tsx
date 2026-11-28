@@ -83,9 +83,17 @@ export default function ConsoleApp() {
             </span>
           )
         )}
-        <a className="btn sm ghost" href="/logout">
+        {/* A POST (the relay refuses to sign out on a plain link, which another site could open). */}
+        <button
+          className="btn sm ghost"
+          onClick={() =>
+            void fetch('/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-ResinCraft': '1' } })
+              .catch(() => {})
+              .finally(() => location.assign('/login'))
+          }
+        >
           <LogOut size={15} /> {t('servers.web.signOut')}
-        </a>
+        </button>
       </header>
       {!online && device && (
         <div className="console-offline-bar" role="status">
