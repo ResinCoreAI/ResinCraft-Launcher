@@ -255,7 +255,8 @@ pub struct DevBuildFile {
     pub path: String,
     pub name: String,
     pub size: u64,
-    /// From the bundle's name ("ResinCraft Launcher_1.7.0-dev.1_x64-setup.exe"); empty when it has none.
+    /// From the bundle's name ("ResinCraft Launcher_1.7.0-dev.1_x64-setup.exe", "Resin Launcher Mobile 2.1.1-dev.1.apk");
+    /// empty when it has none.
     pub version: String,
     /// The `.sig` the build made next to it (the update signature) is there.
     pub signature: bool,
@@ -266,10 +267,18 @@ pub struct DevBuildFile {
 /// What's in a bundle's file name.
 fn dev_build_file(path: &std::path::Path, size: u64) -> DevBuildFile {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let version = name.split('_').find(|p| semver::Version::parse(p).is_ok()).unwrap_or_default().to_string();
+    let version = name
+        .split(['_', ' '])
+        .map(|p| p.strip_suffix(".apk").unwrap_or(p))
+        .find(|p| semver::Version::parse(p).is_ok())
+        .unwrap_or_default()
+        .to_string();
     let lower = name.to_ascii_lowercase();
     let arm = lower.contains("arm64") || lower.contains("aarch64");
-    let target = if lower.ends_with(".app.tar.gz") {
+    // Resin Launcher Mobile's APK (arm64 phones only; updater_phone.rs on the mobile branch).
+    let target = if lower.ends_with(".apk") {
+        "android-aarch64"
+    } else if lower.ends_with(".app.tar.gz") {
         "darwin-aarch64"
     } else if lower.ends_with(".appimage") || lower.ends_with(".deb") {
         if arm { "linux-aarch64" } else { "linux-x86_64" }
@@ -284,7 +293,7 @@ fn dev_build_file(path: &std::path::Path, size: u64) -> DevBuildFile {
 
 /// Picks a Dev build's update file (None: cancelled).
 pub async fn dev_pick_build() -> Result<Option<DevBuildFile>> {
-    let picked = crate::core::shell::pick_file("Choose a Dev build", &[("Update file", &["exe", "gz", "AppImage", "deb"])]).await?;
+    let picked = crate::core::shell::pick_file("Choose a Dev build", &[("Update file", &["exe", "gz", "AppImage", "deb", "apk"])]).await?;
     let Some(path) = picked else { return Ok(None) };
     let size = tokio::fs::metadata(&path).await?.len();
     Ok(Some(dev_build_file(&path, size)))
@@ -375,5 +384,7 @@ mod dev_build_tests {
         let f = dev_build_file(std::path::Path::new("/b/ResinCraft.Launcher_1.7.0_arm64_linux.AppImage"), 5);
         assert_eq!((f.version.as_str(), f.target.as_str()), ("1.7.0", "linux-aarch64"));
         assert_eq!(dev_build_file(std::path::Path::new("setup.exe"), 5).version, "");
+        let f = dev_build_file(std::path::Path::new("D:/b/Resin Launcher Mobile 2.1.1-beta.2.apk"), 5);
+        assert_eq!((f.version.as_str(), f.target.as_str()), ("2.1.1-beta.2", "android-aarch64"));
     }
 }

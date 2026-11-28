@@ -35,7 +35,9 @@ const TARGETS: { os: string; list: { value: string; label: string }[] }[] = [
       { value: 'linux-x86_64', label: 'Linux · x64' },
       { value: 'linux-aarch64', label: 'Linux · ARM64' }
     ]
-  }
+  },
+  // Resin Launcher Mobile's APK: invited phones update from it in Settings → Updates.
+  { os: 'Android', list: [{ value: 'android-aarch64', label: 'Android · ARM64 (Resin Launcher Mobile)' }] }
 ]
 
 type Lane = 'dev' | 'test'
