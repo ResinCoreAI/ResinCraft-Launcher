@@ -257,10 +257,16 @@ export function DevAdmin({ developer = false }: { developer?: boolean }) {
       {removing && removingBuild && (
         <ConfirmModal
           title={t('servers.admin.dev.removeBuild')}
-          body={t(removing === 'test' ? 'servers.admin.dev.removeTestBuildConfirm' : 'servers.admin.dev.removeBuildConfirm', { version: removingBuild.version })}
+          body={t(removing === 'test' ? 'servers.admin.dev.removeTestBuildConfirm' : 'servers.admin.dev.removeBuildConfirm', {
+            version: removingBuild.version
+          })}
           confirm={t('servers.admin.dev.removeBuild')}
           onConfirm={async () =>
-            void (await act('/api/devs/build/remove', { lane: removing }, removing === 'test' ? 'servers.admin.dev.testBuildRemoved' : 'servers.admin.dev.buildRemoved'))
+            void (await act(
+              '/api/devs/build/remove',
+              { lane: removing },
+              removing === 'test' ? 'servers.admin.dev.testBuildRemoved' : 'servers.admin.dev.buildRemoved'
+            ))
           }
           onClose={() => setRemoving(null)}
         />
@@ -314,7 +320,14 @@ function InviteList({
           <div className="setting">
             <label className="field" style={{ flex: 1 }}>
               <span>{t('servers.admin.dev.inviteHint')}</span>
-              <input className="input" value={who} maxLength={36} spellCheck={false} placeholder="Notch / 069a79f4-44e9-…" onChange={(e) => setWho(e.target.value)} />
+              <input
+                className="input"
+                value={who}
+                maxLength={36}
+                spellCheck={false}
+                placeholder="Notch / 069a79f4-44e9-…"
+                onChange={(e) => setWho(e.target.value)}
+              />
             </label>
             <button className="btn sm primary" type="submit" disabled={!who.trim()}>
               <UserPlus /> {t(list === 'developers' ? 'servers.admin.dev.addDeveloper' : 'servers.admin.dev.inviteButton')}
@@ -334,7 +347,10 @@ function InviteList({
                 <div className="hint mono">{a.uuid}</div>
               </div>
               {canEdit && (
-                <button className="btn sm" onClick={() => void act('/api/devs/remove', split ? { uuid: a.uuid, list } : { uuid: a.uuid }, 'servers.admin.dev.uninvited')}>
+                <button
+                  className="btn sm"
+                  onClick={() => void act('/api/devs/remove', split ? { uuid: a.uuid, list } : { uuid: a.uuid }, 'servers.admin.dev.uninvited')}
+                >
                   {t(list === 'developers' ? 'servers.admin.dev.removeDeveloper' : 'servers.admin.dev.uninvite')}
                 </button>
               )}
