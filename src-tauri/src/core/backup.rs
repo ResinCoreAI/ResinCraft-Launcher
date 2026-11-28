@@ -36,8 +36,9 @@ use crate::{bail_tr, err_tr, tr};
 pub(super) const MANIFEST: &str = "resincraft-backup.json";
 const FORMAT: &str = "resincraft-backup";
 const VERSION: u32 = 1;
-/// Shared game files that can come along (they also re-download by themselves).
-const GAME_FILES: &[&str] = &["libraries", "assets", "versions", "java"];
+/// Shared game files that can come along (they also re-download by themselves). Not Java: a backup from someone else
+/// could put a program there that every instance would then start as its Java (it downloads again, checked).
+const GAME_FILES: &[&str] = &["libraries", "assets", "versions"];
 /// Already compressed: stored as they are (much faster, and no bigger).
 const STORED: &[&str] = &["jar", "zip", "png", "jpg", "jpeg", "webp", "gif", "mca", "mcr", "ogg", "mp3", "gz", "xz", "7z", "mrpack", "dat", "nbt"];
 
@@ -835,13 +836,58 @@ async fn merge_quick_join(from: &Path, instance_ids: &[(String, String)]) -> usi
     added
 }
 
+/// Settings a backup never brings: this PC's own (Java, watch folders), and what would run programs for every
+/// instance or open this PC to others (launch commands, environment, remote control, the assistants' server). A
+/// backup can come from someone else; these stay as they are here.
+const SETTINGS_KEPT: &[&str] = &["javaPath", "watchFolders", "commands", "env", "remoteControl", "remoteFullControl", "mcp", "mcpPort"];
+
 /// Uses the backup's settings, keeping what belongs to this PC. False when there were none.
 async fn apply_settings(from: &Path) -> bool {
     let Some(Value::Object(mut theirs)) = super::fsutil::read_json::<Value>(from).await else { return false };
-    for key in ["javaPath", "watchFolders"] {
-        theirs.remove(key);
+    for key in SETTINGS_KEPT {
+        theirs.remove(*key);
+    }
+    if let Some(Value::String(args)) = theirs.get_mut("jvmArgs") {
+        *args = safe_jvm_args(args);
     }
     settings::set(Value::Object(theirs)).await.is_ok()
+}
+
+/// Java flags without the ones that start other programs or load code from outside the game: `-XX:OnError=`,
+/// `-XX:OnOutOfMemoryError=`, agents, the boot class path, and `@file` (more flags read from a file).
+pub(crate) fn safe_jvm_args(args: &str) -> String {
+    const RISKY: &[&str] = &["-xx:onerror", "-xx:onoutofmemoryerror", "-javaagent", "-agentlib", "-agentpath", "-xbootclasspath", "-djava.system.class.loader"];
+    // Split on spaces outside quotes, so "-XX:OnError=cmd /c x" goes as one flag.
+    let (mut flags, mut cur, mut quote) = (Vec::<String>::new(), String::new(), None::<char>);
+    for c in args.chars() {
+        match (c, quote) {
+            ('"' | '\'', None) => {
+                quote = Some(c);
+                cur.push(c);
+            }
+            (c, Some(q)) if c == q => {
+                quote = None;
+                cur.push(c);
+            }
+            (c, None) if c.is_whitespace() => {
+                if !cur.is_empty() {
+                    flags.push(std::mem::take(&mut cur));
+                }
+            }
+            (c, _) => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        flags.push(cur);
+    }
+    flags
+        .into_iter()
+        .filter(|a| {
+            let l = a.trim_matches(['"', '\'']).to_ascii_lowercase();
+            !l.starts_with('@') && !RISKY.iter().any(|r| l.starts_with(r))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// `backup:*` requests.
@@ -866,6 +912,21 @@ pub async fn handle(channel: &str, args: super::Args) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_java_flags_lose_the_ones_that_run_programs() {
+        let theirs = "-Xmx4G -XX:+UseG1GC -XX:OnOutOfMemoryError=calc.exe -javaagent:evil.jar \"-XX:OnError=cmd /c x\" @flags.txt -Dfoo=bar -agentpath:x.dll";
+        assert_eq!(safe_jvm_args(theirs), "-Xmx4G -XX:+UseG1GC -Dfoo=bar");
+        assert_eq!(safe_jvm_args("\"-Dname=a b\" -Xmx1G"), "\"-Dname=a b\" -Xmx1G");
+        assert_eq!(safe_jvm_args("-Xms1G  -Xmx2G"), "-Xms1G -Xmx2G");
+    }
+
+    #[test]
+    fn a_backup_places_no_java() {
+        let (games, staging) = (Path::new("/g"), Path::new("/s"));
+        assert_eq!(target("games/java/evil/bin/javaw.exe", &HashMap::new(), games, staging), None);
+        assert!(target("games/libraries/a/b.jar", &HashMap::new(), games, staging).is_some());
+    }
 
     #[test]
     fn maps_entries_safely() {

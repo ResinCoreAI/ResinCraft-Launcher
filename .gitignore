@@ -12,3 +12,17 @@ keys.local.env
 updater.local.key
 updater.local.key.pub
 updater.local.env
+
+# Secrets of any kind: env files, keys, certificates and Android signing (never commit; back them up elsewhere).
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore.properties
+# A relay's real config at the root (relay.example.toml is the template).
+/relay.toml

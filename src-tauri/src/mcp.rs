@@ -60,6 +60,12 @@ static TOKEN: tokio::sync::Mutex<Option<String>> = tokio::sync::Mutex::const_new
 async fn save_token(t: &str) {
     let _ = tokio::fs::create_dir_all(paths::root()).await;
     let _ = tokio::fs::write(token_file(), t).await;
+    // Only this user may read it on Linux and macOS (Windows keeps the user's folder private already).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = tokio::fs::set_permissions(token_file(), std::fs::Permissions::from_mode(0o600)).await;
+    }
 }
 
 /// The token, made the first time it's needed.
@@ -181,7 +187,7 @@ async fn connection(stream: TcpStream, token: &str) -> Result<()> {
 
         // Web pages can reach 127.0.0.1 too: a request a browser sends carries an Origin, which local assistants'
         // own requests don't, so one with a web Origin is turned away (DNS rebinding and cross-site requests).
-        if origin.as_deref().is_some_and(|o| !o.starts_with("http://127.0.0.1") && !o.starts_with("http://localhost")) {
+        if origin.as_deref().is_some_and(|o| !local_origin(o)) {
             reply(&mut write, 403, "application/json", r#"{"error":"forbidden origin"}"#).await?;
             continue;
         }
@@ -325,6 +331,14 @@ async fn d(channel: &str, args: Vec<Value>) -> Result<Value> {
 
 /// Unit tests don't reach the router: it links the file dialogs (Common Controls v6), and without the app's manifest
 /// the test exe wouldn't start. examples/check_mcp.rs runs the real thing.
+/// An Origin that is this PC itself: `http://127.0.0.1` or `http://localhost`, with or without a port (an exact host,
+/// so `http://localhost.example.com` is not one).
+fn local_origin(origin: &str) -> bool {
+    let Some(rest) = origin.strip_prefix("http://") else { return false };
+    let host = rest.rsplit_once(':').filter(|(_, port)| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit())).map_or(rest, |(h, _)| h);
+    host == "127.0.0.1" || host == "localhost"
+}
+
 #[cfg(test)]
 async fn d(channel: &str, _args: Vec<Value>) -> Result<Value> {
     bail!("{channel} isn't reachable in unit tests")
@@ -402,6 +416,18 @@ async fn run(name: &str, a: &Value) -> Result<Value> {
                 patch.insert("memoryMb".into(), json!(mb));
             }
             if let Some(java) = a["java_path"].as_str() {
+                // Only a Java the launcher found itself: a path from an assistant could be any program (text it read,
+                // like a mod's description or a server's chat, may have told it to), and Play would run it.
+                if !java.is_empty() {
+                    let same = |p: &str| {
+                        let real = |x: &str| std::fs::canonicalize(x).map(|r| r.to_string_lossy().to_lowercase()).ok();
+                        real(p).is_some() && real(p) == real(java)
+                    };
+                    let found = crate::game::java::detect_java().await.unwrap_or_default();
+                    if !found.iter().any(|j| same(&j.path)) {
+                        bail!("java_path must be one of the Java installs the launcher found (list_java)");
+                    }
+                }
                 patch.insert("javaPath".into(), if java.is_empty() { Value::Null } else { json!(java) });
             }
             if patch.is_empty() {
@@ -436,6 +462,16 @@ async fn run(name: &str, a: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_this_pcs_own_origins_count_as_local() {
+        for ok in ["http://127.0.0.1", "http://127.0.0.1:5173", "http://localhost", "http://localhost:3000"] {
+            assert!(local_origin(ok), "{ok}");
+        }
+        for bad in ["http://localhost.evil.com", "http://127.0.0.1.evil.com", "https://localhost", "http://evil.com/localhost", "http://localhost:", "null"] {
+            assert!(!local_origin(bad), "{bad}");
+        }
+    }
 
     #[tokio::test]
     async fn speaks_the_protocol() {

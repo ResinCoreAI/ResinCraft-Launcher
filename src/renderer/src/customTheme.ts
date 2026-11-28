@@ -350,11 +350,24 @@ export function readThemeFile(text: string): { theme: CustomTheme; picture?: str
       ...(t.headerBlur === false ? { headerBlur: false } : {}),
       effect: one(t.effect, ['none', 'snow', 'petals', 'embers', 'fireflies', 'rain'] as const, 'none'),
       vars,
-      css: str(t.css, 100_000)
+      css: offlineCss(str(t.css, 100_000))
     },
     picture
   }
 }
+/**
+ * A theme file's CSS without what reaches the network: `@import`, and `url()` / `image-set()` other than `data:`
+ * pictures (with CSS escapes taken out first, so `u\72 l(` can't stand in for `url(`). A theme from someone else
+ * could otherwise send what's typed into the launcher (chat, codes) to their server, one attribute selector at a time.
+ * The picture a theme brings comes as its own field, and the player's own CSS (Settings) is left as written.
+ */
+export function offlineCss(css: string): string {
+  return css
+    .replace(/\\/g, '')
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/(url|image-set)\(\s*(?!["']?data:)[^)]*\)/gi, 'none')
+}
+
 /** A .rctheme file's text as a theme of the player's own, its picture saved; throws on a file that isn't one. */
 export async function importThemeText(text: string): Promise<CustomTheme> {
   const { theme, picture } = readThemeFile(text)
