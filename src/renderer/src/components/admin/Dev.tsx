@@ -13,7 +13,30 @@ import { t, type Key } from '../../i18n'
 import { ConfirmModal, Segmented } from '../ui'
 import { ago, Loading, size, useAct, useAdmin, type Caller } from './common'
 
-const TARGETS = ['windows-x86_64', 'windows-aarch64', 'darwin-aarch64', 'darwin-x86_64', 'linux-x86_64', 'linux-aarch64']
+/** The updater's platforms, by system: a name to read, and the target the relay keeps the build under. */
+const TARGETS: { os: string; list: { value: string; label: string }[] }[] = [
+  {
+    os: 'Windows',
+    list: [
+      { value: 'windows-x86_64', label: 'Windows · x64' },
+      { value: 'windows-aarch64', label: 'Windows · ARM64' }
+    ]
+  },
+  {
+    os: 'macOS',
+    list: [
+      { value: 'darwin-aarch64', label: 'macOS · Apple silicon' },
+      { value: 'darwin-x86_64', label: 'macOS · Intel' }
+    ]
+  },
+  {
+    os: 'Linux',
+    list: [
+      { value: 'linux-x86_64', label: 'Linux · x64' },
+      { value: 'linux-aarch64', label: 'Linux · ARM64' }
+    ]
+  }
+]
 
 type Lane = 'dev' | 'test'
 type List = 'developers' | 'testers'
@@ -177,13 +200,18 @@ export function DevAdmin({ developer = false }: { developer?: boolean }) {
                   </label>
                   <label className="field">
                     <span>{t('servers.admin.dev.target')}</span>
-                    <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
-                      {TARGETS.map((x) => (
-                        <option key={x} value={x}>
-                          {x}
-                        </option>
+                    <select className="select" value={target} onChange={(e) => setTarget(e.target.value)}>
+                      {TARGETS.map((g) => (
+                        <optgroup key={g.os} label={g.os}>
+                          {g.list.map((x) => (
+                            <option key={x.value} value={x.value}>
+                              {x.label}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
+                    <span className="hint mono">{target}</span>
                   </label>
                 </div>
                 <label className="field">
