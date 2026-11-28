@@ -48,6 +48,7 @@ import { ChatAvatar, MessageFiles, VoiceRecorder } from './ChatMedia'
 import { CallButton, CallNote, CallStage } from './VoiceCall'
 import { NicknameModal, ProfileCard, ProfileModal, ProfileSide, STATUS_LABEL, StatusTextModal, statusMenu } from './ChatProfile'
 import '../../chat.css'
+import { useDropTarget, type DropTarget } from '../DropImport'
 import PlayerHead from '../PlayerHead'
 
 const CODE = /^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/
@@ -405,18 +406,43 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
     toast(t('chat.files.tooBig', { size: v.maxUploadMb }), 'error')
     return true
   }
+  const addFiles = (files: { path: string; name: string; size: number; mime: string }[]) => {
+    if (!open) return
+    for (const f of files) {
+      if (tooBig(f.size)) continue
+      const kind = kindOf(f.mime) === 'voice' ? 'file' : kindOf(f.mime)
+      void track(f.name, () => chat.uploadPath(open, f.path, kind as 'image' | 'file', { mime: f.mime }))
+    }
+  }
   const attach = async () => {
     if (!open) return
     try {
-      for (const f of await api.chat.pickFiles()) {
-        if (tooBig(f.size)) continue
-        const kind = kindOf(f.mime) === 'voice' ? 'file' : kindOf(f.mime)
-        void track(f.name, () => chat.uploadPath(open, f.path, kind as 'image' | 'file', { mime: f.mime }))
-      }
+      addFiles(await api.chat.pickFiles())
     } catch (e) {
       fail(e)
     }
   }
+  // Files dragged from Explorer (any kind) onto the window while a chat is open: they go into the message being
+  // written, like the paperclip's, instead of being imported as a modpack. Folders can't be sent.
+  const addPaths = async (paths: string[]) => {
+    try {
+      const files = await api.chat.describeFiles(paths)
+      if (files.length < paths.length) toast(t('chat.files.dropSkipped'), 'info')
+      addFiles(files)
+      box.current?.focus()
+    } catch (e) {
+      fail(e)
+    }
+  }
+  const dropTarget = useMemo<DropTarget | null>(
+    () =>
+      open && v.drive
+        ? { label: t('chat.files.dropTitle'), hint: t('chat.files.dropHint', { size: v.maxUploadMb }), icon: <Paperclip size={28} />, onDrop: (paths) => void addPaths(paths) }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, v.drive, v.maxUploadMb]
+  )
+  useDropTarget(dropTarget)
   const addBlobs = (files: File[]) => {
     if (!open || !v.drive) return
     for (const f of files) {
@@ -973,6 +999,8 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                   onDrop={(e) => {
                     if (!v.drive || !e.dataTransfer.files.length) return
                     e.preventDefault()
+                    // Handled here (the browser hands over the files themselves), not again by the window's drop.
+                    e.stopPropagation()
                     addBlobs([...e.dataTransfer.files])
                   }}
                 >

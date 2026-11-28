@@ -642,6 +642,15 @@ export function mockChat(): ResinApi['chat'] {
     async import() {
       return { added: 0 }
     },
+    async describeFiles(paths) {
+      const mimeOf = (n: string) =>
+        /\.png$/i.test(n) ? 'image/png' : /\.jpe?g$/i.test(n) ? 'image/jpeg' : /\.jar$/i.test(n) ? 'application/java-archive' : 'application/octet-stream'
+      // A folder (no extension) is left out, as the engine does.
+      return paths.filter((p) => /\.[^\\/]+$/.test(p)).map((path) => {
+        const name = path.split(/[\\/]/).pop() ?? 'file'
+        return { path, name, size: 1_200_000, mime: mimeOf(name) }
+      })
+    },
     async pickFiles() {
       return [{ path: 'C:\\Users\\you\\Downloads\\sodium-0.6.jar', name: 'sodium-0.6.jar', size: 1_200_000, mime: 'application/java-archive' }]
     },

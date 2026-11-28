@@ -55,6 +55,8 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "chat:info" => json(tokio::task::spawn_blocking(info).await??),
         "chat:export" => json(export_picked().await?),
         "chat:pickFiles" => json(pick_files().await?),
+        // Files dragged from Explorer onto an open chat (any kind): described like picked ones, then uploaded.
+        "chat:describeFiles" => json(describe_files(args.get::<Vec<String>>(0)?.into_iter().map(PathBuf::from).collect())),
         "chat:upload" => json(upload_path(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?, args.get::<Option<Value>>(3)?.unwrap_or(Value::Null)).await?),
         "chat:uploadBytes" => json(upload_bytes(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?, &args.get::<String>(3)?, &args.get::<String>(4)?, args.get::<Option<Value>>(5)?.unwrap_or(Value::Null)).await?),
         "chat:fileData" => json(file_data(&args.get::<String>(0)?).await?),
@@ -260,9 +262,17 @@ fn upload_url(base: &str, conv: &str, name: &str, kind: &str, mime: &str, extra:
 /// Files the player picks to send: path, name, size.
 async fn pick_files() -> Result<Vec<Value>> {
     let title = crate::tr!("chat.pickTitle", "Send files").to_string();
-    let picked = shell::pick_files(&title, &[]).await?;
+    Ok(describe_files(shell::pick_files(&title, &[]).await?))
+}
+
+/// Files dropped on a chat (or picked): path, name, size and type of each that can be sent. Folders, empty files and
+/// ones over the largest a relay takes are left out.
+fn describe_files(paths: Vec<PathBuf>) -> Vec<Value> {
     let mut out = Vec::new();
-    for p in picked {
+    for p in paths {
+        if !p.is_file() {
+            continue;
+        }
         let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
         if size == 0 || size > PICK_MAX {
             continue;
@@ -270,7 +280,7 @@ async fn pick_files() -> Result<Vec<Value>> {
         let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
         out.push(json!({ "path": p.display().to_string(), "name": name, "size": size, "mime": mime_of(&name) }));
     }
-    Ok(out)
+    out
 }
 
 /// Uploads a file from this PC into a chat (`kind`: image, voice, file, avatar, emoji). The relay's file record.

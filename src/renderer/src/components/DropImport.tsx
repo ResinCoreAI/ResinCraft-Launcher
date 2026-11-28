@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { FolderInput, PackageOpen } from 'lucide-react'
 import { api, isTauri } from '../api'
 import { useStore } from '../store'
@@ -12,6 +12,9 @@ const PACK = /\.(mrpack|zip)$/i
 export interface DropTarget {
   /** Shown on the overlay, e.g. "Copy into config". */
   label: string
+  /** The overlay's second line and picture (the File manager's when left out). */
+  hint?: string
+  icon?: ReactNode
   onDrop: (paths: string[]) => void
 }
 
@@ -142,9 +145,9 @@ export default function DropImport() {
     return (
       <div className="drop-overlay" aria-hidden>
         <div className="drop-card">
-          <FolderInput size={28} />
+          {target.icon ?? <FolderInput size={28} />}
           <b>{target.label}</b>
-          <span>{t('files.drop.hint')}</span>
+          <span>{target.hint ?? t('files.drop.hint')}</span>
         </div>
       </div>
     )

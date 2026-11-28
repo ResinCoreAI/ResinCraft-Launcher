@@ -3682,6 +3682,8 @@ export interface ResinApi {
     import(): Promise<{ added: number } | null>
     /** Files to send, picked on this PC. */
     pickFiles(): Promise<{ path: string; name: string; size: number; mime: string }[]>
+    /** Files dragged onto a chat: the same, for each that can be sent (folders and empty files are left out). */
+    describeFiles(paths: string[]): Promise<{ path: string; name: string; size: number; mime: string }[]>
     /** Uploads a file on this PC into a chat (through the relay to its drive). */
     upload(conv: string, path: string, kind: ChatFileKind, extra?: { w?: number; h?: number; duration?: number; mime?: string }): Promise<ChatFile>
     /** Uploads bytes the page has (base64): a pasted picture, a voice message, a profile picture, an emoji. */
