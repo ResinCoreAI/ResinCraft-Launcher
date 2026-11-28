@@ -2233,6 +2233,34 @@ label.more-filters-row {
   font-size: 13px;
   max-width: 680px;
 }
+/* A second heading inside a section (Voice & chat → Chat). */
+.settings-section > .settings-sub {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+/* Settings → Voice & chat → Test your microphone: a bar that follows your voice. */
+.mic-meter {
+  margin-top: 8px;
+  height: 6px;
+  max-width: 320px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.mic-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--success), var(--play-hover));
+  transition: width 0.06s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic-meter > i {
+    transition: none;
+  }
+}
 .setting {
   display: flex;
   align-items: center;

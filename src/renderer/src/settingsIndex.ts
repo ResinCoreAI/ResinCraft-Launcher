@@ -11,6 +11,7 @@ export const SETTING_SECTIONS: { id: string; label: Key }[] = [
   { id: 'appearance', label: 'settings.nav.appearance' },
   { id: 'game', label: 'settings.nav.game' },
   { id: 'sync', label: 'gameSync.title' },
+  { id: 'voice-chat', label: 'settings.voiceChat' },
   { id: 'java', label: 'settings.nav.java' },
   { id: 'commands', label: 'commands.nav' },
   { id: 'downloads', label: 'settings.nav.downloads' },
@@ -32,6 +33,14 @@ export const SETTING_SECTIONS: { id: string; label: Key }[] = [
  */
 export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'settings.theme', section: 'appearance' },
+  { label: 'voice.mic', hint: 'voice.deviceHint', section: 'voice-chat' },
+  { label: 'voice.micTest', hint: 'voice.micTest.hint', section: 'voice-chat' },
+  { label: 'voice.noise', hint: 'voice.noiseHint', section: 'voice-chat' },
+  { label: 'voice.speaker', hint: 'voice.speakerHint', section: 'voice-chat' },
+  { label: 'chat.settings.sound', hint: 'chat.settings.soundHint', section: 'voice-chat' },
+  { label: 'chat.settings.popups', hint: 'chat.popups.hint', section: 'voice-chat' },
+  { label: 'chat.settings.receipts', hint: 'chat.receipts.hint', section: 'voice-chat' },
+  { label: 'chat.settings.byName', hint: 'chat.privacy.byNameHint', section: 'voice-chat' },
   { label: 'settings.language', hint: 'settings.language.hint', section: 'appearance' },
   { label: 'settings.zoom', hint: 'settings.zoom.hint', section: 'appearance' },
   { label: 'memory.setting', hint: 'memory.settingHint', section: 'appearance' },
