@@ -177,14 +177,19 @@ pub async fn get_in_window(url: &str, title: &str) -> Result<bool> {
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(page));
     #[cfg(windows)]
     let builder = builder.additional_browser_args(crate::webview::BROWSER_ARGS);
-    let window = builder
+    // A phone's window has no title or size of its own.
+    #[cfg(desktop)]
+    let builder = builder
         .title(if auto {
             crate::tr!("manual.windowAuto", "{name}: the download starts by itself", name = title).to_string()
         } else {
             crate::tr!("manual.window", "{name}: press Download on the page", name = title).to_string()
         })
         .inner_size(1100.0, 800.0)
-        .center()
+        .center();
+    #[cfg(mobile)]
+    let _ = (&title, auto);
+    let window = builder
         // The same profile as the plugin-site window: a site check passed once stays passed.
         .data_directory(paths::root().join("site-browser"))
         .on_download(move |_, event| {
