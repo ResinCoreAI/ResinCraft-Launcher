@@ -17,6 +17,7 @@ pub mod chat;
 pub mod content;
 pub mod core;
 pub mod discord;
+pub mod activity;
 pub mod files;
 pub mod friends;
 pub mod game;

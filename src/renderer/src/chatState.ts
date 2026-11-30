@@ -3,7 +3,7 @@
 // (src-tauri chat.rs) in step. The Inbox's Chat tab reads it with useChat() and acts through `chat`.
 import { useEffect, useSyncExternalStore } from 'react'
 import { plainEmoji } from './components/chat/chatEmoji'
-import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, ChatGiftsList, ChatGroup, ChatMessage, ChatPerson, ChatProfile, ChatStatus, ChatSync, ChatVoicePass, ChatVoicePerson } from '@shared/types'
+import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, ChatGiftsList, ChatGroup, ChatMessage, ChatPerson, ChatProfile, ChatStatus, ChatSync, ChatVoicePass, ChatVoicePerson, FriendActivity } from '@shared/types'
 import { api } from './api'
 import { setChatBadge } from './inboxState'
 import { t } from './i18n'
@@ -38,10 +38,12 @@ export interface ChatView {
   voice: Record<string, ChatVoicePerson[]>
   /** The relay has calls. */
   voiceOn: boolean
+  /** Friends' latest games, for the Friends page's Activity. */
+  activity: FriendActivity[]
 }
 
 const NO_FRIENDS: ChatFriends = { friends: [], incoming: [], outgoing: [], blocked: [] }
-const EMPTY: ChatView = { status: 'off', error: '', me: '', friends: NO_FRIENDS, convs: {}, older: {}, names: {}, unread: {}, reads: {}, enabled: true, muted: null, open: null, code: '', groups: [], profile: null, nicknames: {}, drive: false, maxUploadMb: 50, voice: {}, voiceOn: false }
+const EMPTY: ChatView = { status: 'off', error: '', me: '', friends: NO_FRIENDS, convs: {}, older: {}, names: {}, unread: {}, reads: {}, enabled: true, muted: null, open: null, code: '', groups: [], profile: null, nicknames: {}, drive: false, maxUploadMb: 50, voice: {}, voiceOn: false, activity: [] }
 
 let view: ChatView = EMPTY
 const listeners = new Set<() => void>()
@@ -332,6 +334,7 @@ export function useChatWatch(accountId: string | undefined, onNew: (m: ChatMessa
             maxUploadMb: r.maxUploadMb ?? 50,
             voice: r.voice ?? {},
             voiceOn: !!r.voiceOn,
+            activity: r.activity ?? [],
             names: namesFrom(r.friends, view.names, r.groups ?? [])
           })
           cursor = Math.max(cursor, r.cursor)
@@ -430,7 +433,7 @@ export const chat = {
     set({ profile: await call<ChatProfile>('POST', '/api/chat/privacy', { readReceipts: on }) })
   },
   /** Friend requests by name, Store gifts by name (off: only by friend code / gift code). */
-  async setPrivacy(patch: { byName?: boolean; giftsByName?: boolean }) {
+  async setPrivacy(patch: { byName?: boolean; giftsByName?: boolean; activity?: boolean }) {
     set({ profile: await call<ChatProfile>('POST', '/api/chat/privacy', patch) })
   },
   /** The gift code (GIFT-XXXX-XXXX) others type in the Store to send this player a gift; `reset`: a new one. */

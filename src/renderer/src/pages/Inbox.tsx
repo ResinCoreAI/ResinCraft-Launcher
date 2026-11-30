@@ -23,6 +23,7 @@ import { CallPanel } from '../components/chat/VoiceCall'
 import { ProfileModal, STATUS_LABEL, StatusTextModal, statusMenu } from '../components/chat/ChatProfile'
 import GiftsModal from '../components/chat/GiftsModal'
 import FriendsHome from '../components/chat/FriendsHome'
+import FriendsActivity from '../components/chat/FriendsActivity'
 import { closeRow as closeStoredRow, toggleRowPin, useClosedRows, usePinnedRows } from '../inboxPins'
 import '../inbox.css'
 
@@ -843,7 +844,11 @@ export default function InboxPage() {
               )}
             </article>
           ) : chatOn && filter === 'friends' ? (
-            <FriendsHome onMessage={openChat} />
+            // Friends' activity beside the list, like Discord's Active Now.
+            <div className="fh-wrap">
+              <FriendsHome onMessage={openChat} />
+              <FriendsActivity />
+            </div>
           ) : (
             <div className="ib-none ib-pick">
               <InboxIcon aria-hidden />

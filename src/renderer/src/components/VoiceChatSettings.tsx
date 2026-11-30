@@ -217,6 +217,13 @@ export function VoiceChatSection() {
           <>
             <div className="setting">
               <div className="text">
+                <b>{t('chat.settings.activity')}</b>
+                <span>{t('chat.settings.activityHint')}</span>
+              </div>
+              <Switch on={p.activity !== false} label={t('chat.settings.activity')} onChange={(on) => void chat.setPrivacy({ activity: on }).catch(fail)} />
+            </div>
+            <div className="setting">
+              <div className="text">
                 <b>{t('chat.settings.receipts')}</b>
                 <span>{t('chat.receipts.hint')}</span>
               </div>

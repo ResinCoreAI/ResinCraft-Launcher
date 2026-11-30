@@ -1,6 +1,6 @@
 // The browser preview's friends and chat: a small stand-in for the relay's /api/chat… (relay chat.rs) and the
 // launcher's own copy (src-tauri chat.rs). Steve answers a few seconds after each message, so live updates show.
-import type { ChatFile, ChatFriends, ChatGiftOptions, ChatGroup, ChatLocal, ChatMessage, ChatPerson, ChatProfile, ChatVoicePerson, ResinApi } from '@shared/types'
+import type { ChatFile, ChatFriends, ChatGiftOptions, ChatGroup, ChatLocal, ChatMessage, ChatPerson, ChatProfile, ChatVoicePerson, FriendActivity, ResinApi } from '@shared/types'
 
 const ME = '8667ba71b85a4004af54457a9734eed7'
 const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
@@ -17,6 +17,13 @@ const friends: ChatFriends = {
   incoming: [{ uuid: NOTCH, name: 'CreeperFan42', since: now() - 1800 }],
   outgoing: [],
   blocked: []
+}
+/** Friends' activity in the preview: Steve plays now on a streak, Alex came back to vanilla two days ago. */
+function activityNow(): FriendActivity[] {
+  return [
+    { uuid: STEVE, key: 'mr:1kvo5zza', name: 'Fabulously Optimized', icon: '', mc: '1.21.1', loader: 'fabric', source: 'modrinth', project: '1KVo5zza', server: 'play.example.net', started: now() - 1500, ended: null, tag: 'streak', streak: 3 },
+    { uuid: ALEX, key: 'vanilla:1.21.4', name: 'Vanilla 1.21.4', icon: '', mc: '1.21.4', loader: 'vanilla', source: '', project: '', server: '', started: now() - 86400 * 2 - 5400, ended: now() - 86400 * 2, tag: 'returning', streak: 1 }
+  ]
 }
 const names: Record<string, string> = { [ME]: 'Puirkle_Gamer', [STEVE]: 'SteveMines', [ALEX]: 'Alex_Builds', [NOTCH]: 'CreeperFan42' }
 
@@ -275,7 +282,7 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
         })
       }
       const list = messages.filter((m) => m.seq > after).sort((x, y) => x.seq - y.seq)
-      return { me: ME, v, cursor: list.length ? list[list.length - 1].seq : after, more: false, messages: list, unread: unread(), reads, friends, enabled: true, muted: null, code: myCode, groups, profile: profileOf(ME), nicknames, drive: true, maxUploadMb: 50, voice, voiceOn: true }
+      return { me: ME, v, cursor: list.length ? list[list.length - 1].seq : after, more: false, messages: list, unread: unread(), reads, friends, enabled: true, muted: null, code: myCode, groups, profile: profileOf(ME), nicknames, drive: true, maxUploadMb: 50, voice, voiceOn: true, activity: activityNow() }
     }
     case 'GET /api/chat/history':
       return { messages: messages.filter((m) => m.conv === q.get('conv') && m.id < Number(q.get('before') || Infinity)).reverse().slice(0, 50), more: false }
@@ -334,8 +341,11 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
       changed()
       return p
     }
+    case 'POST /api/chat/activity':
+      return { ok: true, tag: 'streak', streak: 2 }
     case 'POST /api/chat/privacy': {
-      const p = profileOf(ME) as ReturnType<typeof profileOf> & { byName?: boolean; giftsByName?: boolean }
+      const p = profileOf(ME) as ReturnType<typeof profileOf> & { byName?: boolean; giftsByName?: boolean; activity?: boolean }
+      if (typeof b.activity === 'boolean') p.activity = b.activity
       if (typeof b.readReceipts === 'boolean') p.readReceipts = b.readReceipts
       if (typeof b.byName === 'boolean') p.byName = b.byName
       if (typeof b.giftsByName === 'boolean') p.giftsByName = b.giftsByName

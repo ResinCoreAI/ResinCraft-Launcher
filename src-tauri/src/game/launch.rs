@@ -1204,6 +1204,9 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
 
     game_event(&run, "running", None, None);
     crate::discord::started(&run.run_id, &inst, target).await;
+    // Friends' activity on the relay (activity.rs): what's being played, and when it ends.
+    crate::activity::started(&inst, target);
+    let played = inst.clone();
     if let Some(f) = hooks.on_started {
         f();
     }
@@ -1298,6 +1301,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             }
         }
         crate::discord::stopped(&run.run_id).await;
+        crate::activity::stopped(&played);
         if slot > 1 {
             let _ = tokio::fs::remove_dir_all(natives_for(&id, slot)).await;
         }

@@ -41,6 +41,7 @@ export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'chat.settings.popups', hint: 'chat.popups.hint', section: 'voice-chat' },
   { label: 'chat.settings.receipts', hint: 'chat.receipts.hint', section: 'voice-chat' },
   { label: 'chat.settings.byName', hint: 'chat.privacy.byNameHint', section: 'voice-chat' },
+  { label: 'chat.settings.activity', hint: 'chat.settings.activityHint', section: 'voice-chat' },
   { label: 'settings.language', hint: 'settings.language.hint', section: 'appearance' },
   { label: 'settings.zoom', hint: 'settings.zoom.hint', section: 'appearance' },
   { label: 'memory.setting', hint: 'memory.settingHint', section: 'appearance' },

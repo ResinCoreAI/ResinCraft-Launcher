@@ -2260,6 +2260,8 @@ export interface ChatProfile {
   mutualGroups: { conv: string; name: string }[]
   /** Your own profile only: you share read receipts (and see others'). */
   readReceipts?: boolean
+  /** Your own profile only: friends see what you play (the Friends page's Activity). */
+  activity?: boolean
   /** Your own profile only: friend requests by name (off: by friend code only), Store gifts by name (off: gift code). */
   byName?: boolean
   giftsByName?: boolean
@@ -2322,6 +2324,30 @@ export interface ChatMessage {
   pinnedBy?: string | null
 }
 /** `GET /api/chat/sync`. */
+/** A friend's latest game, for the Friends page's Activity (the relay's `activity` in the chat sync). */
+export interface FriendActivity {
+  uuid: string
+  /** The same pack keeps the same key ("mr:<id>", "cf:<id>", "vanilla:<version>", "custom:<hash>"). */
+  key: string
+  name: string
+  /** Its picture on the web, or "". */
+  icon: string
+  mc: string
+  loader: string
+  /** Where it's from, for opening it in Discover: "modrinth" | "curseforge" | "resincraft" | "". */
+  source: string
+  project: string
+  /** A public server's name, or "". */
+  server: string
+  /** Unix seconds. */
+  started: number
+  /** null while it's being played. */
+  ended: number | null
+  /** The relay's word on it: a first play, a return after two weeks or more, or days in a row. */
+  tag: 'new' | 'returning' | 'streak' | ''
+  streak: number
+}
+
 export interface ChatSync {
   me: string
   v: number
@@ -2348,6 +2374,8 @@ export interface ChatSync {
   maxUploadMb?: number
   /** Chat calls going on that the account can see: conv → who's in it (voice.rs on the relay). */
   voice?: Record<string, ChatVoicePerson[]>
+  /** Friends' latest games (those who share what they play), playing now first. */
+  activity?: FriendActivity[]
   /** The relay has calls (a voice server). */
   voiceOn?: boolean
 }
