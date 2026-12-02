@@ -4257,6 +4257,7 @@ dependencies = [
 name = "resincraft"
 version = "2.1.1"
 dependencies = [
+ "aho-corasick",
  "anyhow",
  "base64 0.22.1",
  "chrono",

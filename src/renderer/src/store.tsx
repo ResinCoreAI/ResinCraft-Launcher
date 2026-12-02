@@ -275,6 +275,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         return true
       } catch (e) {
+        // The mod scanner stopped it: its own window says what it found (ThreatDialog.tsx).
+        if ((e as EngineError).key === 'scan.blocked') return false
         toast((e as Error).message, 'error')
         // Missing account is the most common first-run problem; take the user straight there.
         const { key, message } = e as EngineError

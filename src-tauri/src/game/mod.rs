@@ -106,6 +106,8 @@ pub async fn launch_then(id: &str, account: Option<&str>, target: Option<launch:
     if crate::content::packswitch::is_switching(id) {
         crate::bail_tr!("packswitch.wait", "Wait for the modpack version switch to finish first");
     }
+    // Malware in the mods stops the launch; the threat dialog says what and lets the player decide.
+    crate::content::scan::guard(id).await?;
     let settings = settings::get().await;
     let auth = crate::player::accounts::launch_auth_for(account).await?;
     let mode = settings.on_launch.clone();

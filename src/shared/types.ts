@@ -2863,6 +2863,48 @@ export interface CrashProblem {
   fix?: CrashFix
 }
 
+/** One file the mod scanner flagged (src-tauri/src/content/scan.rs). */
+export interface Threat {
+  /** Relative to the instance's game folder ("mods/x.jar"); a full path for files found on the PC. */
+  file: string
+  sha1: string
+  /** Malware stops launches; suspicious files are shown once. */
+  level: 'malware' | 'suspicious'
+  /** Rule names: knownMalware, stealer, credentials, tokenGrab, persistence, remoteCode, script, pcInfection. */
+  reasons: string[]
+  /** The jar bundled inside the mod where it was found. */
+  inside?: string
+}
+
+/** What the mod scanner found, to show the player (resin:threats). */
+export interface ThreatReport {
+  /** Empty for the PC check. */
+  instanceId: string
+  instanceName: string
+  when: 'install' | 'launch' | 'scan' | 'pc'
+  threats: Threat[]
+}
+
+/** Settings → Protection's scan of every instance and this PC. */
+export interface ScanAll {
+  instances: number
+  files: number
+  reports: ThreatReport[]
+  pc: Threat[]
+}
+
+/** A file in quarantine, which can be put back. */
+export interface Quarantined {
+  id: string
+  instanceId: string
+  instanceName: string
+  file: string
+  sha1: string
+  level: 'malware' | 'suspicious'
+  reasons: string[]
+  at: number
+}
+
 /** What the crash fixer found after Minecraft crashed. */
 export interface GameCrashEvent {
   instanceId: string
@@ -3622,6 +3664,18 @@ export interface ResinApi {
     reinstallPack(instanceId: string): Promise<PackSwitch>
     /** Newer modpack versions for installed packs and servers (cached for a few hours unless `force`). */
     packUpdates(force?: boolean): Promise<PackUpdates>
+    /** The mod scanner: every instance's mods and this PC (Settings → Protection). */
+    scanAll(): Promise<ScanAll>
+    scanInstance(instanceId: string): Promise<ThreatReport>
+    /** Moves reported files (instanceId "" for files on the PC) to quarantine, or keeps them for good. */
+    quarantine(instanceId: string, files: string[]): Promise<void>
+    allowFiles(instanceId: string, files: string[]): Promise<void>
+    quarantined(): Promise<Quarantined[]>
+    restoreQuarantined(id: string): Promise<void>
+    deleteQuarantined(id: string): Promise<void>
+    openQuarantine(): Promise<void>
+    /** A Windows notification about a report while the launcher isn't in front; false when none was shown. */
+    threatNotify(title: string, body: string): Promise<boolean>
     installModpack(projectId: string, versionId?: string): Promise<InstalledPack>
     /** Downloads a map (CurseForge) into the instance's saves/ as a new world (a free folder name, never over one). */
     installWorld(instanceId: string, projectId: string, versionId?: string): Promise<WorldInfo>
@@ -4011,6 +4065,8 @@ export interface ResinApi {
     joinAnswered(cb: (e: JoinAnsweredEvent) => void): () => void
     joinStates(cb: (e: Record<string, JoinState>) => void): () => void
     gameCrash(cb: (e: GameCrashEvent) => void): () => void
+    /** The mod scanner found something (after an install, at a launch, or fractureiser's files on this PC). */
+    threats(cb: (e: ThreatReport) => void): () => void
     /** The game's own window has appeared (Windows only; game/window.rs): the launch screen folds away. */
     gameWindow(cb: (e: { instanceId: string; runId: string }) => void): () => void
     update(cb: (s: UpdateStatus) => void): () => void

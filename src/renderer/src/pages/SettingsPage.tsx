@@ -12,6 +12,7 @@ import { McpSection } from '../components/McpSection'
 import { BackupSection } from '../components/Backup'
 import { SettingsSyncSection } from '../components/SettingsSync'
 import { VoiceChatSection } from '../components/VoiceChatSettings'
+import { ProtectionSection } from '../components/Protection'
 import { UpdatesSection } from '../components/Updates'
 import { PackUpdatesSetting } from '../components/PackUpdates'
 import { NativeCacheSection } from '../components/HorizonNative'
@@ -550,6 +551,8 @@ export default function SettingsPage() {
           <SettingsSyncSection />
 
           <VoiceChatSection />
+
+          <ProtectionSection />
 
           <section className="settings-section" id="java">
             <h3>{t('settings.nav.java')}</h3>

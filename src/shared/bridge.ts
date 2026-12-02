@@ -243,6 +243,15 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       switchPack: fn('content:switchPack'),
       reinstallPack: fn('content:reinstallPack'),
       packUpdates: fn('content:packUpdates'),
+      scanAll: fn('content:scanAll'),
+      scanInstance: fn('content:scanInstance'),
+      quarantine: fn('content:quarantine'),
+      allowFiles: fn('content:allowFiles'),
+      quarantined: fn('content:quarantined'),
+      restoreQuarantined: fn('content:restoreQuarantined'),
+      deleteQuarantined: fn('content:deleteQuarantined'),
+      openQuarantine: fn('content:openQuarantine'),
+      threatNotify: fn('content:threatNotify'),
       installModpack: fn('content:installModpack'),
       installWorld: fn('content:installWorld'),
       importModpack: fn('content:importModpack'),
@@ -438,6 +447,6 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       reveal: fn('files:reveal')
     },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },
-    on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
+    on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), threats: on('threats'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
   } as ResinApi
 }

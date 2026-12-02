@@ -22,6 +22,7 @@ import { mockStatusSite } from './mock-statussite'
 import { mockMailCall } from './mock-mail'
 import { mockCommunity } from './mock-community'
 import { mockChat } from './mock-chat'
+import { mockScan } from './mock-scan'
 
 export function mockApi(): ResinApi {
   const servers = mockServers()
@@ -113,6 +114,7 @@ export function mockApi(): ResinApi {
     { id: 'a3', type: 'offline', username: 'Sprout', uuid: '7c1e2a40-3d1b-3f5e-9a3c-5b8d2e7f4a10', active: false }
   ]
   const friends = mockFriends()
+  const scan = mockScan(() => instances)
   const runs = mockRuns(
     () => instances,
     () => accounts
@@ -717,6 +719,7 @@ export function mockApi(): ResinApi {
       updateMany: (_i, filenames) => wait({ updated: filenames ?? [mods[0].filename, mods[1].filename], failed: [] }, 900),
       changeVersion: () => wait(undefined, 700),
       packUpdates: async () => mockPackUpdates(instances, await servers.server.list()),
+      ...scan.api,
       reinstallPack: () => wait({ versionName: 'current', added: 0, updated: 3, removed: 0, kept: [], pending: 0 } as never, 1500),
       switchPack: async (id, versionId) =>
         mockSwitchPack(
@@ -810,7 +813,7 @@ export function mockApi(): ResinApi {
     },
     ...mockFiles(),
     ...migrate,
-    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameWindow: (cb) => {
+    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, threats: scan.onThreats, gameWindow: (cb) => {
         // The game's window "appears" 4 s after its process starts, or 4 s from now for one already running.
         const at = (e: { instanceId: string; runId: string }) => window.setTimeout(() => cb(e), 4000)
         const timers = [...startedGames.values()].map(at)

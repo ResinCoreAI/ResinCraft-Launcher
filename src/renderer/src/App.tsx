@@ -37,6 +37,7 @@ import ThemeDecor, { SidebarPumpkin } from './components/ThemeDecor'
 import EasterEgg from './components/EasterEgg'
 import ThemeAmbient from './components/ThemeAmbient'
 import CrashFixer from './components/CrashFixer'
+import ThreatDialog from './components/ThreatDialog'
 import { NativeBuildHost } from './components/HorizonNative'
 import { PackUpdatesBanner } from './components/PackUpdates'
 import { JoinAnswersNotice } from './components/ServerList'
@@ -384,6 +385,7 @@ export default function App() {
       <PageGuide />
       <UpdateBanner />
       <CrashFixer />
+      <ThreatDialog />
       <NativeBuildHost />
       <EasterEgg />
       <ThemeDecor />

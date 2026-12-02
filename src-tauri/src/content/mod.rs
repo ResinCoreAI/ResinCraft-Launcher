@@ -23,6 +23,7 @@ pub mod packupdates;
 pub mod rtxlook;
 pub mod rtxpack;
 pub mod rtxremix;
+pub mod scan;
 pub mod sources;
 pub mod technic;
 
@@ -40,6 +41,7 @@ use crate::core::Args;
 /// arriving in the background now instead of at the first Play.
 fn ready(inst: crate::core::types::Instance) -> Result<Value> {
     crate::game::launch::get_ready(&inst.id);
+    scan::after_install(&inst.id);
     dupes::pack_result(inst)
 }
 
@@ -55,9 +57,36 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         // The mods in a modpack version: [projectId, versionId] → PackMod[].
         "content:packMods" => json(details::pack_mods(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
         "content:install" => {
-            sources::install(&args.get::<String>(0)?, &args.get::<String>(1)?, args.get::<ContentKind>(2)?, args.get(3)?).await?;
+            let id: String = args.get(0)?;
+            sources::install(&id, &args.get::<String>(1)?, args.get::<ContentKind>(2)?, args.get(3)?).await?;
+            scan::after_install(&id);
             done()
         }
+        // The mod scanner (scan.rs): Settings → Protection, and what the player decides in the threat dialog.
+        "content:scanAll" => json(scan::scan_all().await?),
+        "content:scanInstance" => json(scan::scan(&crate::core::instances::get(&args.get::<String>(0)?).await?, scan::When::Scan).await?.0),
+        "content:quarantine" => {
+            scan::quarantine(&args.get::<String>(0)?, args.get(1)?).await?;
+            done()
+        }
+        "content:allowFiles" => {
+            scan::allow(&args.get::<String>(0)?, args.get(1)?).await?;
+            done()
+        }
+        "content:quarantined" => json(scan::quarantined().await),
+        "content:restoreQuarantined" => {
+            scan::restore(&args.get::<String>(0)?).await?;
+            done()
+        }
+        "content:deleteQuarantined" => {
+            scan::forget(&args.get::<String>(0)?).await?;
+            done()
+        }
+        "content:openQuarantine" => {
+            scan::open_quarantine()?;
+            done()
+        }
+        "content:threatNotify" => json(scan::notify(&args.get::<String>(0)?, &args.get::<String>(1)?)),
         // The one-click multi-core setup: [id] → what it would do, and doing or undoing it → the same, afterwards.
         "content:multicorePlan" => json(multicore::instance_plan(&args.get::<String>(0)?).await?),
         "content:multicoreApply" => json(multicore::instance_apply(&args.get::<String>(0)?).await?),
@@ -74,11 +103,18 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "content:exportList" => json(lists::export_list(&args.get::<String>(0)?, args.get::<ContentKind>(1)?).await?),
         "content:importList" => json(lists::import_list(&args.get::<String>(0)?, args.get::<ContentKind>(1)?, args.get(2)?).await?),
         "content:installFromLink" => {
-            links::install_link(&args.get::<String>(0)?, &args.get::<String>(1)?, args.get::<ContentKind>(2)?).await?;
+            let id: String = args.get(0)?;
+            links::install_link(&id, &args.get::<String>(1)?, args.get::<ContentKind>(2)?).await?;
+            scan::after_install(&id);
             done()
         }
         "content:duplicates" => json(dupes::check(&args.get::<String>(0)?, args.get(1)?).await?),
-        "content:installMany" => json(dupes::install_many(&args.get::<String>(0)?, args.get(1)?, args.get::<Option<_>>(2)?.unwrap_or_default()).await?),
+        "content:installMany" => {
+            let id: String = args.get(0)?;
+            let out = dupes::install_many(&id, args.get(1)?, args.get::<Option<_>>(2)?.unwrap_or_default()).await?;
+            scan::after_install(&id);
+            json(out)
+        }
         // A map from Discover's Worlds: [instanceId, projectId, versionId?] → the new world.
         "content:installWorld" => json(curseforge::install_world(&args.get::<String>(0)?, &args.get::<String>(1)?, args.get(2)?).await?),
         "content:list" => json(sources::list_content(&args.get::<String>(0)?, args.get(1)?).await?),
