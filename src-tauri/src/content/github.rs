@@ -516,6 +516,33 @@ mod tests {
         assert!(!fits("fabric-carpet-25w45a-1.4.191+v251104.jar", "1.21.1", &["fabric"]));
     }
 
+    /// Resin Controller's release (the controller switch installs it): each file names every version it runs on.
+    #[test]
+    fn resin_controller_files_are_picked_by_version() {
+        let names = [
+            "ResinController-1.0.0-fabric-1.20.1.jar",
+            "ResinController-1.0.0-forge-1.20.1.jar",
+            "ResinController-1.0.0-fabric-1.21-1.21.1.jar",
+            "ResinController-1.0.0-neoforge-1.21-1.21.1.jar",
+            "ResinController-1.0.0-fabric-1.21.2-1.21.3.jar",
+            "ResinController-1.0.0-fabric-1.21.5.jar",
+            "ResinController-1.0.0-fabric-1.21.6-1.21.7-1.21.8.jar",
+            "ResinController-1.0.0-beta.1-fabric-26.1.jar",
+        ];
+        let assets: Vec<Value> = names.iter().map(|n| serde_json::json!({ "name": n, "browser_download_url": format!("https://example.invalid/{n}") })).collect();
+        let release: Release = serde_json::from_value(serde_json::json!({ "tag_name": "v1.0.0", "html_url": "https://example.invalid", "assets": assets })).unwrap();
+        let picked = |mc: &str, loader: &str| pick(&release, mc, &[loader]).map(|a| a.name.as_str());
+        assert_eq!(picked("1.21", "fabric"), Some("ResinController-1.0.0-fabric-1.21-1.21.1.jar"));
+        assert_eq!(picked("1.21.1", "neoforge"), Some("ResinController-1.0.0-neoforge-1.21-1.21.1.jar"));
+        assert_eq!(picked("1.21.7", "fabric"), Some("ResinController-1.0.0-fabric-1.21.6-1.21.7-1.21.8.jar"));
+        // "1.21" in the 1.21.1 file's name also fits 1.21.5 by prefix; the file naming 1.21.5 exactly wins.
+        assert_eq!(picked("1.21.5", "fabric"), Some("ResinController-1.0.0-fabric-1.21.5.jar"));
+        assert_eq!(picked("26.1.2", "fabric"), Some("ResinController-1.0.0-beta.1-fabric-26.1.jar"));
+        assert_eq!(picked("1.20.1", "forge"), Some("ResinController-1.0.0-forge-1.20.1.jar"));
+        assert_eq!(picked("1.20.1", "neoforge"), None);
+        assert_eq!(picked("1.19.2", "fabric"), None);
+    }
+
     #[test]
     fn cheat_clients_are_left_out() {
         for t in ["hacked-client", "utility-mod", "meteor-client-addon", "anarchy", "minecraft-hack"] {

@@ -4488,7 +4488,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "เข้าล่าสุด {when}",
   "controller.title": "รองรับจอย",
-  "controller.hint": "เล่นด้วยจอย Xbox, PlayStation หรือจอยอื่นๆ: กดครั้งเดียว เพิ่มม็อดจอยที่ทำมาสำหรับเวอร์ชันนี้ (Controlify หรือตัวที่ใกล้ที่สุด) พร้อมของที่ต้องใช้",
+  "controller.hint": "เล่นด้วยจอย Xbox, PlayStation หรือจอยอื่นๆ: กดครั้งเดียว เพิ่มม็อดจอยที่ทำมาสำหรับเวอร์ชันนี้ (Resin Controller หรือตัวที่ใกล้ที่สุด) พร้อมของที่ต้องใช้",
   "controller.add": "เพิ่มการรองรับจอย",
   "controller.added": "เพิ่ม {name} แล้ว ต่อจอยแล้วเล่นได้เลย",
   "controller.on": "ติดตั้ง {name} แล้ว",

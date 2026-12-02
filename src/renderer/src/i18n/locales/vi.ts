@@ -4496,7 +4496,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "Vào gần nhất {when}",
   "controller.title": "Hỗ trợ tay cầm",
-  "controller.hint": "Chơi bằng tay cầm Xbox, PlayStation hoặc loại khác: một cú nhấp sẽ thêm mod tay cầm dành cho phiên bản này (Controlify, hoặc bản gần nhất) cùng những gì nó cần.",
+  "controller.hint": "Chơi bằng tay cầm Xbox, PlayStation hoặc loại khác: một cú nhấp sẽ thêm mod tay cầm dành cho phiên bản này (Resin Controller, hoặc bản gần nhất) cùng những gì nó cần.",
   "controller.add": "Thêm hỗ trợ tay cầm",
   "controller.added": "Đã thêm {name}. Kết nối tay cầm rồi chơi.",
   "controller.on": "Đã cài {name}",

@@ -4540,7 +4540,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "Última entrada {when}",
   "controller.title": "Suporte a controle",
-  "controller.hint": "Jogue com controle de Xbox, PlayStation ou outro: um clique adiciona um mod de controle feito para esta versão (Controlify, ou o mais próximo), com o que ele precisa.",
+  "controller.hint": "Jogue com controle de Xbox, PlayStation ou outro: um clique adiciona um mod de controle feito para esta versão (Resin Controller, ou o mais próximo), com o que ele precisa.",
   "controller.add": "Adicionar suporte a controle",
   "controller.added": "{name} adicionado. Conecte um controle e jogue.",
   "controller.on": "{name} está instalado",

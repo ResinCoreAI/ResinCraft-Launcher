@@ -77,7 +77,7 @@ export default {
   'quickjoin.lastPlayed': "Last joined {when}",
   // One-click controller support (components/ControllerSupport.tsx).
   "controller.title": "Controller support",
-  "controller.hint": "Play with an Xbox, PlayStation or other controller: one click adds a controller mod made for this version (Controlify, or the closest one), with what it needs.",
+  "controller.hint": "Play with an Xbox, PlayStation or other controller: one click adds a controller mod made for this version (Resin Controller, or the closest one), with what it needs.",
   "controller.add": "Add controller support",
   "controller.added": "{name} is added. Connect a controller, then play.",
   "controller.on": "{name} is installed",

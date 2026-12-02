@@ -4558,7 +4558,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "Последний вход {when}",
   "controller.title": "Поддержка геймпада",
-  "controller.hint": "Играйте с геймпадом Xbox, PlayStation или другим: один клик добавит мод геймпада для этой версии (Controlify или ближайший) со всем, что ему нужно.",
+  "controller.hint": "Играйте с геймпадом Xbox, PlayStation или другим: один клик добавит мод геймпада для этой версии (Resin Controller или ближайший) со всем, что ему нужно.",
   "controller.add": "Добавить поддержку геймпада",
   "controller.added": "{name} добавлен. Подключите геймпад и играйте.",
   "controller.on": "{name} установлен",

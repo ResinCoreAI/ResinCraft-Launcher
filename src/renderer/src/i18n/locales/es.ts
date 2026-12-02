@@ -4542,7 +4542,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "Última vez {when}",
   "controller.title": "Soporte para mando",
-  "controller.hint": "Juega con un mando de Xbox, PlayStation u otro: un clic añade un mod de mando hecho para esta versión (Controlify o el más cercano), con lo que necesita.",
+  "controller.hint": "Juega con un mando de Xbox, PlayStation u otro: un clic añade un mod de mando hecho para esta versión (Resin Controller o el más cercano), con lo que necesita.",
   "controller.add": "Añadir soporte para mando",
   "controller.added": "{name} añadido. Conecta un mando y juega.",
   "controller.on": "{name} está instalado",

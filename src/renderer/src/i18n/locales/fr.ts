@@ -4558,7 +4558,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "Rejoint {when}",
   "controller.title": "Prise en charge des manettes",
-  "controller.hint": "Jouez avec une manette Xbox, PlayStation ou autre : un clic ajoute un mod manette fait pour cette version (Controlify, ou le plus proche), avec ce qu'il lui faut.",
+  "controller.hint": "Jouez avec une manette Xbox, PlayStation ou autre : un clic ajoute un mod manette fait pour cette version (Resin Controller, ou le plus proche), avec ce qu'il lui faut.",
   "controller.add": "Ajouter la prise en charge des manettes",
   "controller.added": "{name} est ajouté. Branchez une manette, puis jouez.",
   "controller.on": "{name} est installé",

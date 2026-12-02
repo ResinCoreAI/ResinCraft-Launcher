@@ -4499,7 +4499,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "Terakhir masuk {when}",
   "controller.title": "Dukungan controller",
-  "controller.hint": "Main dengan controller Xbox, PlayStation, atau lainnya: sekali klik menambahkan mod controller untuk versi ini (Controlify, atau yang paling cocok), beserta yang dibutuhkannya.",
+  "controller.hint": "Main dengan controller Xbox, PlayStation, atau lainnya: sekali klik menambahkan mod controller untuk versi ini (Resin Controller, atau yang paling cocok), beserta yang dibutuhkannya.",
   "controller.add": "Tambahkan dukungan controller",
   "controller.added": "{name} ditambahkan. Sambungkan controller, lalu main.",
   "controller.on": "{name} terpasang",

@@ -4491,7 +4491,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "마지막 접속 {when}",
   "controller.title": "컨트롤러 지원",
-  "controller.hint": "Xbox, PlayStation 등 컨트롤러로 플레이하세요. 한 번 클릭하면 이 버전에 맞는 컨트롤러 모드(Controlify 또는 가장 가까운 것)를 필요한 것과 함께 추가합니다.",
+  "controller.hint": "Xbox, PlayStation 등 컨트롤러로 플레이하세요. 한 번 클릭하면 이 버전에 맞는 컨트롤러 모드(Resin Controller 또는 가장 가까운 것)를 필요한 것과 함께 추가합니다.",
   "controller.add": "컨트롤러 지원 추가",
   "controller.added": "{name}을(를) 추가했습니다. 컨트롤러를 연결하고 플레이하세요.",
   "controller.on": "{name} 설치됨",

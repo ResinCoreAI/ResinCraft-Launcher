@@ -8,14 +8,21 @@ import { t } from '../i18n'
 import { Switch } from './ui'
 
 /**
- * The controller mods ResinCraft knows, best first. Controlify (Fabric, NeoForge; 1.19.4 and newer) is the most used;
- * MidnightControls covers older versions and Quilt. Forge has neither: Controllable, found by name on CurseForge.
+ * The controller mods ResinCraft knows, best first. Resin Controller is ResinCraft's own (github.com/ResinCoreAI/
+ * ResinController: Controlify for 1.21 to 26.x, Controllable for 1.20.1 and 1.20.4 with Forge); its release files
+ * name every Minecraft version they run on. For the rest: Controlify (Fabric, NeoForge; 1.19.4 and newer), then
+ * MidnightControls for older versions and Quilt, then Controllable on Forge, found by name on CurseForge.
  */
+const RESIN = { id: 'gh:ResinCoreAI/ResinController', name: 'Resin Controller' }
 const MODRINTH = [
   { id: 'DOUdJVEm', name: 'Controlify' },
   { id: 'bXX9h73M', name: 'MidnightControls' }
 ]
-const KNOWN = /controlify|midnightcontrols|controllable/i
+const KNOWN = /resin ?controller|controlify|midnightcontrols|controllable/i
+/** Resin Controller's libraries: YACL from 1.21 on; on 1.20, MrCrayfish's Framework (CurseForge only) and Fabric API. */
+const YACL = { id: '1eAoo2KR', file: /yet_another_config_lib|yacl/i }
+const FABRIC_API = { id: 'P7dR8mSH', file: /fabric-api/i }
+const FRAMEWORK = { slug: 'framework', file: /^framework-/i }
 
 type Pick = { projectId: string; name: string; versionId: string }
 
@@ -25,19 +32,41 @@ function best(versions: ProjectVersion[], inst: Instance): ProjectVersion | unde
   return fits.find((v) => v.type === 'release') ?? fits[0]
 }
 
+/** A CurseForge project by its slug, with its file for this instance. */
+async function curseforgePick(inst: Instance, query: string, slug: string): Promise<Pick | undefined> {
+  const found = await api.content
+    .search({ query, kind: 'mod', source: 'curseforge', gameVersion: inst.mcVersion, loader: inst.loader, limit: 10 })
+    .catch(() => undefined)
+  const hit = found?.hits.find((h) => h.slug === slug)
+  const v = hit && best(await api.content.versions(hit.id, inst.id).catch(() => []), inst)
+  return hit && v ? { projectId: hit.id, name: hit.title, versionId: v.id } : undefined
+}
+
+/** Installs what Resin Controller needs and the instance doesn't have yet (GitHub installs bring no dependencies). */
+async function addResinLibraries(inst: Instance) {
+  const have = await api.content.list(inst.id, 'mod').catch(() => [])
+  const has = (file: RegExp, projectId?: string) => have.some((m) => (projectId && m.projectId === projectId) || file.test(m.filename))
+  const modrinth = async (lib: { id: string; file: RegExp }) => {
+    if (has(lib.file, lib.id)) return
+    const v = best(await api.content.versions(lib.id, inst.id).catch(() => []), inst)
+    if (v) await api.content.install(inst.id, lib.id, 'mod', v.id)
+  }
+  if (!inst.mcVersion.startsWith('1.20')) return modrinth(YACL)
+  if (inst.loader === 'fabric' || inst.loader === 'quilt') await modrinth(FABRIC_API)
+  if (!has(FRAMEWORK.file)) {
+    const fw = await curseforgePick(inst, 'Framework', FRAMEWORK.slug)
+    if (fw) await api.content.install(inst.id, fw.projectId, 'mod', fw.versionId)
+  }
+}
+
 async function findControllerMod(inst: Instance): Promise<Pick | undefined> {
+  const resin = best(await api.content.versions(RESIN.id, inst.id).catch(() => []), inst)
+  if (resin) return { projectId: RESIN.id, name: RESIN.name, versionId: resin.id }
   for (const m of MODRINTH) {
     const v = best(await api.content.versions(m.id, inst.id).catch(() => []), inst)
     if (v) return { projectId: m.id, name: m.name, versionId: v.id }
   }
-  if (inst.loader === 'forge' || inst.loader === 'neoforge') {
-    const found = await api.content
-      .search({ query: 'Controllable', kind: 'mod', source: 'curseforge', gameVersion: inst.mcVersion, loader: inst.loader, limit: 10 })
-      .catch(() => undefined)
-    const hit = found?.hits.find((h) => h.slug === 'controllable')
-    const v = hit && best(await api.content.versions(hit.id, inst.id).catch(() => []), inst)
-    if (hit && v) return { projectId: hit.id, name: hit.title, versionId: v.id }
-  }
+  if (inst.loader === 'forge' || inst.loader === 'neoforge') return curseforgePick(inst, 'Controllable', 'controllable')
   return undefined
 }
 
@@ -77,6 +106,7 @@ export function useControllerMod(inst: Instance) {
           return
         }
         await api.content.install(inst.id, pick.projectId, 'mod', pick.versionId)
+        if (pick.projectId === RESIN.id) await addResinLibraries(inst)
         toast(t('controller.added', { name: pick.name }), 'success')
       }
     } catch (e) {
@@ -93,7 +123,7 @@ export function useControllerMod(inst: Instance) {
 
 /**
  * Instance → Settings: "Play with a controller", one switch. On: adds a controller mod made for this instance's version
- * and loader (Controlify, or the closest one), or turns back on the one it already has. Off: turns that mod off without
+ * and loader (Resin Controller, or the closest one), or turns back on the one it already has. Off: turns that mod off without
  * deleting it, so switching back is instant.
  */
 export function InstanceController({ inst }: { inst: Instance }) {

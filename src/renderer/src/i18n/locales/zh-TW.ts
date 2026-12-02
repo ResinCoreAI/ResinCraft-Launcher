@@ -4486,7 +4486,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "上次加入 {when}",
   "controller.title": "手把支援",
-  "controller.hint": "用 Xbox、PlayStation 或其他手把遊玩：一鍵加入為此版本製作的手把模組（Controlify 或最接近的），連同它需要的前置。",
+  "controller.hint": "用 Xbox、PlayStation 或其他手把遊玩：一鍵加入為此版本製作的手把模組（Resin Controller 或最接近的），連同它需要的前置。",
   "controller.add": "加入手把支援",
   "controller.added": "已加入 {name}。接上手把即可遊玩。",
   "controller.on": "{name} 已安裝",

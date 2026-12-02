@@ -4495,7 +4495,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "最後に参加: {when}",
   "controller.title": "コントローラー対応",
-  "controller.hint": "Xbox や PlayStation などのコントローラーで遊べます。ワンクリックでこのバージョン用のコントローラー Mod（Controlify か最も近いもの）を必要なものと一緒に追加します。",
+  "controller.hint": "Xbox や PlayStation などのコントローラーで遊べます。ワンクリックでこのバージョン用のコントローラー Mod（Resin Controller か最も近いもの）を必要なものと一緒に追加します。",
   "controller.add": "コントローラー対応を追加",
   "controller.added": "{name} を追加しました。コントローラーをつないで遊べます。",
   "controller.on": "{name} はインストール済み",

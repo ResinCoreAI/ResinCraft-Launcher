@@ -4509,7 +4509,7 @@ const dict: Dict = {
   // quick join
   "quickjoin.lastPlayed": "Son katılım {when}",
   "controller.title": "Kontrolcü desteği",
-  "controller.hint": "Xbox, PlayStation veya başka bir kontrolcüyle oyna: tek tık bu sürüm için yapılmış bir kontrolcü modunu (Controlify ya da en yakını) ihtiyaç duyduklarıyla ekler.",
+  "controller.hint": "Xbox, PlayStation veya başka bir kontrolcüyle oyna: tek tık bu sürüm için yapılmış bir kontrolcü modunu (Resin Controller ya da en yakını) ihtiyaç duyduklarıyla ekler.",
   "controller.add": "Kontrolcü desteği ekle",
   "controller.added": "{name} eklendi. Bir kontrolcü bağla ve oyna.",
   "controller.on": "{name} yüklü",
