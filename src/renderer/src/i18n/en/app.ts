@@ -78,6 +78,7 @@ export default {
   'crash.fix.disable': 'Turns off {file}',
   'crash.fix.javaAuto': 'Lets ResinCraft pick the right Java',
   'crash.fix.memory': 'Gives it {mb} MB of memory',
+  'crash.fix.lowEnd': 'Uses lighter game settings',
   'account.kind.java': 'Java Edition',
   'account.kind.bedrock': 'Bedrock only',
   'account.kind.offline': 'Offline',

@@ -1,5 +1,5 @@
 // A fake backend so the UI can be designed and previewed in a normal browser (npm run dev, then open the Vite URL).
-import type { AccountView, BackupFormat, ContentItem,Instance, McVersion, ProjectHit, RemoteGrant, ResinApi, Settings, SyncInfo } from '@shared/types'
+import type { AccountView, BackupFormat, ContentItem,Instance, InstanceMemory, McVersion, MemoryCheck, ProjectHit, RemoteGrant, ResinApi, Settings, SyncInfo } from '@shared/types'
 import { mockInstanceTabs } from './mock-instance-tabs'
 import { mockEngine } from './mock-engine'
 import { mockProfile } from './mock-profile'
@@ -23,6 +23,7 @@ import { mockMailCall } from './mock-mail'
 import { mockCommunity } from './mock-community'
 import { mockChat } from './mock-chat'
 import { mockScan } from './mock-scan'
+import { engineError } from './i18n'
 
 export function mockApi(): ResinApi {
   const servers = mockServers()
@@ -232,6 +233,57 @@ export function mockApi(): ResinApi {
   /** Every result shown so far, so a details page (or a dependency's) can be built for it. */
   const seen = new Map<string, ProjectHit>()
   const contentOf = (id: string) => packContent.get(id) ?? mods
+  // Like core/automemory.rs: a base for the loader, more per mod, shaders and the pack's own recommendation, at most
+  // what this PC (16 GB here) safely gives: 10 GB.
+  const mockMemory = (id: string): InstanceMemory => {
+    const inst = instances.find((i) => i.id === id)!
+    const on = contentOf(id).filter((c) => c.kind === 'mod' && c.enabled)
+    const mods = on.length + (inst.modpack ? 180 : 0)
+    const modern = !/^1\.([0-9]|1[0-2])(\.|$)/.test(inst.mcVersion)
+    const [base, perMod] =
+      inst.loader === 'fabric' || inst.loader === 'quilt' ? [2048, 12] : inst.loader === 'forge' || inst.loader === 'neoforge' ? (modern ? [3072, 16] : [2560, 12]) : inst.loader === 'liteloader' ? [2560, 12] : [2048, 0]
+    const shaders = on.some((c) => /^(iris|oculus|optifine)/i.test(c.filename))
+    let mb = Math.min(12288, Math.ceil((base + mods * perMod + (shaders ? 1024 : 0)) / 512) * 512)
+    if (inst.packMemoryMb) mb = Math.max(mb, Math.ceil(inst.packMemoryMb / 512) * 512)
+    const mostMb = 10240
+    const autoMemory = { mb: Math.min(mb, mostMb), packMb: inst.packMemoryMb, mods, shaders, heavy: [], capped: mb > mostMb, mostMb }
+    const mode = inst.memoryMb != null ? 'custom' : (inst.memoryAuto ?? settings.autoMemory) ? 'auto' : 'settings'
+    const used = mode === 'custom' ? inst.memoryMb! : mode === 'auto' ? autoMemory.mb : settings.memoryMb
+    return { mode, mb: used, settingsMb: settings.memoryMb, autoMemory }
+  }
+  // The engine's memory check before a start (core/automemory.rs `before_launch`). `?lowfree` in the address acts as
+  // if only 2.5 GB were free right now.
+  const memoryAllowed = new Set<string>()
+  const memoryGate = (id: string) => {
+    const inst = instances.find((i) => i.id === id)
+    if (!inst || memoryAllowed.delete(id) || inst.memoryWarningOff) return
+    const m = mockMemory(id)
+    const safeMb = m.autoMemory.mostMb
+    const lowFree = new URLSearchParams(location.search).has('lowfree')
+    const needMb = m.mb + 768 + Math.floor(m.mb / 8)
+    const base = { heapMb: m.mb, safeMb, needMb, freeMb: lowFree ? 2560 : 9000, packMb: inst.packMemoryMb }
+    const stop = (key: string, message: string, check: MemoryCheck): never => {
+      const params = { check, instance: id, name: inst.name, pack: inst.modpack?.name ?? inst.name, heap: check.heapMb, safe: safeMb, recommended: check.packMb ?? 0, free: check.freeMb, need: needMb }
+      throw engineError({ message, key, params })
+    }
+    if (m.mb > safeMb)
+      stop('memory.overPc', `${inst.name} is set to ${m.mb} MB, more than this PC can safely give a game (${safeMb} MB). It may freeze or crash.`, {
+        ...base,
+        warning: 'overPc',
+        suggestMb: safeMb
+      })
+    if ((inst.packMemoryMb ?? 0) > safeMb)
+      stop('memory.packTooBig', `${inst.modpack?.name ?? inst.name} recommends ${inst.packMemoryMb} MB, but this PC can safely give a game only ${safeMb} MB. It may run short of memory.`, {
+        ...base,
+        warning: 'packTooBig'
+      })
+    if (lowFree && needMb > 2560 + 2730)
+      stop('memory.lowFree', `Only 2560 MB of memory is free right now, and ${inst.name} will use about ${needMb} MB. Close other programs first, or it may freeze or crash.`, {
+        ...base,
+        warning: 'lowFree',
+        suggestMb: m.mode === 'auto' ? undefined : 2560
+      })
+  }
   const mods: ContentItem[] = [
     {
       filename: 'sodium-fabric-0.6.5.jar',
@@ -457,22 +509,9 @@ export function mockApi(): ResinApi {
         return instances.find((i) => i.id === id)!
       },
       // Like core/automemory.rs: a base for the loader, more per mod, shaders and the pack's own recommendation.
-      memory: async (id) => {
-        const inst = instances.find((i) => i.id === id)!
-        const on = contentOf(id).filter((c) => c.kind === 'mod' && c.enabled)
-        const mods = on.length + (inst.modpack ? 180 : 0)
-        const modern = !/^1\.([0-9]|1[0-2])(\.|$)/.test(inst.mcVersion)
-        const [base, perMod] =
-          inst.loader === 'fabric' || inst.loader === 'quilt' ? [2048, 12] : inst.loader === 'forge' || inst.loader === 'neoforge' ? (modern ? [3072, 16] : [2560, 12]) : inst.loader === 'liteloader' ? [2560, 12] : [2048, 0]
-        const shaders = on.some((c) => /^(iris|oculus|optifine)/i.test(c.filename))
-        let mb = Math.min(12288, Math.ceil((base + mods * perMod + (shaders ? 1024 : 0)) / 512) * 512)
-        if (inst.packMemoryMb) mb = Math.max(mb, Math.ceil(inst.packMemoryMb / 512) * 512)
-        const mostMb = 12288
-        const autoMemory = { mb: Math.min(mb, mostMb), packMb: inst.packMemoryMb, mods, shaders, heavy: [], capped: mb > mostMb, mostMb }
-        const mode = inst.memoryMb != null ? 'custom' : (inst.memoryAuto ?? settings.autoMemory) ? 'auto' : 'settings'
-        const used = mode === 'custom' ? inst.memoryMb! : mode === 'auto' ? autoMemory.mb : settings.memoryMb
-        return wait({ mode, mb: used, settingsMb: settings.memoryMb, autoMemory } as const, 80)
-      },
+      memory: async (id) => wait(mockMemory(id), 80),
+      memoryOnce: async (id) => void memoryAllowed.add(id),
+      lowEnd: () => wait(undefined, 300),
       addWatchFolder: async () => {
         settings = { ...settings, watchFolders: [...settings.watchFolders, 'D:\\Mods\\Browser downloads'] }
         return settings.watchFolders
@@ -536,7 +575,10 @@ export function mockApi(): ResinApi {
       remove: async (id) => void (instances = instances.filter((i) => i.id !== id)),
       shortcut: async (id) => `C:\\Users\\you\\Desktop\\${id}.lnk`,
       openFolder: async () => {},
-      launch: runs.launch,
+      launch: async (id, accountId) => {
+        memoryGate(id)
+        return runs.launch(id, accountId)
+      },
       crashFix: () => new Promise((r) => setTimeout(r, 600)),
       kill: runs.kill,
       running: runs.running,

@@ -117,6 +117,8 @@ export interface Instance {
   memoryAuto?: boolean
   /** The memory the instance's modpack recommends (MB); automatic memory never gives less. */
   packMemoryMb?: number
+  /** The player said not to ask about memory before starting this instance. */
+  memoryWarningOff?: boolean
   javaPath?: string
   jvmArgs?: string
   /** ResinCraft's G1GC flags; unset follows Settings. */
@@ -257,6 +259,20 @@ export interface AutoMemory {
   mostMb: number
 }
 
+/** Why a start stopped to ask about memory (engine error `memory.overPc` / `packTooBig` / `lowFree`, param `check`). */
+export interface MemoryCheck {
+  warning: 'overPc' | 'packTooBig' | 'lowFree'
+  heapMb: number
+  /** The most this PC safely gives a game. */
+  safeMb: number
+  /** The heap with Java's own memory beside it. */
+  needMb: number
+  freeMb: number
+  packMb?: number
+  /** A smaller amount that fits (only for the player's or Settings' own amount). */
+  suggestMb?: number
+}
+
 /** The memory an instance's game starts with (api.instances.memory). */
 export interface InstanceMemory {
   mode: 'auto' | 'settings' | 'custom'
@@ -274,6 +290,8 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   memoryMb?: number | null
   /** `null` follows Settings again. */
   memoryAuto?: boolean | null
+  /** `null` asks about memory before starts again. */
+  memoryWarningOff?: boolean | null
   /** `null` goes back to automatic Java. */
   javaPath?: string | null
   /** `null` clears the extra JVM arguments. */
@@ -2901,6 +2919,8 @@ export type CrashFix =
   | { kind: 'memory'; mb: number }
   /** Moves the instance to its loader's newest version (a mod needs a newer Fabric Loader, say). */
   | { kind: 'updateLoader'; loader: string; needs: string }
+  /** Lighter game settings for a PC short of memory or graphics (api.instances.lowEnd). */
+  | { kind: 'lowEnd' }
 
 export interface CrashProblem {
   title: EngineText
@@ -3567,6 +3587,10 @@ export interface ResinApi {
     update(id: string, patch: InstancePatch): Promise<Instance>
     /** The memory the instance's game starts with, and how it was chosen. */
     memory(id: string): Promise<InstanceMemory>
+    /** "Start anyway": the next start of the instance skips the memory check. */
+    memoryOnce(id: string): Promise<void>
+    /** Lighter game settings in options.txt (view distance, frame rate, fast graphics…) for a low-end PC. */
+    lowEnd(id: string): Promise<void>
     /** Puts the manual downloads that arrived in the Downloads folder into the instance. */
     collectPending(id: string): Promise<PendingCollected>
     /** Opens the author's download page (https) in a ResinCraft window; true once the player's download finished there

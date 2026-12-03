@@ -19,6 +19,8 @@ function fixLabel(f: CrashFix): string {
       return t('crash.fix.memory', { mb: f.mb })
     case 'updateLoader':
       return t('crash.fix.updateLoader', { loader: f.loader })
+    case 'lowEnd':
+      return t('crash.fix.lowEnd')
   }
 }
 

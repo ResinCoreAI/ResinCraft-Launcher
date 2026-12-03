@@ -3,14 +3,26 @@
 //! The amount comes from what the instance holds: its modpack's own recommendation (CurseForge's
 //! `recommendedRam`, FTB's specs, ATLauncher's and Technic's `memory`, kept as `Instance::pack_memory_mb`), else
 //! the mod loader and how many mods are in `mods/`, more with shaders or a known heavy mod (Distant Horizons). It is
-//! never more than the PC can give: three quarters of its RAM, leaving at least 2 GB for the system.
+//! never more than the PC can safely give (`most_for`): Windows and other programs keep a share, and Java needs memory
+//! of its own beside the heap, so on an 8 GB PC a game gets 4 GB, not the 5.5 or 6 a pack may ask for (that pages
+//! to disk or crashes).
 //!
 //! It is worked out again whenever it's asked for (each start, the instance's settings page), so installing,
 //! updating or switching the pack and adding or removing mods change it without anything stored.
+//!
+//! Before a start (`before_launch`), the amount is checked against the PC: more than it can safely give, a pack that
+//! asks for more than that, or less memory free right now than the game will use. The launch stops with
+//! `memory.overPc`, `memory.packTooBig` or `memory.lowFree` and the UI asks; "Start anyway" lets the next start
+//! through (`allow_once`). On a low-end PC the game also gets lighter Java flags (game/launch.rs `client_flags`), and
+//! `apply_low_end` offers lighter game settings.
 
+use std::collections::HashSet;
 use std::path::Path;
+use std::sync::Mutex;
 
+use anyhow::Result;
 use serde::Serialize;
+use serde_json::json;
 
 use super::paths;
 use super::settings::Settings;
@@ -79,10 +91,44 @@ fn round_up(mb: u32) -> u32 {
     mb.div_ceil(512) * 512
 }
 
-/// The most a game gets on a PC with `total_mb` of RAM: three quarters of it, leaving the system at least 2 GB.
+/// Java's own memory beside the heap (MB): classes, compiled code, threads, LWJGL's and the driver's buffers.
+pub fn off_heap(heap_mb: u32) -> u32 {
+    768 + heap_mb / 8
+}
+
+/// What Windows (or another system) and the programs around the game keep: a quarter of the RAM, at least 2.5 GB.
+fn reserve(total_mb: u32) -> u32 {
+    (total_mb / 4).max(2560)
+}
+
+/// The largest heap that fits in `room_mb` together with Java's own memory, rounded down to 512 (may be 0).
+pub fn fits_in(room_mb: u32) -> u32 {
+    let heap = (room_mb.saturating_sub(768) as u64 * 8 / 9) as u32;
+    heap / 512 * 512
+}
+
+/// The most a game gets on a PC with `total_mb` of RAM: what's left after the system's share and Java's own memory,
+/// and never over three quarters of it. 8 GB → 4 GB, 16 GB → 10 GB, 32 GB → 20.5 GB.
 pub fn most_for(total_mb: u32) -> u32 {
-    let most = (total_mb / 4 * 3).min(total_mb.saturating_sub(2048));
+    let most = fits_in(total_mb.saturating_sub(reserve(total_mb))).min(total_mb / 4 * 3);
     (most / 512 * 512).max(LEAST)
+}
+
+/// A PC short of memory: 8 GB or less (it reports a little under, after what the hardware and graphics keep).
+pub fn low_end(total_mb: u32) -> bool {
+    total_mb <= 10240
+}
+
+/// The RAM free right now (MB), counting what Windows can drop at once (its standby cache).
+pub fn available_memory_mb() -> u32 {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_memory();
+    (sys.available_memory() / 1024 / 1024) as u32
+}
+
+/// Windows pages out idle programs' memory when a game needs it, so some of what's in use counts as free.
+fn slack(total_mb: u32) -> u32 {
+    total_mb / 6
 }
 
 /// A pack's stated memory in MB. Some packs say it in GB ("8"); a few say nonsense (0, 100).
@@ -218,6 +264,177 @@ pub async fn for_instance(id: &str) -> anyhow::Result<InstanceMemory> {
     Ok(out)
 }
 
+/// What's wrong with the memory a game is about to start with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Warning {
+    /// More than this PC can safely give (the player's or Settings' amount).
+    OverPc,
+    /// The pack asks for more than this PC can safely give.
+    PackTooBig,
+    /// Less memory is free right now than the game will use.
+    LowFree,
+}
+
+/// The numbers a warning is about (MB).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Check {
+    pub warning: Warning,
+    pub heap_mb: u32,
+    /// The most this PC safely gives a game.
+    pub safe_mb: u32,
+    /// The heap with Java's own memory beside it.
+    pub need_mb: u32,
+    pub free_mb: u32,
+    pub pack_mb: Option<u32>,
+    /// A smaller amount that would fit, when the heap is the player's or Settings' own (automatic already fits the PC).
+    pub suggest_mb: Option<u32>,
+}
+
+/// Whether a game with `heap_mb` fits a PC with `total_mb` of RAM and `free_mb` free now.
+pub fn check(heap_mb: u32, mode: Mode, pack_mb: Option<u32>, total_mb: u32, free_mb: u32) -> Option<Check> {
+    let safe = most_for(total_mb);
+    let need = heap_mb + off_heap(heap_mb);
+    let room = fits_in(free_mb + slack(total_mb)).max(LEAST);
+    let (warning, suggest) = if heap_mb > safe {
+        (Warning::OverPc, Some(safe.min(room)))
+    } else if pack_mb.is_some_and(|p| round_up(p) > safe) {
+        (Warning::PackTooBig, None)
+    } else if need > free_mb + slack(total_mb) {
+        (Warning::LowFree, (mode != Mode::Auto && room < heap_mb).then_some(room))
+    } else {
+        return None;
+    };
+    Some(Check { warning, heap_mb, safe_mb: safe, need_mb: need, free_mb, pack_mb, suggest_mb: suggest.filter(|s| *s < heap_mb) })
+}
+
+/// Instances whose next start goes ahead without the memory check ("Start anyway").
+static ALLOWED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+/// `instances:memoryOnce`: the next start of `id` skips the memory check.
+pub fn allow_once(id: &str) {
+    ALLOWED.lock().unwrap().get_or_insert_with(HashSet::new).insert(id.to_string());
+}
+
+fn take_allowed(id: &str) -> bool {
+    ALLOWED.lock().unwrap().as_mut().is_some_and(|s| s.remove(id))
+}
+
+/// The memory check before a start (game::launch_then): stops the launch with a `memory.*` error the UI asks about,
+/// unless the player said to start anyway, or not to ask for this instance.
+pub async fn before_launch(id: &str) -> Result<()> {
+    if take_allowed(id) {
+        return Ok(());
+    }
+    let inst = super::instances::get(id).await?;
+    if inst.loader == LoaderType::Horizon || inst.memory_warning_off == Some(true) {
+        return Ok(());
+    }
+    let settings = super::settings::get().await;
+    let found = tokio::task::spawn_blocking(move || {
+        let mode = mode(&inst, &settings);
+        let heap = effective(&inst, &settings);
+        let total = super::settings::total_memory_mb() as u32;
+        check(heap, mode, inst.pack_memory_mb, total, available_memory_mb()).map(|c| (c, inst))
+    })
+    .await?;
+    let Some((c, inst)) = found else { return Ok(()) };
+    Err(warning_error(&c, &inst).into())
+}
+
+fn warning_error(c: &Check, inst: &Instance) -> super::text::Text {
+    let pack = inst.modpack.as_ref().map(|p| p.name.clone()).unwrap_or_else(|| inst.name.clone());
+    let mut text = match c.warning {
+        Warning::OverPc => crate::tr!(
+            "memory.overPc",
+            "{name} is set to {heap} MB, more than this PC can safely give a game ({safe} MB). It may freeze or crash.",
+            name = inst.name.clone(),
+            heap = c.heap_mb,
+            safe = c.safe_mb
+        ),
+        Warning::PackTooBig => crate::tr!(
+            "memory.packTooBig",
+            "{pack} recommends {recommended} MB, but this PC can safely give a game only {safe} MB. It may run short of memory.",
+            pack = pack,
+            recommended = c.pack_mb.unwrap_or_default(),
+            safe = c.safe_mb
+        ),
+        Warning::LowFree => crate::tr!(
+            "memory.lowFree",
+            "Only {free} MB of memory is free right now, and {name} will use about {need} MB. Close other programs first, or it may freeze or crash.",
+            free = c.free_mb,
+            name = inst.name.clone(),
+            need = c.need_mb
+        ),
+    };
+    text.params.insert("check".into(), json!(c));
+    text.params.insert("instance".into(), json!(inst.id));
+    text
+}
+
+/// Lighter game settings for a PC short of memory or with integrated graphics, in options.txt: a shorter view
+/// distance, capped frame rate, fast graphics, few particles, no mipmaps or entity shadows. Only lowers what's
+/// higher; returns the new text.
+pub fn low_end_options(text: &str, mc: &str) -> String {
+    use crate::content::rtxpack::set_option;
+    use crate::game::loaders::compare_versions;
+    use std::cmp::Ordering::Less;
+    let get = |key: &str| text.lines().find_map(|l| l.strip_prefix(&format!("{key}:"))).and_then(|v| v.trim().parse::<i64>().ok());
+    let mut t = text.to_string();
+    let lower = |t: &mut String, key: &str, most: i64| {
+        if get(key).is_none_or(|v| v > most) {
+            *t = set_option(t, key, &most.to_string());
+        }
+    };
+    lower(&mut t, "renderDistance", 6);
+    if compare_versions(mc, "1.18") != Less {
+        lower(&mut t, "simulationDistance", 5);
+    }
+    // 260 is "unlimited".
+    lower(&mut t, "maxFps", 60);
+    lower(&mut t, "mipmapLevels", 0);
+    if compare_versions(mc, "1.16") == Less {
+        t = set_option(&t, "fancyGraphics", "false");
+    } else {
+        lower(&mut t, "graphicsMode", 0);
+    }
+    // 0 all, 1 decreased, 2 minimal.
+    if get("particles").is_none_or(|v| v < 2) {
+        t = set_option(&t, "particles", "2");
+    }
+    t = set_option(&t, "entityShadows", "false");
+    t
+}
+
+/// `instances:lowEnd`: lighter game settings for `id` (`low_end_options`). Asked for by the player only.
+pub async fn apply_low_end(id: &str) -> Result<()> {
+    let inst = super::instances::get(id).await?;
+    if crate::game::running_ids().iter().any(|r| r == id) {
+        crate::bail_tr!("memory.lowEndRunning", "Close {name} first, then apply the low-end settings.", name = inst.name.clone());
+    }
+    let path = paths::game_dir(id).join("options.txt");
+    let text = tokio::fs::read_to_string(&path).await.unwrap_or_default();
+    if let Some(dir) = path.parent() {
+        tokio::fs::create_dir_all(dir).await?;
+    }
+    tokio::fs::write(&path, low_end_options(&text, &inst.mc_version)).await?;
+    Ok(())
+}
+
+/// The memory to offer after the game ran out of it, or None when this PC can't give more.
+pub fn more_after_oom(now_mb: u32, total_mb: u32) -> Option<u32> {
+    let more = round_up(now_mb + 1024).min(most_for(total_mb));
+    (more > now_mb).then_some(more)
+}
+
+/// The memory to offer after Java couldn't get its heap from the PC, or None when it's already the least.
+pub fn less_after_no_room(now_mb: u32, total_mb: u32, free_mb: u32) -> Option<u32> {
+    let fits = fits_in(free_mb + slack(total_mb)).min(most_for(total_mb)).max(LEAST);
+    let less = fits.min(now_mb.saturating_sub(512) / 512 * 512).max(LEAST);
+    (less < now_mb).then_some(less)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -274,19 +491,69 @@ mod tests {
 
     #[test]
     fn the_pc_caps_it() {
-        assert_eq!(most_for(4096), 2048);
-        assert_eq!(most_for(8192), 6144);
-        assert_eq!(most_for(16384), 12288);
-        assert_eq!(most_for(32768), 24576);
+        // Windows' share and Java's own memory first: an 8 GB PC (reports ~7.8 GB) gives 4 GB, not 5.5 or 6.
+        assert_eq!(most_for(4096), 1024);
+        assert_eq!(most_for(7987), 4096);
+        assert_eq!(most_for(8192), 4096);
+        assert_eq!(most_for(16384), 10240);
+        assert_eq!(most_for(32768), 20992);
         assert_eq!(most_for(1024), 1024);
-        let mut x = c(LoaderType::Forge, "1.20.1", 400);
-        x.pack_mb = Some(10240);
-        let a = size(&x, 8192);
-        assert_eq!((a.mb, a.capped, a.most_mb), (6144, true, 6144));
+        // The heap and Java's own memory together stay inside what's left after the system's share.
+        for total in [6144, 8192, 12288, 16384, 24576, 32768] {
+            let h = most_for(total);
+            assert!(h + off_heap(h) + reserve(total) <= total, "{total}");
+        }
+        // RLCraft-like: Forge 1.12.2, ~170 mods, the pack asks for 5.5 GB.
+        let mut rl = c(LoaderType::Forge, "1.12.2", 170);
+        rl.pack_mb = Some(5632);
+        let a = size(&rl, 8192);
+        assert_eq!((a.mb, a.capped, a.most_mb), (4096, true, 4096));
+        assert_eq!(size(&rl, 16384).mb, 5632);
         let small = size(&c(LoaderType::Fabric, "1.21.1", 150), 4096);
-        assert_eq!((small.mb, small.capped), (2048, true));
+        assert_eq!((small.mb, small.capped), (1024, true));
         // Never below 1 GB, even on a tiny PC.
         assert_eq!(size(&c(LoaderType::Vanilla, "1.8.9", 0), 2048).mb, 1024);
+    }
+
+    #[test]
+    fn warns_before_a_start_that_wont_fit() {
+        // 8 GB PC, the player set 5.5 GB: more than it can safely give; 4 GB is offered.
+        let c = check(5632, Mode::Custom, None, 8192, 6000).unwrap();
+        assert_eq!((c.warning, c.safe_mb, c.suggest_mb), (Warning::OverPc, 4096, Some(4096)));
+        // The pack asks for 5.5 GB on that PC; automatic gives 4 GB and says why.
+        let c = check(4096, Mode::Auto, Some(5632), 8192, 6000).unwrap();
+        assert_eq!((c.warning, c.suggest_mb), (Warning::PackTooBig, None));
+        // 5.5 GB already in use on an 8 GB PC (2.5 GB free): 4 GB plus Java's own won't fit.
+        let c = check(4096, Mode::Auto, None, 8192, 2560).unwrap();
+        assert_eq!((c.warning, c.need_mb, c.suggest_mb), (Warning::LowFree, 4096 + 1280, None));
+        // With the player's own amount, a smaller one that fits is offered.
+        let c = check(4096, Mode::Custom, None, 8192, 2560).unwrap();
+        assert_eq!(c.suggest_mb, Some(2560));
+        // A usual 8 GB PC with Windows and the launcher open (about 4 GB free) starts without asking.
+        assert_eq!(check(4096, Mode::Auto, None, 8192, 4096), None);
+        assert_eq!(check(2048, Mode::Auto, None, 8192, 2560), None);
+        assert_eq!(check(8192, Mode::Custom, Some(8192), 32768, 20000), None);
+    }
+
+    #[test]
+    fn crash_fixes_stay_inside_the_pc() {
+        // Ran out of memory at 4 GB on 16 GB: 5 GB. On 8 GB it can't have more.
+        assert_eq!(more_after_oom(4096, 16384), Some(5120));
+        assert_eq!(more_after_oom(4096, 8192), None);
+        assert_eq!(more_after_oom(3072, 8192), Some(4096));
+        // Java couldn't get 5.5 GB with 2.5 GB free on 8 GB: what fits now.
+        assert_eq!(less_after_no_room(5632, 8192, 2560), Some(2560));
+        assert_eq!(less_after_no_room(1024, 4096, 300), None);
+    }
+
+    #[test]
+    fn low_end_settings_only_lower() {
+        let old = low_end_options("renderDistance:12\nmaxFps:260\nfancyGraphics:true\nparticles:0\nmipmapLevels:4\nfov:0.5\n", "1.12.2");
+        assert_eq!(old, "renderDistance:6\nmaxFps:60\nfancyGraphics:false\nparticles:2\nmipmapLevels:0\nfov:0.5\nentityShadows:false\n");
+        let new = low_end_options("renderDistance:4\nsimulationDistance:12\ngraphicsMode:1\nmaxFps:30\n", "1.21.1");
+        assert_eq!(new, "renderDistance:4\nsimulationDistance:5\ngraphicsMode:0\nmaxFps:30\nmipmapLevels:0\nparticles:2\nentityShadows:false\n");
+        // No options.txt yet (the game never ran).
+        assert!(low_end_options("", "1.20.1").starts_with("renderDistance:6\nsimulationDistance:5\nmaxFps:60\n"));
     }
 
     #[test]

@@ -147,6 +147,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       create: fn('instances:create'),
       update: fn('instances:update'),
       memory: fn('instances:memory'),
+      memoryOnce: fn('instances:memoryOnce'),
+      lowEnd: fn('instances:lowEnd'),
       collectPending: fn('instances:collectPending'),
       pendingInWindow: fn('instances:pendingInWindow'),
       addWatchFolder: fn('instances:addWatchFolder'),

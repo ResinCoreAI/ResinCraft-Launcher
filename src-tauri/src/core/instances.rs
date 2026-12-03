@@ -86,6 +86,7 @@ pub async fn create(data: NewInstance, extra: impl FnOnce(&mut Instance)) -> Res
         memory_mb: None,
         memory_auto: None,
         pack_memory_mb: None,
+        memory_warning_off: None,
         java_path: None,
         jvm_args: None,
         optimized_flags: None,
@@ -195,6 +196,7 @@ pub async fn duplicate(id: &str) -> Result<Instance> {
         i.memory_mb = s.memory_mb;
         i.memory_auto = s.memory_auto;
         i.pack_memory_mb = s.pack_memory_mb;
+        i.memory_warning_off = s.memory_warning_off;
         i.java_path = s.java_path;
         i.jvm_args = s.jvm_args;
         i.icon_url = s.icon_url;

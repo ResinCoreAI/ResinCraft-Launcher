@@ -135,6 +135,15 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             json(inst)
         }
         "instances:memory" => json(crate::core::automemory::for_instance(&args.get::<String>(0)?).await?),
+        // "Start anyway" after the memory check stopped a start: the next one goes ahead.
+        "instances:memoryOnce" => {
+            crate::core::automemory::allow_once(&args.get::<String>(0)?);
+            done()
+        }
+        "instances:lowEnd" => {
+            crate::core::automemory::apply_low_end(&args.get::<String>(0)?).await?;
+            done()
+        }
         "instances:update" => json(instances::update(&args.get::<String>(0)?, args.raw(1)).await?),
         // Files to download by hand: pick up the ones that arrived in Downloads.
         "instances:collectPending" => json(crate::content::manual::collect(&args.get::<String>(0)?).await?),

@@ -1038,6 +1038,28 @@ function MemorySetting({ inst, save }: { inst: Instance; save: (patch: Parameter
   const [memory, setMemory] = useState<InstanceMemory>()
   // The slider's value while dragging (null: show the saved value).
   const [mem, setMem] = useState<number | null>(null)
+  const maxMem = Math.max(4096, Math.floor(((info?.totalMemMb ?? 8192) * 0.75) / 512) * 512)
+  const autoDefault = settings?.autoMemory ?? true
+  const mode: MemoryMode = inst.memoryMb != null ? 'custom' : (inst.memoryAuto ?? autoDefault) ? 'auto' : 'settings'
+
+  // Worked out again whenever something it depends on may have changed (the pack, its mods, the choice, Settings).
+  useEffect(() => {
+    let live = true
+    void api.instances
+      .memory(inst.id)
+      .then((m) => live && setMemory(m))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [inst, settings?.memoryMb, settings?.autoMemory])
+
+  const choose = (next: MemoryMode) => {
+    if (next === mode) return
+    if (next === 'custom') void save({ memoryMb: memory?.mb ?? settings?.memoryMb ?? 4096, memoryAuto: null })
+    // Unset when it matches Settings, so the instance follows Settings if that changes later.
+    else void save({ memoryMb: null, memoryAuto: (next === 'auto') === autoDefault ? null : next === 'auto' })
+  }
   const commitMem = () => {
     if (mem === null) return
     if (mem !== inst.memoryMb) void save({ memoryMb: mem }).then(() => setMem(null))
@@ -1090,6 +1112,36 @@ function MemorySetting({ inst, save }: { inst: Instance; save: (patch: Parameter
   )
 }
 
+/** Lighter game settings for a PC short of memory or with integrated graphics, applied only when asked. */
+function LowEndSetting({ inst }: { inst: Instance }) {
+  const { toast, games } = useStore()
+  const [busy, setBusy] = useState(false)
+  const apply = async () => {
+    setBusy(true)
+    try {
+      await api.instances.lowEnd(inst.id)
+      toast(t('instance.settings.lowEndDone'))
+    } catch (e) {
+      toast(engineError(e).message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="setting">
+      <div className="text">
+        <b>{t('instance.settings.lowEnd')}</b>
+        <span>{t('instance.settings.lowEndHint')}</span>
+      </div>
+      <div className="control">
+        <button className="btn" disabled={busy || !!games[inst.id]} onClick={() => void apply()}>
+          {t('instance.settings.lowEndApply')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function SettingsTab({ inst }: { inst: Instance }) {
   const { refreshInstances, settings, toast, go, games } = useStore()
   const [name, setName] = useState(inst.name)
@@ -1102,28 +1154,6 @@ function SettingsTab({ inst }: { inst: Instance }) {
   }, [])
 
   const setImage = async (kind: InstanceImage, dataUrl: string | null) => {
-  const maxMem = Math.max(4096, Math.floor(((info?.totalMemMb ?? 8192) * 0.75) / 512) * 512)
-  const autoDefault = settings?.autoMemory ?? true
-  const mode: MemoryMode = inst.memoryMb != null ? 'custom' : (inst.memoryAuto ?? autoDefault) ? 'auto' : 'settings'
-
-  // Worked out again whenever something it depends on may have changed (the pack, its mods, the choice, Settings).
-  useEffect(() => {
-    let live = true
-    void api.instances
-      .memory(inst.id)
-      .then((m) => live && setMemory(m))
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [inst, settings?.memoryMb, settings?.autoMemory])
-
-  const choose = (next: MemoryMode) => {
-    if (next === mode) return
-    if (next === 'custom') void save({ memoryMb: memory?.mb ?? settings?.memoryMb ?? 4096, memoryAuto: null })
-    // Unset when it matches Settings, so the instance follows Settings if that changes later.
-    else void save({ memoryMb: null, memoryAuto: (next === 'auto') === autoDefault ? null : next === 'auto' })
-  }
     try {
       await api.instances.setImage(inst.id, kind, dataUrl)
       await refreshInstances()
@@ -1191,6 +1221,7 @@ function SettingsTab({ inst }: { inst: Instance }) {
         <h3>{t('instance.settings.performance')}</h3>
         <div className="card">
           <MemorySetting inst={inst} save={save} />
+          <LowEndSetting inst={inst} />
           <div className="setting">
             <div className="text">
               <b>Java</b>

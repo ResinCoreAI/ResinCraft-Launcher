@@ -38,6 +38,8 @@ pub enum Fix {
     /// the loader's name and `needs` the version the mod asked for, for the button's words.
     #[serde(rename_all = "camelCase")]
     UpdateLoader { loader: String, needs: String },
+    /// Lighter game settings for a PC short of memory or graphics (core/automemory.rs `apply_low_end`).
+    LowEnd,
 }
 
 /// One thing that went wrong.
@@ -73,7 +75,9 @@ struct Patterns {
     entrypoint: Regex,
     class_version: Regex,
     out_of_memory: Regex,
+    no_room: Regex,
     driver: Regex,
+    intel_driver: Regex,
 }
 
 fn patterns() -> &'static Patterns {
@@ -104,9 +108,14 @@ fn patterns() -> &'static Patterns {
         mixin_mod: Regex::new(r"(?:Mixin apply for mod (?P<a>[\w\-.]+) failed|MixinApplyError.*?from mod (?P<b>[\w\-.]+)|MixinTransformerError.*?from mod (?P<c>[\w\-.]+))").unwrap(),
         // "UnsupportedClassVersionError: … compiled by a more recent version of the Java Runtime (class file version 65.0)"
         class_version: Regex::new(r"UnsupportedClassVersionError.*class file version (?P<v>\d+)").unwrap(),
+        // "Java heap space", "GC overhead limit exceeded": the heap is too small for what's loaded.
         out_of_memory: Regex::new(r"java\.lang\.OutOfMemoryError").unwrap(),
+        // Java couldn't get its heap from the PC at all: too big for what's free, or a 32-bit Java.
+        no_room: Regex::new(r"Could not reserve enough space for (?:\d+KB )?object heap|There is insufficient memory for the Java Runtime Environment|Native memory allocation \(m(?:alloc|map)\) failed|The paging file is too small").unwrap(),
         // The JVM's own crash in a graphics driver.
         driver: Regex::new(r"(?i)EXCEPTION_ACCESS_VIOLATION|Problematic frame:.*(?:atio6axx|atig6pxx|nvoglv|ig\d+icd|amdvlk)").unwrap(),
+        // Intel's OpenGL driver (ig9icd64.dll, ig75icd64.dll, igxelpicd64.dll…), a common crash on integrated graphics.
+        intel_driver: Regex::new(r"(?i)\big(?:\d+|xelp|xe)icd(?:32|64)\.dll").unwrap(),
     })
 }
 
@@ -132,6 +141,20 @@ fn newest_report(game: &Path, since: SystemTime) -> Option<(PathBuf, String)> {
 }
 
 /// The end of logs/latest.log, when it was written during this run.
+/// The start of the newest `hs_err_pid*.log` Java wrote into the game's folder since `since`.
+fn java_error_file(game: &Path, since: SystemTime) -> Option<String> {
+    let mut best: Option<(SystemTime, PathBuf)> = None;
+    for e in std::fs::read_dir(game).ok()?.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let Ok(modified) = e.metadata().and_then(|m| m.modified()) else { continue };
+        if name.starts_with("hs_err_pid") && name.ends_with(".log") && modified >= since && best.as_ref().is_none_or(|(t, _)| modified > *t) {
+            best = Some((modified, e.path()));
+        }
+    }
+    let bytes = std::fs::read(best?.1).ok()?;
+    Some(String::from_utf8_lossy(&bytes[..bytes.len().min(64 * 1024)]).into_owned())
+}
+
 fn latest_log(game: &Path, since: SystemTime) -> String {
     let path = game.join("logs").join("latest.log");
     let fresh = std::fs::metadata(&path).and_then(|m| m.modified()).is_ok_and(|t| t >= since);
@@ -170,6 +193,11 @@ pub async fn diagnose(inst: &Instance, since: SystemTime, console: &[String]) ->
     if let Some((_, r)) = &report {
         text.push('\n');
         text.push_str(r);
+    }
+    // Java's own crash file (a driver or memory crash under Minecraft), in the game's folder.
+    if let Some(e) = java_error_file(&game, since) {
+        text.push('\n');
+        text.push_str(&e);
     }
     let out = problems(inst, &mods, &text, report.as_ref().map(|(_, r)| r.as_str())).await;
     (out, report.map(|(path, _)| path.to_string_lossy().into_owned()))
@@ -297,24 +325,55 @@ async fn problems(inst: &Instance, mods: &Path, text: &str, report: Option<&str>
         );
     }
 
-    // Out of memory.
+    // Out of memory: more if this PC can give it (never past what it safely can), else lighter settings.
     if p.out_of_memory.is_match(&text) {
         let now = crate::core::automemory::effective(inst, &settings::get().await);
-        let most = (settings::total_memory_mb() * 3 / 4) as u32;
-        let more = ((now + 2048) / 512 * 512).min(most);
+        let more = crate::core::automemory::more_after_oom(now, settings::total_memory_mb() as u32);
         add(
             "memory".into(),
             Problem {
                 title: tr!("crash.memory", "Minecraft ran out of memory"),
-                detail: Some(tr!("crash.memoryHint", "It has {now} MB; more lets bigger modpacks run.", now = now)),
-                fix: (more > now).then_some(Fix::Memory { mb: more }),
+                detail: Some(match more {
+                    Some(_) => tr!("crash.memoryHint", "It has {now} MB; more lets bigger modpacks run.", now = now),
+                    None => tr!("crash.memoryMost", "It has {now} MB, the most this PC can safely give. Close other programs, use lighter settings, or remove some mods.", now = now),
+                }),
+                fix: Some(more.map_or(Fix::LowEnd, |mb| Fix::Memory { mb })),
+            },
+        );
+    }
+
+    // Java couldn't even get its heap: more memory than the PC has free, or a 32-bit Java.
+    if p.no_room.is_match(&text) {
+        let s = settings::get().await;
+        let now = crate::core::automemory::effective(inst, &s);
+        let own_java = inst.java_path.as_deref().is_some_and(|j| !j.trim().is_empty()) || !s.java_path.trim().is_empty();
+        let less = crate::core::automemory::less_after_no_room(now, settings::total_memory_mb() as u32, crate::core::automemory::available_memory_mb());
+        add(
+            "noRoom".into(),
+            Problem {
+                title: tr!("crash.noRoom", "Java couldn't get {now} MB of memory from this PC", now = now),
+                detail: Some(if own_java {
+                    tr!("crash.noRoomJava", "The chosen Java may be 32-bit, which can't use that much. Let ResinCraft pick Java, or give the game less memory.")
+                } else {
+                    tr!("crash.noRoomHint", "Close other programs, or give the game less memory.")
+                }),
+                fix: if inst.java_path.is_some() { Some(Fix::JavaAuto) } else { less.map(|mb| Fix::Memory { mb }) },
             },
         );
     }
 
     // The graphics driver itself crashed (only said when nothing else explains the crash).
     drop(add);
-    if out.is_empty() && p.driver.is_match(&text) {
+    if out.is_empty() && p.intel_driver.is_match(&text) {
+        out.push(Problem {
+            title: tr!("crash.intelDriver", "The Intel graphics driver crashed"),
+            detail: Some(tr!(
+                "crash.intelDriverHint",
+                "Update the Intel graphics driver from Intel's website (the one Windows Update installs is often old). Shaders and high settings crash it more often: turn shaders off or use lighter settings."
+            )),
+            fix: Some(Fix::LowEnd),
+        });
+    } else if out.is_empty() && p.driver.is_match(&text) {
         out.push(
             Problem {
                 title: tr!("crash.driver", "The graphics driver crashed"),
@@ -361,6 +420,7 @@ pub async fn apply(id: &str, fix: &Fix) -> Result<()> {
         }
         Fix::JavaAuto => instances::update(id, json!({ "javaPath": null })).await.map(|_| ()),
         Fix::Memory { mb } => instances::update(id, json!({ "memoryMb": mb })).await.map(|_| ()),
+        Fix::LowEnd => crate::core::automemory::apply_low_end(id).await,
         // The newest version of the instance's own loader, as Instance settings → Version does when none is picked.
         Fix::UpdateLoader { .. } => {
             let inst = instances::get(id).await?;
@@ -415,6 +475,53 @@ mod tests {
         let fixes: Vec<&Fix> = problems.iter().filter_map(|p| p.fix.as_ref()).collect();
         assert_eq!(fixes, [&Fix::UpdateLoader { loader: "Fabric Loader".into(), needs: "0.18.0 or later".into() }]);
         assert_eq!(serde_json::to_value(fixes[0]).unwrap()["kind"], "updateLoader");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reads_low_end_crashes() {
+        let p = patterns();
+        // OutOfMemoryError in its usual forms.
+        for t in ["java.lang.OutOfMemoryError: Java heap space", "Exception in thread \"Server thread\" java.lang.OutOfMemoryError: GC overhead limit exceeded"] {
+            assert!(p.out_of_memory.is_match(t), "{t}");
+        }
+        // Java couldn't get the heap at all.
+        for t in [
+            "Error occurred during initialization of VM\nCould not reserve enough space for 4194304KB object heap",
+            "Could not reserve enough space for object heap",
+            "# There is insufficient memory for the Java Runtime Environment to continue.\n# Native memory allocation (mmap) failed to map 5767168000 bytes for committing reserved memory.",
+            "# Native memory allocation (malloc) failed to allocate 32744 bytes for ChunkPool::allocate",
+        ] {
+            assert!(p.no_room.is_match(t), "{t}");
+        }
+        assert!(!p.no_room.is_match("java.lang.OutOfMemoryError: Java heap space"));
+        // Intel's driver, in Java's crash file.
+        let hs = "#  EXCEPTION_ACCESS_VIOLATION (0xc0000005) at pc=0x00007ffb1a2c3d4e, pid=4242, tid=9100\n#\n# Problematic frame:\n# C  [ig9icd64.dll+0x2c3d4e]";
+        assert!(p.intel_driver.is_match(hs) && p.driver.is_match(hs));
+        for dll in ["ig75icd64.dll", "ig7icd32.dll", "igxelpicd64.dll", "IG4ICD64.DLL"] {
+            assert!(p.intel_driver.is_match(&format!("C  [{dll}+0x1]")), "{dll}");
+        }
+        assert!(!p.intel_driver.is_match("C  [nvoglv64.dll+0x1]"));
+        assert!(!p.intel_driver.is_match("C  [atio6axx.dll+0x1]"));
+    }
+
+    #[tokio::test]
+    async fn an_intel_driver_crash_offers_lighter_settings_and_reads_java_crash_files() {
+        let dir = std::env::temp_dir().join(format!("resin-crashfix-intel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        let inst: Instance = serde_json::from_value(json!({ "id": "x", "name": "RLCraft", "mcVersion": "1.12.2", "loader": "forge", "color": "#fff", "createdAt": 0 })).unwrap();
+        let since = SystemTime::now() - std::time::Duration::from_secs(5);
+        std::fs::write(dir.join("hs_err_pid4242.log"), "#  EXCEPTION_ACCESS_VIOLATION (0xc0000005)\n# Problematic frame:\n# C  [ig9icd64.dll+0x2c3d4e]\n").unwrap();
+        let text = java_error_file(&dir, since).unwrap();
+        assert!(text.contains("ig9icd64.dll"));
+        let problems = diagnose_text(&inst, &dir, text).await;
+        assert_eq!(problems.len(), 1);
+        assert_eq!(problems[0].title.key, "crash.intelDriver");
+        assert_eq!(problems[0].fix, Some(Fix::LowEnd));
+        assert_eq!(serde_json::to_value(Fix::LowEnd).unwrap(), json!({ "kind": "lowEnd" }));
+        // An older crash file is someone else's.
+        assert!(java_error_file(&dir, SystemTime::now() + std::time::Duration::from_secs(60)).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

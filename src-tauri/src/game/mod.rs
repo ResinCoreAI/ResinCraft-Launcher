@@ -119,6 +119,8 @@ pub async fn launch_then(id: &str, account: Option<&str>, target: Option<launch:
     }
     // Malware in the mods stops the launch; the threat dialog says what and lets the player decide.
     crate::content::scan::guard(id).await?;
+    // More memory than this PC can give, or than is free now: the memory dialog asks first (core/automemory.rs).
+    crate::core::automemory::before_launch(id).await?;
     let settings = settings::get().await;
     let auth = crate::player::accounts::launch_auth_for(account).await?;
     let mode = settings.on_launch.clone();

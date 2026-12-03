@@ -117,12 +117,23 @@ async fn probe(home: &Path, managed: bool) -> Option<JavaInstall> {
         let out = tokio::time::timeout(Duration::from_secs(8), cmd.output()).await.ok()?.ok()?;
         let stderr = String::from_utf8_lossy(&out.stderr);
         version = capture(r#"version "([^"]+)""#, &stderr);
-        if arch.is_none() && stderr.contains("64-Bit") {
-            arch = Some("x86_64".into());
+        if arch.is_none() {
+            arch = Some(arch_from_version_output(&stderr).into());
         }
     }
     let version = version?;
     Some(JavaInstall { path: crate::game::mojang::plain(&path), major: parse_major(&version), version, arch, managed })
+}
+
+/// The CPU a Java runs as, from `java -version`: a 64-bit one says "64-Bit Server VM"; a 32-bit one ("Client VM", or
+/// "Server VM" alone) can't hold more than about 1.5 GB of heap, so a modpack fails with "Could not reserve enough
+/// space for object heap". Old Java 8 installs (Program Files (x86)) often are 32-bit and have no `release` file.
+fn arch_from_version_output(out: &str) -> &'static str {
+    if out.contains("64-Bit") {
+        "x86_64"
+    } else {
+        "x86"
+    }
 }
 
 fn real(p: &Path) -> String {
@@ -344,4 +355,28 @@ pub async fn install_java_for(required: u32, cpu: &str, task: &Arc<Task>) -> Res
         None => None,
     };
     installed.ok_or_else(|| err_tr!("java.wontStart", "Java {major} was downloaded but couldn't be started", major = major))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn java(arch: Option<&str>) -> JavaInstall {
+        JavaInstall { path: "java".into(), major: 8, version: "1.8.0_401".into(), arch: arch.map(String::from), managed: false }
+    }
+
+    #[test]
+    fn old_modpacks_get_a_64_bit_java_8() {
+        // Java 8 tells its CPU only in `java -version` when there's no release file.
+        let x64 = "java version \"1.8.0_401\"\nJava(TM) SE Runtime Environment (build 1.8.0_401-b10)\nJava HotSpot(TM) 64-Bit Server VM (build 25.401-b10, mixed mode)";
+        let x86 = "java version \"1.8.0_401\"\nJava(TM) SE Runtime Environment (build 1.8.0_401-b10)\nJava HotSpot(TM) Client VM (build 25.401-b10, mixed mode, sharing)";
+        assert_eq!(arch_from_version_output(x64), "x86_64");
+        assert_eq!(arch_from_version_output(x86), "x86");
+        let cpu = host_cpu();
+        assert!(fits_cpu(&java(Some("x86_64")), "x64"));
+        assert!(fits_cpu(&java(Some("amd64")), "x64"));
+        // A 32-bit Java can't hold a modpack's heap, so it's never picked.
+        assert!(!fits_cpu(&java(Some("x86")), cpu));
+        assert!(!fits_cpu(&java(Some("i586")), cpu));
+    }
 }

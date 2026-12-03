@@ -7,6 +7,7 @@ import { t, type EngineError } from './i18n'
 import { showTheme } from './customTheme'
 import { askNativeBuild } from './components/HorizonNative'
 import { askPackGate } from './components/PackGate'
+import { askMemoryCheck } from './components/MemoryCheck'
 
 export type Route =
   | { page: 'home' }
@@ -275,6 +276,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             const other = await askPackGate((e as EngineError).message, (e as EngineError).params ?? {})
             if (!other) return false
             await rejoin(other)
+            return true
+          }
+          // More memory than this PC can give, or than is free now: the memory dialog, then the same start again.
+          const key = (e as EngineError).key ?? ''
+          if (key.startsWith('memory.') && key !== 'memory.lowEndRunning') {
+            const target = String((e as EngineError).params?.instance ?? id ?? '')
+            const answer = await askMemoryCheck((e as EngineError).message, (e as EngineError).params ?? {})
+            if (answer.kind === 'cancel' || !target) return false
+            if (answer.never) await api.instances.update(target, { memoryWarningOff: true })
+            if (answer.kind === 'use') await api.instances.update(target, { memoryMb: answer.mb })
+            if (answer.kind === 'lowEnd') await api.instances.lowEnd(target)
+            // Lighter settings or "start anyway" don't change the memory, so the check lets this one start through.
+            if (answer.kind !== 'use') await api.instances.memoryOnce(target)
+            await launch()
             return true
           }
           // A Horizon instance's native mods aren't built: the build dialog (with its warning) first, then again.

@@ -652,12 +652,22 @@ fn with_target(mut game: Vec<String>, target: Option<&Target>, mc: &str) -> Resu
 }
 
 /// The servers' G1GC flags without the ones that only suit a server: AlwaysPreTouch, if ever back (touches the whole heap
-/// before the window opens) and Aikar's marker properties.
-fn client_flags(memory_mb: u32) -> Vec<String> {
-    crate::server::runtime::optimized_flags(memory_mb)
-        .into_iter()
-        .filter(|f| f != "-XX:+AlwaysPreTouch" && !f.starts_with("-D"))
-        .collect()
+/// before the window opens) and Aikar's marker properties. On a PC short of memory (`low_end`): smaller G1 regions and a
+/// smaller young generation, so a 2–4 GB heap isn't cut into few big pieces and collects before it's full, and
+/// string deduplication (Java 8u20 and newer), which saves a lot in big old modpacks full of repeated names.
+fn client_flags(memory_mb: u32, low_end: bool) -> Vec<String> {
+    let flags = crate::server::runtime::optimized_flags(memory_mb).into_iter().filter(|f| f != "-XX:+AlwaysPreTouch" && !f.starts_with("-D"));
+    if !low_end {
+        return flags.collect();
+    }
+    let mut out: Vec<String> = flags
+        .map(|f| {
+            let swap = [("-XX:G1HeapRegionSize=", "4M"), ("-XX:G1NewSizePercent=", "20"), ("-XX:G1MaxNewSizePercent=", "30"), ("-XX:G1ReservePercent=", "15")];
+            swap.iter().find(|(k, _)| f.starts_with(k)).map(|(k, v)| format!("{k}{v}")).unwrap_or(f)
+        })
+        .collect();
+    out.push("-XX:+UseStringDeduplication".into());
+    out
 }
 
 /// Generational ZGC for a game on Java `java_major`, or None below Java 21, where ZGC isn't generational and
@@ -687,12 +697,18 @@ fn picks_gc(args: &[String]) -> bool {
 /// player's JVM arguments after them, so theirs win (also `$INST_JAVA_ARGS` for commands).
 fn memory_and_user_flags(inst: &Instance, settings: &Settings, java_major: u32) -> Vec<String> {
     let memory = crate::core::automemory::effective(inst, settings);
+    let low_end = crate::core::automemory::low_end(crate::core::settings::total_memory_mb() as u32);
     let user_jvm = non_empty(inst.jvm_args.as_deref()).unwrap_or_else(|| settings.jvm_args.clone());
-    let user = split_args(&user_jvm);
-    let mut args = vec![format!("-Xmx{memory}M"), format!("-Xms{}M", memory.min(1024))];
-    if inst.optimized_flags.unwrap_or(settings.optimized_flags) && !picks_gc(&user) {
-        let zgc = inst.use_zgc.unwrap_or(settings.use_zgc).then(|| zgc_flags(memory, java_major)).flatten();
-        args.extend(zgc.unwrap_or_else(|| client_flags(memory)));
+    jvm_flags(memory, low_end, java_major, inst.optimized_flags.unwrap_or(settings.optimized_flags), inst.use_zgc.unwrap_or(settings.use_zgc), split_args(&user_jvm))
+}
+
+/// `memory_and_user_flags` for given values. A low-end PC starts with a smaller heap (-Xms) and gets G1GC even when ZGC
+/// is chosen: ZGC needs more memory than such a PC has spare.
+fn jvm_flags(memory: u32, low_end: bool, java_major: u32, optimized: bool, zgc: bool, user: Vec<String>) -> Vec<String> {
+    let mut args = vec![format!("-Xmx{memory}M"), format!("-Xms{}M", memory.min(if low_end { 512 } else { 1024 }))];
+    if optimized && !picks_gc(&user) {
+        let zgc = (zgc && !low_end).then(|| zgc_flags(memory, java_major)).flatten();
+        args.extend(zgc.unwrap_or_else(|| client_flags(memory, low_end)));
     }
     args.extend(user);
     args
@@ -1371,11 +1387,39 @@ mod tests {
 
     #[test]
     fn client_flags_skip_server_only_ones_and_yield_to_a_chosen_gc() {
-        let f = client_flags(4096);
+        let f = client_flags(4096, false);
         assert!(f.contains(&"-XX:+UseG1GC".to_string()));
         assert!(!f.iter().any(|a| a == "-XX:+AlwaysPreTouch" || a.starts_with("-D")));
         assert!(picks_gc(&["-XX:+UseZGC".to_string()]));
         assert!(!picks_gc(&["-XX:MaxGCPauseMillis=50".to_string(), "-Dfoo=GC".to_string()]));
+    }
+
+    #[test]
+    fn a_low_end_pc_gets_lighter_flags() {
+        let has = |f: &[String], a: &str| f.iter().any(|x| x == a);
+        let normal = client_flags(4096, false);
+        assert!(has(&normal, "-XX:G1HeapRegionSize=8M") && !has(&normal, "-XX:+UseStringDeduplication"));
+        let low = client_flags(4096, true);
+        for a in ["-XX:+UseG1GC", "-XX:G1HeapRegionSize=4M", "-XX:G1NewSizePercent=20", "-XX:G1MaxNewSizePercent=30", "-XX:G1ReservePercent=15", "-XX:+UseStringDeduplication"] {
+            assert!(has(&low, a), "{a}");
+        }
+        assert_eq!(low.iter().filter(|x| x.starts_with("-XX:G1HeapRegionSize")).count(), 1);
+        assert!(!low.iter().any(|a| a == "-XX:+AlwaysPreTouch" || a.starts_with("-D")));
+        // The experimental G1 flags come after the unlock, or Java 8 refuses to start.
+        let unlock = low.iter().position(|a| a == "-XX:+UnlockExperimentalVMOptions").unwrap();
+        assert!(low.iter().position(|a| a.starts_with("-XX:G1NewSizePercent")).unwrap() > unlock);
+
+        // RLCraft on an 8 GB PC (Java 8): 4 GB, starting at 512 MB, G1 with the light flags.
+        let rl = jvm_flags(4096, true, 8, true, false, vec![]);
+        assert_eq!(&rl[..2], ["-Xmx4096M", "-Xms512M"]);
+        assert!(has(&rl, "-XX:G1HeapRegionSize=4M"));
+        // ZGC was chosen, but a low-end PC keeps G1GC; a bigger PC gets ZGC on Java 21.
+        assert!(has(&jvm_flags(4096, true, 21, true, true, vec![]), "-XX:+UseG1GC"));
+        assert!(has(&jvm_flags(4096, false, 21, true, true, vec![]), "-XX:+UseZGC"));
+        assert_eq!(&jvm_flags(8192, false, 21, false, false, vec![])[..2], ["-Xmx8192M", "-Xms1024M"]);
+        // The player's own collector wins, with their arguments last.
+        let own = jvm_flags(4096, true, 8, true, false, vec!["-XX:+UseParallelGC".into()]);
+        assert_eq!(own, ["-Xmx4096M", "-Xms512M", "-XX:+UseParallelGC"]);
     }
 
     #[test]

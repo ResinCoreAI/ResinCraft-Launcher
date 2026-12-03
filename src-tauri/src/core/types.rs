@@ -178,6 +178,9 @@ pub struct Instance {
     /// The memory the instance's modpack recommends (MB), the least automatic memory gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pack_memory_mb: Option<u32>,
+    /// The player said not to ask about memory before starting this instance (core/automemory.rs `before_launch`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_warning_off: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub java_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
