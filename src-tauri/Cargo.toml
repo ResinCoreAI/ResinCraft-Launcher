@@ -91,7 +91,8 @@ windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Security_Cr
 # and the same windows version as webview2-com for the window icons.
 windows-capture = "2.0.1"
 wasapi = "0.27"
-windows62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+# The in-game mod store's hotkey and window placement (overlay.rs): a keyboard hook and the foreground rules.
+windows62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 codegen-units = 1

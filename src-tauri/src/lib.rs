@@ -25,6 +25,7 @@ pub mod mail;
 pub mod mcp;
 pub mod migrate;
 pub mod openfile;
+pub mod overlay;
 pub mod player;
 pub mod screenshare;
 pub mod server;
@@ -125,6 +126,8 @@ pub fn run() {
             tauri::async_runtime::spawn(async {
                 tray::sync(core::settings::get().await.tray);
             });
+            // The in-game mod store's hotkey, while a game runs.
+            overlay::init();
             tray::build(app.handle())?;
             Ok(())
         })
@@ -139,8 +142,17 @@ pub fn run() {
                 if label == "main" {
                     webview::focus_changed(*focused);
                 }
+                if label == overlay::LABEL {
+                    overlay::focus_changed(*focused);
+                }
             }
             if let tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } = &event {
+                // The in-game store (Alt+F4) closes like with its hotkey: hidden, the game back in front.
+                if label == overlay::LABEL {
+                    api.prevent_close();
+                    overlay::close(true);
+                    return;
+                }
                 // Only the launcher itself goes to the tray; other windows (sign-in, relay dashboard) really close.
                 if label == "main" && core::settings::tray_on() && !tray::quitting() {
                     api.prevent_close();

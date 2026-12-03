@@ -56,6 +56,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("backup", _) => crate::core::backup::handle(channel, args).await,
         // Discover → My projects: posting to ResinCraft Relay (content/community.rs).
         ("community", _) => crate::content::community::handle(channel, args).await,
+        // The in-game mod store over a running game (overlay.rs).
+        ("overlay", _) => crate::overlay::handle(channel, args).await,
         _ => bail!("Unknown request: {channel}"),
     }
 }

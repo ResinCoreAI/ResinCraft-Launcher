@@ -1,0 +1,105 @@
+// The in-game mod store: what the launcher's second window shows over a running game (src-tauri/src/overlay.rs),
+// opened with Settings' hotkey. It is Discover for the instance that is playing: its Minecraft version and loader
+// already picked, installs going into it (dependencies included), and the usual restart card or live-mods message
+// afterwards. The same hotkey or Esc goes back to the game.
+import { useEffect, useMemo, useState } from 'react'
+import { Gamepad2, Info, Puzzle, X } from 'lucide-react'
+import type { OverlayTarget } from '@shared/types'
+import { api, isMock } from '../api'
+import { useStore, isLive } from '../store'
+import { t } from '../i18n'
+import { describe } from '../util'
+import Discover from './Discover'
+import { ContextMenuHost, Dock } from '../components/ui'
+import { Celebrate } from '../components/Celebrate'
+import ThreatDialog from '../components/ThreatDialog'
+import { DEFAULT_OVERLAY_KEY, showKey } from '../components/OverlayKey'
+import '../overlay.css'
+
+const close = () => void api.overlay.close().catch(() => undefined)
+
+export default function Overlay() {
+  const { instances, runs, settings, ready } = useStore()
+  const [target, setTarget] = useState<OverlayTarget | null>()
+
+  useEffect(() => {
+    void api.overlay.state().then(setTarget, () => setTarget(null))
+    return api.overlay.opened((next) => {
+      setTarget(next)
+      // Back in the store: straight into the search box.
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.ovl-content .search input')?.focus())
+    })
+  }, [])
+
+  // Esc goes back to the game, unless a dialog or menu of the store has it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('.backdrop, .ctx-menu, [role="menu"]')) return
+      close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // The preview has no game: the first modded instance stands in.
+  const inst = useMemo(
+    () => instances.find((i) => i.id === target?.instanceId) ?? (isMock && target ? instances.find((i) => i.loader !== 'vanilla') : undefined),
+    [instances, target]
+  )
+  const playing = !inst || isMock || (runs[inst.id] ?? []).some(isLive)
+  const key = showKey(settings?.overlayKey || DEFAULT_OVERLAY_KEY)
+
+  return (
+    <div className="ovl-backdrop">
+      <div className="ovl-panel" role="dialog" aria-modal aria-label={t('overlay.title')}>
+        <header className="ovl-head">
+          <Puzzle className="ovl-icon" />
+          <div className="ovl-title">
+            <b>{t('overlay.title')}</b>
+            {inst && (
+              <span className="ellipsis">
+                {t('overlay.for', { name: inst.name })} · {describe(inst)}
+              </span>
+            )}
+          </div>
+          <span className="grow" />
+          <span className="ovl-keys">{t('overlay.closeHint', { key })}</span>
+          <button className="btn sm" onClick={close}>
+            <Gamepad2 /> {t('overlay.back')}
+          </button>
+          <button className="btn ghost icon sm" onClick={close} aria-label={t('common.close')}>
+            <X />
+          </button>
+        </header>
+        {target?.fullscreen && (
+          <div className="ovl-note">
+            <Info />
+            <span>{t('overlay.fullscreen')}</span>
+          </div>
+        )}
+        {inst && playing && (
+          <div className="ovl-note quiet">
+            <Info />
+            <span>{settings?.liveMods && inst.loader === 'fabric' ? t('overlay.live') : t('overlay.restart')}</span>
+          </div>
+        )}
+        <div className="content ovl-content">
+          {target === undefined || !ready ? (
+            <div className="ovl-empty">{t('common.loading')}</div>
+          ) : !inst ? (
+            <div className="ovl-empty">{t('overlay.noGame')}</div>
+          ) : !playing ? (
+            <div className="ovl-empty">{t('overlay.ended', { name: inst.name })}</div>
+          ) : (
+            <Discover key={inst.id} instanceId={inst.id} initialKind="mod" overlay />
+          )}
+        </div>
+      </div>
+      <Dock />
+      <Celebrate />
+      <ThreatDialog />
+      <ContextMenuHost />
+    </div>
+  )
+}

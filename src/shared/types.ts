@@ -511,6 +511,8 @@ export interface Settings {
   gameHeight: number
   msClientId: string
   curseforgeKey: string
+  /** The in-game mod store's hotkey, such as "Ctrl+Shift+M" (Windows); empty: no in-game store. */
+  overlayKey: string
   concurrency: number
   showSnapshots: boolean
   /** Install a new ResinCraft version by itself when the launcher starts. */
@@ -2985,6 +2987,14 @@ export interface RestartState {
 
 export interface LiveModsEvent {
   instanceId: string
+/** The game the in-game mod store is open over. */
+export interface OverlayTarget {
+  instanceId: string
+  runId: string
+  /** The game filled its screen: in exclusive fullscreen Windows minimises it while the store is open. */
+  fullscreen: boolean
+}
+
   runId: string
   /** The mod files that changed, as they're named now. */
   files: string[]
@@ -4162,6 +4172,15 @@ export interface ResinApi {
   migrate: MigrateApi
   on: {
     task(cb: (t: TaskInfo) => void): () => void
+  /** The in-game mod store: a launcher window over the running game, opened with Settings' hotkey (overlay.rs). */
+  overlay: {
+    /** The game the store is open for; null when it's closed. */
+    state(): Promise<OverlayTarget | null>
+    /** Closes the store; the game gets its focus back. */
+    close(): Promise<void>
+    /** The store was opened (again) over a game. */
+    opened(cb: (t: OverlayTarget) => void): () => void
+  }
     game(cb: (e: GameEvent) => void): () => void
     friends(cb: (s: FriendsState) => void): () => void
     log(cb: (e: LogEvent) => void): () => void

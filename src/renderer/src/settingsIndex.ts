@@ -56,6 +56,7 @@ export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'settings.autoMemory', hint: 'settings.autoMemory.hint', section: 'game' },
   { label: 'settings.memory', section: 'game' },
   { label: 'settings.windowSize', hint: 'settings.windowSize.hint', section: 'game' },
+  { label: 'overlay.setting', hint: 'overlay.setting.hint', section: 'game' },
   { label: 'settings.onLaunch', hint: 'settings.onLaunch.hint', section: 'game' },
   { label: 'settings.launchScreen', hint: 'settings.launchScreen.hint', section: 'game' },
   { label: 'settings.snapshots', hint: 'settings.snapshots.hint', section: 'game' },

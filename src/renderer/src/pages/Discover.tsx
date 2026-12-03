@@ -277,10 +277,13 @@ export default function Discover({
   instanceId,
   build,
   initialQuery,
-  project
+  project,
+  overlay
 }: {
   /** A project to open straight away (a resincraft://mod/ link). */
   project?: string
+  /** In the in-game mod store (pages/Overlay.tsx): no heading or way back to the instance, the store has its own. */
+  overlay?: boolean
   initialKind?: ContentKind
   instanceId?: string
   build?: boolean
@@ -706,10 +709,11 @@ export default function Discover({
       }
       const world = await api.content.installWorld(inst.id, hit.id, file.id)
       mark('done')
-      toast(t('discover.toast.worldInstalled', { name: world.name, instance: inst.name }), 'success', {
-        label: t('discover.world.open'),
-        run: () => go({ page: 'instance', id: inst.id, tab: 'worlds' })
-      })
+      toast(
+        t('discover.toast.worldInstalled', { name: world.name, instance: inst.name }),
+        'success',
+        overlay ? undefined : { label: t('discover.world.open'), run: () => go({ page: 'instance', id: inst.id, tab: 'worlds' }) }
+      )
       celebrate(from)
       return true
     } catch (e) {
@@ -828,7 +832,7 @@ export default function Discover({
 
   return (
     <div className="page" ref={pageRef}>
-      {!top && (
+      {!top && !overlay && (
         <div className="page-head">
           <div>
             <h1>{t('discover.title')}</h1>
@@ -840,7 +844,8 @@ export default function Discover({
       {target?.ownPack && build ? (
         <PackBuilderBanner inst={{ ...target, ownPack: target.ownPack }} refresh={installed} />
       ) : (
-        target && (
+        target &&
+        !overlay && (
           <div className="context-banner">
             <InstanceTile inst={target} />
             <div className="grow">

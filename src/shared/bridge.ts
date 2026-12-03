@@ -453,6 +453,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       trash: fn('files:trash'),
       reveal: fn('files:reveal')
     },
+    overlay: { state: fn('overlay:state'), close: fn('overlay:close'), opened: on('overlay') },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },
     on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameRestart: on('gameRestart'), liveMods: on('liveMods'), liveModFailed: on('liveModFailed'), threats: on('threats'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
   } as ResinApi

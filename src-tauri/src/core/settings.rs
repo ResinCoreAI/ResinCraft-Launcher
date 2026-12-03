@@ -66,6 +66,8 @@ pub struct Settings {
     /// Overrides the Client ID built into the app (advanced; not shown in the UI).
     pub ms_client_id: String,
     /// Overrides the CurseForge key built into the app (advanced; not shown in the UI).
+    /// The in-game mod store's hotkey (overlay.rs), such as "Ctrl+Shift+M"; empty: no in-game store.
+    pub overlay_key: String,
     pub curseforge_key: String,
     pub concurrency: usize,
     pub show_snapshots: bool,
@@ -174,6 +176,7 @@ impl Default for Settings {
             curseforge_key: String::new(),
             concurrency: 16,
             show_snapshots: false,
+            overlay_key: crate::overlay::DEFAULT_KEY.into(),
             auto_update: false,
             silent_update: false,
             update_channel: "stable".into(),
@@ -212,6 +215,12 @@ pub fn tray_on() -> bool {
 pub fn free_memory_hidden() -> bool {
     CACHE.lock().unwrap().as_ref().is_none_or(|s| s.free_memory_hidden)
 }
+/// The in-game mod store's hotkey, read where waiting isn't possible (its keyboard thread); None until settings were
+/// read once.
+pub fn overlay_key() -> Option<String> {
+    CACHE.lock().unwrap().as_ref().map(|s| s.overlay_key.clone())
+}
+
 
 /// A setting override if present, else the value compiled in by build.rs, else a runtime env var.
 fn key_or_builtin(overridden: &str, builtin: Option<&'static str>, env: &str) -> String {

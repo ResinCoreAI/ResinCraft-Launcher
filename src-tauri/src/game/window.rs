@@ -108,7 +108,7 @@ pub fn close(root: u32) -> bool {
 
 /// `root` and every process under it; empty when `root` has ended.
 #[cfg(windows)]
-fn tree(root: u32) -> Vec<u32> {
+pub(crate) fn tree(root: u32) -> Vec<u32> {
     use std::collections::HashMap;
     use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
     let mut sys = System::new_with_specifics(RefreshKind::nothing());

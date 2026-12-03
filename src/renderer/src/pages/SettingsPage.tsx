@@ -26,6 +26,8 @@ import { setLaunchScreen, useLaunchScreen } from '../launchScreenState'
 import { setClassicLayout, useClassicLayout } from '../classicLayoutState'
 import { versionName } from '../versionName'
 import { StoreHistorySection } from '../components/StoreHistory'
+import { OverlayKeySetting } from '../components/OverlayKey'
+import { platform } from '../platform'
 import { setGuideOn, startGuide, useGuide } from '../guideState'
 import { setWindowButtons, useWindowButtons, WINDOW_BUTTON_STYLES, type WindowButtonStyle } from '../windowButtonsState'
 
@@ -500,6 +502,7 @@ export default function SettingsPage() {
                   <option value="keep">{t('settings.onLaunch.keep')}</option>
                 </select>
               </div>
+              {platform === 'windows' && <OverlayKeySetting value={s.overlayKey ?? ''} onChange={(overlayKey) => set({ overlayKey })} />}
               <div className="setting">
                 <div className="text">
                   <b>{t('settings.launchScreen')}</b>
