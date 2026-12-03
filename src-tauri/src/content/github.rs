@@ -528,6 +528,13 @@ mod tests {
             "ResinController-1.0.0-fabric-1.21.5.jar",
             "ResinController-1.0.0-fabric-1.21.6-1.21.7-1.21.8.jar",
             "ResinController-1.0.0-beta.1-fabric-26.1.jar",
+            "ResinController-1.0.0-forge-1.12.2.jar",
+            "ResinController-1.0.0-fabric-1.17-1.17.1.jar",
+            "ResinController-1.0.0-fabric-1.19-1.19.1-1.19.2.jar",
+            "ResinController-1.0.0-fabric-1.19.3.jar",
+            "ResinController-1.0.0-fabric-1.19.4.jar",
+            "ResinController-1.0.0-forge-1.19.4.jar",
+            "ResinController-1.0.0-beta.1-neoforge-1.20.5-1.20.6.jar",
         ];
         let assets: Vec<Value> = names.iter().map(|n| serde_json::json!({ "name": n, "browser_download_url": format!("https://example.invalid/{n}") })).collect();
         let release: Release = serde_json::from_value(serde_json::json!({ "tag_name": "v1.0.0", "html_url": "https://example.invalid", "assets": assets })).unwrap();
@@ -540,7 +547,17 @@ mod tests {
         assert_eq!(picked("26.1.2", "fabric"), Some("ResinController-1.0.0-beta.1-fabric-26.1.jar"));
         assert_eq!(picked("1.20.1", "forge"), Some("ResinController-1.0.0-forge-1.20.1.jar"));
         assert_eq!(picked("1.20.1", "neoforge"), None);
-        assert_eq!(picked("1.19.2", "fabric"), None);
+        assert_eq!(picked("1.18.2", "fabric"), None);
+        assert_eq!(picked("1.12.2", "forge"), Some("ResinController-1.0.0-forge-1.12.2.jar"));
+        assert_eq!(picked("1.17.1", "fabric"), Some("ResinController-1.0.0-fabric-1.17-1.17.1.jar"));
+        // "1.19" in the 1.19.2 file's name fits 1.19.3 and 1.19.4 by prefix; their own files win.
+        assert_eq!(picked("1.19.3", "fabric"), Some("ResinController-1.0.0-fabric-1.19.3.jar"));
+        assert_eq!(picked("1.19.4", "fabric"), Some("ResinController-1.0.0-fabric-1.19.4.jar"));
+        assert_eq!(picked("1.19.4", "forge"), Some("ResinController-1.0.0-forge-1.19.4.jar"));
+        assert_eq!(picked("1.19.2", "forge"), None);
+        assert_eq!(picked("1.20.5", "neoforge"), Some("ResinController-1.0.0-beta.1-neoforge-1.20.5-1.20.6.jar"));
+        // Quilt instances take Fabric files.
+        assert_eq!(pick(&release, "1.19.3", &["quilt", "fabric"]).map(|a| a.name.as_str()), Some("ResinController-1.0.0-fabric-1.19.3.jar"));
     }
 
     #[test]

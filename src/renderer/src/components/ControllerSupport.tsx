@@ -9,9 +9,9 @@ import { Switch } from './ui'
 
 /**
  * The controller mods ResinCraft knows, best first. Resin Controller is ResinCraft's own (github.com/ResinCoreAI/
- * ResinController: Controlify for 1.21 to 26.x, Controllable for 1.20.1 and 1.20.4 with Forge); its release files
- * name every Minecraft version they run on. For the rest: Controlify (Fabric, NeoForge; 1.19.4 and newer), then
- * MidnightControls for older versions and Quilt, then Controllable on Forge, found by name on CurseForge.
+ * ResinController); its release files name every Minecraft version and loader they run on, from 1.12.2 Forge and
+ * 1.15 Fabric to 26.x. For what it doesn't cover (Forge 1.14 to 1.19.2, Forge 1.21 and newer): Controlify, then
+ * MidnightControls, then Controllable on Forge, found by name on CurseForge.
  */
 const RESIN = { id: 'gh:ResinCoreAI/ResinController', name: 'Resin Controller' }
 const MODRINTH = [
@@ -19,10 +19,24 @@ const MODRINTH = [
   { id: 'bXX9h73M', name: 'MidnightControls' }
 ]
 const KNOWN = /resin ?controller|controlify|midnightcontrols|controllable/i
-/** Resin Controller's libraries: YACL from 1.21 on; on 1.20, MrCrayfish's Framework (CurseForge only) and Fabric API. */
 const YACL = { id: '1eAoo2KR', file: /yet_another_config_lib|yacl/i }
 const FABRIC_API = { id: 'P7dR8mSH', file: /fabric-api/i }
 const FRAMEWORK = { slug: 'framework', file: /^framework-/i }
+
+/**
+ * The libraries Resin Controller needs on this version and loader, which depend on the mod it's built on there:
+ * Controlify (1.19.4 Fabric, 1.20.2, 1.20.3, 1.20.5–1.20.6, 1.21 and newer) needs YACL, and Fabric API before 1.21;
+ * Controllable (1.19.4 Forge, 1.20.1, 1.20.4) needs MrCrayfish's Framework (CurseForge only), and Fabric API on Fabric;
+ * LambdaControls and MidnightControls (Fabric 1.15–1.19.3) need Fabric API; Controllable 1.12.2 needs nothing.
+ */
+export function resinNeeds(mcVersion: string, loader: string) {
+  const [major, minor = 0] = mcVersion.split('.').map(Number)
+  const step = major >= 26 ? 99 : minor
+  const fabric = loader === 'fabric' || loader === 'quilt'
+  const controllable = mcVersion === '1.20.1' || mcVersion === '1.20.4' || (mcVersion === '1.19.4' && !fabric)
+  const controlify = step >= 21 || ['1.20.2', '1.20.3', '1.20.5', '1.20.6'].includes(mcVersion) || (mcVersion === '1.19.4' && fabric)
+  return { yacl: controlify, framework: controllable, fabricApi: fabric && step >= 14 && step <= 20 }
+}
 
 type Pick = { projectId: string; name: string; versionId: string }
 
@@ -51,9 +65,10 @@ async function addResinLibraries(inst: Instance) {
     const v = best(await api.content.versions(lib.id, inst.id).catch(() => []), inst)
     if (v) await api.content.install(inst.id, lib.id, 'mod', v.id)
   }
-  if (!inst.mcVersion.startsWith('1.20')) return modrinth(YACL)
-  if (inst.loader === 'fabric' || inst.loader === 'quilt') await modrinth(FABRIC_API)
-  if (!has(FRAMEWORK.file)) {
+  const needs = resinNeeds(inst.mcVersion, inst.loader)
+  if (needs.yacl) await modrinth(YACL)
+  if (needs.fabricApi) await modrinth(FABRIC_API)
+  if (needs.framework && !has(FRAMEWORK.file)) {
     const fw = await curseforgePick(inst, 'Framework', FRAMEWORK.slug)
     if (fw) await api.content.install(inst.id, fw.projectId, 'mod', fw.versionId)
   }
