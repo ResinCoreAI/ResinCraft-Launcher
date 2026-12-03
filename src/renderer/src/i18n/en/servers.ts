@@ -128,6 +128,7 @@ export default {
   'servers.horizon.installed': "Horizon's launcher {version} is installed.",
   'servers.horizon.needs': "It needs Minecraft: Java Edition 26.3, played once, and prepares itself from those files. Microsoft sign-in doesn't work in it yet, so it's single player and offline servers.",
   'servers.horizon.instanceHint': "Horizon's own client, with its Minecraft version. It needs a Microsoft account that owns Java Edition.",
+  'servers.horizon.unreachable': "No Horizon build is on this PC, and Horizon's downloads on GitHub can't be reached, so a Horizon instance can't be made. Pick another loader.",
   'servers.horizon.buildTitle': 'Horizon build',
   'servers.horizon.buildLabel': 'Build',
   'servers.horizon.buildNewest': 'Newest nightly (updates before each start)',

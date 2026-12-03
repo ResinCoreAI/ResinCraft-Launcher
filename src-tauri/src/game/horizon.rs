@@ -105,10 +105,29 @@ pub async fn latest() -> Result<(github::Release, String)> {
     Ok((release, id))
 }
 
-/// The newest build installed (the one `current.txt` names).
+/// The newest build installed: the one `current.txt` names, else the newest prepared one in the folder.
 async fn installed() -> Option<Build> {
-    let id = tokio::fs::read_to_string(builds_dir().join(CURRENT_FILE)).await.ok()?.trim().to_string();
-    installed_build(&id).await
+    if let Ok(id) = tokio::fs::read_to_string(builds_dir().join(CURRENT_FILE)).await {
+        if let Some(b) = installed_build(id.trim()).await {
+            return Some(b);
+        }
+    }
+    let mut ids = Vec::new();
+    let mut dir = tokio::fs::read_dir(builds_dir()).await.ok()?;
+    while let Ok(Some(e)) = dir.next_entry().await {
+        let id = e.file_name().to_string_lossy().to_string();
+        if tag_of(&id).is_some() {
+            ids.push(id);
+        }
+    }
+    // nightly-2026-11-05-…: the date sorts them.
+    ids.sort_by(|a, b| b.cmp(a));
+    for id in ids {
+        if let Some(b) = installed_build(&id).await {
+            return Some(b);
+        }
+    }
+    None
 }
 
 /// The id of the newest build installed, without asking GitHub.
@@ -177,7 +196,10 @@ pub async fn minecraft() -> Result<String> {
     if let Some(b) = installed().await {
         return Ok(b.mc);
     }
-    let lock = fetch_text(&format!("https://raw.githubusercontent.com/{REPO}/{NIGHTLY}/{LOCK_FILE}")).await?;
+    // Horizon's GitHub account (horizon-rust) was gone when checked on 2026-12-03: with no build here there's nothing to read.
+    let lock = fetch_text(&format!("https://raw.githubusercontent.com/{REPO}/{NIGHTLY}/{LOCK_FILE}"))
+        .await
+        .map_err(|_| anyhow!("No Horizon build is installed, and Horizon's downloads on GitHub can't be reached"))?;
     mc_in_lock(&lock).ok_or_else(|| anyhow!("Couldn't read which Minecraft version Horizon needs"))
 }
 

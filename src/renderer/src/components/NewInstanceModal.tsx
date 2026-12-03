@@ -57,6 +57,8 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
   const [mc, setMc] = useState<string>()
   const [loader, setLoader] = useState<LoaderType>('fabric')
   const [loaderVersions, setLoaderVersions] = useState<LoaderVersion[]>()
+  // Horizon only: its build couldn't be found here or online (not "this Minecraft version isn't supported").
+  const [horizonGone, setHorizonGone] = useState(false)
   const [loaderVersion, setLoaderVersion] = useState<string>()
   const [name, setName] = useState('')
   const [group, setGroup] = useState('')
@@ -135,6 +137,7 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     setLoaderVersions(undefined)
     setLoaderVersion(undefined)
+    setHorizonGone(false)
     if (!mc || loader === 'vanilla') return
     let live = true
     api.versions
@@ -144,7 +147,11 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
         setLoaderVersions(list)
         setLoaderVersion((list.find((l) => l.stable) ?? list[0])?.version)
       })
-      .catch(() => live && setLoaderVersions([]))
+      .catch(() => {
+        if (!live) return
+        setLoaderVersions([])
+        setHorizonGone(loader === 'horizon')
+      })
     return () => {
       live = false
     }
@@ -505,7 +512,11 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
                     <div className="ni-row-value">
                       {unavailable ? (
                         <div className="callout danger">
-                          {loader === 'forge' && legacyForge ? t('newInstance.legacyForge') : t('newInstance.unsupported', { loader: LOADER_LABEL[loader], version: mc })}
+                          {horizonGone
+                            ? t('servers.horizon.unreachable')
+                            : loader === 'forge' && legacyForge
+                              ? t('newInstance.legacyForge')
+                              : t('newInstance.unsupported', { loader: LOADER_LABEL[loader], version: mc })}
                         </div>
                       ) : (
                         <select id="loader-ver" className="select" value={loaderVersion ?? ''} onChange={(e) => setLoaderVersion(e.target.value)} disabled={!loaderVersions}>
