@@ -1189,6 +1189,7 @@ const dict: Dict = {
   "settings.liveMods": "Mod trực tiếp",
   "settings.liveMods.hint": "Fabric 1.21 trở lên: mod đơn giản bạn thêm hoặc tắt khi đang chơi sẽ có hiệu lực ngay, không cần khởi động lại. Mod thay đổi mã của chính Minecraft (đa số mod lớn, như Sodium) vẫn cần thẻ khởi động lại.",
   "rejoin.live": "Đã đổi trong {name} mà không khởi động lại: {files}",
+  "rejoin.liveFailed": "Mod trực tiếp: {file} bị lỗi trong {name}, nên đã được gỡ khỏi game và tắt đi. Lỗi: {reason}",
   'newInstance.optionRecommended': '{version} (khuyên dùng)',
   'newInstance.optionBeta': '{version} (beta)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4445,6 +4446,8 @@ const dict: Dict = {
   "instance.content.localHint": "Được thêm từ máy của bạn, không phải từ Modrinth hay CurseForge, nên ResinCraft không kiểm tra cập nhật được.",
   "instance.content.held": "Khi đóng game",
   "instance.content.heldHint": "Game đang chạy đang mở tệp này, nên thay đổi sẽ được áp dụng khi đóng game.",
+  "instance.content.alsoOff": "Cũng đã tắt vì chúng cần mod này: {names}",
+  "instance.content.alsoOn": "Cũng đã bật vì mod này cần chúng: {names}",
   // welcome
   "welcome.step": "Bước {n} trên {total}",
   "welcome.account.title": "Ai đang chơi?",

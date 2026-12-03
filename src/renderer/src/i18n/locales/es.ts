@@ -1215,6 +1215,7 @@ const dict: Dict = {
   "settings.liveMods": "Mods en vivo",
   "settings.liveMods.hint": "Fabric en 1.21 y posteriores: los mods sencillos que añadas o desactives con el juego abierto cambian al momento, sin reiniciar. Los mods que cambian el código de Minecraft (la mayoría de los grandes, como Sodium) siguen necesitando la tarjeta de reinicio.",
   "rejoin.live": "Cambiado en {name} sin reiniciar: {files}",
+  "rejoin.liveFailed": "Mods en vivo: {file} falló en {name}, así que se quitó del juego y se desactivó. Error: {reason}",
   'newInstance.optionRecommended': '{version} (recomendada)',
   'newInstance.optionBeta': '{version} (beta)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4491,6 +4492,8 @@ const dict: Dict = {
   "instance.content.localHint": "Añadido desde tu PC, no desde Modrinth ni CurseForge, así que ResinCraft no puede buscar actualizaciones.",
   "instance.content.held": "Al cerrar el juego",
   "instance.content.heldHint": "El juego abierto está usando este archivo, así que el cambio se hará cuando se cierre el juego.",
+  "instance.content.alsoOff": "También desactivados, porque lo necesitan: {names}",
+  "instance.content.alsoOn": "También activados, porque los necesita: {names}",
   // welcome
   "welcome.step": "Paso {n} de {total}",
   "welcome.account.title": "¿Quién juega?",

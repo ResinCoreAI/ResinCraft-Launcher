@@ -1186,6 +1186,7 @@ const dict: Dict = {
   "settings.liveMods": "ライブ Mod",
   "settings.liveMods.hint": "Fabric 1.21 以降：ゲーム中に追加・無効化したシンプルな Mod は再起動なしですぐ反映されます。Minecraft 本体のコードを変える Mod（Sodium など大型のものの多く）は、これまでどおり再起動カードが必要です。",
   "rejoin.live": "{name} で再起動なしに変更：{files}",
+  "rejoin.liveFailed": "ライブ Mod：{file} が {name} でエラーになったため、ゲームから外して無効にしました。エラー：{reason}",
   'newInstance.optionRecommended': '{version}（推奨）',
   'newInstance.optionBeta': '{version}（ベータ）',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4444,6 +4445,8 @@ const dict: Dict = {
   "instance.content.localHint": "Modrinth や CurseForge ではなく PC から追加されたため、ResinCraft は更新を確認できません。",
   "instance.content.held": "ゲーム終了時",
   "instance.content.heldHint": "実行中のゲームがこのファイルを開いているため、変更はゲームを閉じたときに反映されます。",
+  "instance.content.alsoOff": "これを必要とするため一緒に無効化：{names}",
+  "instance.content.alsoOn": "必要なため一緒に有効化：{names}",
   // welcome
   "welcome.step": "ステップ {n} / {total}",
   "welcome.account.title": "プレイするのは誰ですか?",

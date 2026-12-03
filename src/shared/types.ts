@@ -2990,6 +2990,16 @@ export interface LiveModsEvent {
   files: string[]
 }
 
+/** A mod added live failed in the running game: it was taken out, and its file turned off (game/livemods.rs). */
+export interface LiveModFailedEvent {
+  instanceId: string
+  runId: string
+  /** The mod's file, as it was named before it was turned off. */
+  file: string
+  /** The error, on one line. */
+  reason: string
+}
+
 export interface GameCrashEvent {
   instanceId: string
   runId: string
@@ -3743,6 +3753,8 @@ export interface ResinApi {
     installMany(instanceId: string, picks: ModPick[], replace?: ContentFileRef[]): Promise<InstallManyResult>
     list(instanceId: string, kind: ContentKind): Promise<ContentItem[]>
     toggle(instanceId: string, kind: ContentKind, filename: string): Promise<void>
+    /** The other mod files to turn on (`on`) or off with these: what they need, or what needs them. */
+    related(instanceId: string, filenames: string[], on: boolean): Promise<string[]>
     remove(instanceId: string, kind: ContentKind, filename: string): Promise<void>
     checkUpdates(instanceId: string): Promise<ContentItem[]>
     update(instanceId: string, filename: string): Promise<void>
@@ -4165,6 +4177,8 @@ export interface ResinApi {
     gameRestart(cb: (e: RestartState) => void): () => void
     /** Live mods (beta): these files changed in a running game without a restart (game/livemods.rs). */
     liveMods(cb: (e: LiveModsEvent) => void): () => void
+    /** Live mods (beta): a mod added live threw in the game, so it was taken out and turned off. */
+    liveModFailed(cb: (e: LiveModFailedEvent) => void): () => void
     /** The mod scanner found something (after an install, at a launch, or fractureiser's files on this PC). */
     threats(cb: (e: ThreatReport) => void): () => void
     /** The game's own window has appeared (Windows only; game/window.rs): the launch screen folds away. */

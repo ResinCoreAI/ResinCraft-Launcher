@@ -2,6 +2,7 @@ package net.resincraft.livemods;
 
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import net.fabricmc.fabric.api.event.Event;
@@ -16,8 +17,12 @@ public final class AgentTest {
         });
         AtomicInteger mod = new AtomicInteger();
         AtomicInteger own = new AtomicInteger();
+        AtomicBoolean boom = new AtomicBoolean();
         event.register(own::incrementAndGet);
-        Class.forName("livetest.Listener").getMethod("hook", Event.class, Runnable.class).invoke(null, event, (Runnable) mod::incrementAndGet);
+        Class.forName("livetest.Listener").getMethod("hook", Event.class, Runnable.class).invoke(null, event, (Runnable) () -> {
+            if (boom.get()) throw new IllegalStateException("boom");
+            mod.incrementAndGet();
+        });
         ClassLoader loader = AgentTest.class.getClassLoader();
 
         event.invoker().run();
@@ -36,6 +41,18 @@ public final class AgentTest {
         check("other jar", Agent.take(loader, Agent.norm("nowhere.jar")).isEmpty(), mod, own);
         event.invoker().run();
         check("still on", mod.get() == 6 && own.get() == 4, mod, own);
+        // Guarded: the mod's listeners throwing takes the mod out instead of reaching the game.
+        String key = Agent.norm(Paths.get(modJar).toString());
+        Agent.guard(loader, key);
+        event.invoker().run();
+        check("guarded", mod.get() == 8 && own.get() == 5, mod, own);
+        boom.set(true);
+        event.invoker().run();
+        check("failed", own.get() == 6, mod, own);
+        boom.set(false);
+        int before = mod.get();
+        event.invoker().run();
+        check("taken out", mod.get() == before && own.get() == 7, mod, own);
         System.out.println("PASS");
     }
 

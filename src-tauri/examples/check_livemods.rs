@@ -1,17 +1,20 @@
 //! In-game check of live mods and of "apply mods and rejoin" (opens a Minecraft window):
 //!   cargo run --example check_livemods -- <fabric-api jar for 1.21.1> <livetest-1.0.0.jar> <livetest-1.0.1.jar>
-//! java/live-mods/ingame/build.sh makes the three livetest jars; each prints "LIVETEST tick N" every 40 client ticks.
+//! java/live-mods/ingame/build.sh makes the livetest jars; each prints "LIVETEST tick N" every 40 client ticks.
 //! Uses a throwaway Fabric 1.21.1 instance and an offline profile in RESIN_DATA_DIR (use a folder outside AppData).
 //!   1. Live mods on, the game joins 127.0.0.1:25599 (nothing listens there; the log still says where it went).
 //!   2. livetest-1.0.0 is dropped into the mods folder: it loads in the running game and starts ticking.
 //!   3. It is turned off (.disabled): the ticks stop. Turned on again: they come back.
-//!   4. It is replaced by 1.0.1 (an update): that can't happen live, so the restart card's state comes, with the server.
-//!   5. Restart: the game closes the normal way and starts again on the same server, with 1.0.1 loaded at start.
-//!   6. livetest2 is added to the restarted game: one live change, no restart card (one watcher per start).
-//!   7. livetest (loaded at start, so Windows won't let its file be renamed) is turned off from the content list: the
+//!   5. It is replaced by 1.0.1, which only changes a method body: its code is swapped live ("tick2"), no restart card.
+//!      Then by 1.0.2, which adds a field: the JVM can't swap that, so the restart card's state comes, with the server.
+//!   6. Restart: the game closes the normal way and starts again on the same server, with 1.0.2 loaded at start.
+//!   7. livetest2 is added to the restarted game: one live change, no restart card (one watcher per start).
+//!      Then livetest3, which throws from its 100th tick on: the crash guard takes it out, the game keeps running, the
+//!      launcher turns its file off and says why (liveModFailed).
+//!   8. livetest (loaded at start, so Windows won't let its file be renamed) is turned off from the content list: the
 //!      change is held, the list shows it off, and the game turns it off live. On again cancels it; off again holds it.
-//!   8. The game closes: the held change is done on disk.
-//! livetest2-1.0.0.jar is read from beside livetest-1.0.0.jar.
+//!   9. The game closes: the held change is done on disk.
+//! livetest-1.0.2.jar, livetest2-1.0.0.jar and livetest3-1.0.0.jar are read from beside livetest-1.0.0.jar.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -31,6 +34,7 @@ struct Seen {
     /// Game output, in order.
     lines: Vec<String>,
     live: Vec<Value>,
+    failed: Vec<Value>,
     restart: Vec<Value>,
     game: Vec<String>,
 }
@@ -83,6 +87,10 @@ async fn main() {
                 "liveMods" => {
                     println!("    [liveMods] {payload}");
                     s.live.push(payload.clone());
+                }
+                "liveModFailed" => {
+                    println!("    [liveModFailed] {payload}");
+                    s.failed.push(payload.clone());
                 }
                 "gameRestart" => {
                     println!("    [gameRestart] {payload}");
@@ -172,8 +180,16 @@ async fn run(seen: &Shared, api: &PathBuf, v100: &PathBuf, v101: &PathBuf) -> an
     println!("  client init ran {inits} time(s) (1 = turned on again, not loaded twice)");
     ok &= wait(seen, "no restart card", 1, |s| s.restart.is_empty()).await;
 
-    println!("5. update it to 1.0.1 (needs a restart)");
+    println!("5. update it to 1.0.1 (only a method body changes: swapped live)");
+    let n = seen.lock().unwrap().live.len();
     std::fs::copy(v101, &live_jar)?;
+    ok &= wait(seen, "liveMods says it was updated", 20, move |s| s.live.len() > n).await;
+    ok &= wait(seen, "the agent swapped its classes", 5, |s| s.lines.iter().any(|l| l.contains("live mods: updated livetest"))).await;
+    ok &= wait(seen, "the new code runs (tick2)", 10, |s| s.lines.iter().any(|l| l.contains("LIVETEST tick2"))).await;
+    ok &= wait(seen, "no restart card", 1, |s| s.restart.is_empty()).await;
+
+    println!("   then to 1.0.2 (adds a field: needs a restart)");
+    std::fs::copy(v100.with_file_name("livetest-1.0.2.jar"), &live_jar)?;
     ok &= wait(seen, "the restart card's state comes, with the server", 20, |s| {
         s.restart.iter().any(|e| e["modsChanged"] == true && e["placeKind"] == "server" && e["place"] == SERVER)
     })
@@ -200,7 +216,7 @@ async fn run(seen: &Shared, api: &PathBuf, v100: &PathBuf, v101: &PathBuf) -> an
         s.lines[lines_before..].iter().any(|l| l.contains("Connecting to 127.0.0.1, 25599"))
     })
     .await;
-    ok &= wait(seen, "1.0.1 loaded at start and ticks", 60, move |s| {
+    ok &= wait(seen, "1.0.2 loaded at start and ticks", 60, move |s| {
         let new = &s.lines[lines_before..];
         new.iter().any(|l| l.contains("LIVETEST client init")) && new.iter().any(|l| l.contains("LIVETEST tick"))
     })
@@ -224,6 +240,26 @@ async fn run(seen: &Shared, api: &PathBuf, v100: &PathBuf, v101: &PathBuf) -> an
     let single = events == 1 && new_cards == 0;
     println!("  {} {events} liveMods event(s), {new_cards} restart card change(s)", if single { "ok  " } else { "FAIL" });
     ok &= single;
+
+    println!("   add livetest3, which throws from its 100th tick on");
+    let n = seen.lock().unwrap().live.len();
+    let boom = mods.join("livetest3.jar");
+    std::fs::copy(v100.with_file_name("livetest3-1.0.0.jar"), &boom)?;
+    ok &= wait(seen, "liveMods says it was added", 20, move |s| s.live.len() > n).await;
+    ok &= wait(seen, "it ticks", 10, |s| s.lines.iter().any(|l| l.contains("LIVETEST3 tick"))).await;
+    ok &= wait(seen, "it threw, and the guard turned it off", 15, |s| s.failed.iter().any(|e| e["file"] == "livetest3.jar")).await;
+    let reason = seen.lock().unwrap().failed.first().map(|e| e["reason"].to_string()).unwrap_or_default();
+    println!("  reason: {reason}");
+    ok &= wait(seen, "its file is turned off", 10, |_| mods.join("livetest3.jar.disabled").exists() && !boom.exists()).await;
+    let alive = launch::running_instances().contains(&inst.id);
+    let before = count(seen, "LIVETEST2 tick");
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let still = alive && count(seen, "LIVETEST2 tick") > before;
+    println!("  {} the game kept running (livetest2 still ticks)", if still { "ok  " } else { "FAIL" });
+    ok &= still;
+    let crashed = seen.lock().unwrap().lines.iter().any(|l| l.contains("This crash report has been saved") || l.contains("Game crashed"));
+    println!("  {} no crash report", if crashed { "FAIL" } else { "ok  " });
+    ok &= !crashed;
 
     println!("8. turn off livetest, which the restarted game loaded at start");
     let locked = held::in_use(&live_jar);

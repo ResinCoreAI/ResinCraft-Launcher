@@ -1196,6 +1196,7 @@ const dict: Dict = {
   "settings.liveMods": "Canlı modlar",
   "settings.liveMods.hint": "Fabric 1.21 ve üstü: oyun açıkken eklediğin ya da kapattığın basit modlar yeniden başlatmadan hemen işler. Minecraft'ın kendi kodunu değiştiren modlar (Sodium gibi büyüklerin çoğu) yine yeniden başlatma kartını ister.",
   "rejoin.live": "{name} içinde yeniden başlatmadan değişti: {files}",
+  "rejoin.liveFailed": "Canlı modlar: {file}, {name} içinde hata verdi; bu yüzden oyundan çıkarıldı ve kapatıldı. Hata: {reason}",
   'newInstance.optionRecommended': '{version} (önerilen)',
   'newInstance.optionBeta': '{version} (beta)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4458,6 +4459,8 @@ const dict: Dict = {
   "instance.content.localHint": "Modrinth veya CurseForge'dan değil, bilgisayarından eklendi; bu yüzden ResinCraft güncellemelerini denetleyemez.",
   "instance.content.held": "Oyun kapanınca",
   "instance.content.heldHint": "Açık olan oyun bu dosyayı kullanıyor, bu yüzden değişiklik oyun kapanınca yapılacak.",
+  "instance.content.alsoOff": "Buna ihtiyaç duydukları için onlar da kapatıldı: {names}",
+  "instance.content.alsoOn": "Onlara ihtiyaç duyduğu için onlar da açıldı: {names}",
   // welcome
   "welcome.step": "Adım {n} / {total}",
   "welcome.account.title": "Kim oynuyor?",

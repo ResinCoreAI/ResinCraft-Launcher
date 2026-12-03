@@ -775,6 +775,7 @@ fn build_args(inst: &Instance, settings: &Settings, p: &Prepared, auth: &LaunchA
     }
     if super::livemods::wanted(inst, settings) {
         args.push(super::livemods::agent_argument()?);
+        args.extend(super::livemods::enhanced_argument(std::path::Path::new(&p.java)));
     }
     args.extend(jvm.iter().map(sub));
     if let Some(l) = &p.log_argument {
@@ -1214,6 +1215,9 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     super::priority::started(&run.run_id, pid);
     // Mods changed while it runs: the launcher offers to restart it, back where the player was (rejoin.rs).
     super::rejoin::started(&run.run_id, id);
+    if super::livemods::wanted(&inst, settings) {
+        super::livemods::started(&run.run_id, id);
+    }
 
     // Readers: stdout as-is, stderr with "info" promoted to "warn".
     let mut readers = Vec::new();

@@ -36,6 +36,8 @@ export default {
   "instance.content.localHint": "Added from your PC, not from Modrinth or CurseForge, so ResinCraft can't check it for updates.",
   "instance.content.held": "When the game closes",
   "instance.content.heldHint": "The running game has this file open, so the change happens when the game closes.",
+  "instance.content.alsoOff": "Also turned off, since they need it: {names}",
+  "instance.content.alsoOn": "Also turned on, since it needs them: {names}",
   'instance.content.shaderHint': 'Shaders need Iris (a mod) or OptiFine installed to show up in game.',
   'instance.content.horizonModsHint': "Horizon's content mods come from its registry in Discover. Restart the game after turning one on or off.",
   'instance.content.horizonShaderHint': "Horizon runs its own shader packs and Iris or OptiFine packs. Pick one in the game's Shader Packs settings.",
@@ -478,6 +480,7 @@ export default {
   'rejoin.toWorld': 'Restart and reopen {place}',
   'rejoin.plain': 'Restart Minecraft',
   "rejoin.live": "Changed in {name} without a restart: {files}",
+  "rejoin.liveFailed": "Live mods: {file} failed in {name}, so it was taken out of the game and turned off. Error: {reason}",
   'sync.keeps':
     'Worlds, player data, whitelist, ops and bans, server.properties and files only on the server stay. A backup is made first, and anything that goes wrong is undone.'
 }

@@ -47,6 +47,15 @@ export default function RestartCards() {
       }),
     [toast]
   )
+  // A mod added live threw in the game: the agent took it out instead of letting the game crash, and its file is off.
+  useEffect(
+    () =>
+      api.on.liveModFailed((e) => {
+        const name = names.current.find((i) => i.id === e.instanceId)?.name ?? e.instanceId
+        toast(t('rejoin.liveFailed', { name, file: e.file.replace(/\.jar$/i, ''), reason: e.reason }), 'error')
+      }),
+    [toast]
+  )
 
   const shown = Object.values(states).filter((s) => !hidden[s.runId])
   return (

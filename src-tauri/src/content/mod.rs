@@ -17,6 +17,7 @@ pub mod jarmeta;
 pub mod links;
 pub mod lists;
 pub mod manual;
+pub mod moddeps;
 pub mod modrinth;
 pub mod multicore;
 pub mod packswitch;
@@ -123,6 +124,8 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             modrinth::toggle_content(&args.get::<String>(0)?, args.get(1)?, &args.get::<String>(2)?).await?;
             done()
         }
+        // [instanceId, filenames, on] → the other mod files to turn on or off with them (moddeps.rs).
+        "content:related" => json(moddeps::related_files(&args.get::<String>(0)?, args.get(1)?, args.get(2)?).await?),
         "content:remove" => {
             // Recycle Bin, not a permanent delete.
             modrinth::remove_content(&args.get::<String>(0)?, args.get(1)?, &args.get::<String>(2)?).await?;

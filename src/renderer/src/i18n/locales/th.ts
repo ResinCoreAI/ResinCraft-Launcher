@@ -1184,6 +1184,7 @@ const dict: Dict = {
   "settings.liveMods": "ม็อดสด",
   "settings.liveMods.hint": "Fabric 1.21 ขึ้นไป: ม็อดง่าย ๆ ที่เพิ่มหรือปิดระหว่างเล่นจะมีผลทันทีโดยไม่ต้องรีสตาร์ท ม็อดที่แก้โค้ดของ Minecraft เอง (ม็อดใหญ่ส่วนมาก เช่น Sodium) ยังต้องใช้การ์ดรีสตาร์ทเหมือนเดิม",
   "rejoin.live": "เปลี่ยนใน {name} แล้วโดยไม่ต้องรีสตาร์ท: {files}",
+  "rejoin.liveFailed": "ม็อดสด: {file} ทำงานผิดพลาดใน {name} จึงถูกนำออกจากเกมและปิดไว้ ข้อผิดพลาด: {reason}",
   "engine.rejoin.notRunning": "เกมนั้นไม่ได้เปิดอยู่แล้ว กด Play เพื่อเริ่มเกม",
   "engine.rejoin.cantClose": "ขอให้ Minecraft ปิดไม่ได้ ปิดเกมเองแล้วกด Play",
   "engine.rejoin.stillOpen": "Minecraft ยังเปิดอยู่ ปิดเกมเองแล้วกด Play",
@@ -4437,6 +4438,8 @@ const dict: Dict = {
   "instance.content.localHint": "เพิ่มจากเครื่องคุณ ไม่ได้มาจาก Modrinth หรือ CurseForge ResinCraft จึงเช็กอัปเดตให้ไม่ได้",
   "instance.content.held": "เมื่อปิดเกม",
   "instance.content.heldHint": "เกมที่เปิดอยู่กำลังใช้ไฟล์นี้ การเปลี่ยนแปลงจะเกิดขึ้นเมื่อปิดเกม",
+  "instance.content.alsoOff": "ปิดด้วย เพราะต้องใช้ม็อดนี้: {names}",
+  "instance.content.alsoOn": "เปิดด้วย เพราะม็อดนี้ต้องใช้: {names}",
   // welcome
   "welcome.step": "ขั้นที่ {n} จาก {total}",
   "welcome.account.title": "ใครเป็นคนเล่น?",

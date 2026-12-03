@@ -1184,6 +1184,7 @@ const dict: Dict = {
   "settings.liveMods": "即時模組",
   "settings.liveMods.hint": "Fabric 1.21 及更新版本：遊戲執行中新增或關閉的簡單模組會立即生效，不必重新啟動。會修改 Minecraft 本身程式碼的模組（多數大型模組，例如 Sodium）仍需使用重新啟動卡片。",
   "rejoin.live": "已在 {name} 中免重啟完成變更：{files}",
+  "rejoin.liveFailed": "即時模組：{file} 在 {name} 中出錯，已從遊戲中移除並停用。錯誤：{reason}",
   'newInstance.optionRecommended': '{version}（建議）',
   'newInstance.optionBeta': '{version}（Beta 版）',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4435,6 +4436,8 @@ const dict: Dict = {
   "instance.content.localHint": "從你的電腦加入，不是來自 Modrinth 或 CurseForge，所以 ResinCraft 無法檢查更新。",
   "instance.content.held": "遊戲關閉時",
   "instance.content.heldHint": "執行中的遊戲正開著這個檔案，所以變更會在遊戲關閉時生效。",
+  "instance.content.alsoOff": "依賴它的模組也已關閉：{names}",
+  "instance.content.alsoOn": "它所需的模組也已開啟：{names}",
   // welcome
   "welcome.step": "第 {n} 步，共 {total} 步",
   "welcome.account.title": "誰要玩？",

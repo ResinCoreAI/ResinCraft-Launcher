@@ -388,7 +388,19 @@ function ContentTab({ inst }: { inst: Instance }) {
     )
     toggles.current = toggles.current.then(async () => {
       try {
+        // Mods that need what goes off go off too, and what a mod needs comes on with it (the game wouldn't start).
+        const extra =
+          kind === 'mod' && inst.loader !== 'horizon'
+            ? await api.content.related(inst.id, changing.map((m) => m.filename), enabled).catch(() => [] as string[])
+            : []
+        if (extra.length) {
+          const more = new Set(extra)
+          const names = (items ?? []).filter((i) => more.has(i.filename)).map(nameOf)
+          setItems((prev) => prev?.map((i) => (more.has(i.filename) ? { ...i, enabled, filename: enabled ? base(i.filename) : `${base(i.filename)}.disabled` } : i)))
+          toast(t(enabled ? 'instance.content.alsoOn' : 'instance.content.alsoOff', { names: names.join(', ') }), 'info')
+        }
         for (const m of changing) await api.content.toggle(inst.id, kind, m.filename)
+        for (const f of extra) await api.content.toggle(inst.id, kind, f)
         // While the game runs a file may be in use: listed again, it shows whether the change waits for the game.
         if (game) await load()
       } catch (e) {

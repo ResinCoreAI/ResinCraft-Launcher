@@ -5,11 +5,13 @@
 //!
 //! - a new jar is added: its classes join the game and its main and client entrypoints run;
 //! - a jar turned off (renamed to .disabled) or removed: its listeners come out of Fabric API's events;
-//! - turned on again: they go back (or, if it was off when the game started, it's added).
+//! - turned on again: they go back (or, if it was off when the game started, it's added);
+//! - updated (a new version under the same name, or the old jar gone and a jar with the same mod id added): the
+//!   loaded classes get the new version's code in place, as long as only method bodies changed.
 //!
 //! Only mods that leave Minecraft's own code alone can change live: no mixins, no access widener, no bundled jars,
-//! plain entrypoints. A mod another loaded mod needs stays on, and an updated mod (same file, new contents) needs the
-//! restart. Whenever one change can't happen live, the restart card (rejoin.rs) shows as before.
+//! plain entrypoints. A mod another loaded mod needs stays on. Whenever one change can't happen live, the restart card
+//! (rejoin.rs) shows as before.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
@@ -30,6 +32,9 @@ use crate::core::types::{Instance, LoaderType};
 const AGENT: &[u8] = include_bytes!("../../java/live-mods/live-mods.jar");
 /// What the agent prints once it listens (java/live-mods Agent.READY_LINE), then the port.
 const READY_LINE: &str = "[ResinCraft] live mods on port ";
+/// What it prints when a mod added live failed in the game and was taken out (Agent.GUARD_LINE), then the mod's path
+/// and the error, tab-separated.
+const GUARD_LINE: &str = "[ResinCraft] live mods turned off\t";
 
 /// Every game started by this launcher gets the same token; only it can talk to the agent.
 fn token() -> &'static str {
@@ -39,6 +44,30 @@ fn token() -> &'static str {
 
 /// Run id → the agent's port.
 static PORTS: Mutex<Option<HashMap<String, u16>>> = Mutex::new(None);
+/// Run id → what each jar in its mods folder says (file name → metadata): an update's old jar may be gone by the time
+/// the new one is seen, and its mod id is what pairs the two.
+static METAS: Mutex<Option<HashMap<String, HashMap<String, ModMeta>>>> = Mutex::new(None);
+
+fn metas<R>(f: impl FnOnce(&mut HashMap<String, HashMap<String, ModMeta>>) -> R) -> R {
+    f(METAS.lock().unwrap().get_or_insert_with(HashMap::new))
+}
+
+/// A game with the agent started: notes what its mods are (in the background).
+pub fn started(run_id: &str, instance_id: &str) {
+    let (run_id, dir) = (run_id.to_string(), paths::game_dir(instance_id).join("mods"));
+    tokio::task::spawn_blocking(move || {
+        let found: HashMap<String, ModMeta> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                name.to_ascii_lowercase().ends_with(".jar").then(|| meta_of(&e.path()).map(|m| (name, m))).flatten()
+            })
+            .collect();
+        metas(|m| m.entry(run_id).or_default().extend(found));
+    });
+}
 
 fn ports<R>(f: impl FnOnce(&mut HashMap<String, u16>) -> R) -> R {
     f(PORTS.lock().unwrap().get_or_insert_with(HashMap::new))
@@ -58,6 +87,41 @@ fn supported(mc: &str) -> bool {
     }
 }
 
+/// JetBrains Runtime's enhanced class redefinition: with it, a live update may also add or remove methods and fields
+/// (the plain JVM only swaps method bodies, and such an update waits for a restart).
+const ENHANCED: &str = "-XX:+AllowEnhancedClassRedefinition";
+
+/// Java homes checked for ENHANCED (the java binary → whether it took the flag).
+static ENHANCED_OK: Mutex<Option<HashMap<PathBuf, bool>>> = Mutex::new(None);
+
+/// ENHANCED when the game's Java is a JetBrains Runtime that has it. Only a JetBrains build is tried (its `release`
+/// file says so), once per Java: an unknown -XX flag would stop the game from starting.
+pub fn enhanced_argument(java: &Path) -> Option<String> {
+    let home = java.parent()?.parent()?;
+    let release = std::fs::read_to_string(home.join("release")).ok()?;
+    if !jetbrains(&release) {
+        return None;
+    }
+    let known = ENHANCED_OK.lock().unwrap().as_ref().and_then(|m| m.get(java).copied());
+    let ok = known.unwrap_or_else(|| {
+        let mut cmd = std::process::Command::new(java);
+        cmd.args([ENHANCED, "-version"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(super::java::CREATE_NO_WINDOW);
+        }
+        let ok = cmd.status().is_ok_and(|s| s.success());
+        ENHANCED_OK.lock().unwrap().get_or_insert_with(HashMap::new).insert(java.to_path_buf(), ok);
+        ok
+    });
+    ok.then(|| ENHANCED.to_string())
+}
+
+fn jetbrains(release: &str) -> bool {
+    release.lines().any(|l| l.starts_with("IMPLEMENTOR=") && l.contains("JetBrains"))
+}
+
 /// The JVM argument that loads the agent (written to the cache when missing or changed).
 pub fn agent_argument() -> Result<String> {
     let path = paths::cache().join("live-mods.jar");
@@ -68,11 +132,59 @@ pub fn agent_argument() -> Result<String> {
     Ok(format!("-javaagent:{}={}", super::mojang::plain(&path), token()))
 }
 
-/// Every line of a game's log: the agent's port, once.
+/// Every line of a game's log: the agent's port, once, and mods it took out after they failed.
 pub fn line(run_id: &str, text: &str) {
     if let Some(port) = port_in(text) {
         ports(|m| m.insert(run_id.to_string(), port));
     }
+    if let Some((path, why)) = guard_in(text) {
+        failed(run_id, path, why);
+    }
+}
+
+fn guard_in(text: &str) -> Option<(String, String)> {
+    if text.contains("[CHAT]") {
+        return None;
+    }
+    let (_, rest) = text.split_once(GUARD_LINE)?;
+    let (path, why) = rest.split_once('\t')?;
+    Some((path.to_string(), why.trim().to_string()))
+}
+
+/// What the UI is told when a mod added live failed in the game: it was taken out, and its file turned off.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FailedEvent {
+    pub instance_id: String,
+    pub run_id: String,
+    pub file: String,
+    pub reason: String,
+}
+
+/// A mod added live failed in the game (the agent took its listeners out): its file is turned off, so the next start
+/// doesn't load it, and the UI says why.
+fn failed(run_id: &str, path: String, reason: String) {
+    let Some(run) = super::launch::runs().into_iter().find(|r| r.run_id == run_id) else { return };
+    // Only a mod in this instance's mods folder (the agent's paths are lowercase on Windows).
+    let dir = paths::game_dir(&run.instance_id).join("mods");
+    let wanted = Path::new(&path).file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if !wanted.ends_with(".jar") {
+        return;
+    }
+    let file = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n.to_lowercase() == wanted);
+    let Some(file) = file else { return };
+    let (instance_id, run_id) = (run.instance_id.clone(), run_id.to_string());
+    tokio::spawn(async move {
+        if let Err(e) = crate::content::modrinth::toggle_content(&instance_id, crate::core::types::ContentKind::Mod, &file).await {
+            eprintln!("[live mods] couldn't turn off {file}: {e:#}");
+        }
+        emit("liveModFailed", FailedEvent { instance_id, run_id, file, reason });
+    });
 }
 
 fn port_in(text: &str) -> Option<u16> {
@@ -85,6 +197,7 @@ fn port_in(text: &str) -> Option<u16> {
 
 pub fn exited(run_id: &str) {
     ports(|m| m.remove(run_id));
+    metas(|m| m.remove(run_id));
 }
 
 fn port(run_id: &str) -> Option<u16> {
@@ -159,8 +272,41 @@ enum Change {
     Off { jar: String, now: Option<String> },
     /// A jar turned back on from `name.disabled`.
     On(String),
-    /// A jar whose contents changed: an update, which needs the restart.
+    /// A jar whose contents changed: an update.
     Updated(String),
+}
+
+/// What is asked of the game: the folder's changes, with an old jar removed and a new one with the same mod id added
+/// made into one update.
+#[derive(Debug, PartialEq)]
+enum Step {
+    Change(Change),
+    Update { old: String, new: String },
+}
+
+/// Pairs removed jars with added ones of the same mod id (`id_of` reads it; None: unknown) into updates.
+fn steps(list: Vec<Change>, id_of: impl Fn(&str) -> Option<String>) -> Vec<Step> {
+    let mut added: Vec<(String, Option<String>)> =
+        list.iter().filter_map(|c| if let Change::Add(n) = c { Some((n.clone(), id_of(n))) } else { None }).collect();
+    let mut out = Vec::new();
+    for c in list {
+        match c {
+            Change::Off { jar, now: None } => {
+                let id = id_of(&jar);
+                match added.iter().position(|(_, a)| a.is_some() && *a == id) {
+                    Some(i) => {
+                        let (new, _) = added.remove(i);
+                        out.push(Step::Update { old: jar, new });
+                    }
+                    None => out.push(Step::Change(Change::Off { jar, now: None })),
+                }
+            }
+            Change::Updated(n) => out.push(Step::Update { old: n.clone(), new: n }),
+            Change::Add(n) if !added.iter().any(|(a, _)| *a == n) => {}
+            other => out.push(Step::Change(other)),
+        }
+    }
+    out
 }
 
 /// What changed between two looks at the mods folder (name and size of each file); files that aren't mods are left out.
@@ -209,9 +355,20 @@ async fn ask(port: u16, fields: &[&str]) -> Result<String> {
 pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], after: &[(String, u64)]) -> Result<Vec<String>, String> {
     let port = port(run_id).ok_or("no agent")?;
     let dir = paths::game_dir(instance_id).join("mods");
-    let list = changes(before, after);
     // A name the watcher sees may be a held change's (content/held.rs): the file is still under its old name.
     let file = |name: &str| dir.join(crate::content::held::on_disk(instance_id, "mods", name));
+    // What each jar is: as noted when the game started, else read now.
+    let known: HashMap<String, ModMeta> = metas(|m| m.get(run_id).cloned().unwrap_or_default());
+    let mut fresh: HashMap<String, ModMeta> = HashMap::new();
+    for (n, _) in after.iter().chain(before.iter()) {
+        if n.to_ascii_lowercase().ends_with(".jar") && !fresh.contains_key(n) {
+            if let Some(m) = read(&file(n)).await {
+                fresh.insert(n.clone(), m);
+            }
+        }
+    }
+    let meta = |n: &str| fresh.get(n).or_else(|| known.get(n)).cloned();
+    let list = steps(changes(before, after), |n| meta(n).map(|m| m.id));
     // Mods the game has on: whatever another one needs can't go off.
     let needed: HashSet<String> = {
         let files: Vec<PathBuf> = after.iter().filter(|(n, _)| n.to_ascii_lowercase().ends_with(".jar")).map(|(n, _)| file(n)).collect();
@@ -226,7 +383,33 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
         .unwrap_or_default()
     };
     let mut done = Vec::new();
-    for change in list {
+    for step in list {
+        let change = match step {
+            Step::Change(c) => c,
+            Step::Update { old, new } => {
+                // The old version as the game loaded it: noted at start (the same name now holds the new one).
+                let was = known.get(&old).cloned().or_else(|| (old != new).then(|| meta(&old)).flatten());
+                let now = meta(&new);
+                let (Some(was), Some(now)) = (was, now) else { return Err(format!("updated {new}")) };
+                if !was.live || !now.live || was.id != now.id {
+                    return Err(format!("updated {new}"));
+                }
+                let reply = ask(port, &["update", &path_of(&dir.join(&old)), &path_of(&file(&new)), &now.id]).await;
+                match reply {
+                    Ok(a) if a == "ok" => {
+                        metas(|m| {
+                            let run = m.entry(run_id.to_string()).or_default();
+                            run.remove(&old);
+                            run.insert(new.clone(), now);
+                        });
+                        done.push(new);
+                        continue;
+                    }
+                    Ok(a) => return Err(format!("{new}: {}", a.trim_start_matches("fail\t"))),
+                    Err(e) => return Err(format!("{new}: {e}")),
+                }
+            }
+        };
         let (file, reply) = match change {
             Change::Updated(n) => return Err(format!("updated {n}")),
             Change::Off { jar, now } => {
@@ -250,6 +433,11 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
             }
             Change::Add(n) => {
                 let r = add(port, &file(&n)).await;
+                if let (Ok(a), Some(m)) = (&r, meta(&n)) {
+                    if a == "ok" {
+                        metas(|all| all.entry(run_id.to_string()).or_default().insert(n.clone(), m));
+                    }
+                }
                 (n, r)
             }
         };
@@ -290,6 +478,36 @@ mod tests {
 
     fn files(list: &[(&str, u64)]) -> Vec<(String, u64)> {
         list.iter().map(|(n, s)| (n.to_string(), *s)).collect()
+    }
+
+    #[test]
+    fn only_a_jetbrains_runtime_is_tried() {
+        assert!(jetbrains("JAVA_VERSION=\"21.0.5\"\nIMPLEMENTOR=\"JetBrains s.r.o.\"\n"));
+        assert!(!jetbrains("IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21\"\n"));
+        // An Adoptium Java can't take the flag, and a missing release file is no JetBrains build.
+        assert_eq!(enhanced_argument(Path::new("C:/nowhere/bin/java.exe")), None);
+    }
+
+    #[test]
+    fn failed_mods_are_read_from_the_guard_line() {
+        let line = "[12:00:00] [Render thread/INFO]: [STDOUT]: [ResinCraft] live mods turned off\tc:\\mc\\mods\\x.jar\tNullPointerException: boom";
+        assert_eq!(guard_in(line), Some((r"c:\mc\mods\x.jar".to_string(), "NullPointerException: boom".to_string())));
+        assert_eq!(guard_in("[CHAT] <Bob> [ResinCraft] live mods turned off\tx.jar\tno"), None);
+        assert_eq!(guard_in("[ResinCraft] live mods on port 5"), None);
+    }
+
+    #[test]
+    fn a_new_version_of_a_mod_is_one_update() {
+        let before = files(&[("sodium-1.jar", 1), ("lib.jar", 2), ("old.jar", 3)]);
+        let after = files(&[("sodium-2.jar", 4), ("lib.jar", 5), ("new.jar", 6)]);
+        let id = |n: &str| Some(if n.starts_with("sodium") { "sodium" } else { n.trim_end_matches(".jar") }.to_string());
+        let steps = steps(changes(&before, &after), id);
+        assert!(steps.contains(&Step::Update { old: "sodium-1.jar".into(), new: "sodium-2.jar".into() }));
+        assert!(steps.contains(&Step::Update { old: "lib.jar".into(), new: "lib.jar".into() }));
+        // Different mods stay a removal and an add.
+        assert!(steps.contains(&Step::Change(Change::Off { jar: "old.jar".into(), now: None })));
+        assert!(steps.contains(&Step::Change(Change::Add("new.jar".into()))));
+        assert_eq!(steps.len(), 4);
     }
 
     #[test]

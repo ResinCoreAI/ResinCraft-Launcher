@@ -4,11 +4,14 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.lang.instrument.ClassDefinition;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -23,11 +26,18 @@ import java.nio.file.StandardCopyOption;
 import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -42,29 +52,45 @@ import java.util.concurrent.TimeUnit;
  *   game (its process id), cleared by a later game once that one has ended.
  * - disable: takes every listener whose class comes from a mod's jar out of Fabric API's events, so the mod stops
  *   reacting to the game; enable puts them back.
+ * - guard: a mod added live has its listeners wrapped, so an error in one doesn't crash the game: the mod's listeners
+ *   come out of the events instead, and a GUARD_LINE tells the launcher, which turns the file off.
+ * - update: swaps the code of a loaded mod's classes for its new version's in place (the JVM's class redefinition),
+ *   keeping what the mod holds; classes new in that version join the class path. The JVM only swaps method bodies:
+ *   a version that adds or removes methods or fields, or changes a class's parents, needs the restart.
  *
  * The launcher only asks for mods with no mixins, access wideners or bundled jars, since those change Minecraft's own
  * code, which this can't undo. Anything else gets the restart card. The launcher talks to it over a socket on
  * 127.0.0.1; every request starts with the token given as the agent's argument. One request per connection, one line
  * each way, fields split by tabs: "token\tadd\tpath\tid\tdepends,…\tmain,…\tclient,…", "token\tdisable\tpath",
- * "token\tenable\tpath". The answer is "ok" or "fail\treason".
+ * "token\tenable\tpath", "token\tupdate\told path\tnew path\tid". The answer is "ok" or "fail\treason".
  */
 public final class Agent {
     /** The launcher reads the port from this line of the game's output. */
     static final String READY_LINE = "[ResinCraft] live mods on port ";
+    /** Then, tab-separated: the mod's path in the mods folder, and what went wrong. */
+    static final String GUARD_LINE = "[ResinCraft] live mods turned off\t";
+    /** Guarding wrappers → the jar of the listener they wrap. */
+    private static final Map<Object, String> GUARDED = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private static String token = "";
     /** Listeners taken out per jar (its normalized path): {event, phase, listener}. */
     private static final Map<String, List<Object[]>> OFF = new HashMap<>();
     /** Mods added live: id → jar. */
     private static final Map<String, String> ADDED = new HashMap<>();
-    /** Jars added live (normalized path in the mods folder) → the copy on the class path (normalized). */
-    private static final Map<String, String> COPIES = new HashMap<>();
+    /**
+     * Mods changed live (normalized path in the mods folder) → the jars their classes come from (normalized): the copy
+     * put on the class path, and after an update the old version's jars too (swapped classes keep where they came from).
+     */
+    private static final Map<String, Set<String>> JARS = new HashMap<>();
+    private static Instrumentation instrumentation;
+    /** Copies made so far: each gets its own name. */
+    private static int COUNT;
 
     private Agent() {}
 
     public static void premain(String args, Instrumentation inst) {
         token = args == null ? "" : args.trim();
+        instrumentation = inst;
         Thread t = new Thread(Agent::serve, "ResinCraft live mods");
         t.setDaemon(true);
         t.start();
@@ -107,8 +133,8 @@ public final class Agent {
         ClassLoader knot = knot();
         String op = f[1];
         String key = norm(f[2]);
-        // A jar added live is known by its copy's path.
-        String jar = copyKey(key);
+        // A jar changed live is known by its copies' paths.
+        Set<String> jar = jarsOf(key);
         switch (op) {
             case "add":
                 if (f.length < 7) return "fail\tbad-request";
@@ -120,6 +146,9 @@ public final class Agent {
                     }
                     return "ok";
                 });
+            case "update":
+                if (f.length < 5) return "fail\tbad-request";
+                return onGame(game, () -> update(knot, key, f[3], f[4]));
             case "enable":
                 return onGame(game, () -> {
                     List<Object[]> back;
@@ -145,27 +174,99 @@ public final class Agent {
                 ADDED.put(id, key);
             }
             Path copy = copyOf(Paths.get(path));
-            synchronized (COPIES) {
-                COPIES.put(key, norm(copy.toString()));
+            synchronized (JARS) {
+                JARS.put(key, new LinkedHashSet<>(Collections.singleton(norm(copy.toString()))));
             }
-            Object launcher = Class.forName("net.fabricmc.loader.impl.launch.FabricLauncherBase").getMethod("getLauncher").invoke(null);
-            launcher.getClass().getMethod("addToClassPath", Path.class, String[].class).invoke(launcher, copy, new String[0]);
+            addToClassPath(copy);
             for (String c : main) start(knot, c, "onInitialize");
             for (String c : client) start(knot, c, "onInitializeClient");
+            guard(knot, key);
             return "ok";
         } catch (Throwable e) {
             // Whatever it hooked up before failing comes out again; its classes stay loaded until the restart.
             try {
-                take(knot, copyKey(key));
+                take(knot, jarsOf(key));
             } catch (Throwable ignored) {
             }
             return "fail\tstart\t" + oneLine(e);
         }
     }
 
-    private static String copyKey(String key) {
-        synchronized (COPIES) {
-            return COPIES.getOrDefault(key, key);
+    /**
+     * Swaps the classes the mod at `oldKey` has loaded for those in `newPath` (its new version, mod id `id`). Classes the
+     * old version has but hasn't loaded yet are loaded first, so they can't come from the old jar later.
+     */
+    private static String update(ClassLoader knot, String oldKey, String newPath, String id) throws Exception {
+        Set<String> oldJars = jarsOf(oldKey);
+        Map<String, byte[]> fresh = classesIn(Paths.get(newPath));
+        Map<String, Class<?>> loaded = new HashMap<>();
+        for (Class<?> c : instrumentation.getAllLoadedClasses()) {
+            if (c.getClassLoader() == knot && fresh.containsKey(c.getName())) loaded.put(c.getName(), c);
+        }
+        for (String name : fresh.keySet()) {
+            if (loaded.containsKey(name)) continue;
+            URL at = knot.getResource(name.replace('.', '/') + ".class");
+            if (at != null && oldJars.contains(norm(pathOf(at)))) loaded.put(name, Class.forName(name, false, knot));
+        }
+        List<ClassDefinition> defs = new ArrayList<>();
+        for (Map.Entry<String, Class<?>> e : loaded.entrySet()) {
+            String from = jarOfClass(e.getValue());
+            // A class of the same name from another mod: not this one's to change.
+            if (from == null || !oldJars.contains(from)) return "fail\tclash\t" + e.getKey();
+            defs.add(new ClassDefinition(e.getValue(), fresh.get(e.getKey())));
+        }
+        try {
+            if (!defs.isEmpty()) instrumentation.redefineClasses(defs.toArray(new ClassDefinition[0]));
+        } catch (Throwable e) {
+            return "fail\tshape\t" + oneLine(e);
+        }
+        // Classes new in this version load from its copy.
+        Path copy = copyOf(Paths.get(newPath));
+        addToClassPath(copy);
+        String newKey = norm(newPath);
+        synchronized (JARS) {
+            Set<String> all = new LinkedHashSet<>(oldJars);
+            all.add(norm(copy.toString()));
+            JARS.remove(oldKey);
+            JARS.put(newKey, all);
+        }
+        synchronized (ADDED) {
+            ADDED.put(id, newKey);
+        }
+        synchronized (OFF) {
+            List<Object[]> off = OFF.remove(oldKey);
+            if (off != null) OFF.put(newKey, off);
+        }
+        System.out.println("[ResinCraft] live mods: updated " + id + " (" + defs.size() + " classes swapped)");
+        return "ok";
+    }
+
+    /** Every class in a jar: binary name → bytes (Java 9+ versioned copies and module-info left out). */
+    private static Map<String, byte[]> classesIn(Path jar) throws Exception {
+        Map<String, byte[]> out = new LinkedHashMap<>();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            Enumeration<? extends ZipEntry> all = zip.entries();
+            while (all.hasMoreElements()) {
+                ZipEntry e = all.nextElement();
+                String n = e.getName();
+                if (e.isDirectory() || !n.endsWith(".class") || n.startsWith("META-INF/") || n.endsWith("module-info.class")) continue;
+                try (java.io.InputStream in = zip.getInputStream(e)) {
+                    out.put(n.substring(0, n.length() - 6).replace('/', '.'), in.readAllBytes());
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void addToClassPath(Path jar) throws Exception {
+        Object launcher = Class.forName("net.fabricmc.loader.impl.launch.FabricLauncherBase").getMethod("getLauncher").invoke(null);
+        launcher.getClass().getMethod("addToClassPath", Path.class, String[].class).invoke(launcher, jar, new String[0]);
+    }
+
+    private static Set<String> jarsOf(String key) {
+        synchronized (JARS) {
+            Set<String> s = JARS.get(key);
+            return s == null ? Collections.singleton(key) : new LinkedHashSet<>(s);
         }
     }
 
@@ -179,8 +280,8 @@ public final class Agent {
         Path dir = copies().resolve(Long.toString(ProcessHandle.current().pid()));
         Files.createDirectories(dir);
         Path to;
-        synchronized (COPIES) {
-            to = dir.resolve(COPIES.size() + "-" + jar.getFileName());
+        synchronized (JARS) {
+            to = dir.resolve(COUNT++ + "-" + jar.getFileName());
         }
         return Files.copy(jar, to, StandardCopyOption.REPLACE_EXISTING);
     }
@@ -215,6 +316,11 @@ public final class Agent {
 
     /** Takes every listener from `jar` out of every Fabric API event; returns what it took. */
     static List<Object[]> take(ClassLoader knot, String jar) throws Exception {
+        return take(knot, Collections.singleton(jar));
+    }
+
+    /** Takes every listener whose class comes from one of `jars` out of every Fabric API event. */
+    static List<Object[]> take(ClassLoader knot, Set<String> jars) throws Exception {
         Events e = new Events(knot);
         List<Object[]> taken = new ArrayList<>();
         for (Object event : e.all()) {
@@ -225,7 +331,7 @@ public final class Agent {
                     Object[] ls = (Object[]) e.listeners.get(phase);
                     List<Object> keep = new ArrayList<>(ls.length);
                     for (Object l : ls) {
-                        if (jar.equals(jarOf(l))) taken.add(new Object[] {event, phase, l});
+                        if (jars.contains(jarOf(l))) taken.add(new Object[] {event, phase, l});
                         else keep.add(l);
                     }
                     if (keep.size() != ls.length) {
@@ -301,10 +407,103 @@ public final class Agent {
         return f;
     }
 
+    /**
+     * Wraps the listeners of the mod at `key` (added live) so that an error in one turns the mod off instead of
+     * crashing the game. A listener returning a value gets a neutral one back when it failed: PASS or DEFAULT for an
+     * enum that has it (Fabric's ActionResult, TriState), else zero, false or null.
+     */
+    static void guard(ClassLoader knot, String key) throws Exception {
+        Set<String> jars = jarsOf(key);
+        Events e = new Events(knot);
+        for (Object event : e.all()) {
+            synchronized (e.lock.get(event)) {
+                boolean changed = false;
+                int total = 0;
+                for (Object phase : ((Map<?, ?>) e.phases.get(event)).values()) {
+                    Object[] ls = (Object[]) e.listeners.get(phase);
+                    Class<?> type = ls.getClass().getComponentType();
+                    total += ls.length;
+                    if (!type.isInterface()) continue;
+                    Object[] next = ls.clone();
+                    for (int i = 0; i < ls.length; i++) {
+                        String jar = jarOf(ls[i]);
+                        if (jar == null || !jars.contains(jar) || GUARDED.containsKey(ls[i])) continue;
+                        next[i] = wrap(knot, type, ls[i], jar, key);
+                        changed = true;
+                    }
+                    if (changed) e.listeners.set(phase, next);
+                }
+                if (changed) e.rebuild.invoke(event, total);
+            }
+        }
+    }
+
+    private static Object wrap(ClassLoader knot, Class<?> type, Object listener, String jar, String key) {
+        InvocationHandler h = (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) {
+                switch (method.getName()) {
+                    case "equals": return proxy == args[0];
+                    case "hashCode": return System.identityHashCode(proxy);
+                    case "toString": return "ResinCraft guard for " + listener;
+                    default: return method.invoke(listener, args);
+                }
+            }
+            try {
+                return method.invoke(listener, args);
+            } catch (InvocationTargetException failed) {
+                fail(knot, key, failed.getCause());
+                return neutral(method.getReturnType());
+            }
+        };
+        Object proxy = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, h);
+        GUARDED.put(proxy, jar);
+        return proxy;
+    }
+
+    /** A live mod's listener threw: its listeners come out (on this thread, which is the one that called them). */
+    static void fail(ClassLoader knot, String key, Throwable why) {
+        synchronized (OFF) {
+            if (OFF.containsKey(key)) return;
+            try {
+                OFF.put(key, take(knot, jarsOf(key)));
+            } catch (Throwable e) {
+                OFF.put(key, new ArrayList<>());
+            }
+        }
+        System.out.println(GUARD_LINE + key + "\t" + oneLine(why));
+        System.out.flush();
+    }
+
+    static Object neutral(Class<?> type) {
+        if (type == void.class) return null;
+        if (type == boolean.class) return false;
+        if (type == char.class) return '\0';
+        if (type == byte.class) return (byte) 0;
+        if (type == short.class) return (short) 0;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == float.class) return 0f;
+        if (type == double.class) return 0d;
+        if (type.isEnum()) {
+            for (Object c : type.getEnumConstants()) {
+                String n = ((Enum<?>) c).name();
+                if (n.equals("PASS") || n.equals("DEFAULT")) return c;
+            }
+        }
+        return null;
+    }
+
     /** The jar a listener's class was loaded from (lambdas share their host class's), normalized; null if none. */
     static String jarOf(Object listener) {
+        String guarded = GUARDED.get(listener);
+        if (guarded != null) return guarded;
+        return jarOfClass(listener.getClass());
+    }
+
+    /** The jar a class was loaded from, normalized; null if none. */
+    static String jarOfClass(Class<?> c) {
         try {
-            CodeSource cs = listener.getClass().getProtectionDomain().getCodeSource();
+            CodeSource cs = c.getProtectionDomain().getCodeSource();
             if (cs == null || cs.getLocation() == null) return null;
             return norm(pathOf(cs.getLocation()));
         } catch (Throwable e) {

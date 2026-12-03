@@ -1190,6 +1190,7 @@ const dict: Dict = {
   "settings.liveMods": "Mod langsung",
   "settings.liveMods.hint": "Fabric 1.21 ke atas: mod sederhana yang kamu tambah atau matikan saat game berjalan langsung berubah, tanpa mulai ulang. Mod yang mengubah kode Minecraft sendiri (kebanyakan mod besar, seperti Sodium) tetap perlu kartu mulai ulang.",
   "rejoin.live": "Diubah di {name} tanpa mulai ulang: {files}",
+  "rejoin.liveFailed": "Mod langsung: {file} gagal di {name}, jadi dikeluarkan dari game dan dimatikan. Galat: {reason}",
   'newInstance.optionRecommended': '{version} (disarankan)',
   'newInstance.optionBeta': '{version} (beta)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4448,6 +4449,8 @@ const dict: Dict = {
   "instance.content.localHint": "Ditambahkan dari PC kamu, bukan dari Modrinth atau CurseForge, jadi ResinCraft tidak bisa mengecek pembaruannya.",
   "instance.content.held": "Saat game ditutup",
   "instance.content.heldHint": "Game yang berjalan sedang memakai file ini, jadi perubahannya terjadi saat game ditutup.",
+  "instance.content.alsoOff": "Ikut dimatikan karena membutuhkannya: {names}",
+  "instance.content.alsoOn": "Ikut dinyalakan karena dibutuhkan: {names}",
   // welcome
   "welcome.step": "Langkah {n} dari {total}",
   "welcome.account.title": "Siapa yang bermain?",

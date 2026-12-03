@@ -1184,6 +1184,7 @@ const dict: Dict = {
   "settings.liveMods": "라이브 모드",
   "settings.liveMods.hint": "Fabric 1.21 이상: 게임 중에 추가하거나 끈 간단한 모드는 다시 시작하지 않아도 바로 적용됩니다. Minecraft 자체 코드를 바꾸는 모드(Sodium 같은 대형 모드 대부분)는 여전히 다시 시작 카드가 필요합니다.",
   "rejoin.live": "{name}에서 다시 시작 없이 변경됨: {files}",
+  "rejoin.liveFailed": "라이브 모드: {file}이(가) {name}에서 실패해서 게임에서 빼고 껐습니다. 오류: {reason}",
   'newInstance.optionRecommended': '{version}(권장)',
   'newInstance.optionBeta': '{version}(베타)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4440,6 +4441,8 @@ const dict: Dict = {
   "instance.content.localHint": "Modrinth나 CurseForge가 아니라 PC에서 추가해서 ResinCraft가 업데이트를 확인할 수 없습니다.",
   "instance.content.held": "게임을 닫을 때",
   "instance.content.heldHint": "실행 중인 게임이 이 파일을 열고 있어서, 변경 사항은 게임을 닫을 때 적용됩니다.",
+  "instance.content.alsoOff": "이 모드가 필요해서 함께 끔: {names}",
+  "instance.content.alsoOn": "필요해서 함께 켬: {names}",
   // welcome
   "welcome.step": "{total}단계 중 {n}단계",
   "welcome.account.title": "누가 플레이하나요?",

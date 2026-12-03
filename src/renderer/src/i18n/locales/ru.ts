@@ -1245,6 +1245,7 @@ const dict: Dict = {
   "settings.liveMods": "Моды на лету",
   "settings.liveMods.hint": "Fabric 1.21 и новее: простые моды, добавленные или отключённые во время игры, работают сразу, без перезапуска. Моды, меняющие код самого Minecraft (большинство крупных, например Sodium), по-прежнему требуют перезапуска.",
   "rejoin.live": "Изменено в {name} без перезапуска: {files}",
+  "rejoin.liveFailed": "Моды на лету: {file} дал сбой в {name}, поэтому он убран из игры и отключён. Ошибка: {reason}",
   'newInstance.optionRecommended': '{version} (рекомендуется)',
   'newInstance.optionBeta': '{version} (бета)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported
@@ -4507,6 +4508,8 @@ const dict: Dict = {
   "instance.content.localHint": "Добавлен с вашего ПК, а не с Modrinth или CurseForge, поэтому ResinCraft не может проверять обновления.",
   "instance.content.held": "После закрытия игры",
   "instance.content.heldHint": "Запущенная игра держит этот файл открытым, поэтому изменение произойдёт, когда игра закроется.",
+  "instance.content.alsoOff": "Также выключены, потому что зависят от него: {names}",
+  "instance.content.alsoOn": "Также включены, потому что он от них зависит: {names}",
   // welcome
   "welcome.step": "Шаг {n} из {total}",
   "welcome.account.title": "Кто играет?",

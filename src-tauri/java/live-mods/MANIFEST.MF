@@ -1,1 +1,3 @@
 Premain-Class: net.resincraft.livemods.Agent
+Can-Redefine-Classes: true
+Can-Retransform-Classes: true
