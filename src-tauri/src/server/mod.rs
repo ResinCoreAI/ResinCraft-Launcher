@@ -18,6 +18,7 @@ pub mod installers;
 pub mod listing;
 pub mod multicore;
 pub mod network;
+pub mod packgate;
 pub mod packs;
 pub mod playit;
 pub mod plan;
@@ -213,6 +214,7 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             done()
         }
         "server:installListingPack" => json(clientpack::install(args.get(0)?).await?),
+        "server:setPackRequired" => json(listing::set_pack_required(&args.get::<String>(0)?, args.get(1)?).await?),
         "server:submitListing" => json(listing::submit(args.get(0)?).await?),
         "server:myListings" => json(listing::mine().await?),
         "server:removeListing" => json(listing::remove(&args.get::<String>(0)?).await?),

@@ -649,6 +649,8 @@ function useServerActions(s: ListedServer, onReport: () => void) {
       return toast(t('servers.list.needsAccount', { name: s.title }), 'error', { label: t('servers.list.openAccounts'), run: () => go({ page: 'accounts' }) })
     }
     if (edition === 'bedrock') return joinWith('bedrock')
+    // Only the server's own pack gets in: install (or update) it and join with it.
+    if (s.pack_required && s.pack) return installAndJoin()
     if (instances.length === 0) {
       return toast(t('servers.list.noInstance', { version: s.version }), 'error', { label: t('servers.list.newInstance'), run: () => setNewInstanceOpen(true) })
     }
@@ -723,8 +725,8 @@ function useServerActions(s: ListedServer, onReport: () => void) {
 
   /** The "…" menu (and the page's extra buttons). */
   const menu = (): ContextEntry[] => [
-    !!s.pack && { label: t('servers.list.joinWithout'), icon: <Zap />, onSelect: () => void play() },
-    s.edition === 'java' && { label: t('servers.list.joinWith'), icon: <Gamepad2 />, onSelect: () => chooseInstance() },
+    !!s.pack && !s.pack_required && { label: t('servers.list.joinWithout'), icon: <Zap />, onSelect: () => void play() },
+    s.edition === 'java' && !s.pack_required && { label: t('servers.list.joinWith'), icon: <Gamepad2 />, onSelect: () => chooseInstance() },
     s.edition === 'java' && !!s.crossplay && { label: t('servers.list.joinBedrock'), icon: <Smartphone />, onSelect: () => void play('bedrock') },
     { label: t('quickjoin.addToQuickJoin'), icon: <Zap />, onSelect: () => void addToQuickJoin() },
     { label: t('servers.connect.copy'), icon: <Copy />, onSelect: () => void copy(s.address) },
@@ -758,7 +760,10 @@ function JoinButtons({ s, a, size = 'sm', ask = true }: { s: ListedServer; a: Re
         <button
           className={`btn ${size} primary`}
           disabled={a.joining}
-          title={s.pack.format === 2 ? t('servers.list.installJoinPlanHint', { name: s.pack.name || s.title }) : t('servers.list.installJoinHint', { name: s.pack.name || s.title, size: bytes(s.pack.size) })}
+          title={
+            (s.pack.format === 2 ? t('servers.list.installJoinPlanHint', { name: s.pack.name || s.title }) : t('servers.list.installJoinHint', { name: s.pack.name || s.title, size: bytes(s.pack.size) })) +
+            (s.pack_required ? ` ${t('servers.list.packRequired')}` : '')
+          }
           onClick={() => void a.installAndJoin()}
         >
           {a.joining ? <Loader2 className="spin" /> : <Download />} {t('servers.list.installJoin')}
@@ -1078,6 +1083,7 @@ function ServerPage({ s, onBack, onLike, onReport, onTag, onModpack }: { s: List
               </button>
             )}
           {s.pack && fact(t('servers.list.clientPack'), `${s.pack.name || s.title}${s.pack.version ? ` ${s.pack.version}` : ''}${s.pack.format === 2 ? '' : ` · ${bytes(s.pack.size)}`}`)}
+          {s.pack && s.pack_required && <p className="hint server-pack-required">{t('servers.list.packRequired')}</p>}
           {s.region && fact(t('servers.list.field.region'), regionLabel(s.region))}
           {s.language && fact(t('servers.list.field.language'), languageLabel(s.language))}
           {fact(t('servers.list.listedSince'), when(s.listed_at))}
@@ -1362,7 +1368,17 @@ export function ClientPackSettings({ s }: { s: ServerInfo }) {
   const [source, setSource] = useState('')
   const [choices, setChoices] = useState<ClientPackChoices>()
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [busy, setBusy] = useState<'publish' | 'remove'>()
+  const [busy, setBusy] = useState<'publish' | 'remove' | 'required'>()
+  // "Players must use my pack" is kept with the listing.
+  const [listing, setListing] = useState<ServerListing>()
+  useEffect(() => {
+    let live = true
+    void api.server.listing(s.id).then(
+      (v) => live && setListing(v),
+      () => {}
+    )
+    return () => void (live = false)
+  }, [s.id])
   useEffect(() => {
     let live = true
     void api.server.clientPack(s.id).then(
@@ -1424,7 +1440,21 @@ export function ClientPackSettings({ s }: { s: ServerInfo }) {
       setBusy(undefined)
     }
   }
+  const setRequired = async (on: boolean) => {
+    setBusy('required')
+    try {
+      setListing(await api.server.setPackRequired(s.id, on))
+      toast(t(on ? 'servers.clientPack.requiredOn' : 'servers.clientPack.requiredOff', { name: s.name }), 'success')
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    } finally {
+      setBusy(undefined)
+    }
+  }
   const p = info.published
+  const required = !!listing?.info.pack_required
+  // Players' launchers can keep only a pack plan up to date (a pack from an older launcher is a whole .mrpack).
+  const requiredBlocker = !p ? t('servers.clientPack.requiredPublishFirst') : p.format !== 2 ? t('servers.clientPack.requiredRepublish') : undefined
   return (
     <div className="settings-section">
       <h3>{t('servers.clientPack.section')}</h3>
@@ -1452,6 +1482,7 @@ export function ClientPackSettings({ s }: { s: ServerInfo }) {
                   {info.instances.map((i) => (
                     <option key={i.id} value={i.id}>
                       {i.name}
+                      {i.ownPack ? ` · ${t('servers.clientPack.myModpack')}` : ''}
                       {i.id === info.defaultInstance ? ` (${t('servers.clientPack.madeFrom')})` : ''}
                     </option>
                   ))}
@@ -1497,6 +1528,19 @@ export function ClientPackSettings({ s }: { s: ServerInfo }) {
           )}
           <span className="hint">{t('servers.clientPack.note')}</span>
         </div>
+        {listing && (
+          <div className="setting">
+            <div className="text">
+              <b>{t('servers.clientPack.required')}</b>
+              <span>{t('servers.clientPack.requiredHint')}</span>
+              {required && p && <div className="hint">{t('servers.clientPack.requiredPack', { name: p.name || s.name, version: p.version })}</div>}
+              {!required && requiredBlocker && <div className="hint">{requiredBlocker}</div>}
+              {required && !listing.enabled && <div className="hint warn">{t('servers.clientPack.requiredNotListed')}</div>}
+            </div>
+            {busy === 'required' && <Loader2 className="spin" />}
+            <Switch on={required} disabled={!!busy || (!required && !!requiredBlocker)} label={t('servers.clientPack.required')} onChange={(on) => void setRequired(on)} />
+          </div>
+        )}
       </div>
     </div>
   )

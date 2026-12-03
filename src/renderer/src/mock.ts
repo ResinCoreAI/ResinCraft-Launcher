@@ -4,7 +4,7 @@ import { mockInstanceTabs } from './mock-instance-tabs'
 import { mockEngine } from './mock-engine'
 import { mockProfile } from './mock-profile'
 import { mockServers } from './mock-servers'
-import { onJoinAnswered, onJoinStates } from './mock-serverlist'
+import { onJoinAnswered, onJoinStates, setMockPackInstanceMaker } from './mock-serverlist'
 import { mockFiles } from './mock-files'
 import { mockUpdate } from './mock-update'
 import { mockMigrate } from './mock-migrate'
@@ -276,6 +276,10 @@ export function mockApi(): ResinApi {
   const wait = <T>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms))
   const noop = () => () => {}
 
+  // A listing's pack installed as an instance of its own (mock-serverlist.ts).
+  setMockPackInstanceMaker((inst) => {
+    instances = [inst, ...instances]
+  })
   return {
     app: {
       rest: async () => {},

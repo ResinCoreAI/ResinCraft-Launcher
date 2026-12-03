@@ -199,9 +199,12 @@ function moment(v: unknown): string | undefined {
 /** An engine error in the UI language. `key` keeps the engine's message id for code that reacts to one error. */
 export class EngineError extends Error {
   key?: string
-  constructor(message: string, key?: string) {
+  /** The engine's values for the message (and any more it sent along for the UI, e.g. packGate.needsPack's pack). */
+  params?: Record<string, unknown>
+  constructor(message: string, key?: string, params?: Record<string, unknown>) {
     super(message)
     this.key = key
+    this.params = params
   }
 }
 
@@ -211,7 +214,7 @@ export function engineError(e: unknown): EngineError {
   if (typeof e === 'string') return new EngineError(e)
   if (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') {
     const { message, key, params } = e as { message: string; key?: string; params?: Record<string, unknown> }
-    return new EngineError(key ? tx({ key, text: message, params }) : message, key)
+    return new EngineError(key ? tx({ key, text: message, params }) : message, key, params)
   }
   return new EngineError(String(e))
 }

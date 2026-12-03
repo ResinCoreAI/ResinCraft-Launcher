@@ -32,7 +32,7 @@ const REMOTE_SERVER = new Set([
   'addonSources', 'addons', 'addonSearch', 'addonVersions', 'addonChangeVersion', 'addonUpdateMany', 'addonCheckUpdates', 'addonCancelPending', 'addonInstall', 'addonToggle', 'addonRemove',
   'switchPack', 'origin', 'syncPreview', 'syncFromInstance', 'reinstall', 'reinstallPack', 'packFlags',
   'relayInfo', 'relayCheck', 'relayName', 'relayContinue', 'relayTopUp', 'relayRestart', 'domain', 'checkDns', 'network',
-  'clientPack', 'clientPackChoices', 'publishClientPack', 'removeClientPack', 'listing', 'setListing', 'appealListing',
+  'clientPack', 'clientPackChoices', 'publishClientPack', 'removeClientPack', 'listing', 'setListing', 'setPackRequired', 'appealListing',
   'launchArgs', 'addonFromLink', 'setBotToken', 'setDnsToken', 'regenerateWorld', 'create'
 ])
 

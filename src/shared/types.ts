@@ -1927,6 +1927,9 @@ export interface ListingInfo {
   discord?: string
   /** A short note to players (≤ 280 chars), shown on the listing and on players' Home. */
   announcement?: string
+  /** "Players must use my pack": players join only with the server's client pack, at its newest version. Changed only
+   * through server.setPackRequired (setListing keeps what's saved). */
+  pack_required?: boolean
 }
 
 export interface ListingModpack {
@@ -1994,7 +1997,8 @@ export interface ClientPackInfo {
   /** Any Java server can have one (a plugin or vanilla server's: client mods, resource packs, shaders). */
   available?: boolean
   /** Instances with the server's Minecraft version (and loader, for a modded server). */
-  instances: { id: string; name: string }[]
+  /** `ownPack`: one of the owner's own modpacks (New instance → Create a modpack). */
+  instances: { id: string; name: string; ownPack?: boolean }[]
   defaultInstance?: string
   published?: ListingPack
 }
@@ -2072,6 +2076,8 @@ export interface ListedServer {
   modpack?: ListingModpack | null
   /** The owner's client pack: Install & join makes an instance from it. */
   pack?: ListingPack | null
+  /** Players join only with `pack`, updated to its newest version first (the launcher won't join with another instance). */
+  pack_required?: boolean
   /** The list's admin pinned it: first in every sort. */
   pinned?: boolean
   /** The list's admin recommends it, or it's a paid ad (always labelled Sponsored). */
@@ -3927,6 +3933,8 @@ export interface ResinApi {
     removeClientPack(id: string): Promise<void>
     /** Discover → Servers → Install & join: the instance made from (or already made from) a listing's pack. */
     installListingPack(req: { id: string; url: string; sha256: string; format?: number }): Promise<string>
+    /** Settings → Client pack → "Players must use my pack": saved with the listing (sent to the relay while listed). */
+    setPackRequired(id: string, on: boolean): Promise<ServerListing>
     /** The Admin page: whether the active account is one of the relay's admins, and unlocked this session. */
     adminStatus(): Promise<AdminStatus>
     /** Password and/or the 2FA code; `remember` keeps this PC unlocked. Status `needCode`: ask for the code. */

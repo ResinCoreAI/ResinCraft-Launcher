@@ -1,5 +1,6 @@
 // Fake Quick join data for the browser preview (see mock.ts), shaped like src-tauri/src/player/quickjoin.rs.
 import type { QuickJoinData, QuickJoinSaved, ResinApi } from '@shared/types'
+import { mockPackGate } from './mock-serverlist'
 
 const key = (address: string) =>
   address
@@ -78,6 +79,7 @@ export function mockQuickJoin(launch: (id: string, accountId?: string) => Promis
       },
       join: async (req) => {
         if ((req.edition ?? 'java') === 'java' && !req.instanceId) throw new Error('Choose an instance to play with')
+        if ((req.edition ?? 'java') === 'java') await mockPackGate(req.address, req.instanceId)
         const item = { address: req.address, name: req.name || req.address, edition: req.edition ?? 'java', instanceId: req.instanceId, at: Date.now() }
         data = { ...data, recent: [item, ...data.recent.filter((r) => key(r.address) !== key(req.address))].slice(0, 20) }
         if (req.instanceId) await launch(req.instanceId, req.accountId)

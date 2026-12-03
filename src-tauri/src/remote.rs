@@ -210,7 +210,7 @@ const OPERATOR: &[&str] = &[
     "requestUnblock", "requestUnblockAll", "relayContinue",
 ];
 /// Never for other accounts, whatever their role: making and deleting servers, and the host's relay names and data.
-const OWNER_ONLY: &[&str] = &["listing", "setListing", "appealListing", "clientPack", "clientPackChoices", "publishClientPack", "removeClientPack", "create", "remove", "relayName", "relayTopUp"];
+const OWNER_ONLY: &[&str] = &["listing", "setListing", "setPackRequired", "appealListing", "clientPack", "clientPackChoices", "publishClientPack", "removeClientPack", "create", "remove", "relayName", "relayTopUp"];
 /// `server.<name>`s that don't name a server.
 const NO_SERVER: &[&str] = &["list", "versions", "builds", "softwareIcons"];
 /// Server settings other accounts may change (Managers).
@@ -433,7 +433,7 @@ const SERVER: &[&str] = &[
     // Sharing: ResinCraft Relay, domain.
     "relayInfo", "relayCheck", "relayName", "relayContinue", "relayTopUp", "relayRestart", "domain", "checkDns", "network",
     // The client pack, built from an instance on this PC.
-    "clientPack", "clientPackChoices", "publishClientPack", "removeClientPack", "listing", "setListing", "appealListing",
+    "clientPack", "clientPackChoices", "publishClientPack", "removeClientPack", "listing", "setListing", "setPackRequired", "appealListing",
     // Making servers.
     "versions", "builds", "softwareIcons", "create",
 ];

@@ -1,6 +1,8 @@
 // Browser preview of the public server list (relay protocol 8): a handful of listings to filter, like, report and
 // ask to join, plus each hosted server's own listing. ?list=old previews a relay without the list.
 import type {
+  Instance,
+  TaskInfo,
   AskJoinOutcome,
   JoinAnsweredEvent,
   JoinState,
@@ -18,6 +20,7 @@ import { mockMailAdmin, mockWelcomeAdmin } from './mock-mail'
 import { mockCommunityAdmin } from './mock-community'
 import { mockChatAdmin, mockDriveAdmin } from './mock-chat'
 import { mockWalletAdmin, walletAdminOn } from './mock-wallet'
+import { mockEngine } from './mock-engine'
 
 const CATEGORIES = ['smp', 'survival', 'pvp', 'minigames', 'creative', 'modded', 'skyblock', 'anarchy', 'roleplay', 'economy', 'factions', 'prison', 'parkour', 'hardcore', 'vanilla', 'towny', 'lifesteal', 'bedwars']
 
@@ -30,10 +33,61 @@ const LISTED: ListedServer[] = [
   { id: 's-a1', title: 'Skyward Isles', description: 'Skyblock with custom islands, an economy and seasonal events.', tags: ['skyblock', 'economy'], region: 'eu', language: 'en', version: '1.20.4', edition: 'java', modded: false, address: 'play.skyward.example', crossplay: true, offline: true, promo: 'sponsored', resincraft: false, online: true, players: 148, max_players: 500, motd: 'Season 7 is live', icon: null, likes: 340, join_requests: false, website: 'https://skyward.example', discord: null, listed_at: now() - 86400 * 40, last_seen: now() },
   { id: 'rc-create-lab', title: 'Create Lab', description: 'Modded server running Create and friends. Big factories, trains everywhere.', tags: ['modded', 'smp', 'create'], region: 'na', language: 'en', version: '1.20.1', edition: 'java', modded: true, address: 'create-lab.rscraft.resincore.tech', modpack: { name: 'Create: Above and Beyond', source: 'curseforge', project_id: '542763', version: '1.3' }, pack: { url: 'https://rscraft.resincore.tech/packs/rc-create-lab.mrpack', size: 5_200_000, sha256: 'cd34', name: 'Create Lab pack', version: '1.3', mc_version: '1.20.1', loader: 'forge', updated_at: now() - 3600 }, pinned: true, promo: 'recommended', resincraft: true, online: false, players: 0, max_players: 10, motd: null, icon: null, likes: 27, join_requests: true, website: null, discord: null, listed_at: now() - 86400 * 9, last_seen: now() - 7200 },
   { id: 's-b2', title: 'Arena Rush', description: 'Fast PvP minigames: bedwars, duels and kit battles.', tags: ['pvp', 'minigames', 'bedwars'], region: 'sa', language: 'pt-BR', version: '1.8', edition: 'java', modded: false, address: 'arenarush.example', offline: true, resincraft: false, online: true, players: 61, max_players: 200, motd: 'Duels 2x XP', icon: null, likes: 88, join_requests: false, website: null, discord: 'https://discord.gg/arena', listed_at: now() - 86400, last_seen: now() },
+  { id: 'rc-pack-smp', title: 'Puirkle Pack SMP', description: 'Our own Fabric pack: Create, Farmer’s Delight and a few client mods. The launcher installs it for you and keeps it up to date.', tags: ['modded', 'smp'], region: 'asia', language: 'en', version: '1.21.1', edition: 'java', modded: true, address: 'pack-smp.rscraft.resincore.tech', pack: { url: 'https://rscraft.resincore.tech/packs/rc-pack-smp.json', format: 2, size: 4_100, sha256: 'ef56', name: 'Puirkle Pack', version: '2026.12.03-1200', mc_version: '1.21.1', loader: 'fabric', updated_at: now() - 1800 }, pack_required: true, resincraft: true, online: true, players: 5, max_players: 20, motd: 'Pack v12 is out!', icon: null, likes: 19, join_requests: false, website: null, discord: null, listed_at: now() - 86400 * 5, last_seen: now() },
   { id: 's-c3', title: 'Pocket Valley', description: 'Bedrock survival with land claims, for phones, consoles and PC.', tags: ['survival', 'towny'], region: 'oceania', language: 'en', version: '1.21.40', edition: 'bedrock', modded: false, address: 'valley.example:19132', resincraft: false, online: true, players: 9, max_players: 40, motd: 'Pocket Valley', icon: null, likes: 15, join_requests: false, website: null, discord: null, listed_at: now() - 86400 * 2, last_seen: now() }
 ]
 
 const clientPacks: Record<string, ListingPack | undefined> = {}
+
+/** "Players must use my pack": the player's instance of each listing's pack and the version it has (engine
+ * clientplan.rs). `?pack=old` starts with an older Puirkle Pack installed, to preview update-then-join. */
+const packInstalls: Record<string, { instanceId: string; version: string }> = {}
+let addInstance: ((inst: Instance) => void) | undefined
+/** mock.ts hands over how to add an instance to its list (a pack installed as an instance of its own). */
+export function setMockPackInstanceMaker(add: (inst: Instance) => void) {
+  addInstance = add
+  if (new URLSearchParams(location.search).get('pack') === 'old' && !packInstalls['rc-pack-smp']) {
+    add(packInstance('rc-pack-smp'))
+    packInstalls['rc-pack-smp'] = { instanceId: 'pack-rc-pack-smp', version: '2026.11.20-0900' }
+  }
+}
+function packInstance(listing: string): Instance {
+  const s = LISTED.find((l) => l.id === listing)!
+  return { id: `pack-${listing}`, name: s.pack?.name || s.title, mcVersion: s.pack?.mc_version || s.version, loader: 'fabric', loaderVersion: '0.16.10', color: '#a78bfa', createdAt: Date.now(), playtime: 0 }
+}
+/** Brings the pack's instance to the listing's version, in the dock like the engine's task. */
+async function updatePack(listing: string): Promise<string> {
+  const s = LISTED.find((l) => l.id === listing)!
+  const known = packInstalls[listing]
+  if (known && known.version === s.pack!.version) return known.instanceId
+  const name = s.pack!.name || s.title
+  const task: TaskInfo = { id: `pack-${Date.now()}`, title: `Installing ${name}'s files`, titleText: { key: 'clientPack.installing', text: `Installing ${name}'s files`, params: { name } }, state: 'running', instanceId: known?.instanceId, cancellable: true }
+  const emit = (patch: Partial<TaskInfo>) => mockEngine.emitTask({ ...task, ...patch })
+  for (let done = 0; done <= 12; done += 3) {
+    emit({ detail: `Files (${done}/12)`, detailText: { key: 'clientPack.files', text: `Files (${done}/12)`, params: { done, total: 12 } }, progress: done / 12 })
+    await wait(null, 300)
+  }
+  emit({ state: 'done', progress: 1 })
+  if (!known) addInstance?.(packInstance(listing))
+  packInstalls[listing] = { instanceId: known?.instanceId ?? `pack-${listing}`, version: s.pack!.version }
+  return packInstalls[listing].instanceId
+}
+/** The engine's packgate.rs before a join: another instance is refused; the pack's own is updated first. */
+export async function mockPackGate(address: string, instanceId: string | undefined): Promise<void> {
+  const key = (a: string) => a.trim().toLowerCase().replace(/:25565$/, '')
+  const s = LISTED.find((l) => l.pack_required && l.pack && key(l.address) === key(address))
+  if (!s || !s.pack) return
+  const mine = packInstalls[s.id]?.instanceId
+  if (mine !== instanceId) {
+    const pack = s.pack.name || s.title
+    const text = `${s.title} only lets players join with its own pack, ${pack}.`
+    throw Object.assign(new Error(text), {
+      key: 'packGate.needsPack',
+      params: { server: s.title, pack, listing: s.id, address: s.address, url: s.pack.url, sha256: s.pack.sha256, format: s.pack.format ?? 0, version: s.pack.version, instance: mine ?? '' }
+    })
+  }
+  await updatePack(s.id)
+}
 
 /** A few backups of `world` for the preview's Restore lists: two auto backups and one made by hand. */
 export function mockBackups(world: string) {
@@ -400,7 +454,8 @@ export function mockServerList(find: (id: string) => ServerInfo) {
     setListing: async (id: string, req: { enabled: boolean; info: ListingInfo }) => {
       await wait(null, 700)
       if (req.info.website && !req.info.website.startsWith('https://')) throw new Error('The server list can’t take this: links must start with https://')
-      listings[id] = { ...req, state: 'listed' }
+      // Like the engine: only its own switch changes "Players must use my pack".
+      listings[id] = { ...req, info: { ...req.info, pack_required: listings[id]?.info.pack_required }, state: 'listed' }
       return listingOf(id)
     },
     browseList: async (q: ServerListQuery): Promise<ServerListPage> => {
@@ -481,7 +536,13 @@ export function mockServerList(find: (id: string) => ServerInfo) {
       return clientPacks[id]!
     },
     removeClientPack: async (id: string) => void delete clientPacks[id],
-    installListingPack: () => wait('tech', 2000),
+    installListingPack: (req: { id: string }) => (LISTED.some((l) => l.id === req.id && l.pack?.format === 2) ? updatePack(req.id) : wait('tech', 2000)),
+    setPackRequired: async (id: string, on: boolean) => {
+      await wait(null, 500)
+      const l = listings[id] ?? { enabled: false, info: defaults(find(id)), state: 'off' as const }
+      listings[id] = { ...l, info: { ...l.info, pack_required: on } }
+      return listingOf(id)
+    },
     listAnnouncements: async (addresses: string[]) => ({
       announcements: addresses.includes('play.example.com')
         ? [{ id: 'rc-smp', title: 'Friends SMP', address: 'play.example.com', announcement: 'Halloween event tonight at 8 PM! New map, prizes for the top 3.', announced_at: Math.floor(Date.now() / 1000) - 3600 }]

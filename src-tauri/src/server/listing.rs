@@ -248,6 +248,8 @@ pub struct SetListing {
 pub async fn set(id: &str, req: SetListing) -> Result<ServerListing> {
     let meta = store::get(id).await?;
     let mut info = with_facts(id, &meta, req.info).await;
+    // Only its own switch changes "Players must use my pack" (the client pack's section saves it at once).
+    info.pack_required = load().await.servers.get(id).is_some_and(|s| s.info.pack_required);
     info.title = info.title.trim().chars().take(48).collect();
     info.description = info.description.trim().chars().take(1000).collect();
     if info.title.is_empty() {
@@ -275,6 +277,34 @@ pub async fn set(id: &str, req: SetListing) -> Result<ServerListing> {
         }
     }
     get(id).await
+}
+
+/// The owner's "Players must use my pack" for the server's client pack: saved with the listing, and sent to the relay
+/// while it's listed (else when it's listed next).
+pub async fn set_pack_required(id: &str, on: bool) -> Result<ServerListing> {
+    let meta = store::get(id).await?;
+    let mut all = load().await;
+    let entry = all.servers.entry(id.to_string()).or_insert_with(|| SavedListing { enabled: false, info: defaults(&meta) });
+    if entry.info.pack_required == on {
+        return get(id).await;
+    }
+    entry.info.pack_required = on;
+    let (enabled, info) = (entry.enabled, entry.info.clone());
+    save(&all).await?;
+    if !enabled {
+        return get(id).await;
+    }
+    set(id, SetListing { enabled, info }).await.inspect_err(|_| {
+        // The relay refused (or couldn't be reached): the switch stays where it was.
+        let id = id.to_string();
+        tokio::spawn(async move {
+            let mut all = load().await;
+            if let Some(s) = all.servers.get_mut(&id) {
+                s.info.pack_required = !on;
+            }
+            let _ = save(&all).await;
+        });
+    })
 }
 
 /// Asks the admin to look at this server's hidden listing again.

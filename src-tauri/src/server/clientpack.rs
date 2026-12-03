@@ -49,6 +49,9 @@ pub struct PackInfo {
 pub struct PackSource {
     pub id: String,
     pub name: String,
+    /// One of the owner's own modpacks (New instance → Create a modpack).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_pack: bool,
 }
 
 pub async fn info(id: &str) -> Result<PackInfo> {
@@ -61,7 +64,7 @@ pub async fn info(id: &str) -> Result<PackInfo> {
             // Plugin and vanilla servers take any client: the instance can use whatever loader its mods need.
             let loader_ok = !modded || (meta.loader.is_none_or(|l| l == i.loader) && (meta.kind.loader().is_none() || meta.kind.loader() == Some(i.loader)));
             if i.mc_version == meta.mc_version && loader_ok {
-                list.push(PackSource { id: i.id, name: i.name });
+                list.push(PackSource { own_pack: i.own_pack.is_some(), id: i.id, name: i.name });
             }
         }
     }
@@ -144,6 +147,25 @@ struct Installed {
 
 fn installed_file() -> std::path::PathBuf {
     paths::root().join("server-list-packs.json")
+}
+
+/// The player's instance of a listing's pack (a plan's, else an older .mrpack's), while it still exists.
+pub async fn instance_of(listing_id: &str) -> Option<String> {
+    if let Some(iid) = clientplan::instance_of(listing_id).await {
+        return Some(iid);
+    }
+    let known: Installed = read_json(&installed_file()).await.unwrap_or_default();
+    let (iid, _) = known.packs.get(listing_id)?;
+    instances::get(iid).await.ok().map(|i| i.id)
+}
+
+/// The listing whose pack made `instance_id`, if one did.
+pub async fn listing_of(instance_id: &str) -> Option<String> {
+    if let Some(listing) = clientplan::listing_of(instance_id).await {
+        return Some(listing);
+    }
+    let known: Installed = read_json(&installed_file()).await.unwrap_or_default();
+    known.packs.into_iter().find(|(_, (iid, _))| iid == instance_id).map(|(listing, _)| listing)
 }
 
 #[derive(Debug, Deserialize)]

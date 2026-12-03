@@ -39,6 +39,7 @@ import ThemeAmbient from './components/ThemeAmbient'
 import CrashFixer from './components/CrashFixer'
 import ThreatDialog from './components/ThreatDialog'
 import { NativeBuildHost } from './components/HorizonNative'
+import { PackGateHost } from './components/PackGate'
 import { PackUpdatesBanner } from './components/PackUpdates'
 import { JoinAnswersNotice } from './components/ServerList'
 import { RelayWatcher } from './components/ServerRelay'
@@ -387,6 +388,7 @@ export default function App() {
       <CrashFixer />
       <ThreatDialog />
       <NativeBuildHost />
+      <PackGateHost />
       <EasterEgg />
       <ThemeDecor />
       {/* The holiday piece (a pumpkin, a Christmas chest) stands in the window's bottom-left corner. */}

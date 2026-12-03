@@ -371,6 +371,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       publishClientPack: fn('server:publishClientPack'),
       removeClientPack: fn('server:removeClientPack'),
       installListingPack: fn('server:installListingPack'),
+      setPackRequired: fn('server:setPackRequired'),
       adminStatus: fn('server:adminStatus'),
       adminUnlock: fn('server:adminUnlock'),
       adminLock: fn('server:adminLock'),

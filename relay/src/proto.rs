@@ -398,6 +398,11 @@ pub struct ListingInfo {
     /// listing and on Home for servers in their Quick join. Older relays and launchers leave it out.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub announcement: String,
+    /// The owner's "Players must use my pack": players' launchers join only with the listing's own client pack
+    /// ([`ListingPack`]), updated to its newest version first. Means nothing while no pack is published (the browse API
+    /// says `pack_required` only with a pack). Older relays and launchers leave it out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pack_required: bool,
 }
 
 /// The modpack a listed server runs. Protocol 8.

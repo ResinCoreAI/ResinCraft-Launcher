@@ -6,6 +6,7 @@ import { api } from './api'
 import { t, type EngineError } from './i18n'
 import { showTheme } from './customTheme'
 import { askNativeBuild } from './components/HorizonNative'
+import { askPackGate } from './components/PackGate'
 
 export type Route =
   | { page: 'home' }
@@ -259,15 +260,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     tag.textContent = (settings?.customCss ?? '').replace(/:root(?![\w[-])/g, ':root[data-theme]')
   }, [settings?.customCss])
 
-  /** Runs a launch, showing the instance as preparing until the engine reports in. */
+  /** Runs a launch, showing the instance as preparing until the engine reports in. `rejoin`: the same join with
+   * another instance, for a server that takes players only on its own pack (the pack dialog installs it first). */
   const start = useCallback(
-    async (id: string | undefined, launch: () => Promise<void>) => {
+    async (id: string | undefined, launch: () => Promise<void>, rejoin?: (instanceId: string) => Promise<void>): Promise<boolean> => {
       const bump = (n: number) => id && setStarting((s) => ({ ...s, [id]: Math.max(0, (s[id] ?? 0) + n) }))
       bump(1)
       try {
         try {
           await launch()
         } catch (e) {
+          // The server takes players only on its owner's pack: the pack dialog installs it, then the same join with it.
+          if ((e as EngineError).key === 'packGate.needsPack' && rejoin) {
+            const other = await askPackGate((e as EngineError).message, (e as EngineError).params ?? {})
+            if (!other) return false
+            await rejoin(other)
+            return true
+          }
           // A Horizon instance's native mods aren't built: the build dialog (with its warning) first, then again.
           if (!id || (e as EngineError).key !== 'horizon.nativeNeedsBuild') throw e
           const answer = await askNativeBuild(id)
@@ -279,6 +288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         // The mod scanner stopped it: its own window says what it found (ThreatDialog.tsx).
         if ((e as EngineError).key === 'scan.blocked') return false
+
         toast((e as Error).message, 'error')
         // Missing account is the most common first-run problem; take the user straight there.
         const { key, message } = e as EngineError
@@ -300,8 +310,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (from: string, folder: string, to: string, accountId?: string) => void (await start(to, () => api.worlds.playIn(from, folder, to, accountId))),
     [start]
   )
-  const join = useCallback((req: QuickJoinRequest) => start(req.instanceId, () => api.quickjoin.join(req)), [start])
-  const joinFriend = useCallback((instanceId: string) => start(instanceId, () => api.friends.join({ instanceId })), [start])
+  const join = useCallback(
+    (req: QuickJoinRequest) => start(req.instanceId, () => api.quickjoin.join(req), (instanceId) => api.quickjoin.join({ ...req, instanceId })),
+    [start]
+  )
+  const joinFriend = useCallback(
+    (instanceId: string) => start(instanceId, () => api.friends.join({ instanceId }), (other) => api.friends.join({ instanceId: other })),
+    [start]
+  )
 
   const stop = useCallback(async (id: string, runId?: string) => api.instances.kill(id, runId), [])
   const restart = useCallback((id: string, runId: string) => start(id, () => api.instances.restart(id, runId)), [start])
