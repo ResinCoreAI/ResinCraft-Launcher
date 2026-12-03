@@ -102,6 +102,7 @@ fn kind_word(kind: ContentKind) -> &'static str {
         ContentKind::Shader => "shaders",
         ContentKind::Modpack => "modpacks",
         ContentKind::World => "worlds",
+        ContentKind::Plugin => "plugins",
     }
 }
 

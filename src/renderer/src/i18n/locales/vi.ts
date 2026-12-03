@@ -6462,7 +6462,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "Đang thêm {name}",
   "engine.backup.notShare": "Đó không phải tệp phiên bản ResinCraft.",
   "community.mine.open": "Dự án của tôi",
-  "community.mine.hint": "Đăng modpack, mod, gói tài nguyên và shader của bạn lên ResinCraft",
+  "community.mine.hint": "Đăng modpack, mod, gói tài nguyên, shader và plugin máy chủ của bạn lên ResinCraft",
   "community.mine.title": "Dự án của tôi",
   "community.mine.subtitle": "Những gì bạn đăng sẽ hiện trong Khám phá ở mục ResinCraft khi đội ngũ duyệt.",
   "community.mine.how": "Tạo dự án, thêm tệp và hình, rồi gửi để duyệt. Câu trả lời sẽ đến Hộp thư.",
@@ -6639,6 +6639,21 @@ const dict: Dict = {
   "inbox.friends.removeBody": "{name} sẽ không còn trong danh sách bạn bè. Bạn có thể thêm lại sau.",
   "inbox.friends.blockTitle": "Chặn {name}?",
   "inbox.friends.blockBody": "{name} không thể nhắn tin hay gửi lời mời cho bạn cho đến khi bạn bỏ chặn.",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Plugin",
+  "discover.search.plugin": "Tìm plugin máy chủ…",
+  "discover.filter.platform": "Nền tảng máy chủ",
+  "discover.filter.anyPlatform": "Mọi nền tảng",
+  "discover.pick.subtitlePlugin": "Plugin được cài lên máy chủ. Hãy chọn một máy chủ của bạn.",
+  "discover.pick.noPluginServer": "Bạn chưa có máy chủ nào dùng được plugin. Hãy tạo máy chủ Paper, Spigot hoặc Velocity trong mục Máy chủ trước.",
+  "discover.pick.serverDonePlugin": { other: "Đã thêm {count} plugin vào {server}. Chúng sẽ được tải khi máy chủ khởi động lần tới." },
+  "project.installOnServer": "Cài lên máy chủ",
+  "community.kind.plugin": "Plugin máy chủ",
+  "community.kind.pluginHint": "Tệp .jar cho Paper, Spigot, Velocity và các máy chủ khác. Người chơi cài nó lên máy chủ của họ, không phải vào phiên bản.",
+  "community.files.platforms": "Nền tảng máy chủ",
+  "community.files.mcPluginHint": "\"1.21\" áp dụng cho mọi bản 1.21.x.",
+  "engine.community.pluginOnServer": "Plugin được cài lên máy chủ, không phải vào phiên bản: hãy chọn một máy chủ của bạn",
+  "engine.community.notPlugin": "{name} không phải plugin máy chủ",
 }
 
 export default dict

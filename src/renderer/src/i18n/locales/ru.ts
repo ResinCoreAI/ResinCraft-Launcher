@@ -6524,7 +6524,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "Добавление {name}",
   "engine.backup.notShare": "Это не файл сборки ResinCraft.",
   "community.mine.open": "Мои проекты",
-  "community.mine.hint": "Публикуйте свои модпаки, моды, ресурспаки и шейдеры в ResinCraft",
+  "community.mine.hint": "Публикуйте свои модпаки, моды, ресурспаки, шейдеры и серверные плагины в ResinCraft",
   "community.mine.title": "Мои проекты",
   "community.mine.subtitle": "То, что вы опубликуете, появится в «Обзоре» в разделе ResinCraft после одобрения командой.",
   "community.mine.how": "Создайте проект, добавьте файл и картинку и отправьте на проверку. Ответ придёт во «Входящие».",
@@ -6701,6 +6701,21 @@ const dict: Dict = {
   "inbox.friends.removeBody": "{name} пропадёт из списка друзей. Позже можно добавить снова.",
   "inbox.friends.blockTitle": "Заблокировать {name}?",
   "inbox.friends.blockBody": "{name} не сможет писать вам и присылать заявки, пока вы не разблокируете.",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Плагины",
+  "discover.search.plugin": "Искать серверные плагины…",
+  "discover.filter.platform": "Серверная платформа",
+  "discover.filter.anyPlatform": "Любая платформа",
+  "discover.pick.subtitlePlugin": "Плагин ставится на сервер. Выберите один из своих.",
+  "discover.pick.noPluginServer": "У вас пока нет сервера, который поддерживает плагины. Сначала создайте сервер Paper, Spigot или Velocity в разделе «Серверы».",
+  "discover.pick.serverDonePlugin": { one: "{count} плагин добавлен на {server}. Он загрузится при следующем запуске сервера.", few: "{count} плагина добавлено на {server}. Они загрузятся при следующем запуске сервера.", many: "{count} плагинов добавлено на {server}. Они загрузятся при следующем запуске сервера.", other: "{count} плагина добавлено на {server}. Они загрузятся при следующем запуске сервера." },
+  "project.installOnServer": "Установить на сервер",
+  "community.kind.plugin": "Серверный плагин",
+  "community.kind.pluginHint": "Файл .jar для Paper, Spigot, Velocity и других серверов. Игроки ставят его на свои серверы, а не в сборку.",
+  "community.files.platforms": "Серверные платформы",
+  "community.files.mcPluginHint": "«1.21» подходит для всех выпусков 1.21.x.",
+  "engine.community.pluginOnServer": "Плагин ставится на сервер, а не в сборку: выберите один из своих серверов",
+  "engine.community.notPlugin": "{name} — не серверный плагин",
 }
 
 export default dict

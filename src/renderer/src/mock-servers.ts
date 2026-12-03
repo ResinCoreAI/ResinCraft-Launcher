@@ -660,8 +660,8 @@ export function mockServers(): {
   const sourcesOf = (id: string, area?: string): AddonSource[] => {
     const type = find(id).type
     if (type === 'vanilla' || type === 'bedrock') return []
-    if (PLUGIN_TYPES.includes(type)) return ['modrinth', 'hangar', 'spigot', 'bukkit', 'builtbybit', 'github', 'geysermc']
-    if (type === 'arclight' && area !== 'mods') return ['modrinth', 'spigot', 'bukkit', 'github', 'geysermc']
+    if (PLUGIN_TYPES.includes(type)) return ['modrinth', 'resincraft', 'hangar', 'spigot', 'bukkit', 'builtbybit', 'github', 'geysermc']
+    if (type === 'arclight' && area !== 'mods') return ['modrinth', 'resincraft', 'spigot', 'bukkit', 'github', 'geysermc']
     return type === 'forge' ? ['modrinth', 'curseforge', 'github'] : ['modrinth', 'curseforge', 'github', 'geysermc']
   }
   const listOf = (area?: string) => (area === 'mods' ? modAddons : addons)
@@ -976,6 +976,26 @@ export function mockServers(): {
         ].filter((h) => !q || ['geyser', 'floodgate', 'bedrock'].some((w) => w.includes(q) || q.includes(w)))
         return wait({ hits: offset > 0 ? [] : geyser, total: geyser.length }, 200)
       }
+      if (source === 'resincraft') {
+        // Players' plugins on ResinCraft Relay (Discover → My projects), ids "rc:<id>".
+        const q = _q.trim().toLowerCase()
+        const own: ServerAddonHit[] = [
+          ['simple-homes', 'Simple Homes', 'Set up to five homes and go back with /home', 4210],
+          ['trade-signs', 'Trade Signs', 'Chest shops made from a sign, no economy plugin needed', 1830],
+          ['afk-guard', 'AFK Guard', 'Moves idle players to a quiet corner and back', 412]
+        ]
+          .filter(([, title]) => !q || String(title).toLowerCase().includes(q))
+          .map(([slug, title, description, downloads]) => ({
+            id: `rc:${slug}`,
+            title: String(title),
+            description: String(description),
+            author: 'Alex_Builds',
+            downloads: Number(downloads),
+            source,
+            url: `https://rscraft.resincore.tech/mod/rc:${slug}`
+          }))
+        return wait({ hits: offset > 0 ? [] : own, total: own.length }, 350)
+      }
       const mods = area === 'mods' || ['fabric', 'quilt', 'forge', 'neoforge'].includes(find(_id).type)
       const page = mods
         ? [
@@ -1055,7 +1075,7 @@ export function mockServers(): {
           kind: 'mod',
           title: name,
           projectId,
-          source: source === ('gh' as AddonSource) ? 'github' : source
+          source: source === ('gh' as AddonSource) ? 'github' : source === ('rc' as AddonSource) ? 'resincraft' : source
         }
       ])
     },

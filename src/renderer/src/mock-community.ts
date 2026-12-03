@@ -184,7 +184,7 @@ export function mockCommunity(): ResinApi['community'] {
       p.icon = icon('#1e3a8a', '#93c5fd')
       return wait({ icon: p.icon })
     },
-    pickFile: async (kind) => wait(`C:\\Users\\you\\Downloads\\${kind === 'mod' ? 'my-mod-1.0.jar' : kind === 'modpack' ? 'My Pack.mrpack' : 'My Pack.zip'}`),
+    pickFile: async (kind) => wait(`C:\\Users\\you\\Downloads\\${kind === 'mod' ? 'my-mod-1.0.jar' : kind === 'plugin' ? 'MyPlugin-1.0.jar' : kind === 'modpack' ? 'My Pack.mrpack' : 'My Pack.zip'}`),
     pickIcon: async () => wait('C:\\Users\\you\\Pictures\\icon.png'),
     base: async () => ''
   }

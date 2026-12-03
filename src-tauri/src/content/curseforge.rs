@@ -46,6 +46,8 @@ fn class_of(kind: ContentKind) -> u32 {
         ContentKind::Resourcepack => 12,
         ContentKind::Shader => 6552,
         ContentKind::World => WORLDS,
+        // Bukkit plugins (dev.bukkit.org).
+        ContentKind::Plugin => 5,
     }
 }
 

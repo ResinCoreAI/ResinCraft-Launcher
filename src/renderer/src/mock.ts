@@ -24,6 +24,15 @@ import { mockCommunity } from './mock-community'
 import { mockChat } from './mock-chat'
 import { mockScan } from './mock-scan'
 
+/** Players' plugins on ResinCraft in the preview: slug, name, summary, the server platforms its files run on. */
+const MOCK_PLUGINS: [string, string, string, string[]][] = [
+  ['simple-homes', 'Simple Homes', 'Set up to five homes and go back with /home', ['paper', 'spigot', 'folia']],
+  ['trade-signs', 'Trade Signs', 'Chest shops made from a sign, no economy plugin needed', ['paper', 'spigot', 'bukkit']],
+  ['lobby-portal', 'Lobby Portal', 'Walk through a portal to switch servers behind a proxy', ['velocity', 'bungeecord', 'waterfall']],
+  ['afk-guard', 'AFK Guard', 'Moves idle players to a quiet corner and back', ['paper', 'purpur']]
+]
+const PLATFORM_IDS = ['paper', 'spigot', 'bukkit', 'purpur', 'folia', 'velocity', 'bungeecord', 'waterfall']
+
 export function mockApi(): ResinApi {
   const servers = mockServers()
   const migrate = mockMigrate((inst) => {
@@ -571,6 +580,23 @@ export function mockApi(): ResinApi {
                   follows: 0,
                   horizon: { native: i === 2, signed: i === 0, games: ['26.3'] }
                 }))
+              : q.source === 'resin' && q.kind === 'plugin'
+              ? MOCK_PLUGINS.filter(([, , , platforms]) => !q.categories?.some((c) => PLATFORM_IDS.includes(c) && !platforms.includes(c))).map(
+                  ([slug, title, description, platforms], i) => ({
+                    ...hits[i % hits.length],
+                    id: `rc:${slug}`,
+                    slug,
+                    title,
+                    description,
+                    iconUrl: undefined,
+                    categories: ['utility', ...platforms],
+                    source: 'resin' as const,
+                    author: ['Puirkle', 'Alex_Builds', 'SteveMines'][i % 3],
+                    follows: 0,
+                    downloads: [4210, 1830, 960, 412][i % 4],
+                    url: `https://rscraft.resincore.tech/mod/rc:${slug}`
+                  })
+                )
               : q.source === 'resin'
               ? hits.slice(0, 5).map((h, i) => ({ ...h, id: `rc:${h.slug}`, source: 'resin' as const, author: ['Puirkle', 'Alex_Builds', 'SteveMines'][i % 3], follows: 0, downloads: Math.round(h.downloads / 900) }))
               : q.source === 'github'
@@ -593,6 +619,22 @@ export function mockApi(): ResinApi {
       },
       versions: (projectId) =>
         wait(
+          (seen.get(projectId)?.kind === 'plugin'
+            ? [
+                ['2.1.0', 4, ['1.21', '1.21.4'], ['paper', 'purpur', 'folia']],
+                ['2.0.3', 20, ['1.21'], ['paper', 'spigot']],
+                ['1.9.0', 70, ['1.20.6', '1.20.4'], ['paper', 'spigot', 'bukkit']]
+              ].map(([v, days, mc, platforms], i) => ({
+                id: `pv${i}`,
+                name: v as string,
+                versionNumber: v as string,
+                gameVersions: mc as string[],
+                loaders: platforms as string[],
+                type: 'release' as const,
+                published: new Date(now - (days as number) * 864e5).toISOString(),
+                downloads: 900 - i * 300
+              }))
+            : undefined) ??
           mockPackVersions(projectId) ??
           (
             [

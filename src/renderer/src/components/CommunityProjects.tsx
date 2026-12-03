@@ -1,7 +1,8 @@
 // Discover → My projects: what the player posts to ResinCraft Relay for Discover's ResinCraft source (relay
 // community.rs). A project starts as a draft, gets its files (from this PC, or a modpack straight from one of the
 // player's instances, packed as a .resinpack) and a picture, and goes to the admins for review; nothing shows in
-// Discover before they approve it, and the answer comes in the Inbox (Team).
+// Discover before they approve it, and the answer comes in the Inbox (Team). A plugin is a .jar for server platforms
+// (Paper, Velocity…) instead of mod loaders; players put it on their servers, never in an instance.
 import { useEffect, useState } from 'react'
 import { ArrowLeft, FileUp, ImagePlus, Loader2, Package, Plus, Send, Trash2, Upload } from 'lucide-react'
 import type { CommunityKind, CommunityMine, CommunityProject, CommunityVersion } from '@shared/types'
@@ -16,7 +17,8 @@ const KINDS: { value: CommunityKind; key: Key }[] = [
   { value: 'modpack', key: 'community.kind.modpack' },
   { value: 'mod', key: 'community.kind.mod' },
   { value: 'resourcepack', key: 'community.kind.resourcepack' },
-  { value: 'shader', key: 'community.kind.shader' }
+  { value: 'shader', key: 'community.kind.shader' },
+  { value: 'plugin', key: 'community.kind.plugin' }
 ]
 const MOD_LOADERS: [string, string][] = [
   ['fabric', 'Fabric'],
@@ -30,7 +32,20 @@ const SHADER_LOADERS: [string, string][] = [
   ['optifine', 'OptiFine'],
   ['canvas', 'Canvas']
 ]
+/** The server platforms a plugin can run on (Modrinth's names; the engine sends them as the relay's loaders). */
+export const PLUGIN_PLATFORMS: [string, string][] = [
+  ['paper', 'Paper'],
+  ['spigot', 'Spigot'],
+  ['bukkit', 'Bukkit'],
+  ['purpur', 'Purpur'],
+  ['folia', 'Folia'],
+  ['velocity', 'Velocity'],
+  ['bungeecord', 'BungeeCord'],
+  ['waterfall', 'Waterfall']
+]
 const MAX_CATEGORIES = 5
+/** Kinds whose files must say what they run on. */
+const NEEDS_LOADERS: CommunityKind[] = ['mod', 'plugin']
 
 const kindLabel = (k: CommunityKind) => t(KINDS.find((x) => x.value === k)?.key ?? 'community.kind.mod')
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`)
@@ -226,6 +241,7 @@ function ProjectEditor({
                   </option>
                 ))}
               </select>
+              {kind === 'plugin' && <span className="hint">{t('community.kind.pluginHint')}</span>}
             </label>
           )}
           <label className="field">
@@ -337,9 +353,10 @@ function AddFile({ project, maxFile, onAdded }: { project: CommunityProject; max
   const [loaders, setLoaders] = useState<string[]>([])
   const [changelog, setChangelog] = useState('')
   const [busy, setBusy] = useState(false)
-  const loaderChoices = project.kind === 'mod' ? MOD_LOADERS : project.kind === 'shader' ? SHADER_LOADERS : project.kind === 'modpack' ? MOD_LOADERS : []
+  const loaderChoices =
+    project.kind === 'mod' || project.kind === 'modpack' ? MOD_LOADERS : project.kind === 'shader' ? SHADER_LOADERS : project.kind === 'plugin' ? PLUGIN_PLATFORMS : []
   const fromInstance = modpack && from === 'instance'
-  const ready = !!version.trim() && (fromInstance ? !!instanceId : !!path && !!mc.trim()) && !(project.kind === 'mod' && loaders.length === 0)
+  const ready = !!version.trim() && (fromInstance ? !!instanceId : !!path && !!mc.trim()) && !(NEEDS_LOADERS.includes(project.kind) && loaders.length === 0)
   const pick = async () => {
     const p = await api.community.pickFile(project.kind).catch((e) => (toast((e as Error).message, 'error'), null))
     if (p) setPath(p)
@@ -400,13 +417,14 @@ function AddFile({ project, maxFile, onAdded }: { project: CommunityProject; max
         {!fromInstance && (
           <label className="field grow">
             <span>{t('community.files.mc')}</span>
-            <input className="input" value={mc} onChange={(e) => setMc(e.target.value)} placeholder="1.21.1, 1.21" />
+            <input className="input" value={mc} onChange={(e) => setMc(e.target.value)} placeholder={project.kind === 'plugin' ? '1.21, 1.20.6' : '1.21.1, 1.21'} />
+            {project.kind === 'plugin' && <span className="hint">{t('community.files.mcPluginHint')}</span>}
           </label>
         )}
       </div>
       {!fromInstance && loaderChoices.length > 0 && (
         <div className="field">
-          <span>{t(project.kind === 'shader' ? 'community.files.shaderLoaders' : 'community.files.loaders')}</span>
+          <span>{t(project.kind === 'shader' ? 'community.files.shaderLoaders' : project.kind === 'plugin' ? 'community.files.platforms' : 'community.files.loaders')}</span>
           <div className="cp-cats">
             {loaderChoices.map(([v, l]) => {
               const on = loaders.includes(v)

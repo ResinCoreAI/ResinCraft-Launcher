@@ -6465,7 +6465,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "Menambahkan {name}",
   "engine.backup.notShare": "Itu bukan file instance ResinCraft.",
   "community.mine.open": "Proyek saya",
-  "community.mine.hint": "Unggah modpack, mod, resource pack, dan shader buatanmu ke ResinCraft",
+  "community.mine.hint": "Unggah modpack, mod, resource pack, shader, dan plugin server buatanmu ke ResinCraft",
   "community.mine.title": "Proyek saya",
   "community.mine.subtitle": "Yang kamu unggah muncul di Jelajahi bagian ResinCraft setelah disetujui tim.",
   "community.mine.how": "Buat proyek, tambahkan file dan gambarnya, lalu kirim untuk ditinjau. Jawabannya masuk ke Kotak Masuk.",
@@ -6642,6 +6642,21 @@ const dict: Dict = {
   "inbox.friends.removeBody": "{name} tidak akan ada di daftar temanmu lagi. Kamu bisa menambahkannya lagi nanti.",
   "inbox.friends.blockTitle": "Blokir {name}?",
   "inbox.friends.blockBody": "{name} tidak bisa mengirim pesan atau permintaan teman sampai kamu membuka blokirnya.",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Plugin",
+  "discover.search.plugin": "Cari plugin server…",
+  "discover.filter.platform": "Platform server",
+  "discover.filter.anyPlatform": "Platform apa saja",
+  "discover.pick.subtitlePlugin": "Plugin dipasang di server. Pilih salah satu servermu.",
+  "discover.pick.noPluginServer": "Kamu belum punya server yang bisa memakai plugin. Buat server Paper, Spigot, atau Velocity di Server dulu.",
+  "discover.pick.serverDonePlugin": { other: "{count} plugin ditambahkan ke {server}. Dimuat saat server berjalan lagi." },
+  "project.installOnServer": "Pasang di server",
+  "community.kind.plugin": "Plugin server",
+  "community.kind.pluginHint": "File .jar untuk Paper, Spigot, Velocity, dan server lain. Pemain memasangnya di server mereka, bukan di instance.",
+  "community.files.platforms": "Platform server",
+  "community.files.mcPluginHint": "\"1.21\" mencakup semua rilis 1.21.x.",
+  "engine.community.pluginOnServer": "Plugin dipasang di server, bukan di instance: pilih salah satu servermu",
+  "engine.community.notPlugin": "{name} bukan plugin server",
 }
 
 export default dict

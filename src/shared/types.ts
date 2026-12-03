@@ -3,7 +3,8 @@ import type { MigrateApi } from './migrate'
 
 export type LoaderType = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge' | 'liteloader' | 'horizon'
 /** `world`: a map from CurseForge's Worlds, unpacked into saves/ (see `content.installWorld`). */
-export type ContentKind = 'mod' | 'resourcepack' | 'shader' | 'modpack' | 'world'
+/** 'plugin' is a server plugin (ResinCraft's community ones only): it goes onto a hosted server, never into an instance. */
+export type ContentKind = 'mod' | 'resourcepack' | 'shader' | 'modpack' | 'world' | 'plugin'
 
 /**
  * Where content comes from. Project ids carry the source as a prefix ("cf:238222", "ftb:100",
@@ -692,7 +693,7 @@ export interface SearchQuery {
 }
 
 /** What players post to ResinCraft Relay for Discover (its community.rs); admins approve each one first. */
-export type CommunityKind = 'modpack' | 'mod' | 'resourcepack' | 'shader'
+export type CommunityKind = 'modpack' | 'mod' | 'resourcepack' | 'shader' | 'plugin'
 export type CommunityState = 'draft' | 'pending' | 'approved' | 'rejected' | 'removed'
 export interface CommunityVersion {
   id: string
@@ -2943,8 +2944,11 @@ export interface ServerListEntry {
   reason?: string
 }
 
-/** 'bukkit' is dev.bukkit.org (CurseForge's Bukkit plugins); 'geysermc' only names installed Geyser/Floodgate. */
-export type AddonSource = 'modrinth' | 'hangar' | 'spigot' | 'bukkit' | 'builtbybit' | 'curseforge' | 'github' | 'geysermc' | 'site'
+/**
+ * 'bukkit' is dev.bukkit.org (CurseForge's Bukkit plugins); 'geysermc' only names installed Geyser/Floodgate;
+ * 'resincraft' is players' plugins on ResinCraft Relay (Discover → My projects, ids "rc:<id>").
+ */
+export type AddonSource = 'modrinth' | 'hangar' | 'spigot' | 'bukkit' | 'builtbybit' | 'curseforge' | 'github' | 'geysermc' | 'site' | 'resincraft'
 
 /** The player's BuiltByBit sign-in (server plugins they own). */
 export interface BuiltByBitStatus {

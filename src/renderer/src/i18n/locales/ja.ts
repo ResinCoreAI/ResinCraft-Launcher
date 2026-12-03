@@ -6461,7 +6461,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "{name}を追加中",
   "engine.backup.notShare": "ResinCraftのインスタンスファイルではありません。",
   "community.mine.open": "マイプロジェクト",
-  "community.mine.hint": "自作のModパック、Mod、リソースパック、シェーダーをResinCraftに投稿",
+  "community.mine.hint": "自作のModパック、Mod、リソースパック、シェーダー、サーバープラグインをResinCraftに投稿",
   "community.mine.title": "マイプロジェクト",
   "community.mine.subtitle": "投稿したものは、チームが承認すると「見つける」のResinCraftに表示されます。",
   "community.mine.how": "プロジェクトを作り、ファイルと画像を追加して審査に送ります。返事は受信箱に届きます。",
@@ -6638,6 +6638,21 @@ const dict: Dict = {
   "inbox.friends.removeBody": "{name}はフレンドリストから消えます。あとでまた追加できます。",
   "inbox.friends.blockTitle": "{name}をブロックしますか？",
   "inbox.friends.blockBody": "ブロックを解除するまで、{name}はメッセージやフレンド申請を送れません。",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "プラグイン",
+  "discover.search.plugin": "サーバープラグインを検索…",
+  "discover.filter.platform": "サーバープラットフォーム",
+  "discover.filter.anyPlatform": "すべてのプラットフォーム",
+  "discover.pick.subtitlePlugin": "プラグインはサーバーに入れます。自分のサーバーを選んでください。",
+  "discover.pick.noPluginServer": "プラグインを使えるサーバーがまだありません。先に「サーバー」でPaper、Spigot、Velocityのサーバーを作成してください。",
+  "discover.pick.serverDonePlugin": { other: "{server}にプラグインを{count}個追加しました。次にサーバーを起動したときに読み込まれます。" },
+  "project.installOnServer": "サーバーにインストール",
+  "community.kind.plugin": "サーバープラグイン",
+  "community.kind.pluginHint": "Paper、Spigot、Velocityなどのサーバー用の.jarです。プレイヤーはインスタンスではなく自分のサーバーにインストールします。",
+  "community.files.platforms": "サーバープラットフォーム",
+  "community.files.mcPluginHint": "「1.21」は1.21.xのすべてのリリースに対応します。",
+  "engine.community.pluginOnServer": "プラグインはインスタンスではなくサーバーに入れます：自分のサーバーを選んでください",
+  "engine.community.notPlugin": "{name}はサーバープラグインではありません",
 }
 
 export default dict

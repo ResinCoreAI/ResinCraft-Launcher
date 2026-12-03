@@ -6556,7 +6556,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "Dodawanie {name}",
   "engine.backup.notShare": "To nie jest plik instancji ResinCraft.",
   "community.mine.open": "Moje projekty",
-  "community.mine.hint": "Publikuj własne modpacki, mody, paczki zasobów i shadery w ResinCraft",
+  "community.mine.hint": "Publikuj własne modpacki, mody, paczki zasobów, shadery i pluginy serwera w ResinCraft",
   "community.mine.title": "Moje projekty",
   "community.mine.subtitle": "To, co opublikujesz, pojawi się w Odkrywaj pod ResinCraft, gdy zespół to zatwierdzi.",
   "community.mine.how": "Utwórz projekt, dodaj plik i obrazek, a potem wyślij do sprawdzenia. Odpowiedź przyjdzie do Skrzynki.",
@@ -6733,6 +6733,21 @@ const dict: Dict = {
   "inbox.friends.removeBody": "{name} zniknie z listy znajomych. Możesz dodać go ponownie później.",
   "inbox.friends.blockTitle": "Zablokować {name}?",
   "inbox.friends.blockBody": "{name} nie może pisać do ciebie ani wysyłać zaproszeń, dopóki go nie odblokujesz.",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Pluginy",
+  "discover.search.plugin": "Szukaj pluginów serwera…",
+  "discover.filter.platform": "Platforma serwera",
+  "discover.filter.anyPlatform": "Dowolna platforma",
+  "discover.pick.subtitlePlugin": "Plugin trafia na serwer. Wybierz jeden ze swoich.",
+  "discover.pick.noPluginServer": "Nie masz jeszcze serwera, który używa pluginów. Najpierw utwórz serwer Paper, Spigot lub Velocity w zakładce Serwery.",
+  "discover.pick.serverDonePlugin": { one: "Dodano {count} plugin do {server}. Wczyta się przy następnym starcie serwera.", few: "Dodano {count} pluginy do {server}. Wczytają się przy następnym starcie serwera.", many: "Dodano {count} pluginów do {server}. Wczytają się przy następnym starcie serwera.", other: "Dodano {count} pluginu do {server}. Wczytają się przy następnym starcie serwera." },
+  "project.installOnServer": "Zainstaluj na serwerze",
+  "community.kind.plugin": "Plugin serwera",
+  "community.kind.pluginHint": "Plik .jar dla Paper, Spigot, Velocity i innych serwerów. Gracze instalują go na swoich serwerach, nie w instancji.",
+  "community.files.platforms": "Platformy serwera",
+  "community.files.mcPluginHint": "„1.21” obejmuje każde wydanie 1.21.x.",
+  "engine.community.pluginOnServer": "Plugin trafia na serwer, nie do instancji: wybierz jeden ze swoich serwerów",
+  "engine.community.notPlugin": "{name} nie jest pluginem serwera",
 }
 
 export default dict
