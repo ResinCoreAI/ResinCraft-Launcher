@@ -111,7 +111,12 @@ export interface Instance {
   playtime: number
   /** Seconds played per account name, for the overview card. Counted since the version that added it. */
   playtimeBy?: Record<string, number>
+  /** The player's own memory (MB); unset is automatic or Settings' amount (see memoryAuto). */
   memoryMb?: number
+  /** Without its own memory: true = automatic memory, false = Settings' amount; unset follows Settings. */
+  memoryAuto?: boolean
+  /** The memory the instance's modpack recommends (MB); automatic memory never gives less. */
+  packMemoryMb?: number
   javaPath?: string
   jvmArgs?: string
   /** ResinCraft's G1GC flags; unset follows Settings. */
@@ -235,6 +240,31 @@ export interface NewInstance {
   group?: string
 }
 
+/** Automatic memory for an instance: the amount and what it came from. */
+export interface AutoMemory {
+  mb: number
+  /** The modpack's own recommendation, the least it gets. */
+  packMb?: number
+  /** Mods turned on in mods/. */
+  mods: number
+  /** A shader loader with shader packs added 1 GB. */
+  shaders: boolean
+  /** Known heavy mods (Distant Horizons), 1 GB each. */
+  heavy: string[]
+  /** More was wanted than this PC can give. */
+  capped: boolean
+  /** The most this PC gives a game. */
+  mostMb: number
+}
+
+/** The memory an instance's game starts with (api.instances.memory). */
+export interface InstanceMemory {
+  mode: 'auto' | 'settings' | 'custom'
+  mb: number
+  settingsMb: number
+  autoMemory: AutoMemory
+}
+
 export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVersion' | 'pendingDownloads' | 'ownPack'>> & {
   /** `null` takes LiteLoader off a Forge instance. */
   liteloader?: string | null
@@ -242,6 +272,8 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   versionPatch?: VersionPatch | null
   /** `null` goes back to the launcher default (undefined would be dropped on the way to the engine). */
   memoryMb?: number | null
+  /** `null` follows Settings again. */
+  memoryAuto?: boolean | null
   /** `null` goes back to automatic Java. */
   javaPath?: string | null
   /** `null` clears the extra JVM arguments. */
@@ -441,7 +473,10 @@ export interface Settings {
   mcpPort?: number
   /** 'system' follows the OS locale; otherwise a locale code such as 'de' or 'pt-BR'. */
   language: string
+  /** Memory for instances that use Settings' amount, and for all of them while autoMemory is off. */
   memoryMb: number
+  /** Each instance gets the memory its modpack and mods need, unless it picks its own (api.instances.memory). */
+  autoMemory: boolean
   jvmArgs: string
   /** ResinCraft's G1GC flags for games (skipped when the JVM arguments pick a collector). */
   optimizedFlags: boolean
@@ -3530,6 +3565,8 @@ export interface ResinApi {
     list(): Promise<Instance[]>
     create(data: NewInstance): Promise<Instance>
     update(id: string, patch: InstancePatch): Promise<Instance>
+    /** The memory the instance's game starts with, and how it was chosen. */
+    memory(id: string): Promise<InstanceMemory>
     /** Puts the manual downloads that arrived in the Downloads folder into the instance. */
     collectPending(id: string): Promise<PendingCollected>
     /** Opens the author's download page (https) in a ResinCraft window; true once the player's download finished there

@@ -176,7 +176,18 @@ function Screen({
   const { settings } = useStore()
   const task = useInstanceTask(inst.id)
   const rtx = useRtxRemix(inst) && !inst.bannerUrl
-  const memory = inst.memoryMb ?? settings?.memoryMb
+  // What the game starts with: its own amount, automatic memory or Settings' amount.
+  const [memory, setMemory] = useState(inst.memoryMb ?? settings?.memoryMb)
+  useEffect(() => {
+    let live = true
+    void api.instances
+      .memory(inst.id)
+      .then((m) => live && setMemory(m.mb))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [inst.id, inst.memoryMb, inst.memoryAuto, settings?.memoryMb, settings?.autoMemory])
   const [version, loader] = describe(inst).split(' · ')
   const started = said !== undefined
   const ram = useGameRam(inst.id, started)

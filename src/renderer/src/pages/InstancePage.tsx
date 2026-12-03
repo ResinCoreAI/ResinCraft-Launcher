@@ -35,7 +35,7 @@ import {
   Trash2,
   Wrench
 } from 'lucide-react'
-import type { ContentItem, ContentKind, Instance, InstanceImage, JavaInstall, PendingDownload } from '@shared/types'
+import type { ContentItem, ContentKind, Instance, InstanceImage, InstanceMemory, JavaInstall, PendingDownload } from '@shared/types'
 import { api } from '../api'
 import {
   ConfirmModal,
@@ -53,7 +53,7 @@ import {
 import { CommandFields, CommandsWarning, EnvEditor, NO_COMMANDS } from '../components/LaunchCommands'
 import { isLive, useStore } from '../store'
 import { bytes, describe, fixed, instancePath, playtime, projectUrl, timeAgo } from '../util'
-import { engineError, t } from '../i18n'
+import { currentLanguage, engineError, t } from '../i18n'
 import ExportModal from '../components/ExportModal'
 import { ReinstallInstanceModal, type InstanceReinstall } from '../components/Reinstall'
 import { BannerPicker, IconPicker } from '../components/ImagePicker'
@@ -1012,26 +1012,118 @@ function LogsTab({ inst }: { inst: Instance }) {
 
 // ---------- Settings ----------
 
-function SettingsTab({ inst }: { inst: Instance }) {
-  const { refreshInstances, settings, info, toast, go, games } = useStore()
-  const [name, setName] = useState(inst.name)
-  const [deleting, setDeleting] = useState(false)
-  const [javas, setJavas] = useState<JavaInstall[]>()
-  const [jvm, setJvm] = useState(inst.jvmArgs ?? '')
-  // The memory slider's value while dragging (null: show the saved value).
+const gbText = (mb: number) => t('common.size.gb', { n: fixed(mb / 1024, 1) })
+
+/** Why automatic memory chose its amount, as a short list ("212 mods, shaders and 6 GB recommended by the modpack"). */
+function memoryReason(m: InstanceMemory, inst: Instance): string {
+  const a = m.autoMemory
+  const parts: string[] = []
+  parts.push(a.mods > 0 && inst.loader !== 'vanilla' ? t('instance.settings.memoryWhy.mods', { count: a.mods }) : t('instance.settings.memoryWhy.noMods'))
+  if (a.shaders) parts.push(t('instance.settings.memoryWhy.shaders'))
+  parts.push(...a.heavy)
+  if (a.packMb) parts.push(t('instance.settings.memoryWhy.pack', { size: gbText(a.packMb) }))
+  if (a.capped) parts.push(t('instance.settings.memoryWhy.capped', { size: gbText(a.mostMb) }))
+  try {
+    return new Intl.ListFormat(currentLanguage(), { style: 'long', type: 'conjunction' }).format(parts)
+  } catch {
+    return parts.join(', ')
+  }
+}
+
+type MemoryMode = InstanceMemory['mode']
+
+/** The instance's memory: automatic (from its pack and mods), Settings' amount, or its own. */
+function MemorySetting({ inst, save }: { inst: Instance; save: (patch: Parameters<typeof api.instances.update>[1]) => Promise<void> }) {
+  const { settings, info } = useStore()
+  const [memory, setMemory] = useState<InstanceMemory>()
+  // The slider's value while dragging (null: show the saved value).
   const [mem, setMem] = useState<number | null>(null)
   const commitMem = () => {
     if (mem === null) return
     if (mem !== inst.memoryMb) void save({ memoryMb: mem }).then(() => setMem(null))
     else setMem(null)
   }
-  const maxMem = Math.max(4096, Math.floor(((info?.totalMemMb ?? 8192) * 0.75) / 512) * 512)
+  const hint =
+    mode === 'auto'
+      ? memory && t('instance.settings.memoryAutoHint', { reason: memoryReason(memory, inst) })
+      : mode === 'settings'
+        ? t('instance.settings.memorySettingsHint')
+        : t('instance.settings.memoryCustomHint')
+
+  return (
+    <>
+      <div className="setting">
+        <div className="text">
+          <b>{t('instance.settings.memory')}</b>
+          <span>{hint}</span>
+        </div>
+        <div className="control">
+          <select className="select" value={mode} onChange={(e) => choose(e.target.value as MemoryMode)} aria-label={t('instance.settings.memory')}>
+            <option value="auto">{t('instance.settings.memoryAuto', { size: memory ? gbText(memory.autoMemory.mb) : '…' })}</option>
+            <option value="settings">{t('instance.settings.memorySettings', { size: gbText(settings?.memoryMb ?? memory?.settingsMb ?? 4096) })}</option>
+            <option value="custom">{t('instance.settings.memoryCustom')}</option>
+          </select>
+        </div>
+      </div>
+      {inst.memoryMb != null && (
+        <div className="setting stack">
+          <div className="row">
+            <span className="grow muted">{t('instance.settings.maxMemory')}</span>
+            <span className="mem-value">{gbText(mem ?? inst.memoryMb)}</span>
+          </div>
+          <input
+            type="range"
+            min={1024}
+            max={Math.max(maxMem, inst.memoryMb)}
+            step={512}
+            value={mem ?? inst.memoryMb}
+            aria-label={t('instance.settings.maxMemory')}
+            // The number follows the slider while dragging; it's saved when you let go (mouse, touch or keys).
+            onChange={(e) => setMem(Number(e.target.value))}
+            onPointerUp={commitMem}
+            onKeyUp={commitMem}
+            onBlur={commitMem}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
+function SettingsTab({ inst }: { inst: Instance }) {
+  const { refreshInstances, settings, toast, go, games } = useStore()
+  const [name, setName] = useState(inst.name)
+  const [deleting, setDeleting] = useState(false)
+  const [javas, setJavas] = useState<JavaInstall[]>()
+  const [jvm, setJvm] = useState(inst.jvmArgs ?? '')
 
   useEffect(() => {
     void api.java.list().then(setJavas)
   }, [])
 
   const setImage = async (kind: InstanceImage, dataUrl: string | null) => {
+  const maxMem = Math.max(4096, Math.floor(((info?.totalMemMb ?? 8192) * 0.75) / 512) * 512)
+  const autoDefault = settings?.autoMemory ?? true
+  const mode: MemoryMode = inst.memoryMb != null ? 'custom' : (inst.memoryAuto ?? autoDefault) ? 'auto' : 'settings'
+
+  // Worked out again whenever something it depends on may have changed (the pack, its mods, the choice, Settings).
+  useEffect(() => {
+    let live = true
+    void api.instances
+      .memory(inst.id)
+      .then((m) => live && setMemory(m))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [inst, settings?.memoryMb, settings?.autoMemory])
+
+  const choose = (next: MemoryMode) => {
+    if (next === mode) return
+    if (next === 'custom') void save({ memoryMb: memory?.mb ?? settings?.memoryMb ?? 4096, memoryAuto: null })
+    // Unset when it matches Settings, so the instance follows Settings if that changes later.
+    else void save({ memoryMb: null, memoryAuto: (next === 'auto') === autoDefault ? null : next === 'auto' })
+  }
     try {
       await api.instances.setImage(inst.id, kind, dataUrl)
       await refreshInstances()
@@ -1098,38 +1190,7 @@ function SettingsTab({ inst }: { inst: Instance }) {
       <div className="settings-section" data-guide="inst-performance">
         <h3>{t('instance.settings.performance')}</h3>
         <div className="card">
-          <div className="setting">
-            <div className="text">
-              <b>{t('instance.settings.customMemory')}</b>
-              <span>{t('instance.settings.customMemoryHint', { size: t('common.size.gb', { n: fixed((settings?.memoryMb ?? 4096) / 1024, 1) }) })}</span>
-            </div>
-            <Switch
-              on={inst.memoryMb != null}
-              onChange={(v) => void save({ memoryMb: v ? (settings?.memoryMb ?? 4096) : null })}
-              label={t('instance.settings.customMemory')}
-            />
-          </div>
-          {inst.memoryMb != null && (
-            <div className="setting stack">
-              <div className="row">
-                <span className="grow muted">{t('instance.settings.maxMemory')}</span>
-                <span className="mem-value">{t('common.size.gb', { n: fixed((mem ?? inst.memoryMb) / 1024, 1) })}</span>
-              </div>
-              <input
-                type="range"
-                min={1024}
-                max={maxMem}
-                step={512}
-                value={mem ?? inst.memoryMb}
-                aria-label={t('instance.settings.maxMemory')}
-                // The number follows the slider while dragging; it's saved when you let go (mouse, touch or keys).
-                onChange={(e) => setMem(Number(e.target.value))}
-                onPointerUp={commitMem}
-                onKeyUp={commitMem}
-                onBlur={commitMem}
-              />
-            </div>
-          )}
+          <MemorySetting inst={inst} save={save} />
           <div className="setting">
             <div className="text">
               <b>Java</b>

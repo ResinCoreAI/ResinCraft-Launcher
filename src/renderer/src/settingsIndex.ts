@@ -53,6 +53,7 @@ export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'settings.guide', hint: 'settings.guide.hint', section: 'appearance' },
   { label: 'settings.winButtons', hint: 'settings.winButtons.hint', section: 'appearance' },
 
+  { label: 'settings.autoMemory', hint: 'settings.autoMemory.hint', section: 'game' },
   { label: 'settings.memory', section: 'game' },
   { label: 'settings.windowSize', hint: 'settings.windowSize.hint', section: 'game' },
   { label: 'settings.onLaunch', hint: 'settings.onLaunch.hint', section: 'game' },

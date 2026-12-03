@@ -84,6 +84,8 @@ pub async fn create(data: NewInstance, extra: impl FnOnce(&mut Instance)) -> Res
         playtime: 0,
         playtime_by: Default::default(),
         memory_mb: None,
+        memory_auto: None,
+        pack_memory_mb: None,
         java_path: None,
         jvm_args: None,
         optimized_flags: None,
@@ -191,6 +193,8 @@ pub async fn duplicate(id: &str) -> Result<Instance> {
     let s = src.clone();
     let copy = create(new, move |i| {
         i.memory_mb = s.memory_mb;
+        i.memory_auto = s.memory_auto;
+        i.pack_memory_mb = s.pack_memory_mb;
         i.java_path = s.java_path;
         i.jvm_args = s.jvm_args;
         i.icon_url = s.icon_url;

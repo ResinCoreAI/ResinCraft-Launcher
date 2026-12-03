@@ -686,7 +686,7 @@ fn picks_gc(args: &[String]) -> bool {
 /// The memory flags, ResinCraft's flags (if on and the player's arguments don't pick a collector) and the
 /// player's JVM arguments after them, so theirs win (also `$INST_JAVA_ARGS` for commands).
 fn memory_and_user_flags(inst: &Instance, settings: &Settings, java_major: u32) -> Vec<String> {
-    let memory = inst.memory_mb.unwrap_or(settings.memory_mb);
+    let memory = crate::core::automemory::effective(inst, settings);
     let user_jvm = non_empty(inst.jvm_args.as_deref()).unwrap_or_else(|| settings.jvm_args.clone());
     let user = split_args(&user_jvm);
     let mut args = vec![format!("-Xmx{memory}M"), format!("-Xms{}M", memory.min(1024))];
@@ -1182,7 +1182,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         let _ = stdin.shutdown().await;
     }
     let (kill_tx, mut kill_rx) = mpsc::unbounded_channel::<()>();
-    let (pid, max_mb) = (child.id(), inst.memory_mb.unwrap_or(settings.memory_mb));
+    let (pid, max_mb) = (child.id(), crate::core::automemory::effective(&inst, settings));
     running(|m| {
         if let Some(r) = m.get_mut(id).and_then(|runs| runs.iter_mut().find(|r| r.slot == slot)) {
             r.kill = Some(kill_tx);

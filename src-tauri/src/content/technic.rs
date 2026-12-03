@@ -345,7 +345,7 @@ pub async fn install_modpack(project_id: &str, version_id: Option<String>) -> Re
         }
         let b: SolderBuild = fetch_json(&p.solder_url(&format!("/{}", enc(&build)))).await?;
         mc = Some(b.minecraft.clone()).filter(|m| !m.is_empty());
-        memory_mb = b.memory.filter(|m| *m > 0).map(|m| m as u32);
+        memory_mb = b.memory.and_then(crate::core::automemory::pack_mb);
         for (i, m) in b.mods.iter().enumerate() {
             let dest = tmp.join(format!("{i}.zip"));
             let hash = m.md5.as_ref().filter(|s| !s.is_empty()).map(Hash::md5);
@@ -407,7 +407,7 @@ pub async fn install_modpack(project_id: &str, version_id: Option<String>) -> Re
         let new = NewInstance { name: p.display_name.clone(), mc_version, loader, loader_version, color: None, group: None };
         let inst = instances::create(new, move |i| {
             i.icon_url = icon;
-            i.memory_mb = memory_mb;
+            i.pack_memory_mb = memory_mb;
             i.modpack = Some(modpack);
         })
         .await?;
@@ -470,9 +470,11 @@ pub(crate) async fn pack_target(project_id: &str, version_id: &str, work: &Path,
     let p = pack(slug_of(project_id)).await?;
     let mut mc = p.minecraft.clone().filter(|m| !m.is_empty());
     let mut items = Vec::new();
+    let mut memory_mb = None;
     if p.solder().is_some() {
         let b: SolderBuild = fetch_json(&p.solder_url(&format!("/{}", enc(version_id)))).await?;
         mc = Some(b.minecraft.clone()).filter(|m| !m.is_empty()).or(mc);
+        memory_mb = b.memory.and_then(crate::core::automemory::pack_mb);
         for (i, m) in b.mods.iter().enumerate() {
             let hash = m.md5.as_ref().filter(|s| !s.is_empty()).map(Hash::md5);
             items.push(DownloadItem::new(&m.url, work.join(format!("{i}.zip"))).hash(hash).size(m.filesize.filter(|s| *s > 0)));
@@ -530,6 +532,7 @@ pub(crate) async fn pack_target(project_id: &str, version_id: &str, work: &Path,
         pending: vec![],
         index: vec![],
         server_pack: false,
+        memory_mb,
     })
 }
 

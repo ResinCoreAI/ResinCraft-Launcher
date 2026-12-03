@@ -974,6 +974,7 @@ pub(crate) async fn pack_target(version_id: &str, work: &Path, task: &Arc<Task>,
         pending: vec![],
         index: vec![],
         server_pack: false,
+        memory_mb: None,
     })
 }
 

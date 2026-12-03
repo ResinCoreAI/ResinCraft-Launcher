@@ -85,6 +85,8 @@ pub struct PackTarget {
     pub index: Vec<(String, IndexEntry)>,
     /// The files are the pack author's own server pack (else ResinCraft builds the server from the pack's list).
     pub server_pack: bool,
+    /// The memory this version recommends (MB), for automatic memory.
+    pub memory_mb: Option<u32>,
 }
 
 /// Which side of the game a pack version is wanted for: an instance (client) or a hosted server.
@@ -1246,6 +1248,8 @@ async fn switch_or_reinstall(instance_id: &str, version_id: &str, reinstall: boo
                 "loaderVersion": sw.loader_version,
                 "modpack": modpack,
                 "pendingDownloads": if pending.is_empty() { None } else { Some(&pending) },
+                // A version that says nothing about memory drops the old version's recommendation.
+                "packMemoryMb": sw.target.memory_mb,
             }),
         )
         .await?;

@@ -350,11 +350,11 @@ pub async fn install_modpack(project_id: &str, version_id: Option<String>) -> Re
     Task::run(tr!("modpack.installing", "Installing {name}", name = p.name), None, move |task| async move {
         let modpack = ModpackRef { name: p.name.clone(), project_id: Some(format!("atl:{}", p.safe_name)), version_id: Some(cfg.version.clone()) };
         let icon = Some(icon_of(&p));
-        let memory = cfg.memory.filter(|m| *m > 0).map(|m| m as u32);
+        let memory = cfg.memory.and_then(crate::core::automemory::pack_mb);
         let new = NewInstance { name: p.name.clone(), mc_version: cfg.minecraft.clone(), loader, loader_version, color: None, group: None };
         let inst = instances::create(new, move |i| {
             i.icon_url = icon;
-            i.memory_mb = memory;
+            i.pack_memory_mb = memory;
             i.modpack = Some(modpack);
         })
         .await?;
@@ -505,6 +505,7 @@ pub(crate) async fn pack_target(project_id: &str, version_id: &str, work: &Path,
         pending,
         index: vec![],
         server_pack: false,
+        memory_mb: cfg.memory.and_then(crate::core::automemory::pack_mb),
     })
 }
 

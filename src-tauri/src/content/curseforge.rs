@@ -1067,6 +1067,9 @@ struct CfMinecraft {
     version: String,
     #[serde(default)]
     mod_loaders: Vec<CfLoader>,
+    /// The memory the pack's author recommends, in MB (automatic memory starts there).
+    #[serde(default)]
+    recommended_ram: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -1158,9 +1161,11 @@ pub async fn install_cf_zip(archive: &Path, meta: CfPackMeta) -> Result<Instance
     Task::run(tr!("modpack.installing", "Installing {name}", name = name), None, move |task| async move {
         let modpack = ModpackRef { name: name.clone(), project_id: meta.project_id.clone(), version_id: meta.version_id.clone().or(manifest.version.clone()) };
         let icon = meta.icon_url.clone();
+        let memory = manifest.minecraft.recommended_ram.and_then(crate::core::automemory::pack_mb);
         let new = NewInstance { name: name.clone(), mc_version: manifest.minecraft.version.clone(), loader, loader_version, color: None, group: None };
         let inst = instances::create(new, move |i| {
             i.icon_url = icon;
+            i.pack_memory_mb = memory;
             i.modpack = Some(modpack);
         })
         .await?;
@@ -1292,6 +1297,7 @@ pub(crate) async fn pack_target(project_id: &str, version_id: &str, work: &Path,
         pending: vec![],
         index: vec![],
         server_pack: false,
+        memory_mb: manifest.minecraft.recommended_ram.and_then(crate::core::automemory::pack_mb),
     };
     if side == Side::Server {
         if let Some(sp_id) = pack.server_pack_file_id.filter(|v| *v > 0) {

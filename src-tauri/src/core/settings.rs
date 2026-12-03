@@ -41,7 +41,10 @@ pub struct Settings {
     pub remote_full_control: bool,
     /// UI language: "system" (follow the OS) or a locale code such as "de" or "pt-BR".
     pub language: String,
+    /// Memory for instances that use Settings' amount (and for those with automatic memory turned off).
     pub memory_mb: u32,
+    /// Each instance gets the memory its modpack and mods need (core/automemory.rs) unless it picks its own.
+    pub auto_memory: bool,
     pub jvm_args: String,
     /// ResinCraft's G1GC flags for games (an instance can choose its own; skipped when the JVM arguments pick a
     /// collector themselves).
@@ -156,6 +159,7 @@ impl Default for Settings {
             language: "system".into(),
             // A quarter of system RAM, kept between 2 GB and 6 GB, suits most packs.
             memory_mb: ((total / 4 / 512) * 512).clamp(2048, 6144),
+            auto_memory: true,
             jvm_args: String::new(),
             optimized_flags: true,
             use_zgc: false,

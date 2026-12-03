@@ -2,6 +2,7 @@
 //! paths, settings, instances, OS integration and the IPC router.
 
 pub mod art;
+pub mod automemory;
 pub mod autobackup;
 pub mod backup;
 pub mod backup_prar;

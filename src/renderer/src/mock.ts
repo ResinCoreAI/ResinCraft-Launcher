@@ -58,6 +58,7 @@ export function mockApi(): ResinApi {
       lastPlayed: now - 3e8,
       playtime: 54_000,
       modpack: { projectId: MOCK_PACK, versionId: 'tech-1.4.0', name: 'Tech & Automation' },
+      packMemoryMb: 6144,
       // Files whose authors only allow downloads from CurseForge's website.
       pendingDownloads: [
         { title: 'Species', fileName: 'species-3.5.jar', url: 'https://www.curseforge.com/minecraft/mc-mods/species/files/5000001', folder: 'mods' },
@@ -139,6 +140,7 @@ export function mockApi(): ResinApi {
     remoteFullControl: false,
     language: 'system',
     memoryMb: 4096,
+    autoMemory: true,
     jvmArgs: '',
     optimizedFlags: true,
     useZgc: false,
@@ -453,6 +455,23 @@ export function mockApi(): ResinApi {
         if (p.ownPack && !packContent.has(id)) packContent.set(id, [])
         instances = instances.map((i) => (i.id === id ? { ...i, ...clean, group: p.group === null ? undefined : (p.group ?? i.group) } : i))
         return instances.find((i) => i.id === id)!
+      },
+      // Like core/automemory.rs: a base for the loader, more per mod, shaders and the pack's own recommendation.
+      memory: async (id) => {
+        const inst = instances.find((i) => i.id === id)!
+        const on = contentOf(id).filter((c) => c.kind === 'mod' && c.enabled)
+        const mods = on.length + (inst.modpack ? 180 : 0)
+        const modern = !/^1\.([0-9]|1[0-2])(\.|$)/.test(inst.mcVersion)
+        const [base, perMod] =
+          inst.loader === 'fabric' || inst.loader === 'quilt' ? [2048, 12] : inst.loader === 'forge' || inst.loader === 'neoforge' ? (modern ? [3072, 16] : [2560, 12]) : inst.loader === 'liteloader' ? [2560, 12] : [2048, 0]
+        const shaders = on.some((c) => /^(iris|oculus|optifine)/i.test(c.filename))
+        let mb = Math.min(12288, Math.ceil((base + mods * perMod + (shaders ? 1024 : 0)) / 512) * 512)
+        if (inst.packMemoryMb) mb = Math.max(mb, Math.ceil(inst.packMemoryMb / 512) * 512)
+        const mostMb = 12288
+        const autoMemory = { mb: Math.min(mb, mostMb), packMb: inst.packMemoryMb, mods, shaders, heavy: [], capped: mb > mostMb, mostMb }
+        const mode = inst.memoryMb != null ? 'custom' : (inst.memoryAuto ?? settings.autoMemory) ? 'auto' : 'settings'
+        const used = mode === 'custom' ? inst.memoryMb! : mode === 'auto' ? autoMemory.mb : settings.memoryMb
+        return wait({ mode, mb: used, settingsMb: settings.memoryMb, autoMemory } as const, 80)
       },
       addWatchFolder: async () => {
         settings = { ...settings, watchFolders: [...settings.watchFolders, 'D:\\Mods\\Browser downloads'] }

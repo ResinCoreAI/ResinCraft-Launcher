@@ -277,12 +277,12 @@ pub async fn install_modpack(project_id: &str, version_id: Option<String>) -> Re
         let modpack = ModpackRef { name: p.name.clone(), project_id: Some(format!("ftb:{}", p.id)), version_id: Some(version.summary.id.to_string()) };
         let icon = icon_of(&p);
         // FTB tells us how much memory the pack wants; start there.
-        let memory = version.summary.specs.as_ref().map(|s| s.recommended).filter(|m| *m > 0);
+        let memory = version.summary.specs.as_ref().and_then(|s| crate::core::automemory::pack_mb(s.recommended as u64));
         let loader_version = ml.as_ref().map(|t| t.version.clone()).filter(|v| !v.is_empty());
         let new = NewInstance { name: p.name.clone(), mc_version: mc, loader, loader_version, color: None, group: None };
         let inst = instances::create(new, move |i| {
             i.icon_url = icon;
-            i.memory_mb = memory;
+            i.pack_memory_mb = memory;
             i.modpack = Some(modpack);
         })
         .await?;
@@ -384,6 +384,7 @@ pub(crate) async fn pack_target(project_id: &str, version_id: &str, side: Side) 
         pending,
         index: vec![],
         server_pack: false,
+        memory_mb: version.summary.specs.as_ref().and_then(|s| crate::core::automemory::pack_mb(s.recommended as u64)),
     })
 }
 

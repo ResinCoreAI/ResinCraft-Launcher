@@ -425,11 +425,18 @@ export default function SettingsPage() {
             <h3>{t('settings.nav.game')}</h3>
             <p>{t('settings.game.lead')}</p>
             <div className="card">
+              <div className="setting">
+                <div className="text">
+                  <b>{t('settings.autoMemory')}</b>
+                  <span>{t('settings.autoMemory.hint')}</span>
+                </div>
+                <Switch on={s.autoMemory ?? true} onChange={(v) => set({ autoMemory: v })} label={t('settings.autoMemory')} />
+              </div>
               <div className="setting stack">
                 <div className="row">
                   <div className="text grow">
                     <b>{t('settings.memory')}</b>
-                    <span>{t('settings.memory.hint', { total: Math.round(totalMem / 1024) })}</span>
+                    <span>{t((s.autoMemory ?? true) ? 'settings.memory.hintAuto' : 'settings.memory.hint', { total: Math.round(totalMem / 1024) })}</span>
                   </div>
                   <span className="mem-value">{t('common.size.gb', { n: fixed(mem / 1024, 1) })}</span>
                 </div>

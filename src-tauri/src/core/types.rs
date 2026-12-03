@@ -169,8 +169,15 @@ pub struct Instance {
     /// so it can add up to less than `playtime`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub playtime_by: std::collections::BTreeMap<String, i64>,
+    /// The player's own memory for this instance (MB); None is automatic or Settings' (see `memory_auto`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_mb: Option<u32>,
+    /// Without its own memory: automatic memory (core/automemory.rs) or Settings' amount; None follows Settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_auto: Option<bool>,
+    /// The memory the instance's modpack recommends (MB), the least automatic memory gives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pack_memory_mb: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub java_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

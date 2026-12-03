@@ -299,10 +299,7 @@ async fn problems(inst: &Instance, mods: &Path, text: &str, report: Option<&str>
 
     // Out of memory.
     if p.out_of_memory.is_match(&text) {
-        let now = match inst.memory_mb {
-            Some(mb) => mb,
-            None => settings::get().await.memory_mb,
-        };
+        let now = crate::core::automemory::effective(inst, &settings::get().await);
         let most = (settings::total_memory_mb() * 3 / 4) as u32;
         let more = ((now + 2048) / 512 * 512).min(most);
         add(
