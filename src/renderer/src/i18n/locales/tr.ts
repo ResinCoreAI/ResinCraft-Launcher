@@ -1162,6 +1162,11 @@ const dict: Dict = {
   'newInstance.legacyForge': "Forge, Minecraft 1.2.5'ten itibaren çalışır; daha eski sürümler ayrıca ResinCraft'ın kuramadığı ModLoader'a ihtiyaç duyar. Daha yeni bir sürüm ya da başka bir yükleyici seç.",
   'newInstance.withLiteloader': "LiteLoader ekle",
   'newInstance.unsupported': '{loader} henüz Minecraft {version} sürümünü desteklemiyor. Başka bir sürüm ya da yükleyici seç.',
+  "rejoin.title": "{name} için yeni modlar",
+  "rejoin.body": "Minecraft modları yalnızca açılırken yükler. Kullanmak için yeniden başlat; önce kaydeder.",
+  "rejoin.toServer": "Yeniden başlat ve {place} sunucusuna dön",
+  "rejoin.toWorld": "Yeniden başlat ve {place} dünyasını aç",
+  "rejoin.plain": "Minecraft'ı yeniden başlat",
   'newInstance.optionRecommended': '{version} (önerilen)',
   'newInstance.optionBeta': '{version} (beta)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported

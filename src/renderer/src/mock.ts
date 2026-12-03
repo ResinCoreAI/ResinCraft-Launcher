@@ -516,7 +516,9 @@ export function mockApi(): ResinApi {
       crashFix: () => new Promise((r) => setTimeout(r, 600)),
       kill: runs.kill,
       running: runs.running,
-      runs: runs.runs
+      runs: runs.runs,
+      restart: runs.restart,
+      restartStates: runs.restartStates
     },
     accounts: {
       list: () => wait(accounts, 0),
@@ -632,12 +634,13 @@ export function mockApi(): ResinApi {
         )
       },
       // The preview keeps what was added, so pages that look for a mod afterwards (the controller switch) find it.
-      install: async (_id, projectId, kind) => {
+      install: async (id, projectId, kind) => {
         const names: Record<string, string> = { DOUdJVEm: 'Controlify', bXX9h73M: 'MidnightControls' }
         const title = names[projectId] ?? projectId
         if (kind === 'mod' && !mods.some((m) => m.projectId === projectId))
           mods.push({ filename: `${title.replace(/\W/g, '').toLowerCase()}-2.0.jar`, enabled: true, size: 2_400_000, kind: 'mod', title, projectId, versionNumber: '2.0' })
-        return wait(undefined, 800)
+        await wait(undefined, 800)
+        if (kind === 'mod') runs.modsChanged(id)
       },
       multicorePlan: async () => ({ items: [{ slot: 'render', state: 'install', title: 'Sodium', version: '0.6.0', test: false }], undo: [] }),
       multicoreApply: async () => ({ items: [{ slot: 'render', state: 'have', title: 'Sodium', version: '0.6.0', test: false }], undo: ['Sodium'] }),
@@ -813,7 +816,7 @@ export function mockApi(): ResinApi {
     },
     ...mockFiles(),
     ...migrate,
-    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, threats: scan.onThreats, gameWindow: (cb) => {
+    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, threats: scan.onThreats, gameWindow: (cb) => {
         // The game's window "appears" 4 s after its process starts, or 4 s from now for one already running.
         const at = (e: { instanceId: string; runId: string }) => window.setTimeout(() => cb(e), 4000)
         const timers = [...startedGames.values()].map(at)

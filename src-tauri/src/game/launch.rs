@@ -115,6 +115,25 @@ pub fn kill_instance(id: &str, run: Option<&str>) {
     });
 }
 
+/// Asks a run's game to close the way the player would, so it saves its world first: its window gets a close message
+/// on Windows (where stopping the process would lose what isn't saved), SIGTERM elsewhere (Minecraft saves on it).
+/// False when there was nothing to ask.
+pub fn ask_to_close(id: &str, run: &str) -> bool {
+    #[cfg(windows)]
+    {
+        let pid = running(|m| m.get(id).and_then(|runs| runs.iter().find(|r| run_id(id, r.slot) == run)).and_then(|r| r.pid));
+        pid.is_some_and(super::window::close)
+    }
+    #[cfg(not(windows))]
+    {
+        let known = running(|m| m.get(id).is_some_and(|runs| runs.iter().any(|r| run_id(id, r.slot) == run && r.kill.is_some())));
+        if known {
+            kill_instance(id, Some(run));
+        }
+        known
+    }
+}
+
 /// Takes the lowest free run slot for `auth`'s account, or fails if that account is already playing the instance.
 fn reserve(id: &str, auth: &LaunchAuth) -> Result<u32> {
     running(|m| {
@@ -1041,6 +1060,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
                 }
             }
             crate::friends::game_line(&run_id, &instance_id, &l.text);
+            super::rejoin::line(&run_id, &l.text);
             pending.lock().unwrap().push(l)
         }
     };
@@ -1170,6 +1190,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         super::window::watch(pid, id.to_string(), run_id(id, slot));
     }
     super::priority::started(&run.run_id, pid);
+    // Mods changed while it runs: the launcher offers to restart it, back where the player was (rejoin.rs).
+    super::rejoin::started(&run.run_id, id);
 
     // Readers: stdout as-is, stderr with "info" promoted to "warn".
     let mut readers = Vec::new();
@@ -1240,6 +1262,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         };
         release(&id, slot);
         crate::friends::game_exited(&run.run_id);
+        super::rejoin::exited(&run.run_id);
         // Let the readers drain what's left in the pipes.
         for r in readers {
             let _ = tokio::time::timeout(Duration::from_secs(5), r).await;

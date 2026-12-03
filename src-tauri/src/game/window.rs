@@ -68,6 +68,44 @@ pub fn watch(root: u32, instance_id: String, run_id: String) {
 #[cfg(not(windows))]
 pub fn watch(_root: u32, _instance_id: String, _run_id: String) {}
 
+/// Sends the game's windows (those of `root` and the processes under it) the message a click on their close button
+/// sends: Minecraft then quits as if the player had, saving the world first. True if a window got it.
+#[cfg(windows)]
+pub fn close(root: u32) -> bool {
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE};
+
+    struct Search {
+        pids: Vec<u32>,
+        sent: bool,
+    }
+    unsafe extern "system" fn each(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        // Safety: lparam is the &mut Search passed below, alive for the whole EnumWindows call.
+        let s = unsafe { &mut *(lparam.0 as *mut Search) };
+        if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+            return BOOL(1);
+        }
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        if !s.pids.contains(&pid) {
+            return BOOL(1);
+        }
+        let mut r = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut r) }.is_ok() && r.right - r.left >= MIN_W && r.bottom - r.top >= MIN_H && unsafe { PostMessageW(hwnd, WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok() {
+            s.sent = true;
+        }
+        BOOL(1)
+    }
+
+    let mut search = Search { pids: tree(root), sent: false };
+    if search.pids.is_empty() {
+        return false;
+    }
+    // Safety: plain Win32 enumeration; the callback only posts a close message to the game's own windows.
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut search as *mut Search as isize)) };
+    search.sent
+}
+
 /// `root` and every process under it; empty when `root` has ended.
 #[cfg(windows)]
 fn tree(root: u32) -> Vec<u32> {

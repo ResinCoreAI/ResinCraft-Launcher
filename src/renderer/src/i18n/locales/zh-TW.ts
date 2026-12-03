@@ -1150,6 +1150,11 @@ const dict: Dict = {
   'newInstance.legacyForge': "Forge 從 Minecraft 1.2.5 開始可用；更舊的版本還需要 ModLoader，而 ResinCraft 無法安裝它。請選擇較新的版本或其他載入器。",
   'newInstance.withLiteloader': "加入 LiteLoader",
   'newInstance.unsupported': '{loader} 尚不支援 Minecraft {version}。請選擇其他版本或載入器。',
+  "rejoin.title": "{name} 有新模組",
+  "rejoin.body": "Minecraft 只在啟動時載入模組。重新啟動後即可使用，重啟前會先存檔。",
+  "rejoin.toServer": "重新啟動並重新加入 {place}",
+  "rejoin.toWorld": "重新啟動並重新開啟 {place}",
+  "rejoin.plain": "重新啟動 Minecraft",
   'newInstance.optionRecommended': '{version}（建議）',
   'newInstance.optionBeta': '{version}（Beta 版）',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported

@@ -1164,6 +1164,11 @@ const dict: Dict = {
   'newInstance.legacyForge': "Forge läuft ab Minecraft 1.2.5; ältere Versionen brauchen zusätzlich ModLoader, den ResinCraft nicht installieren kann. Wähle eine neuere Version oder einen anderen Loader.",
   'newInstance.withLiteloader': "LiteLoader hinzufügen",
   'newInstance.unsupported': '{loader} unterstützt Minecraft {version} noch nicht. Wähle eine andere Version oder einen anderen Loader.',
+  "rejoin.title": "Neue Mods für {name}",
+  "rejoin.body": "Minecraft lädt Mods nur beim Start. Starte es neu, um sie zu nutzen; vorher wird gespeichert.",
+  "rejoin.toServer": "Neu starten und {place} wieder beitreten",
+  "rejoin.toWorld": "Neu starten und {place} wieder öffnen",
+  "rejoin.plain": "Minecraft neu starten",
   'newInstance.optionRecommended': '{version} (empfohlen)',
   'newInstance.optionBeta': '{version} (Beta)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported

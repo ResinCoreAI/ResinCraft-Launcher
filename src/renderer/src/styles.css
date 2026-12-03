@@ -6520,6 +6520,24 @@ html.gamepad :focus {
 .dock > .toast {
   order: 0;
 }
+/* Apply mods and rejoin (RestartCards.tsx): what changed, why, and the one button. */
+.restart-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.restart-card-body span {
+  color: var(--text-dim);
+}
+.restart-card-body .btn {
+  margin-top: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .island.done {
   border-color: rgba(61, 220, 132, 0.55);
 }

@@ -93,6 +93,8 @@ interface Store {
   joinFriend: (instanceId: string) => Promise<boolean>
   /** `runId`: stop only that run; otherwise every run of the instance. */
   stop: (id: string, runId?: string) => Promise<void>
+  /** Closes a run's game (it saves) and starts it again where the player was, so changed mods count. False on error. */
+  restart: (id: string, runId: string) => Promise<boolean>
   /** Per run id (the first run's id is the instance id). */
   logs: Record<string, LogLine[]>
   clearLogs: (runId: string) => void
@@ -302,6 +304,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const joinFriend = useCallback((instanceId: string) => start(instanceId, () => api.friends.join({ instanceId })), [start])
 
   const stop = useCallback(async (id: string, runId?: string) => api.instances.kill(id, runId), [])
+  const restart = useCallback((id: string, runId: string) => start(id, () => api.instances.restart(id, runId)), [start])
   const clearLogs = useCallback((runId: string) => setLogs((l) => ({ ...l, [runId]: [] })), [])
 
   const switchAccount = useCallback(
@@ -357,6 +360,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       join,
       joinFriend,
       stop,
+      restart,
       logs,
       clearLogs,
       tasks,
@@ -387,6 +391,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       join,
       joinFriend,
       stop,
+      restart,
       logs,
       clearLogs,
       tasks,

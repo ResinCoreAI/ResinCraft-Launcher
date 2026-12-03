@@ -1150,6 +1150,11 @@ const dict: Dict = {
   'newInstance.legacyForge': "Forge는 Minecraft 1.2.5부터 작동합니다. 그보다 오래된 버전은 ModLoader도 필요한데, ResinCraft는 이를 설치할 수 없습니다. 더 새로운 버전이나 다른 로더를 선택하세요.",
   'newInstance.withLiteloader': "LiteLoader 추가",
   'newInstance.unsupported': '{loader}에서는 아직 Minecraft {version} 버전을 지원하지 않아요. 다른 버전이나 로더를 선택하세요.',
+  "rejoin.title": "{name}의 새 모드",
+  "rejoin.body": "Minecraft는 시작할 때만 모드를 불러옵니다. 사용하려면 다시 시작하세요. 먼저 저장됩니다.",
+  "rejoin.toServer": "다시 시작하고 {place}에 재접속",
+  "rejoin.toWorld": "다시 시작하고 {place} 다시 열기",
+  "rejoin.plain": "Minecraft 다시 시작",
   'newInstance.optionRecommended': '{version}(권장)',
   'newInstance.optionBeta': '{version}(베타)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported

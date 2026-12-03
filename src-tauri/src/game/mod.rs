@@ -13,6 +13,7 @@ pub mod loaders;
 pub mod mojang;
 pub mod optifine;
 pub mod priority;
+pub mod rejoin;
 pub mod versionpatch;
 pub mod window;
 
@@ -82,6 +83,12 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             launch::kill_instance(&args.get::<String>(0)?, args.get::<Option<String>>(1)?.as_deref());
             done()
         }
+        // (instance id, run id): closes the game, which saves, and starts it again where the player was (rejoin.rs).
+        "instances:restart" => {
+            rejoin::restart(&args.get::<String>(0)?, &args.get::<String>(1)?).await?;
+            done()
+        }
+        "instances:restartStates" => json(rejoin::states()),
         "instances:running" => json(running_ids()),
         "instances:runs" => json(launch::runs()),
 

@@ -1155,6 +1155,11 @@ const dict: Dict = {
   'newInstance.legacyForge': "Forge chạy từ Minecraft 1.2.5; các phiên bản cũ hơn còn cần ModLoader, thứ mà ResinCraft không cài được. Hãy chọn phiên bản mới hơn hoặc trình tải khác.",
   'newInstance.withLiteloader': "Thêm LiteLoader",
   'newInstance.unsupported': '{loader} chưa hỗ trợ Minecraft {version}. Hãy chọn phiên bản hoặc trình tải khác.',
+  "rejoin.title": "Mod mới cho {name}",
+  "rejoin.body": "Minecraft chỉ tải mod khi khởi động. Khởi động lại để dùng; game sẽ lưu trước.",
+  "rejoin.toServer": "Khởi động lại và vào lại {place}",
+  "rejoin.toWorld": "Khởi động lại và mở lại {place}",
+  "rejoin.plain": "Khởi động lại Minecraft",
   'newInstance.optionRecommended': '{version} (khuyên dùng)',
   'newInstance.optionBeta': '{version} (beta)',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported

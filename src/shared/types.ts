@@ -2906,6 +2906,18 @@ export interface Quarantined {
 }
 
 /** What the crash fixer found after Minecraft crashed. */
+/** A running game whose mods changed since it started: a restart is needed for them to count (game/rejoin.rs). */
+export interface RestartState {
+  instanceId: string
+  runId: string
+  /** False once the mods are back as they were, or the game ended. */
+  modsChanged: boolean
+  /** Where a restart goes back to; none: the title screen. */
+  placeKind?: 'server' | 'world' | null
+  /** The server's address or the world's folder. */
+  place?: string | null
+}
+
 export interface GameCrashEvent {
   instanceId: string
   runId: string
@@ -3543,6 +3555,10 @@ export interface ResinApi {
     crashFix(id: string, fix: CrashFix): Promise<void>
     running(): Promise<string[]>
     runs(): Promise<RunView[]>
+    /** Closes the run's game the normal way (it saves), then starts it again on the server or in the world it was in. */
+    restart(id: string, runId: string): Promise<void>
+    /** Runs whose mods changed since they started (for a reloaded window). */
+    restartStates(): Promise<RestartState[]>
   }
   accounts: {
     list(): Promise<AccountView[]>
@@ -4065,6 +4081,8 @@ export interface ResinApi {
     joinAnswered(cb: (e: JoinAnsweredEvent) => void): () => void
     joinStates(cb: (e: Record<string, JoinState>) => void): () => void
     gameCrash(cb: (e: GameCrashEvent) => void): () => void
+    /** A running game's mods folder changed (or changed back), or the player moved while it was changed (rejoin.rs). */
+    gameRestart(cb: (e: RestartState) => void): () => void
     /** The mod scanner found something (after an install, at a launch, or fractureiser's files on this PC). */
     threats(cb: (e: ThreatReport) => void): () => void
     /** The game's own window has appeared (Windows only; game/window.rs): the launch screen folds away. */

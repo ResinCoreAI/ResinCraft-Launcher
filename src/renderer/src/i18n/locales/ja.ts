@@ -1152,6 +1152,11 @@ const dict: Dict = {
   'newInstance.legacyForge': "Forge は Minecraft 1.2.5 以降で動作します。それより古いバージョンには ModLoader も必要ですが、ResinCraft ではインストールできません。新しいバージョンか別のローダーを選んでください。",
   'newInstance.withLiteloader': "LiteLoader を追加",
   'newInstance.unsupported': '{loader}はまだMinecraft {version}に対応していません。別のバージョンかローダーを選んでください。',
+  "rejoin.title": "{name} の新しい Mod",
+  "rejoin.body": "Minecraft は起動時にだけ Mod を読み込みます。使うには再起動してください（先に保存されます）。",
+  "rejoin.toServer": "再起動して {place} に再接続",
+  "rejoin.toWorld": "再起動して {place} を開き直す",
+  "rejoin.plain": "Minecraft を再起動",
   'newInstance.optionRecommended': '{version}（推奨）',
   'newInstance.optionBeta': '{version}（ベータ）',
   // The player's own modpack: New instance → Create a modpack, then filled on Discover and exported

@@ -1,6 +1,6 @@
 // Running games for the browser preview, shaped like the engine's (src-tauri/src/game/launch.rs): an instance can
 // run once per account at a time, the first run's id is the instance id and later ones `{id}~2`…
-import type { AccountView, GameEvent, Instance, LogEvent, RunView, GameCrashEvent } from '@shared/types'
+import type { AccountView, GameEvent, Instance, LogEvent, RunView, GameCrashEvent, RestartState } from '@shared/types'
 import { engineError } from './i18n'
 import { mockEngine } from './mock-engine'
 
@@ -10,6 +10,14 @@ export function mockRuns(getInstances: () => Instance[], getAccounts: () => Acco
   const gameListeners = new Set<(e: GameEvent) => void>()
   const crashListeners = new Set<(e: GameCrashEvent) => void>()
   const logListeners = new Set<(e: LogEvent) => void>()
+  // Mods added to a running game (the preview's installs): its restart card (RestartCards.tsx).
+  const restartListeners = new Set<(e: RestartState) => void>()
+  const changed = new Map<string, RestartState>()
+  const restartState = (s: RestartState) => {
+    if (s.modsChanged) changed.set(s.runId, s)
+    else changed.delete(s.runId)
+    restartListeners.forEach((l) => l(s))
+  }
   const game = (r: RunView, state: GameEvent['state']) =>
     gameListeners.forEach((l) => l({ instanceId: r.instanceId, runId: r.runId, accountId: r.accountId, username: r.username, state }))
   const log = (r: RunView, text: string, level: 'info' | 'warn' = 'info') =>
@@ -17,11 +25,12 @@ export function mockRuns(getInstances: () => Instance[], getAccounts: () => Acco
   const end = (r: MockRun) => {
     clearInterval(r.timer)
     runs.splice(runs.indexOf(r), 1)
+    if (changed.has(r.runId)) restartState({ instanceId: r.instanceId, runId: r.runId, modsChanged: false })
     log(r, 'Game exited with code SIGTERM')
     game(r, 'stopped')
   }
 
-  return {
+  const self = {
     async launch(id: string, accountId?: string): Promise<void> {
       const accounts = getAccounts()
       const acc = accountId ? accounts.find((a) => a.id === accountId) : (accounts.find((a) => a.active) ?? accounts[0])
@@ -110,6 +119,24 @@ export function mockRuns(getInstances: () => Instance[], getAccounts: () => Acco
     async kill(id: string, runId?: string): Promise<void> {
       for (const r of runs.filter((r) => r.instanceId === id && (!runId || r.runId === runId) && r.state === 'running')) end(r)
     },
+    /** The preview's installs call this: a running game of the instance now has mods it didn't start with. */
+    modsChanged(id: string) {
+      for (const r of runs.filter((r) => r.instanceId === id && r.state === 'running'))
+        restartState({ instanceId: id, runId: r.runId, modsChanged: true, placeKind: 'server', place: 'play.example.net' })
+    },
+    async restart(id: string, runId: string): Promise<void> {
+      const r = runs.find((r) => r.runId === runId && r.state === 'running')
+      if (!r) throw new Error("That game isn't running any more. Press Play to start it.")
+      const account = r.accountId
+      await new Promise((ok) => setTimeout(ok, 1200))
+      end(r)
+      await self.launch(id, account)
+    },
+    restartStates: async () => [...changed.values()],
+    onRestart(cb: (e: RestartState) => void) {
+      restartListeners.add(cb)
+      return () => void restartListeners.delete(cb)
+    },
     running: async () => [...new Set(runs.filter((r) => r.state === 'running').map((r) => r.instanceId))],
     runs: async (): Promise<RunView[]> => runs.map(({ instanceId, runId, accountId, username, state }) => ({ instanceId, runId, accountId, username, state })),
     onGameCrash(cb: (e: GameCrashEvent) => void) {
@@ -125,4 +152,5 @@ export function mockRuns(getInstances: () => Instance[], getAccounts: () => Acco
       return () => void logListeners.delete(cb)
     }
   }
+  return self
 }

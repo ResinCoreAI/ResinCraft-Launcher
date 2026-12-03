@@ -456,6 +456,11 @@ export default {
   'sync.backups': 'Your copies kept as .bak',
   'sync.dropped': 'Client-only mods stay off the server: {names}',
   'sync.firstSync': 'First sync: files that are only on the server stay, except older copies of mods the instance has.',
+  'rejoin.title': 'New mods for {name}',
+  'rejoin.body': 'Minecraft loads mods only when it starts. Restart it to use them; it saves first.',
+  'rejoin.toServer': 'Restart and rejoin {place}',
+  'rejoin.toWorld': 'Restart and reopen {place}',
+  'rejoin.plain': 'Restart Minecraft',
   'sync.keeps':
     'Worlds, player data, whitelist, ops and bans, server.properties and files only on the server stay. A backup is made first, and anything that goes wrong is undone.'
 }
