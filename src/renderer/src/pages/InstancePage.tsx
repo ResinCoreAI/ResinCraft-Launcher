@@ -252,7 +252,7 @@ const bareName = (filename: string) => filename.replace(/\.(jar|zip|hmod|hnmod|h
 const fileKey = (m: ContentItem) => m.filename.replace(/\.disabled$/, '')
 
 function ContentTab({ inst }: { inst: Instance }) {
-  const { go, toast, info } = useStore()
+  const { go, toast, info, games } = useStore()
   const copy = useCopy()
   const [kind, setKind] = useState<Kind>(inst.loader === 'vanilla' ? 'resourcepack' : 'mod')
   const [items, setItems] = useState<ContentItem[]>()
@@ -282,6 +282,13 @@ function ContentTab({ inst }: { inst: Instance }) {
     setItems(undefined)
     void load()
   }, [load])
+
+  // Files the running game had open change once it closes (held changes): list them as they are then.
+  const game = games[inst.id]
+  const held = (items ?? []).some((i) => i.held)
+  useEffect(() => {
+    if (!game && held) void load()
+  }, [game, held, load])
 
   const shown = useMemo(() => (items ?? []).filter((i) => `${i.title ?? ''} ${i.filename}`.toLowerCase().includes(q.toLowerCase())), [items, q])
   const updates = (items ?? []).filter((i) => i.update)
@@ -382,6 +389,8 @@ function ContentTab({ inst }: { inst: Instance }) {
     toggles.current = toggles.current.then(async () => {
       try {
         for (const m of changing) await api.content.toggle(inst.id, kind, m.filename)
+        // While the game runs a file may be in use: listed again, it shows whether the change waits for the game.
+        if (game) await load()
       } catch (e) {
         toast((e as Error).message, 'error')
         await load()
@@ -641,6 +650,11 @@ function ContentTab({ inst }: { inst: Instance }) {
                   {m.native && (
                     <span className="chip" style={{ marginLeft: 8, height: 20, fontSize: 11 }} title={t('native.chipHint')}>
                       {t('native.chip')}
+                    </span>
+                  )}
+                  {m.held && (
+                    <span className="chip" style={{ marginLeft: 8, height: 20, fontSize: 11 }} title={t('instance.content.heldHint')}>
+                      {t('instance.content.held')}
                     </span>
                   )}
                 </div>

@@ -3701,6 +3701,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Minecraft {version} läuft auf Apple Silicon über Rosetta 2. Installiere es mit „softwareupdate --install-rosetta“ im Terminal und spiele dann erneut.",
   "engine.launch.noArmLinux": "Minecraft {version} läuft nicht auf ARM-Linux: Seine Grafikbibliothek (LWJGL) hat keinen ARM-Build. Minecraft 1.19 und neuer funktionieren.",
   "engine.launch.worldNeedsNewer": "Eine Welt direkt zu öffnen, braucht Minecraft 1.20 oder neuer; diese Instanz ist {mc}. Starte das Spiel und wähle die Welt dort.",
+  "engine.rejoin.notRunning": "Dieses Spiel läuft nicht mehr. Drücke auf Spielen, um es zu starten.",
+  "engine.rejoin.cantClose": "Minecraft konnte nicht zum Schließen aufgefordert werden. Schließe es selbst und drücke dann auf Spielen.",
+  "engine.rejoin.stillOpen": "Minecraft ist noch offen. Schließe es selbst und drücke dann auf Spielen.",
   "engine.manual.watchFolder": "Wähle den Ordner, in dem dein Browser Downloads speichert",
   "engine.packswitch.reinstallTitle": "{name} wird neu installiert",
   "engine.reinstall.closeGame": "Schließe zuerst das Spiel und installiere dann neu.",
@@ -4436,6 +4439,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "Ist das Fenster im Infobereich oder beim Spielen ausgeblendet, schließt ResinCraft es nach 30 Sekunden und braucht dann etwa 30 MB statt etwa 240 MB; das Öffnen dauert eine Sekunde. Solange ein anderes Programm im Vordergrund ist, gibt es außerdem den Großteil seines Speichers frei, bis du zurückkommst, und auch während du es benutzt, hält es seinen Speicher niedrig.",
   "instance.content.local": "Lokale Datei",
   "instance.content.localHint": "Von deinem PC hinzugefügt, nicht von Modrinth oder CurseForge, daher kann ResinCraft nicht nach Updates suchen.",
+  "instance.content.held": "Wenn das Spiel schließt",
+  "instance.content.heldHint": "Das laufende Spiel hat diese Datei geöffnet, daher wird die Änderung wirksam, wenn das Spiel schließt.",
   // welcome
   "welcome.step": "Schritt {n} von {total}",
   "welcome.account.title": "Wer spielt?",

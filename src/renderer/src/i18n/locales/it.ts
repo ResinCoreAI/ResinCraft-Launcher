@@ -3720,6 +3720,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Minecraft {version} gira tramite Rosetta 2 su Apple Silicon. Installalo eseguendo \"softwareupdate --install-rosetta\" nel Terminale, poi gioca di nuovo.",
   "engine.launch.noArmLinux": "Minecraft {version} non può girare su Linux ARM: la sua libreria grafica (LWJGL) non ha una build ARM. Minecraft 1.19 e successive funzionano.",
   "engine.launch.worldNeedsNewer": "Aprire subito un mondo richiede Minecraft 1.20 o più recente; questa istanza è {mc}. Avvia il gioco e scegli lì il mondo.",
+  "engine.rejoin.notRunning": "Quel gioco non è più in esecuzione. Premi Gioca per avviarlo.",
+  "engine.rejoin.cantClose": "Impossibile chiedere a Minecraft di chiudersi. Chiudilo tu, poi premi Gioca.",
+  "engine.rejoin.stillOpen": "Minecraft è ancora aperto. Chiudilo tu, poi premi Gioca.",
   "engine.manual.watchFolder": "Scegli la cartella in cui il browser salva i download",
   "engine.packswitch.reinstallTitle": "Reinstallazione di {name}",
   "engine.reinstall.closeGame": "Prima chiudi il gioco, poi reinstalla.",
@@ -4455,6 +4458,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "Quando la finestra è nascosta nell'area di notifica o mentre giochi, ResinCraft la chiude dopo 30 secondi e usa circa 30 MB invece di circa 240 MB; riaprirla richiede un secondo. Mentre un altro programma è in primo piano, libera anche la maggior parte della sua memoria finché non torni, e mentre lo usi tiene bassa la sua memoria.",
   "instance.content.local": "File locale",
   "instance.content.localHint": "Aggiunto dal tuo PC, non da Modrinth o CurseForge, quindi ResinCraft non può cercare aggiornamenti.",
+  "instance.content.held": "Alla chiusura del gioco",
+  "instance.content.heldHint": "Il gioco aperto sta usando questo file, quindi la modifica avverrà quando il gioco si chiude.",
   // welcome
   "welcome.step": "Passaggio {n} di {total}",
   "welcome.account.title": "Chi gioca?",

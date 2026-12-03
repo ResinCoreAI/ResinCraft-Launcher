@@ -3682,6 +3682,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Minecraft {version}, Apple Silicon'da Rosetta 2 üzerinden çalışır. Terminal'de \"softwareupdate --install-rosetta\" komutunu çalıştırarak yükle, sonra yeniden oyna.",
   "engine.launch.noArmLinux": "Minecraft {version} ARM Linux'ta çalışamaz: grafik kitaplığının (LWJGL) ARM sürümü yok. Minecraft 1.19 ve sonrası çalışır.",
   "engine.launch.worldNeedsNewer": "Bir dünyayı doğrudan açmak için Minecraft 1.20 veya daha yenisi gerekiyor; bu kurulumun sürümü: {mc}. Oyunu başlat ve dünyayı oradan seç.",
+  "engine.rejoin.notRunning": "Bu oyun artık çalışmıyor. Başlatmak için Oyna’ya bas.",
+  "engine.rejoin.cantClose": "Minecraft’tan kapanması istenemedi. Kendin kapat, sonra Oyna’ya bas.",
+  "engine.rejoin.stillOpen": "Minecraft hâlâ açık. Kendin kapat, sonra Oyna’ya bas.",
   "engine.manual.watchFolder": "Tarayıcının indirmeleri kaydettiği klasörü seç",
   "engine.packswitch.reinstallTitle": "Yeniden kuruluyor: {name}",
   "engine.reinstall.closeGame": "Önce oyunu kapat, sonra yeniden kur.",
@@ -4417,6 +4420,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "Pencere sistem tepsisinde gizliyken ya da oynarken ResinCraft onu 30 saniye sonra kapatır ve yaklaşık 240 MB yerine yaklaşık 30 MB kullanır; yeniden açmak bir saniye sürer. Önde başka bir program varken, sen dönene kadar belleğinin çoğunu da geri verir; sen kullanırken de belleğini düşük tutar.",
   "instance.content.local": "Yerel dosya",
   "instance.content.localHint": "Modrinth veya CurseForge'dan değil, bilgisayarından eklendi; bu yüzden ResinCraft güncellemelerini denetleyemez.",
+  "instance.content.held": "Oyun kapanınca",
+  "instance.content.heldHint": "Açık olan oyun bu dosyayı kullanıyor, bu yüzden değişiklik oyun kapanınca yapılacak.",
   // welcome
   "welcome.step": "Adım {n} / {total}",
   "welcome.account.title": "Kim oynuyor?",

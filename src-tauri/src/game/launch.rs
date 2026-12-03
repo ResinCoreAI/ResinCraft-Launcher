@@ -948,6 +948,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     if horizon {
         super::horizon::check_owner(&auth)?;
     }
+    // Mods turned off or removed while the last game had them open (content/held.rs).
+    crate::content::held::apply(id).await;
     let slot = reserve(id, &auth)?;
     let run = RunInfo { instance_id: id.to_string(), run_id: run_id(id, slot), account_id: auth.account_id.clone(), username: auth.username.clone() };
     game_event(&run, "preparing", None, None);
@@ -1265,6 +1267,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             }
         };
         release(&id, slot);
+        // The game let go of its files: what was held for it is done now (content/held.rs).
+        crate::content::held::apply(&id).await;
         crate::friends::game_exited(&run.run_id);
         super::rejoin::exited(&run.run_id);
         super::livemods::exited(&run.run_id);

@@ -3664,6 +3664,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Apple Silicon에서 Minecraft {version}은(는) Rosetta 2로 실행돼요. 터미널에서 \"softwareupdate --install-rosetta\"를 실행해 설치한 뒤 다시 플레이하세요.",
   "engine.launch.noArmLinux": "Minecraft {version}은(는) ARM Linux에서 실행할 수 없어요. 그래픽 라이브러리(LWJGL)에 ARM 빌드가 없어요. Minecraft 1.19 이상은 돼요.",
   "engine.launch.worldNeedsNewer": "월드를 바로 열려면 Minecraft 1.20 이상이 필요해요. 이 인스턴스는 {mc}이에요. 게임을 시작한 뒤 거기서 월드를 고르세요.",
+  "engine.rejoin.notRunning": "그 게임은 더 이상 실행 중이 아닙니다. 플레이를 눌러 시작하세요.",
+  "engine.rejoin.cantClose": "Minecraft에 종료를 요청하지 못했습니다. 직접 닫은 뒤 플레이를 누르세요.",
+  "engine.rejoin.stillOpen": "Minecraft가 아직 열려 있습니다. 직접 닫은 뒤 플레이를 누르세요.",
   "engine.manual.watchFolder": "브라우저가 다운로드를 저장하는 폴더를 고르세요",
   "engine.packswitch.reinstallTitle": "{name} 다시 설치 중",
   "engine.reinstall.closeGame": "먼저 게임을 닫은 뒤 다시 설치하세요.",
@@ -4399,6 +4402,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "창이 트레이에 숨겨져 있거나 게임 중일 때 ResinCraft는 30초 후 창을 닫고 약 240MB 대신 약 30MB만 사용합니다. 다시 여는 데는 1초 정도 걸립니다. 다른 프로그램이 앞에 있으면 돌아올 때까지 메모리 대부분도 돌려주고, 사용하는 동안에도 메모리를 적게 유지합니다.",
   "instance.content.local": "로컬 파일",
   "instance.content.localHint": "Modrinth나 CurseForge가 아니라 PC에서 추가해서 ResinCraft가 업데이트를 확인할 수 없습니다.",
+  "instance.content.held": "게임을 닫을 때",
+  "instance.content.heldHint": "실행 중인 게임이 이 파일을 열고 있어서, 변경 사항은 게임을 닫을 때 적용됩니다.",
   // welcome
   "welcome.step": "{total}단계 중 {n}단계",
   "welcome.account.title": "누가 플레이하나요?",

@@ -1,7 +1,7 @@
 //! Modrinth: search, versions, installs with dependencies, the content list, updates and .mrpack modpacks.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -624,6 +624,9 @@ async fn list_files(instance_id: &str, kind: ContentKind, identify: bool) -> Res
             names.push(name);
         }
     }
+    // Files a running game has open, turned off or removed meanwhile, show as they will be once it closes.
+    let shown = super::held::shown(&inst.id, kind.folder(), names);
+    let names: Vec<String> = shown.iter().map(|(n, _, _)| n.clone()).collect();
     let mut idx = load_index(&inst.id).await;
 
     // Identify files we didn't install ourselves (dropped in by hand) via their hash.
@@ -634,9 +637,9 @@ async fn list_files(instance_id: &str, kind: ContentKind, identify: bool) -> Res
     }
 
     let mut items = Vec::new();
-    for n in &names {
+    for (n, file, held) in &shown {
         let e = idx.get(&index_key(kind, n));
-        let size = tokio::fs::metadata(folder.join(n)).await.map(|m| m.len()).unwrap_or(0);
+        let size = tokio::fs::metadata(folder.join(file)).await.map(|m| m.len()).unwrap_or(0);
         items.push(ContentItem {
             filename: n.clone(),
             enabled: !n.ends_with(".disabled"),
@@ -649,6 +652,7 @@ async fn list_files(instance_id: &str, kind: ContentKind, identify: bool) -> Res
             icon_url: e.and_then(|e| e.icon_url.clone()),
             update: None,
             native: false,
+            held: *held,
         });
     }
     items.sort_by(|a, b| display_cmp(a.title.as_deref().unwrap_or(&a.filename), b.title.as_deref().unwrap_or(&b.filename)));
@@ -690,13 +694,31 @@ pub async fn toggle_content(instance_id: &str, kind: ContentKind, filename: &str
         return super::horizon::toggle_mod(&inst, filename).await;
     }
     let folder = folder_of(&inst, kind);
-    let from = safe_join(&folder, filename)?;
-    let to = match filename.strip_suffix(".disabled") {
-        Some(base) => safe_join(&folder, base)?,
-        None => PathBuf::from(format!("{}.disabled", from.display())),
+    let to_name = match filename.strip_suffix(".disabled") {
+        Some(base) => base.to_string(),
+        None => format!("{filename}.disabled"),
     };
-    tokio::fs::rename(&from, &to).await?;
-    Ok(())
+    // Already held (the game has the file open): change what's held.
+    if super::held::is_held_name(&inst.id, kind.folder(), filename) {
+        safe_join(&folder, &to_name)?;
+        super::held::hold(&inst.id, kind.folder(), filename, Some(&to_name));
+        return Ok(());
+    }
+    let from = safe_join(&folder, filename)?;
+    let to = safe_join(&folder, &to_name)?;
+    match tokio::fs::rename(&from, &to).await {
+        Ok(()) => Ok(()),
+        // The running game has it open (Windows): done when the game closes.
+        Err(e) if super::held::locked(&e) && game_running(&inst.id) => {
+            super::held::hold(&inst.id, kind.folder(), filename, Some(&to_name));
+            Ok(())
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn game_running(instance_id: &str) -> bool {
+    crate::game::launch::running_instances().iter().any(|id| id == instance_id)
 }
 
 /// Moves a file to the Recycle Bin (not a permanent delete) so mistakes are recoverable.
@@ -705,7 +727,15 @@ pub async fn remove_content(instance_id: &str, kind: ContentKind, filename: &str
     if inst.loader == LoaderType::Horizon && kind == ContentKind::Mod {
         return super::horizon::remove_mod(&inst, filename).await;
     }
-    crate::core::shell::trash(&safe_join(&folder_of(&inst, kind), filename)?).await?;
+    let path = safe_join(&folder_of(&inst, kind), filename)?;
+    if super::held::is_held_name(&inst.id, kind.folder(), filename) {
+        super::held::hold(&inst.id, kind.folder(), filename, None);
+    } else if game_running(&inst.id) && super::held::in_use(&path) {
+        // The running game has it open (Windows): it goes to the Recycle Bin when the game closes.
+        super::held::hold(&inst.id, kind.folder(), filename, None);
+    } else {
+        crate::core::shell::trash(&path).await?;
+    }
     let mut idx = load_index(&inst.id).await;
     idx.remove(&index_key(kind, filename));
     save_index(&inst.id, &idx).await

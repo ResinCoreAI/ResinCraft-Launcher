@@ -865,6 +865,7 @@ pub async fn list_mods(inst: &Instance) -> Result<Vec<ContentItem>> {
             icon_url: entry.and_then(|e| e.icon_url.clone()),
             update: None,
             native: false,
+            held: false,
         });
     }
     // Native mods: always on, shown as `<id>.hnmod`.
@@ -882,6 +883,7 @@ pub async fn list_mods(inst: &Instance) -> Result<Vec<ContentItem>> {
             icon_url: entry.and_then(|e| e.icon_url.clone()),
             update: None,
             native: true,
+            held: false,
         });
     }
     items.sort_by_key(|i| i.title.clone().unwrap_or_else(|| i.filename.clone()).to_lowercase());

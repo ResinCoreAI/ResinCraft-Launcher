@@ -795,6 +795,9 @@ pub struct ContentItem {
     /// A Horizon native mod: code compiled into the game, always on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub native: bool,
+    /// Turned on or off while the running game has the file open: done when the game closes (content/held.rs).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

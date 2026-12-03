@@ -210,14 +210,15 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
     let port = port(run_id).ok_or("no agent")?;
     let dir = paths::game_dir(instance_id).join("mods");
     let list = changes(before, after);
+    // A name the watcher sees may be a held change's (content/held.rs): the file is still under its old name.
+    let file = |name: &str| dir.join(crate::content::held::on_disk(instance_id, "mods", name));
     // Mods the game has on: whatever another one needs can't go off.
     let needed: HashSet<String> = {
-        let (dir, after) = (dir.clone(), after.to_vec());
+        let files: Vec<PathBuf> = after.iter().filter(|(n, _)| n.to_ascii_lowercase().ends_with(".jar")).map(|(n, _)| file(n)).collect();
         tokio::task::spawn_blocking(move || {
-            after
+            files
                 .iter()
-                .filter(|(n, _)| n.to_ascii_lowercase().ends_with(".jar"))
-                .filter_map(|(n, _)| meta_of(&dir.join(n)))
+                .filter_map(|f| meta_of(f))
                 .flat_map(|m| m.depends)
                 .collect()
         })
@@ -230,7 +231,7 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
             Change::Updated(n) => return Err(format!("updated {n}")),
             Change::Off { jar, now } => {
                 let Some(now) = now else { return Err(format!("removed {jar}")) };
-                let meta = read(&dir.join(&now)).await.ok_or_else(|| format!("unreadable {now}"))?;
+                let meta = read(&file(&now)).await.ok_or_else(|| format!("unreadable {now}"))?;
                 if !meta.live || needed.contains(&meta.id) {
                     return Err(format!("can't turn off {jar}"));
                 }
@@ -241,14 +242,14 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
                 match ask(port, &["enable", &path]).await {
                     // Off since the game started: it was never loaded, so it's added now.
                     Ok(a) if a == "fail\tunknown" => {
-                        let r = add(port, &dir.join(&n)).await;
+                        let r = add(port, &file(&n)).await;
                         (n, r)
                     }
                     other => (n, other),
                 }
             }
             Change::Add(n) => {
-                let r = add(port, &dir.join(&n)).await;
+                let r = add(port, &file(&n)).await;
                 (n, r)
             }
         };

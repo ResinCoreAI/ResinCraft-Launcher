@@ -8,13 +8,17 @@
 //!   4. It is replaced by 1.0.1 (an update): that can't happen live, so the restart card's state comes, with the server.
 //!   5. Restart: the game closes the normal way and starts again on the same server, with 1.0.1 loaded at start.
 //!   6. livetest2 is added to the restarted game: one live change, no restart card (one watcher per start).
+//!   7. livetest (loaded at start, so Windows won't let its file be renamed) is turned off from the content list: the
+//!      change is held, the list shows it off, and the game turns it off live. On again cancels it; off again holds it.
+//!   8. The game closes: the held change is done on disk.
 //! livetest2-1.0.0.jar is read from beside livetest-1.0.0.jar.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use resincraft_lib::core::types::{LoaderType, NewInstance};
+use resincraft_lib::content::{held, modrinth};
+use resincraft_lib::core::types::{ContentKind, LoaderType, NewInstance};
 use resincraft_lib::core::{ctx, events, instances, paths, settings};
 use resincraft_lib::game::{self, launch, rejoin};
 use resincraft_lib::player::accounts;
@@ -220,6 +224,55 @@ async fn run(seen: &Shared, api: &PathBuf, v100: &PathBuf, v101: &PathBuf) -> an
     let single = events == 1 && new_cards == 0;
     println!("  {} {events} liveMods event(s), {new_cards} restart card change(s)", if single { "ok  " } else { "FAIL" });
     ok &= single;
+
+    println!("8. turn off livetest, which the restarted game loaded at start");
+    let locked = held::in_use(&live_jar);
+    println!("  {} the game has its file open: {locked}", if locked || !cfg!(windows) { "ok  " } else { "FAIL" });
+    ok &= locked || !cfg!(windows);
+    let row = |list: &[resincraft_lib::core::types::ContentItem]| {
+        list.iter().find(|i| i.filename.starts_with("livetest.jar")).map(|i| (i.filename.clone(), i.enabled, i.held))
+    };
+    let n = seen.lock().unwrap().live.len();
+    let ticks = |seen: &Shared| count(seen, "LIVETEST tick");
+    modrinth::toggle_content(&inst.id, ContentKind::Mod, "livetest.jar").await?;
+    let listed = row(&modrinth::list_content(&inst.id, ContentKind::Mod).await?);
+    println!("  listed as {listed:?}");
+    let as_held = listed == Some(("livetest.jar.disabled".into(), false, true));
+    println!("  {} the list shows it off, held", if as_held { "ok  " } else { "FAIL" });
+    ok &= as_held;
+    ok &= wait(seen, "liveMods says it was turned off", 20, move |s| s.live.len() > n).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let before = ticks(seen);
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let stopped = ticks(seen) == before;
+    println!("  {} its ticks stopped", if stopped { "ok  " } else { "FAIL" });
+    ok &= stopped;
+
+    println!("  on again (cancels the held change), then off again");
+    let n = seen.lock().unwrap().live.len();
+    modrinth::toggle_content(&inst.id, ContentKind::Mod, "livetest.jar.disabled").await?;
+    let listed = row(&modrinth::list_content(&inst.id, ContentKind::Mod).await?);
+    let back = listed == Some(("livetest.jar".into(), true, false));
+    println!("  {} listed as {listed:?}", if back { "ok  " } else { "FAIL" });
+    ok &= back;
+    ok &= wait(seen, "liveMods says it was turned on", 20, move |s| s.live.len() > n).await;
+    let before = ticks(seen);
+    ok &= wait(seen, "it ticks again", 10, move |s| s.lines.iter().filter(|l| l.contains("LIVETEST tick")).count() > before).await;
+    let n = seen.lock().unwrap().live.len();
+    modrinth::toggle_content(&inst.id, ContentKind::Mod, "livetest.jar").await?;
+    ok &= wait(seen, "liveMods says it was turned off", 20, move |s| s.live.len() > n).await;
+    ok &= wait(seen, "no restart card", 1, |s| s.restart.iter().filter(|e| e["modsChanged"] == true).count() == 1).await;
+
+    println!("9. close the game: the held change is done");
+    let stops = seen.lock().unwrap().game.iter().filter(|g| *g == "stopped").count();
+    launch::kill_instance(&inst.id, None);
+    ok &= wait(seen, "the game ended", 60, move |s| s.game.iter().filter(|g| *g == "stopped").count() > stops).await;
+    let on_disk = mods.join("livetest.jar.disabled").exists() && !live_jar.exists();
+    println!("  {} livetest.jar.disabled is on disk", if on_disk { "ok  " } else { "FAIL" });
+    ok &= on_disk;
+    let cleared = !paths::instance_dir(&inst.id).join("held-files.json").exists();
+    println!("  {} nothing is held any more", if cleared { "ok  " } else { "FAIL" });
+    ok &= cleared;
 
     println!("{}", if ok { "LIVE MODS CHECK PASSED" } else { "LIVE MODS CHECK FAILED" });
     Ok(ok)

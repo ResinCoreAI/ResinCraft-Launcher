@@ -898,6 +898,8 @@ export interface ContentItem {
   update?: { versionId: string; versionNumber: string }
   /** A Horizon native mod (`<id>.hnmod` here): code compiled into the game, always on. */
   native?: boolean
+  /** Turned on/off or removed while the running game has the file open: done when the game closes. */
+  held?: boolean
 }
 
 /** A project picked in Discover, as the duplicate check and batch installs need it. */

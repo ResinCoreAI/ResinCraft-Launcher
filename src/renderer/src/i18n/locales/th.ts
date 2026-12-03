@@ -3664,6 +3664,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Minecraft {version} ทำงานผ่าน Rosetta 2 บน Apple Silicon ติดตั้งโดยรัน \"softwareupdate --install-rosetta\" ใน Terminal แล้วเล่นอีกครั้ง",
   "engine.launch.noArmLinux": "Minecraft {version} รันบน ARM Linux ไม่ได้: ไลบรารีกราฟิก (LWJGL) ของเวอร์ชันนี้ไม่มีบิลด์สำหรับ ARM ส่วน Minecraft 1.19 ขึ้นไปใช้ได้",
   "engine.launch.worldNeedsNewer": "การเปิดโลกทันทีต้องใช้ Minecraft 1.20 ขึ้นไป อินสแตนซ์นี้เป็น {mc} เริ่มเกมแล้วเลือกโลกในเกมแทน",
+  "engine.rejoin.notRunning": "เกมนั้นไม่ได้เปิดอยู่แล้ว กดเล่นเพื่อเริ่มเกม",
+  "engine.rejoin.cantClose": "สั่งให้ Minecraft ปิดไม่ได้ ปิดเองแล้วกดเล่น",
+  "engine.rejoin.stillOpen": "Minecraft ยังเปิดอยู่ ปิดเองแล้วกดเล่น",
   "engine.manual.watchFolder": "เลือกโฟลเดอร์ที่เบราว์เซอร์ของคุณบันทึกไฟล์ดาวน์โหลด",
   "engine.packswitch.reinstallTitle": "กำลังติดตั้ง {name} ใหม่",
   "engine.reinstall.closeGame": "ปิดเกมก่อน แล้วจึงติดตั้งใหม่",
@@ -4399,6 +4402,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "เมื่อหน้าต่างถูกซ่อนไว้ในถาดระบบหรือระหว่างเล่นเกม ResinCraft จะปิดหน้าต่างหลังผ่านไป 30 วินาที และใช้แรมประมาณ 30 MB แทนที่จะเป็นประมาณ 240 MB เปิดกลับมาใช้เวลาราวหนึ่งวินาที ขณะที่โปรแกรมอื่นอยู่ด้านหน้า ก็จะคืนแรมส่วนใหญ่ด้วยจนกว่าคุณจะกลับมา และระหว่างที่คุณใช้งานอยู่ก็จะใช้แรมน้อยเช่นกัน",
   "instance.content.local": "ไฟล์ในเครื่อง",
   "instance.content.localHint": "เพิ่มจากเครื่องคุณ ไม่ได้มาจาก Modrinth หรือ CurseForge ResinCraft จึงเช็กอัปเดตให้ไม่ได้",
+  "instance.content.held": "เมื่อปิดเกม",
+  "instance.content.heldHint": "เกมที่เปิดอยู่กำลังใช้ไฟล์นี้ การเปลี่ยนแปลงจะเกิดขึ้นเมื่อปิดเกม",
   // welcome
   "welcome.step": "ขั้นที่ {n} จาก {total}",
   "welcome.account.title": "ใครเป็นคนเล่น?",

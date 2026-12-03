@@ -3672,6 +3672,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Minecraft {version} berjalan lewat Rosetta 2 di Apple Silicon. Pasang dengan menjalankan \"softwareupdate --install-rosetta\" di Terminal, lalu main lagi.",
   "engine.launch.noArmLinux": "Minecraft {version} tidak bisa berjalan di Linux ARM: pustaka grafisnya (LWJGL) tidak punya build ARM. Minecraft 1.19 dan yang lebih baru bisa.",
   "engine.launch.worldNeedsNewer": "Membuka dunia secara langsung memerlukan Minecraft 1.20 atau yang lebih baru; instalasi ini {mc}. Mulai game lalu pilih dunianya di sana.",
+  "engine.rejoin.notRunning": "Game itu sudah tidak berjalan. Tekan Main untuk memulainya.",
+  "engine.rejoin.cantClose": "Tidak bisa meminta Minecraft menutup. Tutup sendiri, lalu tekan Main.",
+  "engine.rejoin.stillOpen": "Minecraft masih terbuka. Tutup sendiri, lalu tekan Main.",
   "engine.manual.watchFolder": "Pilih folder tempat browser Anda menyimpan unduhan",
   "engine.packswitch.reinstallTitle": "Memasang ulang {name}",
   "engine.reinstall.closeGame": "Tutup game terlebih dahulu, lalu pasang ulang.",
@@ -4407,6 +4410,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "Saat jendela disembunyikan di tray atau saat kamu bermain, ResinCraft menutupnya setelah 30 detik dan memakai sekitar 30 MB, bukan sekitar 240 MB; membukanya lagi butuh sedetik. Saat program lain ada di depan, ResinCraft juga melepas sebagian besar memorinya sampai kamu kembali, dan saat kamu memakainya, memorinya tetap dijaga rendah.",
   "instance.content.local": "File lokal",
   "instance.content.localHint": "Ditambahkan dari PC kamu, bukan dari Modrinth atau CurseForge, jadi ResinCraft tidak bisa mengecek pembaruannya.",
+  "instance.content.held": "Saat game ditutup",
+  "instance.content.heldHint": "Game yang berjalan sedang memakai file ini, jadi perubahannya terjadi saat game ditutup.",
   // welcome
   "welcome.step": "Langkah {n} dari {total}",
   "welcome.account.title": "Siapa yang bermain?",

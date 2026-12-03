@@ -3669,6 +3669,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Minecraft {version} chạy qua Rosetta 2 trên Apple Silicon. Hãy cài nó bằng cách chạy \"softwareupdate --install-rosetta\" trong Terminal, rồi chơi lại.",
   "engine.launch.noArmLinux": "Minecraft {version} không chạy được trên Linux ARM: thư viện đồ họa của nó (LWJGL) không có bản ARM. Minecraft 1.19 trở lên chạy được.",
   "engine.launch.worldNeedsNewer": "Mở thẳng vào thế giới cần Minecraft 1.20 trở lên; bản cài đặt này là {mc}. Hãy mở trò chơi rồi chọn thế giới ở đó.",
+  "engine.rejoin.notRunning": "Game đó không còn chạy nữa. Nhấn Chơi để khởi động.",
+  "engine.rejoin.cantClose": "Không thể yêu cầu Minecraft đóng. Hãy tự đóng rồi nhấn Chơi.",
+  "engine.rejoin.stillOpen": "Minecraft vẫn đang mở. Hãy tự đóng rồi nhấn Chơi.",
   "engine.manual.watchFolder": "Chọn thư mục trình duyệt của bạn lưu tệp tải về",
   "engine.packswitch.reinstallTitle": "Đang cài lại {name}",
   "engine.reinstall.closeGame": "Hãy đóng trò chơi trước, rồi cài lại.",
@@ -4404,6 +4407,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "Khi cửa sổ bị ẩn trong khay hệ thống hoặc lúc bạn chơi, ResinCraft đóng nó sau 30 giây và chỉ dùng khoảng 30 MB thay vì khoảng 240 MB; mở lại mất khoảng một giây. Khi một chương trình khác đang ở phía trước, nó cũng trả lại phần lớn bộ nhớ cho tới khi bạn quay lại, và trong lúc bạn dùng, nó vẫn giữ bộ nhớ ở mức thấp.",
   "instance.content.local": "Tệp trên máy",
   "instance.content.localHint": "Được thêm từ máy của bạn, không phải từ Modrinth hay CurseForge, nên ResinCraft không kiểm tra cập nhật được.",
+  "instance.content.held": "Khi đóng game",
+  "instance.content.heldHint": "Game đang chạy đang mở tệp này, nên thay đổi sẽ được áp dụng khi đóng game.",
   // welcome
   "welcome.step": "Bước {n} trên {total}",
   "welcome.account.title": "Ai đang chơi?",

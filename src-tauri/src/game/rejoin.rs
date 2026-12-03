@@ -77,9 +77,10 @@ fn state_of(run_id: &str, w: &Watch) -> RestartState {
     RestartState { instance_id: w.instance_id.clone(), run_id: run_id.to_string(), mods_changed: w.changed, place_kind: kind, place }
 }
 
-/// The mods folder's files (not folders: loaders read only the top level), sorted.
+/// The mods folder's files (not folders: loaders read only the top level), sorted. Files the game has open that were
+/// turned off or removed meanwhile count as they will be once it closes (content/held.rs).
 fn mods_of(instance_id: &str) -> Vec<(String, u64)> {
-    let mut out: Vec<(String, u64)> = std::fs::read_dir(paths::game_dir(instance_id).join("mods"))
+    let files: Vec<(String, u64)> = std::fs::read_dir(paths::game_dir(instance_id).join("mods"))
         .into_iter()
         .flatten()
         .flatten()
@@ -88,6 +89,9 @@ fn mods_of(instance_id: &str) -> Vec<(String, u64)> {
             meta.is_file().then(|| (e.file_name().to_string_lossy().into_owned(), meta.len()))
         })
         .collect();
+    let sizes: std::collections::HashMap<String, u64> = files.iter().cloned().collect();
+    let shown = crate::content::held::shown(instance_id, "mods", files.into_iter().map(|(n, _)| n).collect());
+    let mut out: Vec<(String, u64)> = shown.into_iter().map(|(name, file, _)| (name, sizes.get(&file).copied().unwrap_or(0))).collect();
     out.sort();
     out
 }

@@ -3659,6 +3659,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "在 Apple Silicon 上，Minecraft {version} 需要透過 Rosetta 2 執行。請在「終端機」中執行 \"softwareupdate --install-rosetta\" 安裝它，然後再遊玩一次。",
   "engine.launch.noArmLinux": "Minecraft {version} 無法在 ARM Linux 上執行：它的圖形函式庫（LWJGL）沒有 ARM 版本。Minecraft 1.19 及更新版本可以執行。",
   "engine.launch.worldNeedsNewer": "直接開啟世界需要 Minecraft 1.20 或更新版本；此實例是 {mc}。請啟動遊戲後在遊戲內選擇世界。",
+  "engine.rejoin.notRunning": "該遊戲已不在執行。按「開始遊戲」來啟動它。",
+  "engine.rejoin.cantClose": "無法讓 Minecraft 關閉。請自行關閉後再按「開始遊戲」。",
+  "engine.rejoin.stillOpen": "Minecraft 仍開著。請自行關閉後再按「開始遊戲」。",
   "engine.manual.watchFolder": "選擇瀏覽器儲存下載檔案的資料夾",
   "engine.packswitch.reinstallTitle": "正在重新安裝 {name}",
   "engine.reinstall.closeGame": "請先關閉遊戲，再重新安裝。",
@@ -4394,6 +4397,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "當視窗隱藏在系統匣中或你在玩遊戲時，ResinCraft 會在 30 秒後關閉視窗，記憶體從約 240 MB 降到約 30 MB；再次開啟大約需要一秒。當其他程式在前景時，它也會釋出大部分記憶體，直到你回來；你使用它時，也會保持較低的記憶體用量。",
   "instance.content.local": "本機檔案",
   "instance.content.localHint": "從你的電腦加入，不是來自 Modrinth 或 CurseForge，所以 ResinCraft 無法檢查更新。",
+  "instance.content.held": "遊戲關閉時",
+  "instance.content.heldHint": "執行中的遊戲正開著這個檔案，所以變更會在遊戲關閉時生效。",
   // welcome
   "welcome.step": "第 {n} 步，共 {total} 步",
   "welcome.account.title": "誰要玩？",

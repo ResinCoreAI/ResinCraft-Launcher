@@ -235,6 +235,7 @@ pub async fn list(id: &str, area: Option<&str>) -> Result<Vec<ServerAddon>> {
                 icon_url: e.and_then(|e| e.icon_url.clone()),
                 update: None,
                 native: false,
+                held: false,
                 filename: n,
             },
         });

@@ -3731,6 +3731,9 @@ const dict: Dict = {
   "engine.launch.needRosetta": "Minecraft {version} tourne via Rosetta 2 sur Apple Silicon. Installez-le en lançant « softwareupdate --install-rosetta » dans le Terminal, puis rejouez.",
   "engine.launch.noArmLinux": "Minecraft {version} ne peut pas tourner sur Linux ARM : sa bibliothèque graphique (LWJGL) n’a pas de version ARM. Minecraft 1.19 et plus récent fonctionnent.",
   "engine.launch.worldNeedsNewer": "Ouvrir un monde directement nécessite Minecraft 1.20 ou plus récent ; cette instance est en {mc}. Lancez le jeu et choisissez le monde depuis celui-ci.",
+  "engine.rejoin.notRunning": "Ce jeu ne tourne plus. Appuie sur Jouer pour le lancer.",
+  "engine.rejoin.cantClose": "Impossible de demander à Minecraft de se fermer. Ferme-le toi-même, puis appuie sur Jouer.",
+  "engine.rejoin.stillOpen": "Minecraft est encore ouvert. Ferme-le toi-même, puis appuie sur Jouer.",
   "engine.manual.watchFolder": "Choisissez le dossier où votre navigateur enregistre les téléchargements",
   "engine.packswitch.reinstallTitle": "Réinstallation de {name}",
   "engine.reinstall.closeGame": "Fermez d’abord le jeu, puis réinstallez.",
@@ -4466,6 +4469,8 @@ const dict: Dict = {
   "settings.freeMemory.hint": "Quand la fenêtre est cachée dans la zone de notification ou pendant que vous jouez, ResinCraft la ferme au bout de 30 secondes et utilise environ 30 Mo au lieu d'environ 240 Mo ; la rouvrir prend une seconde. Quand un autre programme est au premier plan, il libère aussi la plus grande partie de sa mémoire jusqu'à votre retour, et pendant que vous l'utilisez, il garde sa mémoire basse.",
   "instance.content.local": "Fichier local",
   "instance.content.localHint": "Ajouté depuis votre PC, pas depuis Modrinth ou CurseForge : ResinCraft ne peut pas chercher de mises à jour.",
+  "instance.content.held": "À la fermeture du jeu",
+  "instance.content.heldHint": "Le jeu en cours utilise ce fichier : le changement se fera quand le jeu se fermera.",
   // welcome
   "welcome.step": "Étape {n} sur {total}",
   "welcome.account.title": "Qui joue ?",
