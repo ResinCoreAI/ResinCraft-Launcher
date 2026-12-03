@@ -40,7 +40,12 @@ struct Watch {
     place: Option<Place>,
     /// A change couldn't happen live (livemods.rs): from then on every change waits for the restart.
     live_failed: bool,
+    /// Which start this is: a run id comes back when its instance starts again, and the last start's look at the
+    /// mods folder (asleep when the game ended) must stop rather than look on for the new one.
+    start: u64,
 }
+
+static STARTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 static WATCHES: Mutex<Option<HashMap<String, Watch>>> = Mutex::new(None);
 
@@ -90,13 +95,14 @@ fn mods_of(instance_id: &str) -> Vec<(String, u64)> {
 /// A game started: remembers its mods and looks at them until it ends.
 pub fn started(run_id: &str, instance_id: &str) {
     let mods = mods_of(instance_id);
-    watches(|m| m.insert(run_id.to_string(), Watch { instance_id: instance_id.to_string(), mods, changed: false, place: None, live_failed: false }));
+    let start = STARTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    watches(|m| m.insert(run_id.to_string(), Watch { instance_id: instance_id.to_string(), mods, changed: false, place: None, live_failed: false, start }));
     let run_id = run_id.to_string();
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(POLL).await;
             let Some((instance_id, before, was, live_failed)) =
-                watches(|m| m.get(&run_id).map(|w| (w.instance_id.clone(), w.mods.clone(), w.changed, w.live_failed)))
+                watches(|m| m.get(&run_id).filter(|w| w.start == start).map(|w| (w.instance_id.clone(), w.mods.clone(), w.changed, w.live_failed)))
             else {
                 return;
             };
@@ -108,7 +114,7 @@ pub fn started(run_id: &str, instance_id: &str) {
             if now != before && !was && !live_failed {
                 match super::livemods::apply(&instance_id, &run_id, &before, &now).await {
                     Ok(files) => {
-                        let known = watches(|m| m.get_mut(&run_id).map(|w| w.mods = now.clone()).is_some());
+                        let known = watches(|m| m.get_mut(&run_id).filter(|w| w.start == start).map(|w| w.mods = now.clone()).is_some());
                         if known && !files.is_empty() {
                             super::livemods::announce(&instance_id, &run_id, files);
                         }
@@ -118,14 +124,14 @@ pub fn started(run_id: &str, instance_id: &str) {
                         if why != "no agent" {
                             eprintln!("[live mods] {run_id}: restart needed: {why}");
                         }
-                        watches(|m| m.get_mut(&run_id).map(|w| w.live_failed = true));
+                        watches(|m| m.get_mut(&run_id).filter(|w| w.start == start).map(|w| w.live_failed = true));
                     }
                 }
             }
             let changed = now != before;
             if changed != was {
                 let state = watches(|m| {
-                    let w = m.get_mut(&run_id)?;
+                    let w = m.get_mut(&run_id).filter(|w| w.start == start)?;
                     w.changed = changed;
                     Some(state_of(&run_id, w))
                 });

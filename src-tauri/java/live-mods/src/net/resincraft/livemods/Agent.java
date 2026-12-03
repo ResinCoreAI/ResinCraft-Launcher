@@ -15,8 +15,11 @@ import java.net.Socket;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -33,7 +36,10 @@ import java.util.concurrent.TimeUnit;
  * ResinCraft's live mods (beta), loaded by the launcher with -javaagent on Fabric (src-tauri/src/game/livemods.rs).
  * It changes mods in a running game without a restart, for the mods that allow it:
  *
- * - add: puts a new mod's jar on Fabric's class path and runs its main and client entrypoints on the game thread.
+ * - add: puts a copy of a new mod's jar on Fabric's class path and runs its main and client entrypoints on the game
+ *   thread. A copy, because the class path keeps its jar open and Windows can't rename or delete an open file: the jar
+ *   in the mods folder stays free to be turned off, updated or removed. Copies live in the temp folder, one folder per
+ *   game (its process id), cleared by a later game once that one has ended.
  * - disable: takes every listener whose class comes from a mod's jar out of Fabric API's events, so the mod stops
  *   reacting to the game; enable puts them back.
  *
@@ -52,6 +58,8 @@ public final class Agent {
     private static final Map<String, List<Object[]>> OFF = new HashMap<>();
     /** Mods added live: id → jar. */
     private static final Map<String, String> ADDED = new HashMap<>();
+    /** Jars added live (normalized path in the mods folder) → the copy on the class path (normalized). */
+    private static final Map<String, String> COPIES = new HashMap<>();
 
     private Agent() {}
 
@@ -66,6 +74,7 @@ public final class Agent {
         try (ServerSocket server = new ServerSocket(0, 4, InetAddress.getLoopbackAddress())) {
             System.out.println(READY_LINE + server.getLocalPort());
             System.out.flush();
+            sweep();
             while (true) {
                 try (Socket s = server.accept()) {
                     s.setSoTimeout(30_000);
@@ -98,6 +107,8 @@ public final class Agent {
         ClassLoader knot = knot();
         String op = f[1];
         String key = norm(f[2]);
+        // A jar added live is known by its copy's path.
+        String jar = copyKey(key);
         switch (op) {
             case "add":
                 if (f.length < 7) return "fail\tbad-request";
@@ -105,7 +116,7 @@ public final class Agent {
             case "disable":
                 return onGame(game, () -> {
                     synchronized (OFF) {
-                        if (!OFF.containsKey(key)) OFF.put(key, take(knot, key));
+                        if (!OFF.containsKey(key)) OFF.put(key, take(knot, jar));
                     }
                     return "ok";
                 });
@@ -133,18 +144,65 @@ public final class Agent {
                 }
                 ADDED.put(id, key);
             }
+            Path copy = copyOf(Paths.get(path));
+            synchronized (COPIES) {
+                COPIES.put(key, norm(copy.toString()));
+            }
             Object launcher = Class.forName("net.fabricmc.loader.impl.launch.FabricLauncherBase").getMethod("getLauncher").invoke(null);
-            launcher.getClass().getMethod("addToClassPath", Path.class, String[].class).invoke(launcher, Paths.get(path), new String[0]);
+            launcher.getClass().getMethod("addToClassPath", Path.class, String[].class).invoke(launcher, copy, new String[0]);
             for (String c : main) start(knot, c, "onInitialize");
             for (String c : client) start(knot, c, "onInitializeClient");
             return "ok";
         } catch (Throwable e) {
             // Whatever it hooked up before failing comes out again; its classes stay loaded until the restart.
             try {
-                take(knot, key);
+                take(knot, copyKey(key));
             } catch (Throwable ignored) {
             }
             return "fail\tstart\t" + oneLine(e);
+        }
+    }
+
+    private static String copyKey(String key) {
+        synchronized (COPIES) {
+            return COPIES.getOrDefault(key, key);
+        }
+    }
+
+    /** The live copies' folder: one per game, named after its process id. */
+    private static Path copies() {
+        return Paths.get(System.getProperty("java.io.tmpdir"), "resincraft-live-mods");
+    }
+
+    /** Copies `jar` into this game's folder, under a name no other copy has. */
+    private static Path copyOf(Path jar) throws Exception {
+        Path dir = copies().resolve(Long.toString(ProcessHandle.current().pid()));
+        Files.createDirectories(dir);
+        Path to;
+        synchronized (COPIES) {
+            to = dir.resolve(COPIES.size() + "-" + jar.getFileName());
+        }
+        return Files.copy(jar, to, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Deletes the copies of games that have ended. */
+    private static void sweep() {
+        try (DirectoryStream<Path> games = Files.newDirectoryStream(copies())) {
+            for (Path game : games) {
+                long pid;
+                try {
+                    pid = Long.parseLong(game.getFileName().toString());
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                if (pid == ProcessHandle.current().pid() || ProcessHandle.of(pid).isPresent()) continue;
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(game)) {
+                    for (Path f : files) Files.deleteIfExists(f);
+                }
+                Files.deleteIfExists(game);
+            }
+        } catch (Throwable ignored) {
+            // No folder yet, or a file still in use: a later game tries again.
         }
     }
 
