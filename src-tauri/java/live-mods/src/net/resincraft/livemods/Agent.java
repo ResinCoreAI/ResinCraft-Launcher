@@ -54,6 +54,10 @@ import java.util.concurrent.TimeUnit;
  *   reacting to the game; enable puts them back.
  * - guard: a mod added live has its listeners wrapped, so an error in one doesn't crash the game: the mod's listeners
  *   come out of the events instead, and a GUARD_LINE tells the launcher, which turns the file off.
+ * - mixins (beta, only sent when the launcher's live mixin mods are on): a mod added with mixin configs has them
+ *   registered with Mixin, which is made to pick them up although the game already started; every class the game has
+ *   loaded that they target is run through Mixin again (from its bytes before any mixin) and swapped in. That needs a
+ *   JetBrains Runtime with -XX:+AllowEnhancedClassRedefinition, since mixins add methods and fields.
  * - update: swaps the code of a loaded mod's classes for its new version's in place (the JVM's class redefinition),
  *   keeping what the mod holds; classes new in that version join the class path. The JVM only swaps method bodies:
  *   a version that adds or removes methods or fields, or changes a class's parents, needs the restart.
@@ -61,7 +65,7 @@ import java.util.concurrent.TimeUnit;
  * The launcher only asks for mods with no mixins, access wideners or bundled jars, since those change Minecraft's own
  * code, which this can't undo. Anything else gets the restart card. The launcher talks to it over a socket on
  * 127.0.0.1; every request starts with the token given as the agent's argument. One request per connection, one line
- * each way, fields split by tabs: "token\tadd\tpath\tid\tdepends,…\tmain,…\tclient,…", "token\tdisable\tpath",
+ * each way, fields split by tabs: "token\tadd\tpath\tid\tdepends,…\tmain,…\tclient,…[\tmixin configs,…]", "token\tdisable\tpath",
  * "token\tenable\tpath", "token\tupdate\told path\tnew path\tid". The answer is "ok" or "fail\treason".
  */
 public final class Agent {
@@ -138,7 +142,8 @@ public final class Agent {
         switch (op) {
             case "add":
                 if (f.length < 7) return "fail\tbad-request";
-                return onGame(game, () -> add(loader, knot, f[2], key, f[3], list(f[4]), list(f[5]), list(f[6])));
+                List<String> mixins = f.length > 7 ? list(f[7]) : new ArrayList<>();
+                return onGame(game, () -> add(loader, knot, f[2], key, f[3], list(f[4]), list(f[5]), list(f[6]), mixins));
             case "disable":
                 return onGame(game, () -> {
                     synchronized (OFF) {
@@ -164,7 +169,9 @@ public final class Agent {
         }
     }
 
-    private static String add(Object loader, ClassLoader knot, String path, String key, String id, List<String> depends, List<String> main, List<String> client) {
+    private static String add(Object loader, ClassLoader knot, String path, String key, String id, List<String> depends, List<String> main, List<String> client, List<String> mixins) {
+        // Mixins need the JetBrains Runtime's redefinition: without it, nothing is touched.
+        if (!mixins.isEmpty() && !enhanced()) return "fail\tneeds-jbr";
         try {
             synchronized (ADDED) {
                 if (ADDED.containsKey(id) || loaded(loader, id)) return "fail\tloaded";
@@ -178,6 +185,11 @@ public final class Agent {
                 JARS.put(key, new LinkedHashSet<>(Collections.singleton(norm(copy.toString()))));
             }
             addToClassPath(copy);
+            if (!mixins.isEmpty()) {
+                String failed = applyMixins(knot, id, mixins);
+                // Registered configs can't be taken back: the restart sorts it out.
+                if (failed != null) return failed;
+            }
             for (String c : main) start(knot, c, "onInitialize");
             for (String c : client) start(knot, c, "onInitializeClient");
             guard(knot, key);
@@ -190,6 +202,120 @@ public final class Agent {
             }
             return "fail\tstart\t" + oneLine(e);
         }
+    }
+
+    /** Whether this JVM redefines classes with new methods and fields (a JetBrains Runtime started with the flag). */
+    static boolean enhanced() {
+        try {
+            Object runtime = Class.forName("java.lang.management.ManagementFactory").getMethod("getRuntimeMXBean").invoke(null);
+            Object args = Class.forName("java.lang.management.RuntimeMXBean").getMethod("getInputArguments").invoke(runtime);
+            return ((List<?>) args).contains("-XX:+AllowEnhancedClassRedefinition");
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /**
+     * Live mixin mods (beta): registers the mod's mixin configs, makes Mixin select them although the game started long
+     * ago, and runs every loaded class they target through Mixin again, from that class's bytes before any mixin, so
+     * the new mixins join the ones already there. The classes are swapped in all at once. Null when done, else the
+     * failure to answer.
+     */
+    private static String applyMixins(ClassLoader knot, String id, List<String> configs) {
+        try {
+            Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins", true, knot);
+            Class<?> iConfig = Class.forName("org.spongepowered.asm.mixin.extensibility.IMixinConfig", true, knot);
+            Class<?> envClass = Class.forName("org.spongepowered.asm.mixin.MixinEnvironment", true, knot);
+            for (String c : configs) mixins.getMethod("addConfiguration", String.class).invoke(null, c);
+            // What Fabric gives each mod's configs at start: the mod's id, and which Mixin behavior it expects.
+            String keyId = "fabric-modId", keyCompat = "fabric-compat";
+            Object compat = null;
+            try {
+                Class<?> fabric = Class.forName("org.spongepowered.asm.mixin.FabricUtil", true, knot);
+                keyId = (String) fabric.getField("KEY_MOD_ID").get(null);
+                keyCompat = (String) fabric.getField("KEY_COMPATIBILITY").get(null);
+                compat = fabric.getField("COMPATIBILITY_LATEST").get(null);
+            } catch (Throwable ignored) {
+            }
+            List<Object> mine = new ArrayList<>();
+            for (Object cfg : (Collection<?>) mixins.getMethod("getConfigs").invoke(null)) {
+                Method getName = cfg.getClass().getMethod("getName");
+                getName.setAccessible(true);
+                if (!configs.contains((String) getName.invoke(cfg))) continue;
+                Method getConfig = cfg.getClass().getMethod("getConfig");
+                getConfig.setAccessible(true);
+                Object config = getConfig.invoke(cfg);
+                Method decorate = iConfig.getMethod("decorate", String.class, Object.class);
+                decorate.invoke(config, keyId, id);
+                if (compat != null) decorate.invoke(config, keyCompat, compat);
+                // Mixin refuses a required config whose targets are loaded already ("loaded too early"); one that isn't
+                // required only logs that, and keeps the target, which the swap below then changes. Any later failure of
+                // this mod's mixins is logged too, instead of stopping the game.
+                setField(config, "requiredValue", Boolean.FALSE);
+                setField(config, "required", false);
+                mine.add(config);
+            }
+            if (mine.size() < configs.size()) return "fail\tmixin\tconfig not found";
+
+            // Mixin only selects new configs before it transformed anything; its own select does it now.
+            Object env = envClass.getMethod("getCurrentEnvironment").invoke(null);
+            Object transformer = envClass.getMethod("getActiveTransformer").invoke(env);
+            Object processor = field(transformer, "processor");
+            Method select = processor.getClass().getDeclaredMethod("select", envClass);
+            select.setAccessible(true);
+            synchronized (processor) {
+                select.invoke(processor, field(processor, "currentEnvironment"));
+            }
+
+            Set<String> targets = new LinkedHashSet<>();
+            for (Object config : mine) {
+                for (Object t : (Set<?>) iConfig.getMethod("getTargets").invoke(config)) targets.add(((String) t).replace('/', '.'));
+            }
+            Object delegate = field(knot, "delegate");
+            Method before = delegate.getClass().getMethod("getPreMixinClassBytes", String.class);
+            before.setAccessible(true);
+            Method transform = Class.forName("org.spongepowered.asm.mixin.transformer.IMixinTransformer", true, knot)
+                    .getMethod("transformClassBytes", String.class, String.class, byte[].class);
+            List<ClassDefinition> defs = new ArrayList<>();
+            for (Class<?> c : instrumentation.getAllLoadedClasses()) {
+                if (c.getClassLoader() != knot || !targets.contains(c.getName())) continue;
+                byte[] raw = (byte[]) before.invoke(delegate, c.getName());
+                if (raw == null) continue;
+                defs.add(new ClassDefinition(c, (byte[]) transform.invoke(transformer, c.getName(), c.getName(), raw)));
+            }
+            if (!defs.isEmpty()) instrumentation.redefineClasses(defs.toArray(new ClassDefinition[0]));
+            System.out.println("[ResinCraft] live mods: mixins of " + id + " applied (" + defs.size() + " loaded classes changed, "
+                    + targets.size() + " targets)");
+            return null;
+        } catch (Throwable e) {
+            return "fail\tmixin\t" + oneLine(e);
+        }
+    }
+
+    private static void setField(Object o, String name, Object value) throws Exception {
+        for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                f.set(o, value);
+                return;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        throw new NoSuchFieldException(name);
+    }
+
+    /** A field of `o` by name, from its class or a parent's, whatever its access. */
+    private static Object field(Object o, String name) throws Exception {
+        for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.get(o);
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        throw new NoSuchFieldException(name);
     }
 
     /**

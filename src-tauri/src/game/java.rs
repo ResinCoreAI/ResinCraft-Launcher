@@ -9,7 +9,7 @@ use anyhow::Result;
 use serde::Deserialize;
 
 use crate::core::events::Task;
-use crate::core::net::{download_file, fetch_json, DownloadItem, Hash};
+use crate::core::net::{download_file, fetch_json, fetch_text, DownloadItem, Hash};
 use crate::core::paths;
 use crate::core::types::JavaInstall;
 use crate::{bail_tr, err_tr, tr};
@@ -313,9 +313,15 @@ pub async fn install_java_for(required: u32, cpu: &str, task: &Arc<Task>) -> Res
     let suffix = if cpu == host_cpu() { String::new() } else { format!("-{cpu}") };
     let staging = paths::java().join(format!(".staging-{major}{suffix}"));
     let target = paths::java().join(format!("java-{major}{suffix}"));
+    unpack(&archive, pkg.name.ends_with(".zip"), &staging, &target, major).await
+}
+
+/// Unpacks a downloaded Java archive into `target` (through `staging`), deletes the archive and checks that it runs.
+async fn unpack(archive: &Path, is_zip: bool, staging: &Path, target: &Path, major: u32) -> Result<JavaInstall> {
+    let (archive, staging, target) = (archive.to_path_buf(), staging.to_path_buf(), target.to_path_buf());
     let _ = tokio::fs::remove_dir_all(&staging).await;
     tokio::fs::create_dir_all(&staging).await?;
-    if pkg.name.ends_with(".zip") {
+    if is_zip {
         let (a, s) = (archive.clone(), staging.clone());
         tokio::task::spawn_blocking(move || -> Result<()> {
             let mut zip = zip::ZipArchive::new(std::fs::File::open(&a)?)?;
@@ -357,9 +363,93 @@ pub async fn install_java_for(required: u32, cpu: &str, task: &Arc<Task>) -> Res
     installed.ok_or_else(|| err_tr!("java.wontStart", "Java {major} was downloaded but couldn't be started", major = major))
 }
 
+#[derive(Deserialize)]
+struct GhRelease {
+    tag_name: String,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    body: Option<String>,
+}
+
+/// Where JetBrains Runtimes go: beside the launcher's own Java folder, not in it, so that only live mixin mods use one
+/// (Java detection doesn't look there).
+fn jbr_root() -> PathBuf {
+    paths::java().with_file_name("jbr")
+}
+
+/// The newest plain JetBrains Runtime of `major` for this OS and `cpu` in one release's notes: its .tar.gz link.
+/// JetBrains lists its downloads there (cache-redirector links), with a .checksum file beside each.
+fn jbr_link(notes: &str, major: u32, os: &str, cpu: &str) -> Option<String> {
+    let re = regex::Regex::new(&format!(r"https://cache-redirector\.jetbrains\.com/intellij-jbr/jbr-{major}(?:\.[0-9]+)*-{os}-{cpu}-b[0-9.]+\.tar\.gz")).ok()?;
+    let found = re.find_iter(notes).find(|m| !notes[m.end()..].starts_with('.')).map(|m| m.as_str().to_string());
+    found
+}
+
+/// A JetBrains Runtime of `required` that runs as `cpu`: its enhanced class redefinition lets live mixin mods
+/// (game/livemods.rs) change classes the game already loaded. The one downloaded before, else (when `download`) the
+/// newest from JetBrains. None when there's none and downloading isn't allowed.
+pub async fn jetbrains_runtime(required: u32, cpu: &str, download: bool, task: &Arc<Task>) -> Result<Option<JavaInstall>> {
+    let target = jbr_root().join(format!("jbr-{required}-{cpu}"));
+    let t = target.clone();
+    let homes = tokio::task::spawn_blocking(move || {
+        let mut homes = BTreeSet::new();
+        find_homes(&t, 2, &mut homes);
+        homes
+    })
+    .await?;
+    if let Some(home) = homes.into_iter().next() {
+        if let Some(j) = probe(&home, true).await.filter(|j| j.major == required) {
+            return Ok(Some(j));
+        }
+    }
+    if !download {
+        return Ok(None);
+    }
+    let os = if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "osx"
+    } else {
+        "linux"
+    };
+    task.update(tr!("java.findingJbr", "Finding JetBrains Runtime {major}…", major = required), None);
+    let releases: Vec<GhRelease> = fetch_json("https://api.github.com/repos/JetBrains/JetBrainsRuntime/releases?per_page=100").await?;
+    let link = releases
+        .iter()
+        .filter(|r| !r.prerelease && r.tag_name.starts_with(&format!("jbr-release-{required}.")))
+        .find_map(|r| jbr_link(r.body.as_deref().unwrap_or_default(), required, os, cpu))
+        .ok_or_else(|| err_tr!("java.noJbr", "No JetBrains Runtime {major} download is available for this computer", major = required))?;
+    // "<sha512>  <file name>"
+    let checksum = fetch_text(&format!("{link}.checksum")).await?;
+    let sha512 = checksum.split_whitespace().next().filter(|h| h.len() == 128).map(str::to_string);
+    let name = link.rsplit('/').next().unwrap_or("jbr.tar.gz").to_string();
+    let archive = crate::game::mojang::join_rel(&paths::cache(), &name);
+    task.update(tr!("java.downloadingJbr", "Downloading JetBrains Runtime {major}…", major = required), None);
+    download_file(&DownloadItem::new(link, &archive).hash(sha512.map(Hash::sha512))).await?;
+    task.update(tr!("java.unpacking", "Unpacking Java {major}…", major = required), None);
+    let staging = jbr_root().join(format!(".staging-{required}-{cpu}"));
+    tokio::fs::create_dir_all(jbr_root()).await?;
+    unpack(&archive, false, &staging, &target, required).await.map(Some)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_plain_jetbrains_runtime_download_is_picked() {
+        let notes = "| Windows-x64 | [JBR](https://cache-redirector.jetbrains.com/intellij-jbr/jbr_jcef-21.0.9-windows-x64-b1038.91.tar.gz) |\n\
+            [x](https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.9-windows-x64-b1038.91.tar.gz.checksum) \
+            [y](https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.9-windows-x64-b1038.91.tar.gz) \
+            [z](https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.9-linux-musl-x64-b1038.91.tar.gz)";
+        assert_eq!(
+            jbr_link(notes, 21, "windows", "x64").as_deref(),
+            Some("https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.9-windows-x64-b1038.91.tar.gz")
+        );
+        assert_eq!(jbr_link(notes, 21, "linux", "x64"), None);
+        assert_eq!(jbr_link(notes, 25, "windows", "x64"), None);
+    }
 
     fn java(arch: Option<&str>) -> JavaInstall {
         JavaInstall { path: "java".into(), major: 8, version: "1.8.0_401".into(), arch: arch.map(String::from), managed: false }

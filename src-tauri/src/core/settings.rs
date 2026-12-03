@@ -57,6 +57,9 @@ pub struct Settings {
     /// Live mods (beta, game/livemods.rs): Fabric games start with ResinCraft's agent, so mods that leave Minecraft's
     /// code alone can be added or turned off while the game runs.
     pub live_mods: bool,
+    /// Live mixin mods (beta, needs `live_mods`): those games run on a JetBrains Runtime, and mods with mixins can be
+    /// added live too (their mixins are applied to the classes the game already loaded).
+    pub live_mixins: bool,
     pub java_path: String,
     pub auto_java: bool,
     /// "keep" | "minimize" | "hide"
@@ -167,6 +170,7 @@ impl Default for Settings {
             use_zgc: false,
             friends_offline: false,
             live_mods: false,
+            live_mixins: false,
             java_path: String::new(),
             auto_java: true,
             on_launch: "minimize".into(),

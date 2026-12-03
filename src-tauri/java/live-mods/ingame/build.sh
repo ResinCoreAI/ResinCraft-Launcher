@@ -2,11 +2,13 @@
 # Builds the mods examples/check_livemods.rs drops into a running Minecraft 1.21.1 (Fabric), into $OUT (default ./out):
 #   livetest-1.0.0.jar; livetest-1.0.1.jar, its update that only changes a method body (it prints "tick2"), so it can be
 #   swapped live; livetest-1.0.2.jar, which adds a field, so it can't; livetest2-1.0.0.jar (another id and package);
-#   livetest3-1.0.0.jar, whose listener throws from its 100th tick on (the crash guard's case).
-# Each prints "LIVETEST tick N" (LIVETEST2 …) every 40 client ticks. Usage: build.sh <fabric-api for 1.21.1> <fabric-loader jar>
+#   livetest3-1.0.0.jar, whose listener throws from its 100th tick on (the crash guard's case); with a third argument
+#   (Fabric's sponge-mixin jar), livemixin-1.0.0.jar, a mod with a mixin into MinecraftClient (live mixin mods).
+# Each prints "LIVETEST tick N" (LIVETEST2 …) every 40 client ticks.
+# Usage: build.sh <fabric-api for 1.21.1> <fabric-loader jar> [sponge-mixin jar]
 # Needs a JDK 21 (javac, jar) on PATH.
 set -e
-api="$1"; loader="$2"
+api="$1"; loader="$2"; mixin="$3"
 cd "$(dirname "$0")"
 OUT="${OUT:-out}"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) S=';' ;; *) S=':' ;; esac
@@ -37,5 +39,12 @@ build livetest livetest 1.0.1 livetest-1.0.1.jar v2
 build livetest livetest 1.0.2 livetest-1.0.2.jar shape
 build livetest2 livetest2 1.0.0 livetest2-1.0.0.jar
 build livetest3 livetest3 1.0.0 livetest3-1.0.0.jar boom
+if [ -n "$mixin" ]; then
+  rm -rf work/cls work/pkg && mkdir -p work/cls work/pkg
+  javac --release 21 -cp "$mixin" -d work/cls mixin/livemixin/mixin/TickMixin.java
+  cp -r work/cls/* work/pkg/ && cp mixin/livemixin.mixins.json work/pkg/
+  printf '{ "schemaVersion": 1, "id": "livemixin", "version": "1.0.0", "environment": "client",\n  "mixins": ["livemixin.mixins.json"],\n  "depends": { "fabricloader": "*" } }\n' > work/pkg/fabric.mod.json
+  rm -f "$OUT/livemixin-1.0.0.jar" && jar --create --file "$OUT/livemixin-1.0.0.jar" -C work/pkg .
+fi
 rm -rf work
 ls -l "$OUT"

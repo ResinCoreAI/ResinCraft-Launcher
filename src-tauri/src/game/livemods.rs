@@ -12,6 +12,11 @@
 //! Only mods that leave Minecraft's own code alone can change live: no mixins, no access widener, no bundled jars,
 //! plain entrypoints. A mod another loaded mod needs stays on. Whenever one change can't happen live, the restart card
 //! (rejoin.rs) shows as before.
+//!
+//! Live mixin mods (beta, Settings `live_mixins`): the game runs on a JetBrains Runtime (java.rs), whose enhanced class
+//! redefinition lets a class the game already loaded gain methods and fields. Then a mod with mixins can be added live
+//! too: the agent registers its mixin configs and applies them to the loaded classes they target. Its bundled jars
+//! must already be in the game. Turning such a mod off or updating it still needs the restart.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
@@ -52,8 +57,25 @@ fn metas<R>(f: impl FnOnce(&mut HashMap<String, HashMap<String, ModMeta>>) -> R)
     f(METAS.lock().unwrap().get_or_insert_with(HashMap::new))
 }
 
-/// A game with the agent started: notes what its mods are (in the background).
-pub fn started(run_id: &str, instance_id: &str) {
+/// Runs started with live mixin mods (beta).
+static MIXIN_RUNS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+fn mixin_run(run_id: &str) -> bool {
+    MIXIN_RUNS.lock().unwrap().as_ref().is_some_and(|s| s.contains(run_id))
+}
+
+/// A game with the agent started: notes what its mods are (in the background), and whether mods with mixins may be
+/// added live (`mixins`: live mixin mods were on).
+pub fn started(run_id: &str, instance_id: &str, mixins: bool) {
+    {
+        let mut runs = MIXIN_RUNS.lock().unwrap();
+        let runs = runs.get_or_insert_with(HashSet::new);
+        if mixins {
+            runs.insert(run_id.to_string());
+        } else {
+            runs.remove(run_id);
+        }
+    }
     let (run_id, dir) = (run_id.to_string(), paths::game_dir(instance_id).join("mods"));
     tokio::task::spawn_blocking(move || {
         let found: HashMap<String, ModMeta> = std::fs::read_dir(&dir)
@@ -76,6 +98,11 @@ fn ports<R>(f: impl FnOnce(&mut HashMap<String, u16>) -> R) -> R {
 /// Whether this launch gets the agent: the setting is on, and it's Fabric on Minecraft 1.21 or newer.
 pub fn wanted(inst: &Instance, settings: &Settings) -> bool {
     settings.live_mods && inst.loader == LoaderType::Fabric && supported(&inst.mc_version)
+}
+
+/// Whether this launch also gets live mixin mods (beta): it runs on a JetBrains Runtime.
+pub fn mixins_wanted(inst: &Instance, settings: &Settings) -> bool {
+    settings.live_mixins && wanted(inst, settings)
 }
 
 fn supported(mc: &str) -> bool {
@@ -197,6 +224,9 @@ fn port_in(text: &str) -> Option<u16> {
 
 pub fn exited(run_id: &str) {
     ports(|m| m.remove(run_id));
+    if let Some(runs) = MIXIN_RUNS.lock().unwrap().as_mut() {
+        runs.remove(run_id);
+    }
     metas(|m| m.remove(run_id));
 }
 
@@ -223,6 +253,12 @@ struct ModMeta {
     client: Vec<String>,
     /// Leaves Minecraft's code alone, so it can be added or turned off live.
     live: bool,
+    /// Its client mixin configs (fabric.mod.json `mixins`, server-only ones left out).
+    mixins: Vec<String>,
+    /// The mod ids of the jars bundled in it (`jars`).
+    nested: Vec<String>,
+    /// Can be added live when live mixin mods are on: like `live`, but mixins and bundled jars are allowed.
+    mixin_live: bool,
 }
 
 fn meta_of_json(text: &str) -> Option<ModMeta> {
@@ -230,7 +266,19 @@ fn meta_of_json(text: &str) -> Option<ModMeta> {
     let id = v.get("id")?.as_str()?.to_string();
     let depends = v.get("depends").and_then(Value::as_object).map(|o| o.keys().cloned().collect()).unwrap_or_default();
     let not_empty = |key: &str| v.get(key).is_some_and(|x| !(x.is_null() || x.as_array().is_some_and(Vec::is_empty)));
-    let mut live = !not_empty("mixins") && v.get("accessWidener").is_none() && v.get("classTweaker").is_none() && !not_empty("jars");
+    // Entries are a config's name, or {"config": name, "environment": "client" | "server" | "*"}.
+    let mixins: Vec<String> = v
+        .get("mixins")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| match m {
+            Value::String(c) => Some(c.clone()),
+            Value::Object(o) if o.get("environment").and_then(Value::as_str) != Some("server") => o.get("config").and_then(Value::as_str).map(str::to_string),
+            _ => None,
+        })
+        .collect();
+    let mut live = v.get("accessWidener").is_none() && v.get("classTweaker").is_none();
     live &= v.get("environment").and_then(Value::as_str) != Some("server");
     // Entrypoints: only plain class names with the default adapter (a Kotlin one, or a field or method, can't be run here).
     let mut entry = |key: &str| -> Vec<String> {
@@ -249,13 +297,34 @@ fn meta_of_json(text: &str) -> Option<ModMeta> {
         out
     };
     let (main, client) = (entry("main"), entry("client"));
-    Some(ModMeta { id, depends, main, client, live })
+    let mixin_live = live;
+    let live = live && !not_empty("mixins") && !not_empty("jars");
+    Some(ModMeta { id, depends, main, client, live, mixins, nested: Vec::new(), mixin_live })
 }
 
 fn meta_in<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Option<ModMeta> {
     let mut text = String::new();
     zip.by_name("fabric.mod.json").ok()?.read_to_string(&mut text).ok()?;
-    meta_of_json(&text)
+    let mut meta = meta_of_json(&text)?;
+    // The mods bundled in it: what it brings has to be in the game already for it to be added live.
+    let files: Vec<String> = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}'))
+        .ok()
+        .and_then(|v| v.get("jars").and_then(Value::as_array).cloned())
+        .into_iter()
+        .flatten()
+        .filter_map(|j| j.get("file").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    for f in files {
+        let mut bytes = Vec::new();
+        let read = zip.by_name(&f).ok().and_then(|mut e| e.read_to_end(&mut bytes).ok());
+        let inner = read.and_then(|_| zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok());
+        match inner.and_then(|mut z| meta_in(&mut z)) {
+            Some(m) => meta.nested.push(m.id),
+            // A bundled jar that isn't a mod we can read: it can't be checked, so not live.
+            None => meta.mixin_live = false,
+        }
+    }
+    Some(meta)
 }
 
 fn meta_of(path: &Path) -> Option<ModMeta> {
@@ -354,6 +423,7 @@ async fn ask(port: u16, fields: &[&str]) -> Result<String> {
 /// why the restart is needed (some changes may have happened by then; the restart sorts that out).
 pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], after: &[(String, u64)]) -> Result<Vec<String>, String> {
     let port = port(run_id).ok_or("no agent")?;
+    let mixins = mixin_run(run_id);
     let dir = paths::game_dir(instance_id).join("mods");
     // A name the watcher sees may be a held change's (content/held.rs): the file is still under its old name.
     let file = |name: &str| dir.join(crate::content::held::on_disk(instance_id, "mods", name));
@@ -425,14 +495,14 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
                 match ask(port, &["enable", &path]).await {
                     // Off since the game started: it was never loaded, so it's added now.
                     Ok(a) if a == "fail\tunknown" => {
-                        let r = add(port, &file(&n)).await;
+                        let r = add(port, &file(&n), mixins).await;
                         (n, r)
                     }
                     other => (n, other),
                 }
             }
             Change::Add(n) => {
-                let r = add(port, &file(&n)).await;
+                let r = add(port, &file(&n), mixins).await;
                 if let (Ok(a), Some(m)) = (&r, meta(&n)) {
                     if a == "ok" {
                         metas(|all| all.entry(run_id.to_string()).or_default().insert(n.clone(), m));
@@ -455,12 +525,34 @@ async fn read(path: &Path) -> Option<ModMeta> {
     tokio::task::spawn_blocking(move || meta_of(&path)).await.ok().flatten()
 }
 
-async fn add(port: u16, path: &Path) -> Result<String> {
-    let Some(meta) = read(path).await.filter(|m| m.live) else {
+/// Asks the agent to add the mod at `path`; with `mixins` (live mixin mods are on for this run), a mod with mixins too,
+/// as long as the mods bundled in it are in the game already (they're sent as dependencies, which the agent checks).
+async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
+    let Some(meta) = read(path).await else {
         return Ok("fail\tnot-live".into());
     };
-    let (depends, main, client) = (meta.depends.join(","), meta.main.join(","), meta.client.join(","));
-    ask(port, &["add", &path_of(path), &meta.id, &depends, &main, &client]).await
+    let Some(configs) = add_configs(&meta, mixins) else {
+        return Ok("fail\tnot-live".into());
+    };
+    let depends: Vec<&str> = meta.depends.iter().chain(meta.nested.iter()).map(String::as_str).collect();
+    let (depends, main, client) = (depends.join(","), meta.main.join(","), meta.client.join(","));
+    if configs.is_empty() {
+        ask(port, &["add", &path_of(path), &meta.id, &depends, &main, &client]).await
+    } else {
+        ask(port, &["add", &path_of(path), &meta.id, &depends, &main, &client, &configs.join(",")]).await
+    }
+}
+
+/// The mixin configs to send with an add: none for a plain mod, its configs for a mixin mod when they're allowed;
+/// None when the mod can't be added live.
+fn add_configs(meta: &ModMeta, mixins: bool) -> Option<Vec<String>> {
+    if meta.live {
+        Some(Vec::new())
+    } else if mixins && meta.mixin_live {
+        Some(meta.mixins.clone())
+    } else {
+        None
+    }
 }
 
 fn path_of(p: &Path) -> String {
@@ -478,6 +570,24 @@ mod tests {
 
     fn files(list: &[(&str, u64)]) -> Vec<(String, u64)> {
         list.iter().map(|(n, s)| (n.to_string(), *s)).collect()
+    }
+
+    #[test]
+    fn mixin_mods_are_live_only_with_the_beta() {
+        let m = meta_of_json(
+            r#"{"id":"x","mixins":["x.mixins.json",{"config":"x.client.json","environment":"client"},{"config":"x.server.json","environment":"server"}]}"#,
+        )
+        .unwrap();
+        assert!(!m.live && m.mixin_live);
+        assert_eq!(m.mixins, ["x.mixins.json", "x.client.json"]);
+        assert_eq!(add_configs(&m, false), None);
+        assert_eq!(add_configs(&m, true), Some(vec!["x.mixins.json".to_string(), "x.client.json".to_string()]));
+        // A plain mod goes as before, beta or not.
+        let plain = meta_of_json(r#"{"id":"p"}"#).unwrap();
+        assert_eq!(add_configs(&plain, false), Some(vec![]));
+        // An access widener changes Minecraft's classes' shape the agent can't redo: never live.
+        let wide = meta_of_json(r#"{"id":"w","mixins":["w.json"],"accessWidener":"w.accesswidener"}"#).unwrap();
+        assert_eq!(add_configs(&wide, true), None);
     }
 
     #[test]

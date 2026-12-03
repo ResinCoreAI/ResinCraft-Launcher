@@ -226,6 +226,8 @@ export default {
   'settings.zgc.hint': 'Fewer stutters from garbage collection, for more RAM and a little more CPU. Best with 4 GB or more. Versions on Java below 21 keep G1GC.',
   "settings.liveMods": "Live mods",
   "settings.liveMods.hint": "Fabric on 1.21 and newer: simple mods you add or turn off while the game runs change right away, without a restart. Mods that change Minecraft's own code (most big ones, like Sodium) still need the restart card.",
+  "settings.liveMixins": "Live mixin mods",
+  "settings.liveMixins.hint": "Needs Live mods. Fabric games run on JetBrains Runtime (downloaded once, about 100 MB), so mods that change Minecraft's own code with mixins can be added while the game runs too. Turning them off or updating them still needs a restart. An early test: such a mod may not work fully until the next start.",
   'settings.flags': 'ResinCraft Java flags',
   'settings.flags.hint': 'Tuned garbage collection (G1GC) for smoother frames. Skipped when your JVM arguments choose a collector.',
   'settings.jvmArgs.hint': 'Advanced: extra flags passed to Java for every instance.',

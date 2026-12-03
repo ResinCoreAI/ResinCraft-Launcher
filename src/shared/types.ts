@@ -504,6 +504,8 @@ export interface Settings {
   friendsOffline: boolean
   /** Live mods (beta): Fabric games (1.21+) start with ResinCraft's agent, so simple mods change without a restart. */
   liveMods: boolean
+  /** Live mixin mods (beta, with liveMods): those games run on JetBrains Runtime, and mods with mixins change live too. */
+  liveMixins: boolean
   javaPath: string
   autoJava: boolean
   onLaunch: CloseBehavior

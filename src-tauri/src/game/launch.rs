@@ -261,6 +261,15 @@ async fn choose_java(inst: &Instance, settings: &Settings, required: u32, cpu: &
     if let Some(custom) = non_empty(inst.java_path.as_deref()).or_else(|| non_empty(Some(&settings.java_path))) {
         return Ok(custom);
     }
+    // Live mixin mods (beta) need a JetBrains Runtime; without one, the game starts on its usual Java and mixin mods
+    // wait for the restart as before.
+    if super::livemods::mixins_wanted(inst, settings) {
+        match super::java::jetbrains_runtime(required, cpu, settings.auto_java, task).await {
+            Ok(Some(jbr)) => return Ok(jbr.path),
+            Ok(None) => {}
+            Err(e) => eprintln!("[live mods] no JetBrains Runtime {required}: {e:#}"),
+        }
+    }
     let download = settings.auto_java.then_some(|| install_java_for(required, cpu, task));
     if let Some(found) = resolve_java(required, cpu, download).await? {
         return Ok(found.path);
@@ -1216,7 +1225,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     // Mods changed while it runs: the launcher offers to restart it, back where the player was (rejoin.rs).
     super::rejoin::started(&run.run_id, id);
     if super::livemods::wanted(&inst, settings) {
-        super::livemods::started(&run.run_id, id);
+        super::livemods::started(&run.run_id, id, super::livemods::mixins_wanted(&inst, settings));
     }
 
     // Readers: stdout as-is, stderr with "info" promoted to "warn".
