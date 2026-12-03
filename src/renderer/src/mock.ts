@@ -153,8 +153,8 @@ export function mockApi(): ResinApi {
     onLaunch: 'minimize',
     gameWidth: 1280,
     gameHeight: 720,
-    msClientId: '',
     overlayKey: 'Ctrl+Shift+M',
+    msClientId: '',
     curseforgeKey: '',
     concurrency: 16,
     showSnapshots: false,
@@ -887,8 +887,8 @@ export function mockApi(): ResinApi {
     },
     ...mockFiles(),
     ...migrate,
-    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, threats: scan.onThreats, gameWindow: (cb) => {
     ...mockOverlay(),
+    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, threats: scan.onThreats, gameWindow: (cb) => {
         // The game's window "appears" 4 s after its process starts, or 4 s from now for one already running.
         const at = (e: { instanceId: string; runId: string }) => window.setTimeout(() => cb(e), 4000)
         const timers = [...startedGames.values()].map(at)
