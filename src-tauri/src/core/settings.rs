@@ -51,6 +51,9 @@ pub struct Settings {
     /// Games start with friends/offline.rs's agent, so their Open to LAN worlds let offline players in (Quick join →
     /// Invite friends; off by default, nobody's name is checked then).
     pub friends_offline: bool,
+    /// Live mods (beta, game/livemods.rs): Fabric games start with ResinCraft's agent, so mods that leave Minecraft's
+    /// code alone can be added or turned off while the game runs.
+    pub live_mods: bool,
     pub java_path: String,
     pub auto_java: bool,
     /// "keep" | "minimize" | "hide"
@@ -157,6 +160,7 @@ impl Default for Settings {
             optimized_flags: true,
             use_zgc: false,
             friends_offline: false,
+            live_mods: false,
             java_path: String::new(),
             auto_java: true,
             on_launch: "minimize".into(),

@@ -632,6 +632,15 @@ export default function SettingsPage() {
                 </div>
                 <Switch on={s.useZgc} onChange={(v) => set({ useZgc: v })} label={t('settings.zgc')} />
               </div>
+              <div className="setting">
+                <div className="text">
+                  <b>
+                    {t('settings.liveMods')} <span className="chip">{t('updates.channel.beta')}</span>
+                  </b>
+                  <span>{t('settings.liveMods.hint')}</span>
+                </div>
+                <Switch on={s.liveMods} onChange={(v) => set({ liveMods: v })} label={t('settings.liveMods')} />
+              </div>
               <div className="setting stack">
                 <div className="text">
                   <b>{t('settings.jvmArgs')}</b>

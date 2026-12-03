@@ -9,7 +9,7 @@ import { useStore } from '../store'
 import { t } from '../i18n'
 
 export default function RestartCards() {
-  const { instances, restart } = useStore()
+  const { instances, restart, toast } = useStore()
   const [states, setStates] = useState<Record<string, RestartState>>({})
   // Dismissed with ×.
   const [hidden, setHidden] = useState<Record<string, true>>({})
@@ -35,6 +35,18 @@ export default function RestartCards() {
     void api.instances.restartStates().then((list) => list.forEach(put), () => undefined)
     return api.on.gameRestart(put)
   }, [])
+
+  // Live mods (beta): what changed without a restart, as a short message.
+  const names = useRef(instances)
+  names.current = instances
+  useEffect(
+    () =>
+      api.on.liveMods((e) => {
+        const name = names.current.find((i) => i.id === e.instanceId)?.name ?? e.instanceId
+        toast(t('rejoin.live', { name, files: e.files.map((f) => f.replace(/\.jar(\.disabled)?$/i, '')).join(', ') }), 'success')
+      }),
+    [toast]
+  )
 
   const shown = Object.values(states).filter((s) => !hidden[s.runId])
   return (

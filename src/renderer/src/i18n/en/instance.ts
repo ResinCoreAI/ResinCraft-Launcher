@@ -461,6 +461,7 @@ export default {
   'rejoin.toServer': 'Restart and rejoin {place}',
   'rejoin.toWorld': 'Restart and reopen {place}',
   'rejoin.plain': 'Restart Minecraft',
+  "rejoin.live": "Changed in {name} without a restart: {files}",
   'sync.keeps':
     'Worlds, player data, whitelist, ops and bans, server.properties and files only on the server stay. A backup is made first, and anything that goes wrong is undone.'
 }

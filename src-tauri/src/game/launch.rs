@@ -757,6 +757,9 @@ fn build_args(inst: &Instance, settings: &Settings, p: &Prepared, auth: &LaunchA
     if settings.friends_offline && !matches!(target, Some(Target::Server(_))) {
         args.push(crate::friends::offline::agent_argument()?);
     }
+    if super::livemods::wanted(inst, settings) {
+        args.push(super::livemods::agent_argument()?);
+    }
     args.extend(jvm.iter().map(sub));
     if let Some(l) = &p.log_argument {
         args.push(l.clone());
@@ -1061,6 +1064,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             }
             crate::friends::game_line(&run_id, &instance_id, &l.text);
             super::rejoin::line(&run_id, &l.text);
+            super::livemods::line(&run_id, &l.text);
             pending.lock().unwrap().push(l)
         }
     };
@@ -1263,6 +1267,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         release(&id, slot);
         crate::friends::game_exited(&run.run_id);
         super::rejoin::exited(&run.run_id);
+        super::livemods::exited(&run.run_id);
         // Let the readers drain what's left in the pipes.
         for r in readers {
             let _ = tokio::time::timeout(Duration::from_secs(5), r).await;

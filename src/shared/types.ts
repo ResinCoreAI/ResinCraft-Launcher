@@ -449,6 +449,8 @@ export interface Settings {
   useZgc: boolean
   /** Games start able to let offline players into their Open to LAN worlds (Quick join → Invite friends). */
   friendsOffline: boolean
+  /** Live mods (beta): Fabric games (1.21+) start with ResinCraft's agent, so simple mods change without a restart. */
+  liveMods: boolean
   javaPath: string
   autoJava: boolean
   onLaunch: CloseBehavior
@@ -2918,6 +2920,13 @@ export interface RestartState {
   place?: string | null
 }
 
+export interface LiveModsEvent {
+  instanceId: string
+  runId: string
+  /** The mod files that changed, as they're named now. */
+  files: string[]
+}
+
 export interface GameCrashEvent {
   instanceId: string
   runId: string
@@ -4083,6 +4092,8 @@ export interface ResinApi {
     gameCrash(cb: (e: GameCrashEvent) => void): () => void
     /** A running game's mods folder changed (or changed back), or the player moved while it was changed (rejoin.rs). */
     gameRestart(cb: (e: RestartState) => void): () => void
+    /** Live mods (beta): these files changed in a running game without a restart (game/livemods.rs). */
+    liveMods(cb: (e: LiveModsEvent) => void): () => void
     /** The mod scanner found something (after an install, at a launch, or fractureiser's files on this PC). */
     threats(cb: (e: ThreatReport) => void): () => void
     /** The game's own window has appeared (Windows only; game/window.rs): the launch screen folds away. */

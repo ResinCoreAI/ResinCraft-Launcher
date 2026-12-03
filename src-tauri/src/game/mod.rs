@@ -9,6 +9,7 @@ pub mod jarmods;
 pub mod java;
 pub mod launch;
 pub mod liteloader;
+pub mod livemods;
 pub mod loaders;
 pub mod mojang;
 pub mod optifine;
