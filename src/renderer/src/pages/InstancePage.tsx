@@ -1189,15 +1189,15 @@ function MemorySetting({ inst, save }: { inst: Instance; save: (patch: Parameter
   )
 }
 
-/** Live mods work on Fabric for Minecraft 1.21 and newer (as game/livemods.rs `supported`). */
+/** Live mods work on Fabric and NeoForge for Minecraft 1.21 and newer (as game/livemods.rs `wanted`). */
 function liveModsSupported(inst: Instance): boolean {
-  if (inst.loader !== 'fabric') return false
+  if (inst.loader !== 'fabric' && inst.loader !== 'neoforge') return false
   const [major, minor] = inst.mcVersion.split(/[.\- ]/).map((p) => Number(p))
   return major === 1 ? minor >= 21 : major >= 26
 }
 
 /** This instance's Live mods and Live mixin mods (beta). An instance that never chose follows the old launcher-wide
- *  switch it may have had; turning one here sets it for this instance only. Fabric 1.21 and newer only. */
+ *  switch it may have had; turning one here sets it for this instance only. Fabric and NeoForge, 1.21 and newer. */
 function LiveModsSettings({ inst, save }: { inst: Instance; save: (patch: Parameters<typeof api.instances.update>[1]) => Promise<unknown> }) {
   const { settings } = useStore()
   const supported = liveModsSupported(inst)
