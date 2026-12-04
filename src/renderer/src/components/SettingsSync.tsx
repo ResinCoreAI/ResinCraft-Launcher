@@ -318,14 +318,16 @@ export function InstanceSettingsSync({ inst }: { inst: Instance }) {
               </button>
             </span>
           </div>
-          <select className="select" value={group ?? ''} onChange={(e) => void choose(e.target.value)} aria-label={t('gameSync.instance.share')}>
-            <option value="">{t('gameSync.instance.notShared')}</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+          <div className="control">
+            <select className="select" value={group ?? ''} onChange={(e) => void choose(e.target.value)} aria-label={t('gameSync.instance.share')}>
+              <option value="">{t('gameSync.instance.notShared')}</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         {own && !group && (
           <div className="setting">
