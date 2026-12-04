@@ -53,7 +53,7 @@ import {
 import { CommandFields, CommandsWarning, EnvEditor, NO_COMMANDS } from '../components/LaunchCommands'
 import { isLive, useStore } from '../store'
 import { bytes, describe, fixed, instancePath, playtime, projectUrl, timeAgo } from '../util'
-import { currentLanguage, engineError, t } from '../i18n'
+import { currentLanguage, engineError, rich, t } from '../i18n'
 import ExportModal from '../components/ExportModal'
 import { ReinstallInstanceModal, type InstanceReinstall } from '../components/Reinstall'
 import { BannerPicker, IconPicker } from '../components/ImagePicker'
@@ -262,7 +262,8 @@ function ContentTab({ inst }: { inst: Instance }) {
   const [updating, setUpdating] = useState<Set<string>>()
   const [removing, setRemoving] = useState<ContentItem[]>()
   const [changingVersion, setChangingVersion] = useState<ContentItem>()
-  // Rows picked with click / Ctrl+click / Shift+click; the right-click menu acts on all of them.
+  // Rows picked with their checkbox, click / Ctrl+click / Shift+click; the right-click menu and the selection bar act
+  // on all of them.
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const anchor = useRef<string>(undefined)
   const listRef = useRef<HTMLDivElement>(null)
@@ -427,6 +428,19 @@ function ContentTab({ inst }: { inst: Instance }) {
     }
   }
 
+  /** A row's checkbox: adds it to the selection or takes it out, keeping the rest. */
+  const toggleRow = (m: ContentItem) => {
+    const k = fileKey(m)
+    anchor.current = k
+    setSelected((sel) => {
+      const next = new Set(sel)
+      if (next.has(k)) next.delete(k)
+      else next.add(k)
+      return next
+    })
+  }
+  const allPicked = shown.length > 0 && shown.every((m) => selected.has(fileKey(m)))
+
   const clickRow = (e: React.MouseEvent, m: ContentItem) => {
     if ((e.target as HTMLElement).closest('button, a, input')) return
     // Keep the keyboard on the list (Delete, Ctrl+A, Esc, Shift+F10).
@@ -517,6 +531,40 @@ function ContentTab({ inst }: { inst: Instance }) {
     ]
   }
 
+  /** What can be done to the ticked rows at once. */
+  const SelectionBar = ({ list }: { list: ContentItem[] }) => {
+    const on = list.filter((m) => m.enabled && !m.native)
+    const off = list.filter((m) => !m.enabled && !m.native)
+    const outdated = list.filter((m) => m.update)
+    return (
+      <div className="select-bar">
+        <ListChecks size={18} />
+        <span>{rich('servers.addons.selection', { b: (x) => <b>{x}</b> }, { count: list.length })}</span>
+        <button className="btn ghost sm" onClick={() => setSelected(new Set())}>
+          {t('servers.addons.clearSelection')}
+        </button>
+        {outdated.length > 0 && (
+          <button className="btn primary sm" disabled={!!updating} onClick={() => void update(outdated)}>
+            <ArrowUpCircle /> {t('menu.content.updateMany', { count: outdated.length })}
+          </button>
+        )}
+        {off.length > 0 && (
+          <button className="btn sm" onClick={() => setEnabled(off, true)}>
+            <ToggleRight /> {t('menu.content.enableMany', { count: off.length })}
+          </button>
+        )}
+        {on.length > 0 && (
+          <button className="btn sm" onClick={() => setEnabled(on, false)}>
+            <ToggleLeft /> {t('menu.content.disableMany', { count: on.length })}
+          </button>
+        )}
+        <button className="btn sm danger" onClick={() => setRemoving(list)}>
+          <Trash2 /> {t('common.remove')}
+        </button>
+      </div>
+    )
+  }
+
   const rowMenu = (e: React.MouseEvent, m: ContentItem) => {
     // Right-clicking outside the selection picks just that row, like Explorer.
     let list = picked()
@@ -555,6 +603,18 @@ function ContentTab({ inst }: { inst: Instance }) {
     <>
       {!!inst.pendingDownloads?.length && <PendingDownloads inst={inst} onDone={load} />}
       <div className="toolbar">
+        {shown.length > 0 && !(kind === 'mod' && inst.loader === 'vanilla') && (
+          <button
+            className={`check ${allPicked ? 'on' : ''}`}
+            role="checkbox"
+            aria-checked={allPicked}
+            aria-label={t('servers.addons.selectAll')}
+            title={t('servers.addons.selectAll')}
+            onClick={() => setSelected(allPicked ? new Set() : new Set(shown.map(fileKey)))}
+          >
+            {allPicked && <Check strokeWidth={3} />}
+          </button>
+        )}
         <Segmented value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: t(`instance.content.kind.${k}`) }))} />
         <div className="search">
           <Search />
@@ -635,6 +695,15 @@ function ContentTab({ inst }: { inst: Instance }) {
               onClick={(e) => clickRow(e, m)}
               onContextMenu={(e) => rowMenu(e, m)}
             >
+              <button
+                className={`check ${selected.has(fileKey(m)) ? 'on' : ''}`}
+                role="checkbox"
+                aria-checked={selected.has(fileKey(m))}
+                aria-label={t('servers.addons.select', { name: m.title ?? bareName(m.filename) })}
+                onClick={() => toggleRow(m)}
+              >
+                {selected.has(fileKey(m)) && <Check strokeWidth={3} />}
+              </button>
               <div className="ico">{m.iconUrl ? <img loading="lazy" decoding="async" src={m.iconUrl} alt="" /> : <Blocks />}</div>
               <div className="grow">
                 <div className="title ellipsis">
@@ -711,11 +780,7 @@ function ContentTab({ inst }: { inst: Instance }) {
           ))}
         </div>
       )}
-      {selected.size > 1 && (
-        <p className="hint" style={{ marginTop: 8 }}>
-          {t('menu.selected', { count: selected.size })}
-        </p>
-      )}
+      {picked().length > 0 && <SelectionBar list={picked()} />}
 
       {changingVersion?.projectId && (
         <VersionPicker

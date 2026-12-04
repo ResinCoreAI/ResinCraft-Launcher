@@ -371,8 +371,8 @@ export default function ServerAddons({ s, area }: { s: ServerInfo; area?: AddonA
                     {a.update && <span className="sv-badge">{t('servers.addons.updateBadge', { version: a.update.versionNumber })}</span>}
                   </div>
                   <div className="file ellipsis">
-                    {a.filename} Â· {bytes(a.size)}
-                    {a.versionNumber ? ` Â· ${a.versionNumber}` : ''}
+                    {a.filename} · {bytes(a.size)}
+                    {a.versionNumber ? ` · ${a.versionNumber}` : ''}
                   </div>
                   {a.pending && (
                     <div className="sv-pending">
