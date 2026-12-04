@@ -724,6 +724,9 @@ fn jvm_flags(memory: u32, low_end: bool, java_major: u32, optimized: bool, zgc: 
 }
 
 /// `target` is where the game goes once it's up: a server (quick play on 1.20+, `--server` before) or a world.
+/// Vanilla's main class, which Discord's game detection looks for (see build_args).
+const MINECRAFT_MAIN: &str = "net.minecraft.client.main.Main";
+
 fn build_args(inst: &Instance, settings: &Settings, p: &Prepared, auth: &LaunchAuth, target: Option<&Target>) -> Result<Vec<String>> {
     let v = &p.version;
     let dir = paths::game_dir(&inst.id);
@@ -789,6 +792,12 @@ fn build_args(inst: &Instance, settings: &Settings, p: &Prepared, auth: &LaunchA
     args.extend(jvm.iter().map(sub));
     if let Some(l) = &p.log_argument {
         args.push(l.clone());
+    }
+    // Discord only lists games it recognises in the member list's and the profile's Activity, and it recognises
+    // Minecraft as a javaw.exe whose command line names Minecraft's main class. Mod loaders start through their own
+    // main class, so with "Show on Discord" on the name goes in as a property too (javaw: launch_instance_to).
+    if settings.discord_presence && main_class != MINECRAFT_MAIN {
+        args.push(format!("-Dresincraft.game={MINECRAFT_MAIN}"));
     }
     args.push(main_class);
     args.extend(game.iter().map(sub));
@@ -1180,6 +1189,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         }
     }
 
+    // javaw.exe, as Discord's game detection wants for Minecraft (build_args): the same Java without a console.
+    let java = if settings.discord_presence { super::java::windowless(&java) } else { java };
     let wrapper = own.wrapper.trim().to_string();
     let (program, program_args) = if wrapper.is_empty() { (java.clone(), args.clone()) } else { commands::wrapped(&wrapper, &java, &args, &vars) };
     if !wrapper.is_empty() {

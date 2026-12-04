@@ -16,6 +16,18 @@ use crate::{bail_tr, err_tr, tr};
 
 const EXE: &str = if cfg!(windows) { "java.exe" } else { "java" };
 
+/// The javaw.exe next to a Windows java.exe (the same Java, without a console), when there is one; anything else as it is.
+pub(crate) fn windowless(java: &str) -> String {
+    let path = std::path::Path::new(java);
+    if cfg!(windows) && path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("java.exe")) {
+        let javaw = path.with_file_name("javaw.exe");
+        if javaw.is_file() {
+            return javaw.to_string_lossy().into_owned();
+        }
+    }
+    java.to_string()
+}
+
 /// Windows: start child processes without flashing a console window.
 #[cfg(windows)]
 pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
