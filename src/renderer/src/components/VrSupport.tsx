@@ -124,9 +124,9 @@ export function InstanceVr({ inst }: { inst: Instance }) {
             </b>
             <span>{status}</span>
             {modded && runtimes !== undefined && (
-              <span className={found ? 'hint' : 'hint warn'}>
+              <div className={found ? 'hint' : 'hint warn'}>
                 {found ? t('vr.runtime.found', { names: runtimeNames(runtimes!) }) : t('vr.runtime.none')}
-              </span>
+              </div>
             )}
           </div>
           <div className="row" style={{ gap: 10 }}>

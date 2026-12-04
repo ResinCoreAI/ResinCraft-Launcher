@@ -4578,6 +4578,8 @@ const dict: Dict = {
   "servers.list.allServers": "Semua server",
   // quick join
   "quickjoin.lastPlayed": "Terakhir masuk {when}",
+  "settings.vrMode": "Mode VR",
+  "settings.vrMode.hint": "Selama SteamVR, Meta Quest Link, atau runtime VR lain berjalan, setiap instance bermod yang kamu mainkan dimulai dalam VR: Vivecraft ditambahkan atau diaktifkan. Tanpa runtime VR, Vivecraft dinonaktifkan sehingga game dimulai di monitor.",
   "vr.title": "Realitas virtual",
   "vr.switch": "Main dalam VR",
   "vr.hint": "Main dengan headset VR: Meta Quest dan Rift, HTC Vive, Valve Index, Windows Mixed Reality, dan headset SteamVR atau OpenXR lainnya. Sekali klik menambahkan Vivecraft untuk versi ini.",

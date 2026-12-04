@@ -1160,6 +1160,12 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             Err(e) => push(LogLine { text: format!("Live mods: Fabric API couldn't be added ({e}); mods added while the game runs will need a restart"), level: "warn" }),
         }
     }
+    // VR mode (Settings → Game): VR follows the headset, added or turned on while a VR runtime runs, off without one.
+    if settings.vr_mode {
+        for (text, warn) in super::vr::before_launch(&inst).await {
+            push(LogLine { text, level: if warn { "warn" } else { "info" } });
+        }
+    }
     let pre_launch = own.pre_launch.trim().to_string();
     if !pre_launch.is_empty() {
         push(LogLine { text: format!("Running pre-launch command: {pre_launch}"), level: "info" });

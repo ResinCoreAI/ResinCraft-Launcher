@@ -61,6 +61,7 @@ export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'settings.launchScreen', hint: 'settings.launchScreen.hint', section: 'game' },
   { label: 'settings.snapshots', hint: 'settings.snapshots.hint', section: 'game' },
   { label: 'settings.gamepad', hint: 'settings.gamepad.hint', section: 'game' },
+  { label: 'settings.vrMode', hint: 'settings.vrMode.hint', section: 'game' },
   { label: 'settings.discord', section: 'game' },
   { label: 'settings.discordServer', hint: 'settings.discordServer.hint', section: 'game' },
   { label: 'settings.discordLauncher', hint: 'settings.discordLauncher.hint', section: 'game' },

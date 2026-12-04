@@ -4575,6 +4575,8 @@ const dict: Dict = {
   "servers.list.allServers": "Tất cả máy chủ",
   // quick join
   "quickjoin.lastPlayed": "Vào gần nhất {when}",
+  "settings.vrMode": "Chế độ VR",
+  "settings.vrMode.hint": "Khi SteamVR, Meta Quest Link hoặc runtime VR khác đang chạy, mọi instance có mod bạn chơi sẽ khởi động trong VR: Vivecraft được thêm hoặc bật. Không có runtime VR thì nó bị tắt và game mở trên màn hình.",
   "vr.title": "Thực tế ảo",
   "vr.switch": "Chơi bằng VR",
   "vr.hint": "Chơi với kính VR: Meta Quest và Rift, HTC Vive, Valve Index, Windows Mixed Reality và các kính SteamVR hoặc OpenXR khác. Một cú nhấp sẽ thêm Vivecraft dành cho phiên bản này.",

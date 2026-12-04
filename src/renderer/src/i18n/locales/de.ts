@@ -4607,6 +4607,8 @@ const dict: Dict = {
   "servers.list.allServers": "Alle Server",
   // quick join
   "quickjoin.lastPlayed": "Zuletzt beigetreten {when}",
+  "settings.vrMode": "VR-Modus",
+  "settings.vrMode.hint": "Solange SteamVR, Meta Quest Link oder eine andere VR-Laufzeit läuft, startet jede gemoddete Instanz, die du spielst, in VR: Vivecraft wird hinzugefügt oder eingeschaltet. Läuft keine VR-Laufzeit, wird es ausgeschaltet und das Spiel startet auf dem Monitor.",
   "vr.title": "Virtual Reality",
   "vr.switch": "In VR spielen",
   "vr.hint": "Mit einem VR-Headset spielen: Meta Quest und Rift, HTC Vive, Valve Index, Windows Mixed Reality und andere SteamVR- oder OpenXR-Headsets. Ein Klick fügt Vivecraft für diese Version hinzu.",

@@ -14,7 +14,11 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::core::router::json;
+use crate::core::types::{ContentKind, Instance, LoaderType};
 use crate::core::Args;
+
+/// Vivecraft on Modrinth (LGPL-3.0): builds for Fabric/Quilt, Forge and NeoForge, Minecraft 1.18.2 and newer.
+pub const VIVECRAFT_MODRINTH: &str = "wGoQDPN5";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -145,6 +149,117 @@ fn oculus_installed() -> bool {
     false
 }
 
+// ---------- VR mode (Settings → Game) ----------
+
+/// The processes of a running VR runtime, by name without `.exe`, with what to call it.
+const RUNTIME_PROCESSES: &[(&str, &str)] = &[
+    ("vrserver", "SteamVR"),
+    ("ovrserver_x64", "Meta Quest Link"),
+    ("mixedrealityportal", "Windows Mixed Reality"),
+    ("monado-service", "Monado"),
+    ("wivrn-server", "WiVRn"),
+];
+
+/// Which VR runtime is running, if any, among these process names.
+pub fn running_runtime<'a>(process_names: impl IntoIterator<Item = &'a str>) -> Option<&'static str> {
+    let names: Vec<String> = process_names
+        .into_iter()
+        .map(|n| {
+            let n = n.to_lowercase();
+            n.strip_suffix(".exe").map(str::to_owned).unwrap_or(n)
+        })
+        .collect();
+    RUNTIME_PROCESSES.iter().find(|(p, _)| names.iter().any(|n| n == p)).map(|(_, name)| *name)
+}
+
+/// Which VR runtime is running on this PC now (SteamVR, Meta Quest Link, …): the headset counts as connected then.
+pub fn runtime_running() -> Option<&'static str> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    let names: Vec<String> = sys.processes().values().map(|p| p.name().to_string_lossy().into_owned()).collect();
+    running_runtime(names.iter().map(String::as_str))
+}
+
+/// What VR mode does to an instance's mods before it starts.
+#[derive(Debug, PartialEq, Eq)]
+pub enum VrStep {
+    Nothing,
+    /// Turn these VR mod files on (`*.jar.disabled`).
+    Enable(Vec<String>),
+    /// Turn these VR mod files off (`*.jar`): no VR runtime is running.
+    Disable(Vec<String>),
+    /// A VR runtime is running and the instance has no VR mod: add one.
+    Install,
+}
+
+fn is_vr_mod(file: &str) -> bool {
+    let f = file.to_lowercase();
+    f.contains("vivecraft") && (f.ends_with(".jar") || f.ends_with(".jar.disabled"))
+}
+
+/// The step for these files in the mods folder, with or without a running VR runtime.
+pub fn plan(mod_files: &[String], vr_running: bool) -> VrStep {
+    let vr: Vec<&String> = mod_files.iter().filter(|f| is_vr_mod(f)).collect();
+    let (off, on): (Vec<&String>, Vec<&String>) = vr.iter().partition(|f| f.to_lowercase().ends_with(".disabled"));
+    if vr_running {
+        if !on.is_empty() {
+            VrStep::Nothing
+        } else if let Some(newest) = off.iter().max() {
+            // Several turned-off copies (older updates): only one goes on.
+            VrStep::Enable(vec![(*newest).clone()])
+        } else {
+            VrStep::Install
+        }
+    } else if on.is_empty() {
+        VrStep::Nothing
+    } else {
+        VrStep::Disable(on.into_iter().cloned().collect())
+    }
+}
+
+/// VR mode, before a modded instance starts: with a VR runtime running, the instance gets VR (Vivecraft added from
+/// Modrinth, or turned back on); without one, its VR mod is turned off so the game starts on the monitor. Returns lines
+/// for the game log, (text, is a warning).
+pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
+    if matches!(inst.loader, LoaderType::Vanilla | LoaderType::Horizon) {
+        return Vec::new();
+    }
+    let running = tokio::task::spawn_blocking(runtime_running).await.ok().flatten();
+    let folder = crate::content::index::folder_of(inst, ContentKind::Mod);
+    let mut files = Vec::new();
+    if let Ok(mut dir) = tokio::fs::read_dir(&folder).await {
+        while let Ok(Some(e)) = dir.next_entry().await {
+            files.push(e.file_name().to_string_lossy().into_owned());
+        }
+    }
+    let mut lines = Vec::new();
+    match plan(&files, running.is_some()) {
+        VrStep::Nothing => {}
+        VrStep::Enable(names) => {
+            for n in names {
+                match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
+                    Ok(()) => lines.push((format!("VR mode: {} is running, so {n} is turned on", running.unwrap_or("VR")), false)),
+                    Err(e) => lines.push((format!("VR mode: {n} couldn't be turned on ({e})"), true)),
+                }
+            }
+        }
+        VrStep::Disable(names) => {
+            for n in names {
+                match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
+                    Ok(()) => lines.push((format!("VR mode: no VR runtime is running (SteamVR, Meta Quest Link…), so {n} is turned off and the game starts on the monitor"), false)),
+                    Err(e) => lines.push((format!("VR mode: {n} couldn't be turned off ({e})"), true)),
+                }
+            }
+        }
+        VrStep::Install => match crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await {
+            Ok(()) => lines.push((format!("VR mode: {} is running, so Vivecraft is added to this instance", running.unwrap_or("VR")), false)),
+            Err(e) => lines.push((format!("VR mode: no VR mod could be added for this version, so the game starts without VR ({e})"), true)),
+        },
+    }
+    lines
+}
+
 #[cfg(windows)]
 mod registry {
     use windows::core::PCWSTR;
@@ -222,6 +337,34 @@ mod tests {
         let product = registry::string(registry::Hive::LocalMachine, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName");
         assert!(product.is_some_and(|p| p.starts_with("Windows")));
         assert_eq!(registry::string(registry::Hive::LocalMachine, r"SOFTWARE\ResinCraft\NoSuchKey", "x"), None);
+    }
+
+    #[test]
+    fn running_runtimes_by_process() {
+        assert_eq!(running_runtime(["explorer.exe", "vrserver.exe"]), Some("SteamVR"));
+        assert_eq!(running_runtime(["OVRServer_x64.exe"]), Some("Meta Quest Link"));
+        assert_eq!(running_runtime(["monado-service"]), Some("Monado"));
+        assert_eq!(running_runtime(["vrmonitor.exe", "java.exe"]), None);
+        assert_eq!(running_runtime(Vec::<&str>::new()), None);
+    }
+
+    #[test]
+    fn vr_mode_plans() {
+        let files = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // Headset on: added when missing, turned on when off, left alone when on.
+        assert_eq!(plan(&files(&["sodium.jar"]), true), VrStep::Install);
+        assert_eq!(plan(&files(&["vivecraft-1.21.1-1.3.15-fabric.jar.disabled"]), true), VrStep::Enable(files(&["vivecraft-1.21.1-1.3.15-fabric.jar.disabled"])));
+        assert_eq!(
+            plan(&files(&["vivecraft-1.21.1-1.3.14-fabric.jar.disabled", "vivecraft-1.21.1-1.3.15-fabric.jar.disabled"]), true),
+            VrStep::Enable(files(&["vivecraft-1.21.1-1.3.15-fabric.jar.disabled"]))
+        );
+        assert_eq!(plan(&files(&["Vivecraft-1.21.1.jar"]), true), VrStep::Nothing);
+        // Headset off: turned off when on, nothing to add.
+        assert_eq!(plan(&files(&["Vivecraft-1.21.1.jar", "sodium.jar"]), false), VrStep::Disable(files(&["Vivecraft-1.21.1.jar"])));
+        assert_eq!(plan(&files(&["vivecraft.jar.disabled"]), false), VrStep::Nothing);
+        assert_eq!(plan(&files(&["sodium.jar"]), false), VrStep::Nothing);
+        // Not mods: a config file named after it.
+        assert_eq!(plan(&files(&["vivecraft-config.properties"]), true), VrStep::Install);
     }
 
     #[test]

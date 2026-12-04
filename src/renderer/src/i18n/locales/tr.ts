@@ -4588,6 +4588,8 @@ const dict: Dict = {
   "servers.list.allServers": "Tüm sunucular",
   // quick join
   "quickjoin.lastPlayed": "Son katılım {when}",
+  "settings.vrMode": "VR modu",
+  "settings.vrMode.hint": "SteamVR, Meta Quest Link veya başka bir VR çalışma ortamı açıkken oynadığın her modlu kurulum VR'da başlar: Vivecraft eklenir ya da açılır. VR çalışma ortamı yoksa kapatılır ve oyun monitörde başlar.",
   "vr.title": "Sanal gerçeklik",
   "vr.switch": "VR'da oyna",
   "vr.hint": "VR başlığıyla oyna: Meta Quest ve Rift, HTC Vive, Valve Index, Windows Mixed Reality ve diğer SteamVR veya OpenXR başlıkları. Tek tıkla bu sürüm için Vivecraft eklenir.",

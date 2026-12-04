@@ -4574,6 +4574,8 @@ const dict: Dict = {
   "servers.list.allServers": "すべてのサーバー",
   // quick join
   "quickjoin.lastPlayed": "最後に参加: {when}",
+  "settings.vrMode": "VRモード",
+  "settings.vrMode.hint": "SteamVR、Meta Quest Link などのVRランタイムが動いている間は、プレイするModありインスタンスがすべてVRで起動します（Vivecraftを追加またはオン）。VRランタイムが動いていなければオフにし、ゲームはモニターで起動します。",
   "vr.title": "バーチャルリアリティ",
   "vr.switch": "VRでプレイ",
   "vr.hint": "VRヘッドセットでプレイ：Meta Quest・Rift、HTC Vive、Valve Index、Windows Mixed Reality、その他のSteamVR／OpenXRヘッドセットに対応。クリック一つでこのバージョン用のVivecraftを追加します。",

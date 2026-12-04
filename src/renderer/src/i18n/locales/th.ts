@@ -4567,6 +4567,8 @@ const dict: Dict = {
   "servers.list.allServers": "เซิร์ฟเวอร์ทั้งหมด",
   // quick join
   "quickjoin.lastPlayed": "เข้าล่าสุด {when}",
+  "settings.vrMode": "โหมด VR",
+  "settings.vrMode.hint": "ขณะที่ SteamVR, Meta Quest Link หรือรันไทม์ VR อื่นทำงานอยู่ ทุกอินสแตนซ์ที่มีม็อดที่คุณเล่นจะเริ่มใน VR โดยเพิ่มหรือเปิด Vivecraft ให้ ถ้าไม่มีรันไทม์ VR ทำงาน จะปิดให้และเกมจะเริ่มบนจอ",
   "vr.title": "ความจริงเสมือน",
   "vr.switch": "เล่นใน VR",
   "vr.hint": "เล่นด้วยแว่น VR: Meta Quest และ Rift, HTC Vive, Valve Index, Windows Mixed Reality และแว่น SteamVR หรือ OpenXR อื่น ๆ คลิกเดียวเพิ่ม Vivecraft ที่ทำมาสำหรับเวอร์ชันนี้",

@@ -530,6 +530,13 @@ export default function SettingsPage() {
               <BigScreenSettings />
               <div className="setting">
                 <div className="text">
+                  <b>{t('settings.vrMode')}</b>
+                  <span>{t('settings.vrMode.hint')}</span>
+                </div>
+                <Switch on={!!s.vrMode} onChange={(v) => set({ vrMode: v })} label={t('settings.vrMode')} />
+              </div>
+              <div className="setting">
+                <div className="text">
                   <b>{t('settings.discord')}</b>
                   <span>{info?.discord === false ? t('settings.discord.unavailable') : t('settings.discord.hint')}</span>
                 </div>

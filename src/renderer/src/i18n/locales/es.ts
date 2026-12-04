@@ -4621,6 +4621,8 @@ const dict: Dict = {
   "servers.list.allServers": "Todos los servidores",
   // quick join
   "quickjoin.lastPlayed": "Última vez {when}",
+  "settings.vrMode": "Modo RV",
+  "settings.vrMode.hint": "Mientras SteamVR, Meta Quest Link u otro entorno de RV esté abierto, cada instancia con mods que juegues se inicia en RV: se añade o activa Vivecraft. Sin ningún entorno de RV abierto, se desactiva y el juego se abre en tu monitor.",
   "vr.title": "Realidad virtual",
   "vr.switch": "Jugar en RV",
   "vr.hint": "Juega con un visor de RV: Meta Quest y Rift, HTC Vive, Valve Index, Windows Mixed Reality y otros visores SteamVR u OpenXR. Un clic añade Vivecraft hecho para esta versión.",

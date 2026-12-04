@@ -60,6 +60,9 @@ pub struct Settings {
     /// Live mixin mods (beta, needs `live_mods`): those games run on a JetBrains Runtime, and mods with mixins can be
     /// added live too (their mixins are applied to the classes the game already loaded).
     pub live_mixins: bool,
+    /// VR mode (game/vr.rs `before_launch`): while a VR runtime runs, every modded instance started gets VR (Vivecraft
+    /// added or turned on); without one, its VR mod is turned off so the game starts on the monitor.
+    pub vr_mode: bool,
     pub java_path: String,
     pub auto_java: bool,
     /// "keep" | "minimize" | "hide"
@@ -171,6 +174,7 @@ impl Default for Settings {
             friends_offline: false,
             live_mods: false,
             live_mixins: false,
+            vr_mode: false,
             java_path: String::new(),
             auto_java: true,
             on_launch: "minimize".into(),

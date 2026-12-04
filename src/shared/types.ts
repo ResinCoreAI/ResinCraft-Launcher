@@ -524,6 +524,8 @@ export interface Settings {
   liveMods: boolean
   /** Live mixin mods (beta, with liveMods): those games run on JetBrains Runtime, and mods with mixins change live too. */
   liveMixins: boolean
+  /** VR mode: while a VR runtime runs, modded instances start with VR (Vivecraft added or turned on); without one, it is turned off. */
+  vrMode: boolean
   javaPath: string
   autoJava: boolean
   onLaunch: CloseBehavior

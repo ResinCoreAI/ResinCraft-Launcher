@@ -148,6 +148,7 @@ export function mockApi(): ResinApi {
     useZgc: false,
     friendsOffline: false,
     liveMods: false,
+    vrMode: false,
     liveMixins: false,
     javaPath: '',
     autoJava: true,

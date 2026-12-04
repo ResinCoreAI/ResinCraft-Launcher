@@ -4565,6 +4565,8 @@ const dict: Dict = {
   "servers.list.allServers": "全部服务器",
   // quick join
   "quickjoin.lastPlayed": "上次加入 {when}",
+  "settings.vrMode": "VR 模式",
+  "settings.vrMode.hint": "当 SteamVR、Meta Quest Link 或其他 VR 运行时在运行时，你游玩的每个模组实例都会以 VR 启动：自动添加或开启 Vivecraft。没有 VR 运行时则将其关闭，游戏在显示器上启动。",
   "vr.title": "虚拟现实",
   "vr.switch": "用 VR 游玩",
   "vr.hint": "用 VR 头显游玩：Meta Quest 和 Rift、HTC Vive、Valve Index、Windows Mixed Reality 以及其他 SteamVR 或 OpenXR 头显。一键添加适配此版本的 Vivecraft。",

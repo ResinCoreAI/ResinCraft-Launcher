@@ -4570,6 +4570,8 @@ const dict: Dict = {
   "servers.list.allServers": "모든 서버",
   // quick join
   "quickjoin.lastPlayed": "마지막 접속 {when}",
+  "settings.vrMode": "VR 모드",
+  "settings.vrMode.hint": "SteamVR, Meta Quest Link 또는 다른 VR 런타임이 실행 중이면 플레이하는 모든 모드 인스턴스가 VR로 시작됩니다(Vivecraft 추가 또는 켜기). VR 런타임이 없으면 꺼서 게임이 모니터에서 시작됩니다.",
   "vr.title": "가상 현실",
   "vr.switch": "VR로 플레이",
   "vr.hint": "VR 헤드셋으로 플레이: Meta Quest와 Rift, HTC Vive, Valve Index, Windows Mixed Reality 및 기타 SteamVR·OpenXR 헤드셋. 클릭 한 번으로 이 버전용 Vivecraft를 추가합니다.",

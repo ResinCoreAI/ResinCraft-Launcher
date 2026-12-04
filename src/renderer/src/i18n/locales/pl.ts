@@ -4669,6 +4669,8 @@ const dict: Dict = {
   "servers.list.allServers": "Wszystkie serwery",
   // quick join
   "quickjoin.lastPlayed": "Ostatnio {when}",
+  "settings.vrMode": "Tryb VR",
+  "settings.vrMode.hint": "Gdy działa SteamVR, Meta Quest Link lub inne środowisko VR, każda instancja z modami, w którą grasz, startuje w VR: Vivecraft zostaje dodany lub włączony. Bez środowiska VR zostaje wyłączony, a gra startuje na monitorze.",
   "vr.title": "Rzeczywistość wirtualna",
   "vr.switch": "Graj w VR",
   "vr.hint": "Graj w goglach VR: Meta Quest i Rift, HTC Vive, Valve Index, Windows Mixed Reality i inne gogle SteamVR lub OpenXR. Jedno kliknięcie dodaje Vivecraft dla tej wersji.",

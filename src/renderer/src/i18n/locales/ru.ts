@@ -4637,6 +4637,8 @@ const dict: Dict = {
   "servers.list.allServers": "Все серверы",
   // quick join
   "quickjoin.lastPlayed": "Последний вход {when}",
+  "settings.vrMode": "Режим VR",
+  "settings.vrMode.hint": "Пока работает SteamVR, Meta Quest Link или другая VR-среда, каждая сборка с модами запускается в VR: Vivecraft добавляется или включается. Без VR-среды он выключается, и игра запускается на мониторе.",
   "vr.title": "Виртуальная реальность",
   "vr.switch": "Играть в VR",
   "vr.hint": "Играйте в VR-шлеме: Meta Quest и Rift, HTC Vive, Valve Index, Windows Mixed Reality и другие шлемы SteamVR или OpenXR. Один клик добавляет Vivecraft для этой версии.",
