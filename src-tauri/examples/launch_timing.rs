@@ -7,7 +7,9 @@
 //! instance. RESIN_DATA_DIR picks the data folder (use an empty one for a first-ever start).
 //! RESIN_TIMING_SHOW_COMMAND=1 prints the Java command; RESIN_TIMING_KEEP=1 keeps the instance folder;
 //! RESIN_TIMING_INSTANCE=<id> launches that kept instance again (a true second start: Fabric's
-//! per-instance mod cache is already built) instead of a new one.
+//! per-instance mod cache is already built) instead of a new one. RESIN_TIMING_WAIT_EXIT=1 waits for the game to
+//! close itself (a test mod that quits when done) instead of stopping it at the title screen. New instances start
+//! muted.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -105,6 +107,12 @@ async fn run() -> anyhow::Result<()> {
         }
     };
     println!("instance {} ({mc} {} {})", inst.id, loader.as_str(), inst.loader_version.clone().unwrap_or_default());
+    // Test games start muted: the person at the PC is doing other things.
+    let options = paths::game_dir(&inst.id).join("options.txt");
+    if !options.exists() {
+        std::fs::create_dir_all(paths::game_dir(&inst.id))?;
+        std::fs::write(&options, "soundCategory_master:0.0\n")?;
+    }
     if let Some(dir) = std::env::var_os("RESIN_TIMING_MODS").filter(|_| reuse.is_none()) {
         let mods = paths::game_dir(&inst.id).join("mods");
         std::fs::create_dir_all(&mods)?;
@@ -180,7 +188,8 @@ async fn run() -> anyhow::Result<()> {
             if stop_rx.try_recv().is_ok() || Instant::now() > deadline {
                 break;
             }
-            if last_atlas.lock().unwrap().is_some_and(|t| t.elapsed() > QUIET) {
+            // RESIN_TIMING_WAIT_EXIT=1: a test mod in the instance closes the game itself, so wait for that.
+            if std::env::var_os("RESIN_TIMING_WAIT_EXIT").is_none() && last_atlas.lock().unwrap().is_some_and(|t| t.elapsed() > QUIET) {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
