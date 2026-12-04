@@ -1124,7 +1124,6 @@ function MemorySetting({ inst, save }: { inst: Instance; save: (patch: Parameter
   )
 }
 
-/** Lighter game settings for a PC short of memory or with integrated graphics, applied only when asked. */
 /** Live mods work on Fabric for Minecraft 1.21 and newer (as game/livemods.rs `supported`). */
 function liveModsSupported(inst: Instance): boolean {
   if (inst.loader !== 'fabric') return false
@@ -1132,19 +1131,13 @@ function liveModsSupported(inst: Instance): boolean {
   return major === 1 ? minor >= 21 : major >= 26
 }
 
-type LiveChoice = 'default' | 'on' | 'off'
-const liveChoice = (v: boolean | undefined): LiveChoice => (v == null ? 'default' : v ? 'on' : 'off')
-const liveValue = (c: LiveChoice): boolean | null => (c === 'default' ? null : c === 'on')
-
-/** This instance's own Live mods and Live mixin mods (beta); Launcher default follows Settings. */
+/** This instance's Live mods and Live mixin mods (beta). An instance that never chose follows the old launcher-wide
+ *  switch it may have had; turning one here sets it for this instance only. Fabric 1.21 and newer only. */
 function LiveModsSettings({ inst, save }: { inst: Instance; save: (patch: Parameters<typeof api.instances.update>[1]) => Promise<unknown> }) {
   const { settings } = useStore()
-  const liveOn = inst.liveMods ?? settings?.liveMods ?? false
-  const options = (on: boolean | undefined, disabled = false) => [
-    { value: 'default' as const, label: `${t('instance.settings.flagsDefault')} (${t(on ? 'instance.settings.liveOn' : 'instance.settings.flagsOff')})`, disabled },
-    { value: 'on' as const, label: t('instance.settings.liveOn'), disabled },
-    { value: 'off' as const, label: t('instance.settings.flagsOff'), disabled }
-  ]
+  const supported = liveModsSupported(inst)
+  const liveOn = supported && (inst.liveMods ?? settings?.liveMods ?? false)
+  const mixinsOn = liveOn && (inst.liveMixins ?? settings?.liveMixins ?? false)
   return (
     <>
       <div className="setting">
@@ -1152,27 +1145,24 @@ function LiveModsSettings({ inst, save }: { inst: Instance; save: (patch: Parame
           <b>
             {t('settings.liveMods')} <span className="chip">{t('updates.channel.beta')}</span>
           </b>
-          <span>{t('instance.settings.liveModsHint')}</span>
+          <span>{t('settings.liveMods.hint')}</span>
         </div>
-        <Segmented<LiveChoice> value={liveChoice(inst.liveMods)} onChange={(v) => void save({ liveMods: liveValue(v) })} options={options(settings?.liveMods)} />
+        <Switch on={liveOn} disabled={!supported} onChange={(v) => void save({ liveMods: v })} label={t('settings.liveMods')} />
       </div>
       <div className="setting">
         <div className="text">
           <b>
             {t('settings.liveMixins')} <span className="chip">{t('updates.channel.beta')}</span>
           </b>
-          <span>{t('instance.settings.liveMixinsHint')}</span>
+          <span>{t('settings.liveMixins.hint')}</span>
         </div>
-        <Segmented<LiveChoice>
-          value={liveChoice(inst.liveMixins)}
-          onChange={(v) => void save({ liveMixins: liveValue(v) })}
-          options={options(settings?.liveMixins, !liveOn)}
-        />
+        <Switch on={mixinsOn} disabled={!liveOn} onChange={(v) => void save({ liveMixins: v })} label={t('settings.liveMixins')} />
       </div>
     </>
   )
 }
 
+/** Lighter game settings for a PC short of memory or with integrated graphics, applied only when asked. */
 function LowEndSetting({ inst }: { inst: Instance }) {
   const { toast, games } = useStore()
   const [busy, setBusy] = useState(false)
@@ -1282,6 +1272,7 @@ function SettingsTab({ inst }: { inst: Instance }) {
         <div className="card">
           <MemorySetting inst={inst} save={save} />
           <LowEndSetting inst={inst} />
+          <LiveModsSettings inst={inst} save={save} />
           <div className="setting">
             <div className="text">
               <b>Java</b>
@@ -1321,7 +1312,6 @@ function SettingsTab({ inst }: { inst: Instance }) {
               ]}
             />
           </div>
-          {liveModsSupported(inst) && <LiveModsSettings inst={inst} save={save} />}
           <div className="setting stack">
             <div className="text">
               <b>{t('instance.settings.jvmArgs')}</b>

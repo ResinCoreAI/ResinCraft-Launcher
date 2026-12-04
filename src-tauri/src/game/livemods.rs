@@ -107,6 +107,14 @@ pub fn mixins_wanted(inst: &Instance, settings: &Settings) -> bool {
     inst.live_mixins.unwrap_or(settings.live_mixins) && wanted(inst, settings)
 }
 
+/// Whether the game folder's mods include Fabric API (turned on).
+pub fn has_fabric_api(game: &Path) -> bool {
+    std::fs::read_dir(game.join("mods")).into_iter().flatten().flatten().any(|e| {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        n.starts_with("fabric-api") && n.ends_with(".jar")
+    })
+}
+
 fn supported(mc: &str) -> bool {
     let mut parts = mc.split(['.', '-', ' ']).map(|p| p.parse::<u32>().ok());
     match (parts.next().flatten(), parts.next().flatten()) {

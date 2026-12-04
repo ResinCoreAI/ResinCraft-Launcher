@@ -76,8 +76,6 @@ export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'settings.javaToUse', section: 'java' },
   { label: 'settings.flags', hint: 'settings.flags.hint', section: 'java' },
   { label: 'settings.zgc', hint: 'settings.zgc.hint', section: 'java' },
-  { label: 'settings.liveMods', hint: 'settings.liveMods.hint', section: 'java' },
-  { label: 'settings.liveMixins', hint: 'settings.liveMixins.hint', section: 'java' },
   { label: 'settings.jvmArgs', hint: 'settings.jvmArgs.hint', section: 'java' },
 
   { label: 'settings.parallel', hint: 'settings.parallel.hint', section: 'downloads' },

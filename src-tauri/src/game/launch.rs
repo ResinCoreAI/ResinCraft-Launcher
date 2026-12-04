@@ -1143,6 +1143,14 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             Err(e) => push(LogLine { text: format!("Game settings couldn't be synced: {e}"), level: "warn" }),
         }
     }
+    // Live mods: nearly every Fabric mod needs Fabric API, and Fabric API itself can't be added to a running game, so a
+    // game started without it could never take a mod live. It goes in first.
+    if super::livemods::wanted(&inst, settings) && !super::livemods::has_fabric_api(&game_dir) {
+        match crate::content::modrinth::install(id, "fabric-api", crate::core::types::ContentKind::Mod, None).await {
+            Ok(_) => push(LogLine { text: "Live mods: Fabric API added, so mods can be added while the game runs".into(), level: "info" }),
+            Err(e) => push(LogLine { text: format!("Live mods: Fabric API couldn't be added ({e}); mods added while the game runs will need a restart"), level: "warn" }),
+        }
+    }
     let pre_launch = own.pre_launch.trim().to_string();
     if !pre_launch.is_empty() {
         push(LogLine { text: format!("Running pre-launch command: {pre_launch}"), level: "info" });

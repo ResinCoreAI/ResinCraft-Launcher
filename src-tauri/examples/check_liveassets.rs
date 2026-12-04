@@ -44,7 +44,7 @@ async fn wait(seen: &Shared, what: &str, secs: u64, ok: impl Fn(&Seen) -> bool) 
 async fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let [version, api, jar, id] = argv.as_slice() else {
-        eprintln!("usage: check_liveassets <minecraft version> <fabric-api.jar> <mod.jar> <mod id>");
+        eprintln!("usage: check_liveassets <minecraft version> <fabric-api.jar, or - to start without it> <mod.jar> <mod id>");
         std::process::exit(2);
     };
     let data_dir: PathBuf = std::env::var_os("RESIN_DATA_DIR").map(Into::into).unwrap_or_else(|| paths::default_data_dir(None));
@@ -105,7 +105,10 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     println!("instance {} ({version} fabric {})", inst.id, inst.loader_version.clone().unwrap_or_default());
     let mods = paths::game_dir(&inst.id).join("mods");
     std::fs::create_dir_all(&mods)?;
-    std::fs::copy(api, mods.join("fabric-api.jar"))?;
+    // "-": the instance starts with no mods, as a new one does; the launcher must put Fabric API in for live mods.
+    if api != "-" {
+        std::fs::copy(api, mods.join("fabric-api.jar"))?;
+    }
     std::fs::write(paths::game_dir(&inst.id).join("options.txt"), "onboardAccessibility:false\nsoundCategory_master:0.0\n")?;
     let mut ok = true;
 
@@ -113,6 +116,9 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     game::launch_as(&inst.id, Some(&account.id), None).await?;
     ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
     ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
+    if api == "-" {
+        ok &= wait(seen, "the launcher added Fabric API first", 1, |s| s.lines.iter().any(|l| l.contains("Live mods: Fabric API added"))).await;
+    }
     // The first resource load ends after the sound engine starts: wait for it, so the next reload is the mod's.
     tokio::time::sleep(Duration::from_secs(15)).await;
 
