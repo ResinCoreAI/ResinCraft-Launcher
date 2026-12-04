@@ -1,0 +1,154 @@
+//! In-game check that a mod added live gets its resources (live mods, beta; opens a Minecraft window):
+//!   cargo run --example check_liveassets -- <minecraft version> <fabric-api jar for it> <mod jar> <mod id>
+//! e.g. 26.3, fabric-api-0.168.0+26.3.jar, appleskin-fabric-mc26.3-3.0.10.jar, appleskin. Uses a throwaway Fabric
+//! instance and an offline profile in RESIN_DATA_DIR (use a folder outside AppData); live mixin mods are on, so the
+//! game starts on JetBrains Runtime (downloaded the first time). The game starts muted.
+//!   1. The game reaches the title screen.
+//!   2. The mod is dropped into the mods folder: it's added live, it joins Fabric Loader's mod list, and the resources
+//!      reload with the mod's own pack among them ("Reloading ResourceManager: …, <mod id>").
+//!   3. The game keeps running for 20 seconds without errors.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use resincraft_lib::core::types::{LoaderType, NewInstance};
+use resincraft_lib::core::{ctx, events, instances, paths, settings};
+use resincraft_lib::game::{self, launch};
+use resincraft_lib::player::accounts;
+use serde_json::{json, Value};
+
+#[derive(Default)]
+struct Seen {
+    lines: Vec<String>,
+    live: Vec<Value>,
+    restart: Vec<Value>,
+}
+
+type Shared = Arc<Mutex<Seen>>;
+
+async fn wait(seen: &Shared, what: &str, secs: u64, ok: impl Fn(&Seen) -> bool) -> bool {
+    let end = Instant::now() + Duration::from_secs(secs);
+    while Instant::now() < end {
+        if ok(&seen.lock().unwrap()) {
+            println!("  ok   {what}");
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    println!("  FAIL {what} (waited {secs} s)");
+    false
+}
+
+#[tokio::main]
+async fn main() {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let [version, api, jar, id] = argv.as_slice() else {
+        eprintln!("usage: check_liveassets <minecraft version> <fabric-api.jar> <mod.jar> <mod id>");
+        std::process::exit(2);
+    };
+    let data_dir: PathBuf = std::env::var_os("RESIN_DATA_DIR").map(Into::into).unwrap_or_else(|| paths::default_data_dir(None));
+    std::fs::create_dir_all(&data_dir).unwrap();
+    ctx::init(data_dir, None);
+
+    let seen: Shared = Arc::default();
+    {
+        let seen = seen.clone();
+        events::set_sink(move |channel, payload| {
+            let mut s = seen.lock().unwrap();
+            match channel {
+                "log" => {
+                    for l in payload["lines"].as_array().into_iter().flatten() {
+                        let text = l["text"].as_str().unwrap_or_default().to_string();
+                        if text.contains("live mods") || text.contains("Reloading ResourceManager") || text.contains("ERROR") || text.contains("Exception") {
+                            println!("    [game] {}", text.chars().take(400).collect::<String>());
+                        }
+                        s.lines.push(text);
+                    }
+                }
+                "liveMods" => {
+                    println!("    [liveMods] {payload}");
+                    s.live.push(payload.clone());
+                }
+                "gameRestart" => {
+                    println!("    [gameRestart] {payload}");
+                    s.restart.push(payload.clone());
+                }
+                _ => {}
+            }
+        });
+    }
+
+    let code = match run(&seen, version, api, jar, id).await {
+        Ok(true) => 0,
+        Ok(false) => 1,
+        Err(e) => {
+            eprintln!("CHECK FAILED: {e:#}");
+            1
+        }
+    };
+    for id in launch::running_instances() {
+        launch::kill_instance(&id, None);
+    }
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    std::process::exit(code);
+}
+
+async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> anyhow::Result<bool> {
+    settings::set(json!({ "liveMods": true, "liveMixins": true, "autoJava": true, "onLaunch": "keep" })).await?;
+    let account = accounts::add_offline_account("ResinTester").await?;
+    let inst = instances::create(
+        NewInstance { name: "Live assets check".into(), mc_version: version.into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None },
+        |_| {},
+    )
+    .await?;
+    println!("instance {} ({version} fabric {})", inst.id, inst.loader_version.clone().unwrap_or_default());
+    let mods = paths::game_dir(&inst.id).join("mods");
+    std::fs::create_dir_all(&mods)?;
+    std::fs::copy(api, mods.join("fabric-api.jar"))?;
+    std::fs::write(paths::game_dir(&inst.id).join("options.txt"), "onboardAccessibility:false\nsoundCategory_master:0.0\n")?;
+    let mut ok = true;
+
+    println!("1. start to the title screen");
+    game::launch_as(&inst.id, Some(&account.id), None).await?;
+    ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
+    ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
+    // The first resource load ends after the sound engine starts: wait for it, so the next reload is the mod's.
+    tokio::time::sleep(Duration::from_secs(15)).await;
+
+    println!("2. add the mod while it runs");
+    let (n, before) = {
+        let s = seen.lock().unwrap();
+        (s.live.len(), s.lines.len())
+    };
+    std::fs::copy(jar, mods.join(format!("{id}.jar")))?;
+    ok &= wait(seen, "liveMods says it was added", 90, move |s| s.live.len() > n).await;
+    ok &= wait(seen, "no restart card", 1, |s| s.restart.is_empty()).await;
+    ok &= wait(seen, "the agent reloads the resources", 5, move |s| s.lines[before..].iter().any(|l| l.contains("live mods: resources reloading"))).await;
+    let pack = id.to_string();
+    ok &= wait(seen, "the mod's pack is in the reload", 60, move |s| {
+        s.lines[before..].iter().any(|l| l.contains("Reloading ResourceManager") && l.split([':', ',']).any(|p| p.trim() == pack))
+    })
+    .await;
+
+    println!("3. the game keeps running for 20 seconds");
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    let alive = launch::running_instances().contains(&inst.id);
+    println!("  {} still running", if alive { "ok  " } else { "FAIL" });
+    ok &= alive;
+    let errors: Vec<String> = seen.lock().unwrap().lines[before..]
+        .iter()
+        // Mixin says each loaded target was "loaded too early" before the agent changes it anyway: that's expected. Warnings
+        // (an optional mixin for a mod that isn't there) aren't errors.
+        .filter(|l| (l.contains("/ERROR]") || l.contains("Exception")) && !l.contains("was loaded too early") && !l.contains("/WARN]"))
+        .cloned()
+        .collect();
+    println!("  {} {} error lines since the mod was added", if errors.is_empty() { "ok  " } else { "FAIL" }, errors.len());
+    for e in errors.iter().take(15) {
+        println!("    {}", e.chars().take(300).collect::<String>());
+    }
+    ok &= errors.is_empty();
+
+    println!("{}", if ok { "LIVE ASSETS CHECK PASSED" } else { "LIVE ASSETS CHECK FAILED" });
+    Ok(ok)
+}

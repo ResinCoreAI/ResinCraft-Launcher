@@ -64,6 +64,9 @@ import java.util.concurrent.TimeUnit;
  *   preLaunch entrypoints run first. A mod whose mixins set things up as objects of an already loaded class are made
  *   (a field with a starting value, code added to a constructor or a static initializer) gets the restart instead:
  *   objects the game made at its start never get that, and the mod fails on them later (Sodium does).
+ * - add also puts the mod in Fabric Loader's mod list, as it does with the mods it finds at the start: mods that look
+ *   themselves up (getModContainer) find themselves, and Fabric API makes the mod's resource pack from that list. When
+ *   the mod has assets, the resources are reloaded (as F3+T does), so its textures, models and lang files load.
  * - update: swaps the code of a loaded mod's classes for its new version's in place (the JVM's class redefinition),
  *   keeping what the mod holds; classes new in that version join the class path. The JVM only swaps method bodies:
  *   a version that adds or removes methods or fields, or changes a class's parents, needs the restart.
@@ -198,6 +201,7 @@ public final class Agent {
                 JARS.put(key, new LinkedHashSet<>(Collections.singleton(norm(copy.toString()))));
             }
             addToClassPath(copy);
+            register(loader, copy);
             Set<String> changed = new LinkedHashSet<>();
             if (changes) {
                 Set<String> widened = widener.isEmpty() ? new LinkedHashSet<>() : widen(knot, copy, widener);
@@ -209,6 +213,7 @@ public final class Agent {
             for (String c : main) start(knot, c, "onInitialize");
             for (String c : client) start(knot, c, "onInitializeClient");
             guard(knot, key);
+            if (hasAssets(copy)) reloadResources(knot);
             return "ok";
         } catch (Throwable e) {
             // The whole trace goes to the game's log, for finding out why.
@@ -221,6 +226,74 @@ public final class Agent {
             }
             return "fail\tstart\t" + oneLine(e);
         }
+    }
+
+    /**
+     * Puts the mod in the jar at `jar` (its copy, on the class path) in Fabric Loader's mod list, the way Fabric adds the
+     * mods it found at the start: its fabric.mod.json read by Fabric's own parser, a container made from that, listed
+     * under its id and the ids it provides. Runs on the game thread, where the list is read.
+     */
+    private static void register(Object loader, Path jar) throws Exception {
+        ClassLoader fabric = loader.getClass().getClassLoader();
+        Class<?> parser = Class.forName("net.fabricmc.loader.impl.metadata.ModMetadataParser", true, fabric);
+        Class<?> versions = Class.forName("net.fabricmc.loader.impl.metadata.VersionOverrides", true, fabric);
+        Class<?> depends = Class.forName("net.fabricmc.loader.impl.metadata.DependencyOverrides", true, fabric);
+        Class<?> candidate = Class.forName("net.fabricmc.loader.impl.discovery.ModCandidateImpl", true, fabric);
+        Class<?> container = Class.forName("net.fabricmc.loader.impl.ModContainerImpl", true, fabric);
+        Object meta;
+        try (ZipFile z = new ZipFile(jar.toFile())) {
+            ZipEntry e = z.getEntry("fabric.mod.json");
+            if (e == null) throw new IllegalStateException("no fabric.mod.json");
+            Path config = (Path) call(loader, "getConfigDir");
+            boolean dev = (Boolean) call(loader, "isDevelopmentEnvironment");
+            Method parse = parser.getMethod("parseMetadata", java.io.InputStream.class, String.class, List.class, versions, depends, boolean.class);
+            meta = parse.invoke(null, z.getInputStream(e), jar.toString(), new ArrayList<String>(),
+                    versions.getConstructor().newInstance(), depends.getConstructor(Path.class).newInstance(config), dev);
+        }
+        Method plain = null;
+        for (Method m : candidate.getDeclaredMethods()) if (m.getName().equals("createPlain") && m.getParameterCount() == 4) plain = m;
+        if (plain == null) throw new NoSuchMethodException("ModCandidateImpl.createPlain");
+        plain.setAccessible(true);
+        Object cand = plain.invoke(null, new ArrayList<>(Collections.singletonList(jar)), meta, false, new ArrayList<>());
+        Object mod = container.getConstructor(candidate).newInstance(cand);
+        @SuppressWarnings("unchecked")
+        List<Object> mods = (List<Object>) field(loader, "mods");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> byId = (Map<String, Object>) field(loader, "modMap");
+        mods.add(mod);
+        byId.put((String) call(cand, "getId"), mod);
+        for (Object provided : (Collection<?>) call(cand, "getProvides")) byId.put((String) provided, mod);
+    }
+
+    /** Whether the jar at `jar` has client resources (an assets folder). */
+    private static boolean hasAssets(Path jar) {
+        try (ZipFile z = new ZipFile(jar.toFile())) {
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                if (e.nextElement().getName().startsWith("assets/")) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * Reloads the game's resources as F3+T does, which makes the resource packs again from Fabric's mod list (on the
+     * game thread). Minecraft's own names from 26.1, the intermediary ones before.
+     */
+    private static void reloadResources(ClassLoader knot) throws Exception {
+        Object client;
+        Method reload;
+        try {
+            Class<?> mc = Class.forName("net.minecraft.client.Minecraft", true, knot);
+            client = mc.getMethod("getInstance").invoke(null);
+            reload = mc.getMethod("reloadResourcePacks");
+        } catch (ClassNotFoundException e) {
+            Class<?> mc = Class.forName("net.minecraft.class_310", true, knot);
+            client = mc.getMethod("method_1551").invoke(null);
+            reload = mc.getMethod("method_1521");
+        }
+        reload.invoke(client);
+        System.out.println("[ResinCraft] live mods: resources reloading");
     }
 
     /** Whether this JVM redefines classes with new methods and fields (a JetBrains Runtime started with the flag). */
