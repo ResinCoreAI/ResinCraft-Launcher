@@ -11,6 +11,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -210,8 +211,10 @@ public final class Agent {
                 // Registered configs can't be taken back: the restart sorts it out.
                 if (failed != null) return failed;
             }
+            lateKeys(knot);
             for (String c : main) start(knot, c, "onInitialize");
             for (String c : client) start(knot, c, "onInitializeClient");
+            showKeys(knot);
             guard(knot, key);
             if (hasAssets(copy)) reloadResources(knot);
             return "ok";
@@ -294,6 +297,138 @@ public final class Agent {
         }
         reload.invoke(client);
         System.out.println("[ResinCraft] live mods: resources reloading");
+    }
+
+    /** Fabric API's key binding registry, under its names since 1.14 (null: this Fabric API has none). */
+    private static Class<?> keyRegistry(ClassLoader knot) {
+        for (String n : new String[] {
+                "net.fabricmc.fabric.impl.client.keymapping.KeyMappingRegistryImpl",
+                "net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl"}) {
+            try {
+                return Class.forName(n, true, knot);
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static boolean keysLate;
+
+    /**
+     * Fabric API refuses a key binding once the game's options exist ("GameOptions has already been initialised"),
+     * which stops nearly every mod with a key from starting live. The refusal is taken out of its registry, once
+     * (only that method's body changes, so any Java can do it); showKeys then puts the new keys into the options.
+     */
+    static synchronized void lateKeys(ClassLoader knot) {
+        if (keysLate) return;
+        keysLate = true;
+        try {
+            Class<?> registry = keyRegistry(knot);
+            if (registry == null || instrumentation == null) return;
+            java.io.InputStream in = knot.getResourceAsStream(registry.getName().replace('.', '/') + ".class");
+            if (in == null) return;
+            byte[] patched = withoutRefusal(knot, readAll(in));
+            if (patched != null) {
+                instrumentation.redefineClasses(new ClassDefinition(registry, patched));
+                System.out.println("[ResinCraft] live mods: key bindings can be added while the game runs");
+            }
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: key bindings stay as at the start (" + oneLine(e) + ")");
+        }
+    }
+
+    /**
+     * The class without its `throw new IllegalStateException("... already been initialised")` (from the NEW to the
+     * ATHROW: the test before it then just falls through); null when it has none. ASM comes from the game.
+     */
+    static byte[] withoutRefusal(ClassLoader knot, byte[] bytes) throws Exception {
+        Class<?> reader = Class.forName("org.objectweb.asm.ClassReader", true, knot);
+        Class<?> writer = Class.forName("org.objectweb.asm.ClassWriter", true, knot);
+        Class<?> visitor = Class.forName("org.objectweb.asm.ClassVisitor", true, knot);
+        Class<?> nodeClass = Class.forName("org.objectweb.asm.tree.ClassNode", true, knot);
+        Class<?> insn = Class.forName("org.objectweb.asm.tree.AbstractInsnNode", true, knot);
+        Class<?> insns = Class.forName("org.objectweb.asm.tree.InsnList", true, knot);
+        Object node = nodeClass.getConstructor().newInstance();
+        Object r = reader.getConstructor(byte[].class).newInstance((Object) bytes);
+        reader.getMethod("accept", visitor, int.class).invoke(r, node, 0);
+        Method opcode = insn.getMethod("getOpcode"), next = insn.getMethod("getNext"), previous = insn.getMethod("getPrevious");
+        Method remove = insns.getMethod("remove", insn);
+        boolean changed = false;
+        for (Object m : (List<?>) field(node, "methods")) {
+            Object list = field(m, "instructions");
+            for (Object i = insns.getMethod("getFirst").invoke(list); i != null; i = next.invoke(i)) {
+                // LDC of the refusal's text.
+                if ((Integer) opcode.invoke(i) != 18 || !String.valueOf(field(i, "cst")).contains("already been initiali")) continue;
+                Object from = i, to = i;
+                while (from != null && (Integer) opcode.invoke(from) != 187) from = previous.invoke(from);
+                while (to != null && (Integer) opcode.invoke(to) != 191) to = next.invoke(to);
+                if (from == null || to == null) continue;
+                Object after = next.invoke(to);
+                for (Object x = from; x != after; ) {
+                    Object n = next.invoke(x);
+                    remove.invoke(list, x);
+                    x = n;
+                }
+                i = after;
+                changed = true;
+                if (i == null) break;
+            }
+        }
+        if (!changed) return null;
+        Object w = writer.getConstructor(int.class).newInstance(0);
+        nodeClass.getMethod("accept", visitor).invoke(node, w);
+        return (byte[]) writer.getMethod("toByteArray").invoke(w);
+    }
+
+    /**
+     * Puts key bindings mods registered since the start into the game's options, as Fabric API does when the options
+     * are made: the options' key array goes through the registry's `process`, and the key lookup is made again.
+     */
+    static void showKeys(ClassLoader knot) {
+        try {
+            Class<?> registry = keyRegistry(knot);
+            if (registry == null) return;
+            Method process = null;
+            for (Method m : registry.getDeclaredMethods()) {
+                if (m.getName().equals("process") && m.getParameterCount() == 1 && m.getParameterTypes()[0].isArray()) process = m;
+            }
+            if (process == null) return;
+            Class<?> keys = process.getParameterTypes()[0];
+            Object client;
+            try {
+                client = Class.forName("net.minecraft.client.Minecraft", true, knot).getMethod("getInstance").invoke(null);
+            } catch (ClassNotFoundException e) {
+                client = Class.forName("net.minecraft.class_310", true, knot).getMethod("method_1551").invoke(null);
+            }
+            // The options: the client's field whose class holds the array of all keys.
+            for (Field f : client.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
+                f.setAccessible(true);
+                Object options = f.get(client);
+                if (options == null) continue;
+                for (Field k : options.getClass().getDeclaredFields()) {
+                    if (Modifier.isStatic(k.getModifiers()) || k.getType() != keys) continue;
+                    k.setAccessible(true);
+                    Object old = k.get(options);
+                    process.setAccessible(true);
+                    Object now = process.invoke(null, old);
+                    if (java.lang.reflect.Array.getLength(now) == java.lang.reflect.Array.getLength(old)) return;
+                    k.set(options, now);
+                    // The lookup from pressed key to binding (KeyMapping.resetMapping; method_1426 before 26.1).
+                    for (String name : new String[] {"resetMapping", "method_1426"}) {
+                        try {
+                            keys.getComponentType().getMethod(name).invoke(null);
+                            break;
+                        } catch (NoSuchMethodException ignored) {
+                        }
+                    }
+                    System.out.println("[ResinCraft] live mods: " + (java.lang.reflect.Array.getLength(now) - java.lang.reflect.Array.getLength(old)) + " key bindings added");
+                    return;
+                }
+            }
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: new key bindings show after a restart (" + oneLine(e) + ")");
+        }
     }
 
     /** Whether this JVM redefines classes with new methods and fields (a JetBrains Runtime started with the flag). */

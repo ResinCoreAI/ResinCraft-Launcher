@@ -393,6 +393,32 @@ fn steps(list: Vec<Change>, id_of: impl Fn(&str) -> Option<String>) -> Vec<Step>
     out
 }
 
+/// Puts the added jars in the order they need each other: a mod the store adds together with what it needs (Mod Menu
+/// and Text Placeholder API) is asked for after those, whatever the files are called. The other steps stay first.
+fn in_need_order(list: Vec<Step>, meta: impl Fn(&str) -> Option<ModMeta>) -> Vec<Step> {
+    let (mut adds, mut out): (Vec<Step>, Vec<Step>) = (Vec::new(), Vec::new());
+    for s in list {
+        match s {
+            Step::Change(Change::Add(_)) => adds.push(s),
+            other => out.push(other),
+        }
+    }
+    let name = |s: &Step| if let Step::Change(Change::Add(n)) = s { n.clone() } else { String::new() };
+    let metas: HashMap<String, ModMeta> = adds.iter().filter_map(|s| meta(&name(s)).map(|m| (name(s), m))).collect();
+    while !adds.is_empty() {
+        let waiting: HashSet<&str> = adds.iter().filter_map(|s| metas.get(&name(s)).map(|m| m.id.as_str())).collect();
+        // The first one that needs none of the others still waiting (the first of all when they need each other in a ring).
+        let next = adds
+            .iter()
+            .position(|s| {
+                metas.get(&name(s)).is_none_or(|m| !m.depends.iter().chain(m.nested.iter()).any(|d| *d != m.id && waiting.contains(d.as_str())))
+            })
+            .unwrap_or(0);
+        out.push(adds.remove(next));
+    }
+    out
+}
+
 /// What changed between two looks at the mods folder (name and size of each file); files that aren't mods are left out.
 fn changes(before: &[(String, u64)], after: &[(String, u64)]) -> Vec<Change> {
     let b: HashMap<&str, u64> = before.iter().map(|(n, s)| (n.as_str(), *s)).collect();
@@ -453,7 +479,7 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
         }
     }
     let meta = |n: &str| fresh.get(n).or_else(|| known.get(n)).cloned();
-    let list = steps(changes(before, after), |n| meta(n).map(|m| m.id));
+    let list = in_need_order(steps(changes(before, after), |n| meta(n).map(|m| m.id)), |n| meta(n));
     // Mods the game has on: whatever another one needs can't go off.
     let needed: HashSet<String> = {
         let files: Vec<PathBuf> = after.iter().filter(|(n, _)| n.to_ascii_lowercase().ends_with(".jar")).map(|(n, _)| file(n)).collect();
@@ -542,6 +568,9 @@ async fn read(path: &Path) -> Option<ModMeta> {
 
 /// Asks the agent to add the mod at `path`; with `mixins` (live mixin mods are on for this run), a mod with mixins too,
 /// as long as the mods bundled in it are in the game already (they're sent as dependencies, which the agent checks).
+///
+/// A mod bundled in it that the game doesn't have yet (the agent answers "needs" with its id) is taken out of the jar
+/// and added first, as Fabric Loader does at a start; then the mod is asked for again.
 async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
     let Some(meta) = read(path).await else {
         return Ok("fail\tnot-live".into());
@@ -550,7 +579,50 @@ async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
         return Ok("fail\tnot-live".into());
     }
     let fields = add_request(&path_of(path), &meta);
-    ask(port, &fields.iter().map(String::as_str).collect::<Vec<_>>()).await
+    // Each round adds one bundled mod, so it ends.
+    for _ in 0..=meta.nested.len() {
+        let reply = ask(port, &fields.iter().map(String::as_str).collect::<Vec<_>>()).await?;
+        let Some(id) = reply.strip_prefix("fail\tneeds\t").filter(|id| meta.nested.iter().any(|n| n == id)) else {
+            return Ok(reply);
+        };
+        let (jar, wanted, dir) = (path.to_path_buf(), id.to_string(), nested_dir(port));
+        let Some(inner) = tokio::task::spawn_blocking(move || take_nested(&jar, &wanted, &dir)).await.ok().flatten() else {
+            return Ok(reply);
+        };
+        match Box::pin(add(port, &inner, mixins)).await? {
+            a if a == "ok" || a == "fail\tloaded" => {}
+            a => return Ok(a),
+        }
+    }
+    Ok("fail\tnot-live".into())
+}
+
+/// Where bundled mods taken out of their jars wait for a running game (the agent makes its own copy; a start loads
+/// them from the jar itself).
+fn nested_dir(port: u16) -> PathBuf {
+    std::env::temp_dir().join("resincraft-live-nested").join(port.to_string())
+}
+
+/// Writes the mod with `id` bundled in the jar at `path` (fabric.mod.json `jars`) into `dir`; None when there is none.
+fn take_nested(path: &Path, id: &str, dir: &Path) -> Option<PathBuf> {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+    let mut text = String::new();
+    zip.by_name("fabric.mod.json").ok()?.read_to_string(&mut text).ok()?;
+    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    for f in v.get("jars")?.as_array()?.iter().filter_map(|j| j.get("file").and_then(Value::as_str)) {
+        let mut bytes = Vec::new();
+        if zip.by_name(f).ok().and_then(|mut e| e.read_to_end(&mut bytes).ok()).is_none() {
+            continue;
+        }
+        let inner = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).ok().and_then(|mut z| meta_in(&mut z));
+        if inner.is_some_and(|m| m.id == id) {
+            std::fs::create_dir_all(dir).ok()?;
+            let out = dir.join(Path::new(f).file_name()?);
+            std::fs::write(&out, &bytes).ok()?;
+            return Some(out);
+        }
+    }
+    None
 }
 
 /// The agent's add request: a plain mod's six fields, and for one that changes Minecraft's code (live mixin mods)
@@ -652,6 +724,64 @@ mod tests {
         assert_eq!(guard_in(line), Some((r"c:\mc\mods\x.jar".to_string(), "NullPointerException: boom".to_string())));
         assert_eq!(guard_in("[CHAT] <Bob> [ResinCraft] live mods turned off\tx.jar\tno"), None);
         assert_eq!(guard_in("[ResinCraft] live mods on port 5"), None);
+    }
+
+    #[test]
+    fn added_mods_are_asked_for_after_what_they_need() {
+        let meta = |n: &str| -> Option<ModMeta> {
+            let (id, depends, nested): (&str, &[&str], &[&str]) = match n {
+                "modmenu.jar" => ("modmenu", &["fabric-api"], &["placeholder-api"]),
+                "placeholder-api.jar" => ("placeholder-api", &[], &[]),
+                "addon.jar" => ("addon", &["modmenu"], &[]),
+                _ => return None,
+            };
+            Some(ModMeta {
+                id: id.into(),
+                depends: depends.iter().map(|d| d.to_string()).collect(),
+                nested: nested.iter().map(|d| d.to_string()).collect(),
+                ..Default::default()
+            })
+        };
+        let add = |n: &str| Step::Change(Change::Add(n.into()));
+        let off = Step::Change(Change::Off { jar: "old.jar".into(), now: None });
+        let got = in_need_order(vec![off, add("addon.jar"), add("modmenu.jar"), add("unknown.jar"), add("placeholder-api.jar")], meta);
+        let names: Vec<String> = got
+            .iter()
+            .map(|s| match s {
+                Step::Change(Change::Add(n)) => n.clone(),
+                _ => "-".into(),
+            })
+            .collect();
+        assert_eq!(names, ["-", "unknown.jar", "placeholder-api.jar", "modmenu.jar", "addon.jar"]);
+    }
+
+    #[test]
+    fn a_bundled_mod_is_taken_out_of_its_jar() {
+        use std::io::Write;
+        let zipped = |files: &[(&str, &[u8])]| -> Vec<u8> {
+            let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            for (name, bytes) in files {
+                w.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+                w.write_all(bytes).unwrap();
+            }
+            w.finish().unwrap().into_inner()
+        };
+        let inner = zipped(&[("fabric.mod.json", br#"{"id":"placeholder-api"}"#)]);
+        let outer = zipped(&[
+            ("fabric.mod.json", br#"{"id":"modmenu","jars":[{"file":"META-INF/jars/placeholder-api-3.jar"}]}"#),
+            ("META-INF/jars/placeholder-api-3.jar", &inner),
+        ]);
+        let dir = std::env::temp_dir().join(format!("rc-nested-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let jar = dir.join("modmenu.jar");
+        std::fs::write(&jar, outer).unwrap();
+        assert_eq!(meta_of(&jar).unwrap().nested, ["placeholder-api"]);
+        let out = take_nested(&jar, "placeholder-api", &dir.join("out")).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), inner);
+        assert_eq!(out.file_name().unwrap(), "placeholder-api-3.jar");
+        assert!(take_nested(&jar, "other", &dir.join("out")).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

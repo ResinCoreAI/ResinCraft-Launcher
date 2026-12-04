@@ -8,7 +8,7 @@
 //!      reload with the mod's own pack among them ("Reloading ResourceManager: …, <mod id>").
 //!   3. The game keeps running for 20 seconds without errors.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -127,7 +127,15 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
         let s = seen.lock().unwrap();
         (s.live.len(), s.lines.len())
     };
-    std::fs::copy(jar, mods.join(format!("{id}.jar")))?;
+    // "a.jar;b.jar": the mods it needs go in at the same moment, as the store adds a mod with its dependencies; the
+    // last one is the mod checked.
+    let mut jars: Vec<&str> = jar.split(';').collect();
+    let main = jars.pop().unwrap_or_default();
+    for extra in jars {
+        let name = Path::new(extra).file_name().map(|n| n.to_owned()).unwrap_or_default();
+        std::fs::copy(extra, mods.join(name))?;
+    }
+    std::fs::copy(main, mods.join(format!("{id}.jar")))?;
     ok &= wait(seen, "liveMods says it was added", 90, move |s| s.live.len() > n).await;
     ok &= wait(seen, "no restart card", 1, |s| s.restart.is_empty()).await;
     ok &= wait(seen, "the agent reloads the resources", 5, move |s| s.lines[before..].iter().any(|l| l.contains("live mods: resources reloading"))).await;
