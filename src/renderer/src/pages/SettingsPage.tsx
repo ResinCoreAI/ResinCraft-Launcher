@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, Archive, ArrowLeftRight, Bot, Bug, Coffee, Download, FolderPlus, FolderSearch, Gamepad2, Globe, Hammer, HardDrive, Info, Minus, Monitor, Moon, Palette, Plus, Receipt, RefreshCw, RotateCcw, Sparkles, Sun, Terminal, Trash2, Tv } from 'lucide-react'
+import { Activity, Archive, ArrowLeftRight, Bot, Bug, Coffee, Download, FolderPlus, FolderSearch, FolderSync, Gamepad2, Globe, Hammer, HardDrive, Info, Mic, Minus, Monitor, Moon, Palette, Plus, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Sun, Terminal, Trash2, Tv } from 'lucide-react'
 import type { JavaInstall, ModSourcePreference, Settings } from '@shared/types'
 import { api } from '../api'
 import { showWelcome } from '../welcomeState'
@@ -192,6 +192,9 @@ function AutoBackupSection({ s, set }: { s: Settings; set: (p: Partial<Settings>
 const SECTION_ICONS: Record<string, React.ReactNode> = {
   appearance: <Palette size={16} />,
   game: <Gamepad2 size={16} />,
+  sync: <FolderSync size={16} />,
+  'voice-chat': <Mic size={16} />,
+  protection: <ShieldCheck size={16} />,
   java: <Coffee size={16} />,
   commands: <Terminal size={16} />,
   downloads: <Download size={16} />,
