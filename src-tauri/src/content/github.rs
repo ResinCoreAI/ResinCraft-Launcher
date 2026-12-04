@@ -278,7 +278,10 @@ pub fn fits(name: &str, mc: &str, loaders: &[&str]) -> bool {
     let named: Vec<&str> = known.iter().copied().filter(|l| parts.iter().any(|p| p == l)).collect();
     let loader_ok = named.is_empty() || named.iter().any(|l| loaders.contains(l));
     let versions: Vec<&str> = parts.iter().filter_map(|p| mc_part(p)).collect();
-    let mc_ok = versions.is_empty() || versions.iter().any(|v| *v == mc || mc.starts_with(&format!("{v}.")));
+    // One version alone ("mod-1.21.jar") covers its whole line (1.21.x); a list ("mod-1.21-1.21.1.jar") names exactly
+    // the versions the file runs on, so 1.21.6 doesn't get the 1.21.1 build.
+    let line = versions.len() == 1;
+    let mc_ok = versions.is_empty() || versions.iter().any(|v| *v == mc || (line && mc.starts_with(&format!("{v}."))));
     loader_ok && mc_ok
 }
 
@@ -558,6 +561,36 @@ mod tests {
         assert_eq!(picked("1.20.5", "neoforge"), Some("ResinController-1.0.0-beta.1-neoforge-1.20.5-1.20.6.jar"));
         // Quilt instances take Fabric files.
         assert_eq!(pick(&release, "1.19.3", &["quilt", "fabric"]).map(|a| a.name.as_str()), Some("ResinController-1.0.0-fabric-1.19.3.jar"));
+    }
+
+    #[test]
+    fn resin_vr_files_are_picked_by_version() {
+        let names = [
+            "ResinVR-1.0.0-fabric-1.18.2.jar",
+            "ResinVR-1.0.0-forge-1.20-1.20.1.jar",
+            "ResinVR-1.0.0-forge-1.20.6.jar",
+            "ResinVR-1.0.0-neoforge-1.20.4.jar",
+            "ResinVR-1.0.0-neoforge-1.21-1.21.1.jar",
+            "ResinVR-1.0.0-neoforge-1.21.7-1.21.8.jar",
+            "ResinVR-1.0.0-neoforge-1.21.10.jar",
+            "ResinVR-1.0.0-fabric-1.21.6-1.21.7-1.21.8.jar",
+            "ResinVR-1.0.0-fabric-26.1.jar",
+            "ResinVR-1.0.0-neoforge-26.3.jar",
+        ];
+        let assets: Vec<Value> = names.iter().map(|n| serde_json::json!({ "name": n, "browser_download_url": format!("https://example.invalid/{n}") })).collect();
+        let release: Release = serde_json::from_value(serde_json::json!({ "tag_name": "v1.0.0", "html_url": "https://example.invalid", "assets": assets })).unwrap();
+        let picked = |mc: &str, loaders: &[&str]| pick(&release, mc, loaders).map(|a| a.name.as_str());
+        assert_eq!(picked("1.18.2", &["quilt", "fabric"]), Some("ResinVR-1.0.0-fabric-1.18.2.jar"));
+        assert_eq!(picked("1.20", &["forge"]), Some("ResinVR-1.0.0-forge-1.20-1.20.1.jar"));
+        assert_eq!(picked("1.21.7", &["fabric"]), Some("ResinVR-1.0.0-fabric-1.21.6-1.21.7-1.21.8.jar"));
+        assert_eq!(picked("26.1.2", &["fabric"]), Some("ResinVR-1.0.0-fabric-26.1.jar"));
+        assert_eq!(picked("26.3", &["neoforge"]), Some("ResinVR-1.0.0-neoforge-26.3.jar"));
+        // Versions a loader's build doesn't run on get nothing, not a neighbour's build listed in a range.
+        assert_eq!(picked("1.21.6", &["neoforge"]), None);
+        assert_eq!(picked("1.21.9", &["neoforge"]), None);
+        assert_eq!(picked("1.20.5", &["forge"]), None);
+        assert_eq!(picked("1.20.2", &["neoforge"]), None);
+        assert_eq!(picked("1.17.1", &["fabric"]), None);
     }
 
     #[test]

@@ -17,7 +17,11 @@ use crate::core::router::json;
 use crate::core::types::{ContentKind, Instance, LoaderType};
 use crate::core::Args;
 
-/// Vivecraft on Modrinth (LGPL-3.0): builds for Fabric/Quilt, Forge and NeoForge, Minecraft 1.18.2 and newer.
+/// Resin VR, ResinCraft's own VR mod (a Vivecraft fork, LGPL-3.0): its GitHub releases name every version and loader
+/// (`ResinVR-1.0.0-fabric-1.21-1.21.1.jar`). It opens the game straight in VR when given `-Dresinvr.start=true`.
+pub const RESIN_VR_GITHUB: &str = "gh:ResinCoreAI/ResinVR";
+/// Vivecraft on Modrinth (LGPL-3.0): builds for Fabric/Quilt, Forge and NeoForge, Minecraft 1.18.2 and newer. Used
+/// where Resin VR has no build.
 pub const VIVECRAFT_MODRINTH: &str = "wGoQDPN5";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -195,7 +199,7 @@ pub enum VrStep {
 
 fn is_vr_mod(file: &str) -> bool {
     let f = file.to_lowercase();
-    f.contains("vivecraft") && (f.ends_with(".jar") || f.ends_with(".jar.disabled"))
+    (f.contains("vivecraft") || f.contains("resinvr")) && (f.ends_with(".jar") || f.ends_with(".jar.disabled"))
 }
 
 /// The step for these files in the mods folder, with or without a running VR runtime.
@@ -252,12 +256,34 @@ pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
                 }
             }
         }
-        VrStep::Install => match crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await {
-            Ok(()) => lines.push((format!("VR mode: {} is running, so Vivecraft is added to this instance", running.unwrap_or("VR")), false)),
-            Err(e) => lines.push((format!("VR mode: no VR mod could be added for this version, so the game starts without VR ({e})"), true)),
-        },
+        VrStep::Install => {
+            let runtime = running.unwrap_or("VR");
+            // Resin VR first; Vivecraft where Resin VR has no build for this version and loader.
+            let resin = crate::content::github::install(&inst.id, RESIN_VR_GITHUB, ContentKind::Mod, None).await;
+            let added = match resin {
+                Ok(()) => Ok("Resin VR"),
+                Err(_) => crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await.map(|()| "Vivecraft"),
+            };
+            match added {
+                Ok(name) => lines.push((format!("VR mode: {runtime} is running, so {name} is added to this instance"), false)),
+                Err(e) => lines.push((format!("VR mode: no VR mod could be added for this version, so the game starts without VR ({e})"), true)),
+            }
+        }
     }
     lines
+}
+
+/// `-Dresinvr.start=true|false` for Resin VR, with VR mode on: the game opens in the headset when a VR runtime is
+/// running, on the monitor when none is. Vivecraft ignores it.
+pub fn start_argument(inst: &Instance, vr_mode: bool) -> Option<String> {
+    if !vr_mode || matches!(inst.loader, LoaderType::Vanilla | LoaderType::Horizon) {
+        return None;
+    }
+    Some(start_flag(runtime_running().is_some()))
+}
+
+fn start_flag(running: bool) -> String {
+    format!("-Dresinvr.start={running}")
 }
 
 #[cfg(windows)]
@@ -363,6 +389,10 @@ mod tests {
         assert_eq!(plan(&files(&["Vivecraft-1.21.1.jar", "sodium.jar"]), false), VrStep::Disable(files(&["Vivecraft-1.21.1.jar"])));
         assert_eq!(plan(&files(&["vivecraft.jar.disabled"]), false), VrStep::Nothing);
         assert_eq!(plan(&files(&["sodium.jar"]), false), VrStep::Nothing);
+        // Resin VR's own files count too.
+        assert_eq!(plan(&files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"]), false), VrStep::Disable(files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"])));
+        assert_eq!(plan(&files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"]), true), VrStep::Nothing);
+        assert_eq!(start_flag(true), "-Dresinvr.start=true");
         // Not mods: a config file named after it.
         assert_eq!(plan(&files(&["vivecraft-config.properties"]), true), VrStep::Install);
     }

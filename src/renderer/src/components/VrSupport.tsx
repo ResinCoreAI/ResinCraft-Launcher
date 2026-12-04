@@ -8,13 +8,16 @@ import { t } from '../i18n'
 import { Switch } from './ui'
 
 /**
- * VR play through Vivecraft (LGPL-3.0, github.com/Vivecraft/VivecraftMod), installed from its official releases: Modrinth
- * first, CurseForge (same slug) when Modrinth has no build for this instance. Its builds cover Fabric, Quilt, Forge and
- * NeoForge from Minecraft 1.18.2 on and need no other mod. It reaches the headset through SteamVR or the active OpenXR
- * runtime, which the engine looks for (game/vr.rs) so the player hears plainly when this PC has neither.
+ * VR play through Resin VR, ResinCraft's own VR mod (github.com/ResinCoreAI/ResinVR, a Vivecraft fork, LGPL-3.0): its
+ * release files name every version and loader, and it opens the game straight in VR when the launcher's VR mode says a
+ * VR runtime is running. Where it has no build: Vivecraft (github.com/Vivecraft/VivecraftMod) from Modrinth, then
+ * CurseForge (same slug). Both cover Fabric, Quilt, Forge and NeoForge from Minecraft 1.18.2 on and need no other mod.
+ * They reach the headset through SteamVR or the active OpenXR runtime, which the engine looks for (game/vr.rs) so the
+ * player hears plainly when this PC has neither.
  */
+const RESIN = { id: 'gh:ResinCoreAI/ResinVR', name: 'Resin VR' }
 const VIVECRAFT = { id: 'wGoQDPN5', slug: 'vivecraft', name: 'Vivecraft' }
-const KNOWN = /vivecraft/i
+const KNOWN = /vivecraft|resin ?vr/i
 
 type Pick = { projectId: string; name: string; versionId: string }
 
@@ -26,6 +29,9 @@ function best(versions: ProjectVersion[], inst: Instance): ProjectVersion | unde
 }
 
 async function findVrMod(inst: Instance): Promise<Pick | undefined> {
+  // A Resin VR release that has a file for this instance's version and loader (content/github.rs `pick`).
+  const resin = best(await api.content.versions(RESIN.id, inst.id).catch(() => []), inst)
+  if (resin) return { projectId: RESIN.id, name: RESIN.name, versionId: resin.id }
   const v = best(await api.content.versions(VIVECRAFT.id, inst.id).catch(() => []), inst)
   if (v) return { projectId: VIVECRAFT.id, name: VIVECRAFT.name, versionId: v.id }
   const found = await api.content

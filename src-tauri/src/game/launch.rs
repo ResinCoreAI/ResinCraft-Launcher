@@ -789,6 +789,8 @@ fn build_args(inst: &Instance, settings: &Settings, p: &Prepared, auth: &LaunchA
         args.push(super::livemods::agent_argument()?);
         args.extend(super::livemods::enhanced_argument(std::path::Path::new(&p.java)));
     }
+    // VR mode: Resin VR opens the game in the headset when a VR runtime is running (game/vr.rs).
+    args.extend(super::vr::start_argument(inst, settings.vr_mode));
     args.extend(jvm.iter().map(sub));
     if let Some(l) = &p.log_argument {
         args.push(l.clone());
