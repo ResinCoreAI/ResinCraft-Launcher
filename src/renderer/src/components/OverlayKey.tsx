@@ -21,7 +21,7 @@ export function keyName(code: string): string | undefined {
 export const showKey = (key: string) => key.split('+').join(' + ')
 
 /** A key the store takes: Ctrl or Alt with a key, or a function key alone (plain keys would fire in the game's chat). */
-function combo(e: KeyboardEvent): string | undefined | null {
+export function combo(e: KeyboardEvent): string | undefined | null {
   const key = keyName(e.code)
   if (!key) return undefined
   const fn = /^F\d+$/.test(key)

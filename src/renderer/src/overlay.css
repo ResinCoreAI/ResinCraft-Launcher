@@ -91,6 +91,17 @@ html.overlay-mode #root {
 .ovl-note.quiet svg {
   color: var(--text-faint);
 }
+.ovl-note > span {
+  flex: 1;
+}
+.ovl-note .btn {
+  flex: none;
+  margin: -3px 0;
+}
+.ovl-note .btn svg {
+  margin-top: 0;
+  color: inherit;
+}
 
 /* The page area: like the launcher's, a little tighter. */
 .ovl-content {

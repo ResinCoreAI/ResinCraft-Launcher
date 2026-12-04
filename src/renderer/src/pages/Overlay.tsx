@@ -3,7 +3,7 @@
 // already picked, installs going into it (dependencies included), and the usual restart card or live-mods message
 // afterwards. The same hotkey or Esc goes back to the game.
 import { useEffect, useMemo, useState } from 'react'
-import { Gamepad2, Info, Puzzle, X } from 'lucide-react'
+import { Gamepad2, Info, Puzzle, RotateCw, X, Zap } from 'lucide-react'
 import type { OverlayTarget } from '@shared/types'
 import { api, isMock } from '../api'
 import { useStore, isLive } from '../store'
@@ -13,13 +13,13 @@ import Discover from './Discover'
 import { ContextMenuHost, Dock } from '../components/ui'
 import { Celebrate } from '../components/Celebrate'
 import ThreatDialog from '../components/ThreatDialog'
-import { DEFAULT_OVERLAY_KEY, showKey } from '../components/OverlayKey'
+import { DEFAULT_OVERLAY_KEY, combo, showKey } from '../components/OverlayKey'
 import '../overlay.css'
 
 const close = () => void api.overlay.close().catch(() => undefined)
 
 export default function Overlay() {
-  const { instances, runs, settings, ready } = useStore()
+  const { instances, runs, settings, ready, updateSettings, refreshInstances, restart } = useStore()
   const [target, setTarget] = useState<OverlayTarget | null>()
 
   useEffect(() => {
@@ -42,12 +42,38 @@ export default function Overlay() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // The hotkey goes back too. Windows doesn't pass keys to overlay.rs's keyboard hook while this window has the
+  // focus, so the page itself listens for it.
+  const hotkey = (settings?.overlayKey || DEFAULT_OVERLAY_KEY).replace(/\s/g, '').toLowerCase()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || combo(e)?.toLowerCase() !== hotkey) return
+      e.preventDefault()
+      close()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [hotkey])
+
   // The preview has no game: the first modded instance stands in.
   const inst = useMemo(
     () => instances.find((i) => i.id === target?.instanceId) ?? (isMock && target ? instances.find((i) => i.loader !== 'vanilla') : undefined),
     [instances, target]
   )
   const playing = !inst || isMock || (runs[inst.id] ?? []).some(isLive)
+  // What the next start gets (an instance's own choice, else Settings; game/livemods.rs wanted()): live mods with live
+  // mixin mods, since most mods have mixins.
+  const liveNext = inst?.loader === 'fabric' && !!(inst.liveMods ?? settings?.liveMods) && !!(inst.liveMixins ?? settings?.liveMixins)
+  const turnOnLive = async () => {
+    if (!inst) return
+    // An instance with its own choice keeps it, so the change goes there; otherwise Settings.
+    if (inst.liveMods != null || inst.liveMixins != null) {
+      await api.instances.update(inst.id, { liveMods: true, liveMixins: true })
+      await refreshInstances()
+    } else {
+      await updateSettings({ liveMods: true, liveMixins: true })
+    }
+  }
   const key = showKey(settings?.overlayKey || DEFAULT_OVERLAY_KEY)
 
   return (
@@ -81,7 +107,25 @@ export default function Overlay() {
         {inst && playing && (
           <div className="ovl-note quiet">
             <Info />
-            <span>{settings?.liveMods && inst.loader === 'fabric' ? t('overlay.live') : t('overlay.restart')}</span>
+            <span>{target?.live ? t('overlay.live') : liveNext ? t('overlay.liveNext') : t('overlay.restart')}</span>
+            {/* Mods that load into the running game: live mods with live mixin mods (most mods have mixins). They
+                come with a game start, so a game without them restarts once (back to its world or server). */}
+            {!target?.live && liveNext && target && (
+              <button
+                className="btn sm"
+                onClick={() => {
+                  close()
+                  void restart(inst.id, target.runId)
+                }}
+              >
+                <RotateCw /> {t('overlay.restartNow')}
+              </button>
+            )}
+            {!target?.live && !liveNext && inst.loader === 'fabric' && (
+              <button className="btn sm" onClick={() => void turnOnLive().catch(() => undefined)}>
+                <Zap /> {t('overlay.turnOnLive')}
+              </button>
+            )}
           </div>
         )}
         <div className="content ovl-content">

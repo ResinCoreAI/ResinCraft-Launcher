@@ -3001,6 +3001,8 @@ export interface OverlayTarget {
   runId: string
   /** The game filled its screen: in exclusive fullscreen Windows minimises it while the store is open. */
   fullscreen: boolean
+  /** The game started with live mods: mods added now load into it without a restart. */
+  live: boolean
 }
 
 export interface LiveModsEvent {

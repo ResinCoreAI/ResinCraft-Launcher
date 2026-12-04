@@ -5,9 +5,10 @@
 //! the instance's folder, and the restart card or live mods (game/livemods.rs) take it from there.
 //!
 //! Windows only for now: a low-level keyboard hook, installed only while a game runs, notices the hotkey and swallows
-//! it only while the game (or the store) is the window in front, so other programs keep the keys. A game in exclusive
-//! fullscreen minimises itself when another window takes the focus (GLFW does that); it is put back when the store
-//! closes, and the store says that windowed play keeps the game visible behind it.
+//! it only while the game (or the store) is the window in front, so other programs keep the keys. While the store's
+//! WebView has the focus Windows doesn't pass keys to the hook, so the store's page listens for the hotkey too. A game
+//! in exclusive fullscreen minimises itself when another window takes the focus (GLFW does that); it is put back when
+//! the store closes, and the store says that windowed play keeps the game visible behind it.
 
 use anyhow::{bail, Result};
 use serde::Serialize;
@@ -30,6 +31,8 @@ pub struct Target {
     pub run_id: String,
     /// The game's window filled its screen: in exclusive fullscreen Windows minimises it while the store is open.
     pub fullscreen: bool,
+    /// The game started with live mods (game/livemods.rs): mods added now load into it without a restart.
+    pub live: bool,
 }
 
 /// A hotkey from Settings, such as "Ctrl+Shift+M": modifiers and one key, joined with "+".
@@ -142,14 +145,15 @@ mod win {
 
     use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
     use windows62::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
-    use windows62::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows62::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows62::Win32::Graphics::Gdi::{GetMonitorInfoW, IntersectRect, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows62::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows62::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows62::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
     use windows62::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, CallNextHookEx, DispatchMessageW, GetAncestor, GetForegroundWindow, GetMessageW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindow,
-        KillTimer, PostThreadMessageW, SetForegroundWindow, SetTimer, SetWindowsHookExW, ShowWindow, UnhookWindowsHookEx, GA_ROOT, HC_ACTION, KBDLLHOOKSTRUCT, MSG, SW_RESTORE,
-        WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_SYSKEYDOWN, WM_TIMER,
+        PostThreadMessageW, SetForegroundWindow, SetWindowPos, SetWindowsHookExW, ShowWindow, UnhookWindowsHookEx, GA_ROOT, HC_ACTION, HWND_TOPMOST,
+        KBDLLHOOKSTRUCT, MSG, SWP_SHOWWINDOW, SW_RESTORE, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_SYSKEYDOWN,
     };
 
     use super::{parse, Hotkey, Target, DEFAULT_KEY, LABEL};
@@ -178,6 +182,7 @@ mod win {
     /// A closed store's window stays this long for a quick reopen, then goes (its memory back to the game).
     const KEEP: Duration = Duration::from_secs(90);
     const WM_HOTKEY_HIT: u32 = WM_APP + 41;
+    const WM_GAMES_ENDED: u32 = WM_APP + 42;
 
     fn hwnd(h: isize) -> HWND {
         HWND(h as *mut _)
@@ -217,11 +222,21 @@ mod win {
                     std::thread::sleep(Duration::from_secs(5));
                     continue;
                 };
-                let timer = SetTimer(None, 0, 2000, None);
+                // Windows silently drops a low-level hook that keeps a key waiting too long, so this thread does
+                // nothing slow: another one reads the running games (every process on the PC) and says when they end.
+                let thread = THREAD.load(Ordering::SeqCst);
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(Duration::from_secs(2));
+                    if !refresh() {
+                        // A plain message to the hook's thread; no pointers.
+                        let _ = PostThreadMessageW(thread, WM_GAMES_ENDED, WPARAM(0), LPARAM(0));
+                        break;
+                    }
+                });
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                     match msg.message {
-                        WM_TIMER if !refresh() => break,
+                        WM_GAMES_ENDED => break,
                         WM_HOTKEY_HIT => {
                             if let Some((game, instance, run)) = PRESSED.lock().unwrap().take() {
                                 std::thread::spawn(move || if game == 0 { close(true) } else { open(game, instance, run) });
@@ -232,7 +247,6 @@ mod win {
                         }
                     }
                 }
-                let _ = KillTimer(None, timer);
                 let _ = UnhookWindowsHookEx(hook);
                 HELD.store(false, Ordering::SeqCst);
                 // The games have ended: the store goes with them.
@@ -307,19 +321,54 @@ mod win {
             GetWindowRect(hwnd(game), &mut r).ok()?;
             let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
             let monitor = MonitorFromWindow(hwnd(game), MONITOR_DEFAULTTONEAREST);
-            let full = GetMonitorInfoW(monitor, &mut info).as_bool() && r == info.rcMonitor;
+            let known = GetMonitorInfoW(monitor, &mut info).as_bool();
+            let full = known && r == info.rcMonitor;
             // A minimised window sits far off screen: then the store covers that monitor.
             if IsIconic(hwnd(game)).as_bool() {
                 return Some((info.rcMonitor, full));
+            }
+            if full || !known {
+                return Some((r, full));
+            }
+            // A window's rect has invisible resize borders around what is drawn; the frame bounds don't.
+            let mut drawn = RECT::default();
+            if DwmGetWindowAttribute(hwnd(game), DWMWA_EXTENDED_FRAME_BOUNDS, &mut drawn as *mut RECT as *mut _, std::mem::size_of::<RECT>() as u32).is_ok() {
+                r = drawn;
+            }
+            // A window pushed partly off screen or under the taskbar: the store stays where it can be seen.
+            let mut seen = RECT::default();
+            if IntersectRect(&mut seen, &r, &info.rcWork).as_bool() && seen.right - seen.left >= 400 && seen.bottom - seen.top >= 300 {
+                r = seen;
             }
             Some((r, full))
         }
     }
 
+    /// Whether the game's Java started with the live mods agent. Settings say what the next start gets; this game
+    /// got what they said when it started.
+    fn live(game: isize) -> bool {
+        use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+        let mut pid = 0u32;
+        // Safety: a plain Win32 query with a local that outlives it.
+        unsafe { GetWindowThreadProcessId(hwnd(game), Some(&mut pid)) };
+        if pid == 0 {
+            return false;
+        }
+        let pid = Pid::from_u32(pid);
+        let mut sys = System::new();
+        sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always));
+        sys.process(pid).is_some_and(|p| {
+            p.cmd().iter().any(|a| {
+                let a = a.to_string_lossy();
+                a.starts_with("-javaagent:") && a.contains("live-mods.jar")
+            })
+        })
+    }
+
     fn open(game: isize, instance_id: String, run_id: String) {
         let Some(app) = crate::core::ctx::app() else { return };
         let Some((rect, fullscreen)) = place(game) else { return };
-        let target = Target { instance_id, run_id, fullscreen };
+        let target = Target { instance_id, run_id, fullscreen, live: live(game) };
         OPENINGS.fetch_add(1, Ordering::SeqCst);
         let window = match app.get_webview_window(LABEL) {
             Some(w) => w,
@@ -348,13 +397,18 @@ mod win {
         };
         *OPEN.lock().unwrap() = Some(Open { target: target.clone(), game });
         emit("overlay", target);
+        let (width, height) = ((rect.right - rect.left).max(400), (rect.bottom - rect.top).max(300));
         let _ = window.set_position(tauri::PhysicalPosition::new(rect.left, rect.top));
-        let _ = window.set_size(tauri::PhysicalSize::new((rect.right - rect.left).max(400) as u32, (rect.bottom - rect.top).max(300) as u32));
+        let _ = window.set_size(tauri::PhysicalSize::new(width as u32, height as u32));
         let _ = window.show();
         let _ = window.set_always_on_top(true);
         if let Ok(h) = window.hwnd() {
             let h = h.0 as isize;
             *SHOWN.lock().unwrap() = Some(h);
+            // Tauri shows the window later, on its own thread; a hidden window can't take the focus, so it is shown
+            // (on top, in place) right here first.
+            // Safety: a plain Win32 call on the store's own window.
+            let _ = unsafe { SetWindowPos(hwnd(h), Some(HWND_TOPMOST), rect.left, rect.top, width, height, SWP_SHOWWINDOW) };
             bring_to_front(h);
         }
         let _ = window.set_focus();
