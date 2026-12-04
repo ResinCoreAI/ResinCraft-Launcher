@@ -1640,6 +1640,7 @@ const dict: Dict = {
   'engine.content.installingItem': '{name} yükleniyor…',
   'engine.content.modpacksOnly': '{source} yalnızca mod paketi yayımlıyor',
   'engine.content.worldsCurseForgeOnly': "Dünyalar yalnızca CurseForge’dan indirilebilir",
+  "engine.content.incompatible": "Eklenmedi: {who} {version}, {other} {other_version} ile çalışmıyor (ikisi birlikteyken oyun açılmaz)",
   'engine.content.unknownOrigin': 'ResinCraft {filename} dosyasının nereden geldiğini bilmiyor, bu yüzden sürümünü değiştiremiyor',
   'engine.curseforge.badKey': "CurseForge bu sürümün API anahtarını reddetti. Daha sonra tekrar dene ya da ResinCraft'ı güncelle.",
   'engine.curseforge.blockedDownload':

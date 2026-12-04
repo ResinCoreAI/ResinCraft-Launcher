@@ -1655,6 +1655,7 @@ const dict: Dict = {
   'engine.content.installingItem': 'Instalando {name}…',
   'engine.content.modpacksOnly': '{source} só publica modpacks',
   'engine.content.worldsCurseForgeOnly': "Mundos só podem ser baixados do CurseForge",
+  "engine.content.incompatible": "Não adicionado: {who} {version} não funciona com {other} {other_version} (o jogo não iniciaria com os dois)",
   'engine.content.unknownOrigin': 'O ResinCraft não sabe de onde {filename} veio, então não consegue mudar a versão dele',
   'engine.curseforge.badKey': 'O CurseForge rejeitou a chave de API desta versão. Tente de novo mais tarde ou atualize o ResinCraft.',
   'engine.curseforge.blockedDownload': 'O autor de {name} só permite downloads pelo site do CurseForge. Baixe {file} lá e coloque na pasta {folder}.',

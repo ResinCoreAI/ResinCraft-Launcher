@@ -1631,6 +1631,7 @@ const dict: Dict = {
   'engine.content.installingItem': 'Đang cài {name}…',
   'engine.content.modpacksOnly': '{source} chỉ phát hành gói mod',
   'engine.content.worldsCurseForgeOnly': "Chỉ tải được thế giới từ CurseForge",
+  "engine.content.incompatible": "Không thêm: {who} {version} không chạy được cùng {other} {other_version} (có cả hai thì trò chơi sẽ không mở được)",
   'engine.content.unknownOrigin': 'ResinCraft không biết {filename} đến từ đâu nên không thể đổi phiên bản của nó',
   'engine.curseforge.badKey': 'CurseForge đã từ chối khóa API của bản dựng này. Hãy thử lại sau hoặc cập nhật ResinCraft.',
   'engine.curseforge.blockedDownload': 'Tác giả của {name} chỉ cho phép tải từ trang web CurseForge. Hãy tải {file} ở đó rồi đặt vào thư mục {folder}.',

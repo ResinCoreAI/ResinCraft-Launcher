@@ -53,6 +53,35 @@ fn watches<R>(f: impl FnOnce(&mut HashMap<String, Watch>) -> R) -> R {
     f(WATCHES.lock().unwrap().get_or_insert_with(HashMap::new))
 }
 
+/// Instances a content install is putting files into, and how many installs: their games' mods folders aren't looked
+/// at meanwhile, so a jar the install takes back out (content/clash.rs) is never added to the running game.
+static HELD: Mutex<Option<HashMap<String, usize>>> = Mutex::new(None);
+
+/// Holds the mods folder of `instance_id` still for live mods until dropped.
+pub struct Hold(String);
+
+pub fn hold(instance_id: &str) -> Hold {
+    *HELD.lock().unwrap().get_or_insert_with(HashMap::new).entry(instance_id.to_string()).or_default() += 1;
+    Hold(instance_id.to_string())
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        let mut held = HELD.lock().unwrap();
+        let map = held.get_or_insert_with(HashMap::new);
+        if let Some(n) = map.get_mut(&self.0) {
+            *n -= 1;
+            if *n == 0 {
+                map.remove(&self.0);
+            }
+        }
+    }
+}
+
+fn held(instance_id: &str) -> bool {
+    HELD.lock().unwrap().as_ref().is_some_and(|m| m.contains_key(instance_id))
+}
+
 /// What the UI shows for a run: whether its mods changed, and where a restart goes back to.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -110,6 +139,9 @@ pub fn started(run_id: &str, instance_id: &str) {
             else {
                 return;
             };
+            if held(&instance_id) {
+                continue;
+            }
             let now = {
                 let instance_id = instance_id.clone();
                 tokio::task::spawn_blocking(move || mods_of(&instance_id)).await.unwrap_or_default()

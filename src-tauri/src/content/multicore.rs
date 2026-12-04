@@ -187,9 +187,9 @@ struct Found {
 
 /// What a mod's fabric.mod.json asks of the rest of the game.
 #[derive(Debug, Clone, Default, PartialEq)]
-struct Rules {
+pub(super) struct Rules {
     /// Mod id → the version ranges it can't run with.
-    breaks: Vec<(String, Vec<String>)>,
+    pub(super) breaks: Vec<(String, Vec<String>)>,
     fabric_loader: Vec<String>,
     java: Vec<String>,
 }
@@ -202,7 +202,7 @@ fn strings(v: &Value) -> Vec<String> {
     }
 }
 
-fn rules_of(fabric_mod_json: &str) -> Rules {
+pub(super) fn rules_of(fabric_mod_json: &str) -> Rules {
     let Ok(v) = serde_json::from_str::<Value>(fabric_mod_json.trim_start_matches('\u{feff}')) else { return Rules::default() };
     let mut breaks = Vec::new();
     for field in ["breaks", "conflicts"] {
@@ -222,6 +222,10 @@ fn in_range(version: &str, range: &str, unknown: bool) -> bool {
     if range == "*" {
         return true;
     }
+    // ">=1.0 <2.0": every part.
+    if range.contains(char::is_whitespace) {
+        return range.split_whitespace().all(|r| in_range(version, r, unknown));
+    }
     let (ops, want): (&[std::cmp::Ordering], &str) = if let Some(r) = range.strip_prefix(">=") {
         (&[Greater, Equal], r)
     } else if let Some(r) = range.strip_prefix("<=") {
@@ -238,7 +242,7 @@ fn in_range(version: &str, range: &str, unknown: bool) -> bool {
     ops.contains(&natural_cmp(version, want.trim()))
 }
 
-fn in_any_range(version: &str, ranges: &[String], unknown: bool) -> bool {
+pub(super) fn in_any_range(version: &str, ranges: &[String], unknown: bool) -> bool {
     ranges.is_empty() || ranges.iter().any(|r| in_range(version, r, unknown))
 }
 

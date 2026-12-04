@@ -1631,6 +1631,7 @@ const dict: Dict = {
   'engine.content.installingItem': 'Memasang {name}…',
   'engine.content.modpacksOnly': '{source} hanya menerbitkan modpack',
   'engine.content.worldsCurseForgeOnly': "Dunia hanya bisa diunduh dari CurseForge",
+  "engine.content.incompatible": "Tidak ditambahkan: {who} {version} tidak bisa dipakai bersama {other} {other_version} (game tidak akan bisa dibuka dengan keduanya)",
   'engine.content.unknownOrigin': 'ResinCraft tidak tahu asal {filename}, jadi versinya tidak bisa diganti',
   'engine.curseforge.badKey': 'CurseForge menolak kunci API build ini. Coba lagi nanti, atau perbarui ResinCraft.',
   'engine.curseforge.blockedDownload': 'Pembuat {name} hanya mengizinkan unduhan dari situs web CurseForge. Unduh {file} di sana dan taruh di folder {folder}.',

@@ -201,6 +201,7 @@ export default {
   'engine.content.updatedOf': 'Updated {done} of {total}',
   'engine.content.updatingMany': 'Updating {count} mods',
   'engine.content.worldsCurseForgeOnly': 'Worlds can only be downloaded from CurseForge',
+  "engine.content.incompatible": "Not added: {who} {version} doesn't work with {other} {other_version} (the game wouldn't start with both)",
   'engine.crash.driver': 'The graphics driver crashed',
   'engine.crash.driverHint': 'Update your graphics driver. Shader mods (Iris, Oculus, OptiFine) can also cause this: try turning them off.',
   'engine.crash.incompatible': "{who} doesn't work together with {other}",

@@ -1621,6 +1621,7 @@ const dict: Dict = {
   'engine.content.installingItem': '正在安装 {name}…',
   'engine.content.modpacksOnly': '{source} 只发布整合包',
   'engine.content.worldsCurseForgeOnly': "世界只能从 CurseForge 下载",
+  "engine.content.incompatible": "未添加：{who} {version} 与 {other} {other_version} 不兼容（两者同时存在时游戏无法启动）",
   'engine.content.unknownOrigin': 'ResinCraft 不知道 {filename} 的来源，因此无法切换其版本',
   'engine.curseforge.badKey': 'CurseForge 拒绝了此版本的 API 密钥。请稍后重试，或更新 ResinCraft。',
   'engine.curseforge.blockedDownload': '{name} 的作者只允许从 CurseForge 网站下载。请在那里下载 {file}，并放入 {folder} 文件夹。',

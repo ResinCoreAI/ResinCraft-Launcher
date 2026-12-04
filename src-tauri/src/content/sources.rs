@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::dupes::Guard;
 use super::index::{has_entry, load_index, open_zip, save_index, ContentIndex};
-use super::{atlauncher, community, curseforge, ftb, github, horizon, modrinth, technic};
+use super::{atlauncher, clash, community, curseforge, ftb, github, horizon, modrinth, technic};
 use crate::core::events::Task;
 use crate::core::instances;
 use crate::core::types::{source_of, ContentItem, ContentKind, ContentSource, Instance, LoaderType, ProjectVersion, SearchQuery, SearchResult};
@@ -40,7 +40,45 @@ pub async fn versions(project_id: &str, instance_id: Option<&str>) -> Result<Vec
     }
 }
 
+/// Installs a project into an instance. A mod that can't run with one already there (its fabric.mod.json, or the other
+/// one's, says so: content/clash.rs) comes back out, with whatever came in with it, and the install fails saying why:
+/// Fabric wouldn't start the game with both.
 pub async fn install(instance_id: &str, project_id: &str, kind: ContentKind, version_id: Option<String>) -> Result<()> {
+    if kind != ContentKind::Mod {
+        return install_from(instance_id, project_id, kind, version_id).await;
+    }
+    let dir = super::index::folder_of(&instances::get(instance_id).await?, kind);
+    // A running game's live mods wait until the new jars are checked.
+    let _hold = crate::game::rejoin::hold(instance_id);
+    let before = clash::jar_names(&dir);
+    install_from(instance_id, project_id, kind, version_id).await?;
+    let added: Vec<String> = clash::jar_names(&dir).difference(&before).cloned().collect();
+    let found = {
+        let (dir, added) = (dir.clone(), added.clone());
+        tokio::task::spawn_blocking(move || clash::find(&dir, &added)).await.ok().flatten()
+    };
+    let Some(c) = found else { return Ok(()) };
+    for f in &added {
+        if let Err(e) = modrinth::remove_content(instance_id, kind, f).await {
+            eprintln!("[content] couldn't take {f} back out: {e:#}");
+        }
+    }
+    bail_tr!(
+        "content.incompatible",
+        "Not added: {who} {version} doesn't work with {other} {other_version} (the game wouldn't start with both)",
+        who = c.who,
+        version = short_version(&c.version),
+        other = c.other,
+        other_version = short_version(&c.other_version)
+    )
+}
+
+/// A version without its build part ("1.11.7+mc26.3" → "1.11.7").
+fn short_version(v: &str) -> String {
+    v.split('+').next().unwrap_or(v).to_string()
+}
+
+async fn install_from(instance_id: &str, project_id: &str, kind: ContentKind, version_id: Option<String>) -> Result<()> {
     if kind == ContentKind::World && source_of(project_id) != ContentSource::Curseforge {
         bail_tr!("content.worldsCurseForgeOnly", "Worlds can only be downloaded from CurseForge");
     }
