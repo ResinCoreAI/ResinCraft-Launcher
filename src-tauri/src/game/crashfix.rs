@@ -40,6 +40,10 @@ pub enum Fix {
     UpdateLoader { loader: String, needs: String },
     /// Lighter game settings for a PC short of memory or graphics (core/automemory.rs `apply_low_end`).
     LowEnd,
+    /// Puts a mod's earlier version (a Modrinth version) in place of the one in `file`: a new version that refuses
+    /// another mod's version, which that mod has no newer one of yet. `name` and `version` are for the button's words.
+    #[serde(rename_all = "camelCase")]
+    ReplaceMod { file: String, project_id: String, version_id: String, name: String, version: String },
 }
 
 /// One thing that went wrong.
@@ -96,7 +100,8 @@ fn patterns() -> &'static Patterns {
         )
         .unwrap(),
         // "Mod 'Iris' (iris) 1.6.4 is incompatible with any version of mod 'OptiFabric' (optifabric), but …"
-        fabric_incompatible: Regex::new(r"Mod '(?P<who>[^']+)' \((?P<whoid>[\w\-.]+)\) \S+ is incompatible with (?:any version|version [^,!']+?) of (?:mod )?'?(?P<other>[^',(]+?)'? ?\((?P<otherid>[\w\-.]+)\)").unwrap(),
+        // A version range ("version 1.12.0 or earlier of mod 'Iris'") means only some versions of the other mod clash.
+        fabric_incompatible: Regex::new(r"Mod '(?P<who>[^']+)' \((?P<whoid>[\w\-.]+)\) (?P<whover>\S+) is incompatible with (?:any version|version (?P<range>[^,!']+?)) of (?:mod )?'?(?P<other>[^',(]+?)'? ?\((?P<otherid>[\w\-.]+)\)").unwrap(),
         // Forge/NeoForge: "Mod ID: 'geckolib', Requested by: 'mowziesmobs', Expected range: '[4.4,)'"
         forge_missing: Regex::new(r"Mod ID: '(?P<id>[\w\-.]+)', Requested by: '(?P<by>[\w\-.]+)'").unwrap(),
         // "Failed to create mod instance. ModID: citresewn, class …"
@@ -273,6 +278,25 @@ async fn problems(inst: &Instance, mods: &Path, text: &str, report: Option<&str>
     // Two mods that don't work together.
     for c in p.fabric_incompatible.captures_iter(&text) {
         let file = jar_of(&mods, &c["whoid"]);
+        // Only some versions of the other mod clash (a new Sodium refusing an older Iris): turning either off would
+        // break the other when one needs it, so the version before this one goes back in, when Modrinth has it.
+        if let (Some(_), Some(file)) = (c.name("range"), file.clone()) {
+            if let Some(fix) = earlier_version(inst, &c["whoid"], &c["who"], &c["whover"], &file).await {
+                let version = match &fix {
+                    Fix::ReplaceMod { version, .. } => version.clone(),
+                    _ => String::new(),
+                };
+                add(
+                    format!("incompatible:{}", &c["whoid"]),
+                    Problem {
+                        title: tr!("crash.tooNewFor", "{who} {version} doesn't work with this version of {other}", who = c["who"].to_string(), version = plain_version(&c["whover"]), other = c["other"].trim().to_string()),
+                        detail: Some(tr!("crash.tooNewForHint", "Go back to {who} {older} until {other} has an update for it.", who = c["who"].to_string(), older = version, other = c["other"].trim().to_string())),
+                        fix: Some(fix),
+                    },
+                );
+                continue;
+            }
+        }
         add(
             format!("incompatible:{}", &c["whoid"]),
             Problem {
@@ -385,10 +409,63 @@ async fn problems(inst: &Instance, mods: &Path, text: &str, report: Option<&str>
     out
 }
 
+/// What went wrong, from game output `text` (no crash report), with `mods` as the mods folder: for checks and tools.
+pub async fn diagnose_output(inst: &Instance, mods: &Path, text: &str) -> Vec<Problem> {
+    problems(inst, mods, text, None).await
+}
+
 /// `problems` for a test: `text` as the game's output, `dir/mods` as the mods folder.
 #[cfg(test)]
 async fn diagnose_text(inst: &Instance, dir: &Path, text: String) -> Vec<Problem> {
     problems(inst, &dir.join("mods"), &text, None).await
+}
+
+/// The fix that puts back the version of mod `id` (installed: `have`, in `file`) before the one installed, from Modrinth,
+/// for this instance's game and loader. None when it isn't on Modrinth or nothing older is.
+async fn earlier_version(inst: &Instance, id: &str, name: &str, have: &str, file: &str) -> Option<Fix> {
+    let project_id = modrinth_project(id).await?;
+    let list = crate::content::modrinth::versions_for(&project_id, Some(inst)).await.ok()?;
+    let v = before(&list, have)?;
+    Some(Fix::ReplaceMod { file: file.to_string(), project_id, version_id: v.id.clone(), name: name.to_string(), version: plain_version(&v.version_number) })
+}
+
+/// A mod version as people say it: Modrinth's and the mods' own wrappings of it ("mc26.3-0.9.3-fabric",
+/// "0.9.4-beta.2+mc26.3", "1.11.7-mc26.3") come off, leaving "0.9.3", "0.9.4-beta.2", "1.11.7".
+fn plain_version(v: &str) -> String {
+    let mut v = v.split('+').next().unwrap_or(v);
+    let is_mc = |part: &str| part.len() > 2 && part[..2].eq_ignore_ascii_case("mc") && part[2..].chars().all(|c| c.is_ascii_digit() || c == '.');
+    if let Some((first, rest)) = v.split_once('-') {
+        if is_mc(first) && !rest.is_empty() {
+            v = rest;
+        }
+    }
+    loop {
+        let Some((rest, last)) = v.rsplit_once('-') else { break };
+        if rest.is_empty() || !(is_mc(last) || ["fabric", "neoforge", "forge", "quilt"].iter().any(|l| last.eq_ignore_ascii_case(l))) {
+            break;
+        }
+        v = rest;
+    }
+    v.to_string()
+}
+
+/// The newest release older than the installed version `have` in `list` (newest first, as Modrinth lists them), else
+/// the newest older one. Modrinth's version numbers often wrap the mod's own ("mc26.3-0.9.4-beta.2-fabric" for
+/// "0.9.4-beta.2+mc26.3"), so the installed one is found by the mod's version without its "+build" part.
+fn before<'a>(list: &'a [crate::core::types::ProjectVersion], have: &str) -> Option<&'a crate::core::types::ProjectVersion> {
+    let core = have.split('+').next().unwrap_or(have);
+    let at = list.iter().position(|v| v.version_number == have || contains_version(&v.version_number, core))?;
+    let older = &list[at + 1..];
+    older.iter().find(|v| v.kind == "release").or(older.first())
+}
+
+/// Whether `text` holds `version` as a whole part (not "0.9.4" inside "0.9.41").
+fn contains_version(text: &str, version: &str) -> bool {
+    text.match_indices(version).any(|(i, _)| {
+        let after = text[i + version.len()..].chars().next();
+        let before = text[..i].chars().last();
+        !after.is_some_and(|c| c.is_ascii_alphanumeric() || c == '.') && !before.is_some_and(|c| c.is_ascii_digit() || c == '.')
+    })
 }
 
 /// A Modrinth project for mod id `id` (mod ids and Modrinth slugs usually match; `_` is often `-`).
@@ -421,6 +498,17 @@ pub async fn apply(id: &str, fix: &Fix) -> Result<()> {
         Fix::JavaAuto => instances::update(id, json!({ "javaPath": null })).await.map(|_| ()),
         Fix::Memory { mb } => instances::update(id, json!({ "memoryMb": mb })).await.map(|_| ()),
         Fix::LowEnd => crate::core::automemory::apply_low_end(id).await,
+        Fix::ReplaceMod { file, project_id, version_id, .. } => {
+            if file.contains(['/', '\\']) || !file.to_lowercase().ends_with(".jar") {
+                bail!("Not a mod file: {file}");
+            }
+            crate::content::sources::install(id, project_id, ContentKind::Mod, Some(version_id.clone())).await?;
+            // A jar the launcher didn't install itself is still there: it's turned off, not left beside the new one.
+            if paths::game_dir(id).join("mods").join(file).exists() {
+                crate::content::modrinth::toggle_content(id, ContentKind::Mod, file).await?;
+            }
+            Ok(())
+        }
         // The newest version of the instance's own loader, as Instance settings → Version does when none is picked.
         Fix::UpdateLoader { .. } => {
             let inst = instances::get(id).await?;
@@ -556,5 +644,53 @@ mod tests {
         let inc = "\t - Mod 'Iris' (iris) 1.7.0 is incompatible with any version of mod 'OptiFabric' (optifabric), but a matching version is present: 1.14.3!";
         let c = p.fabric_incompatible.captures(inc).unwrap();
         assert_eq!((&c["whoid"], c["other"].trim(), &c["otherid"]), ("iris", "OptiFabric", "optifabric"));
+        assert!(c.name("range").is_none());
+
+        // Only some versions clash: a new Sodium refusing an older Iris.
+        let ranged = "\t - Mod 'Sodium' (sodium) 0.9.4-beta.2+mc26.3 is incompatible with version 1.12.0 or earlier of mod 'Iris' (iris), yet a conflicting version is present: 1.11.7+mc26.3!";
+        let c = p.fabric_incompatible.captures(ranged).unwrap();
+        assert_eq!((&c["whoid"], &c["whover"], &c["range"], c["other"].trim()), ("sodium", "0.9.4-beta.2+mc26.3", "1.12.0 or earlier", "Iris"));
+    }
+
+    #[test]
+    fn versions_are_shown_plain() {
+        assert_eq!(plain_version("mc26.3-0.9.3-fabric"), "0.9.3");
+        assert_eq!(plain_version("0.9.4-beta.2+mc26.3"), "0.9.4-beta.2");
+        assert_eq!(plain_version("mc26.3-0.9.4-beta.2-fabric"), "0.9.4-beta.2");
+        assert_eq!(plain_version("1.11.7-mc26.3"), "1.11.7");
+        assert_eq!(plain_version("3.0.10"), "3.0.10");
+        // Nothing left to show: as it was.
+        assert_eq!(plain_version("fabric"), "fabric");
+    }
+
+    #[test]
+    fn the_version_before_is_picked() {
+        let v = |n: &str, kind: &str| crate::core::types::ProjectVersion {
+            id: n.into(),
+            name: n.into(),
+            version_number: n.into(),
+            game_versions: vec![],
+            loaders: vec![],
+            kind: kind.into(),
+            published: String::new(),
+            downloads: 0,
+        };
+        // Sodium for 26.3 on Modrinth, newest first.
+        let list = [
+            v("mc26.3-0.9.4-beta.2-fabric", "beta"),
+            v("mc26.3-0.9.4-beta.1-fabric", "beta"),
+            v("mc26.3-0.9.3-fabric", "release"),
+            v("mc26.3-0.9.3-beta.5-fabric", "beta"),
+        ];
+        assert_eq!(before(&list, "0.9.4-beta.2+mc26.3").unwrap().version_number, "mc26.3-0.9.3-fabric");
+        // No release older: the one just before.
+        assert_eq!(before(&list[..2], "0.9.4-beta.2+mc26.3").unwrap().version_number, "mc26.3-0.9.4-beta.1-fabric");
+        // Plain numbers, and "0.9.3" isn't taken for "0.9.3-beta.5".
+        let plain = [v("1.2.0", "release"), v("1.1.9", "release")];
+        assert_eq!(before(&plain, "1.2.0").unwrap().version_number, "1.1.9");
+        assert_eq!(before(&list, "0.9.3+mc26.3").unwrap().version_number, "mc26.3-0.9.3-beta.5-fabric");
+        // Not on the list, or the oldest: nothing.
+        assert!(before(&list, "0.8.0").is_none());
+        assert!(before(&plain, "1.1.9").is_none());
     }
 }

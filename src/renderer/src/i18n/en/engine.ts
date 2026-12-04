@@ -205,6 +205,8 @@ export default {
   'engine.crash.driverHint': 'Update your graphics driver. Shader mods (Iris, Oculus, OptiFine) can also cause this: try turning them off.',
   'engine.crash.incompatible': "{who} doesn't work together with {other}",
   'engine.crash.incompatibleHint': 'Turn one of them off.',
+  "engine.crash.tooNewFor": "{who} {version} doesn't work with this version of {other}",
+  "engine.crash.tooNewForHint": "Go back to {who} {older} until {other} has an update for it.",
   'engine.crash.java': 'This needs Java {version} or newer',
   'engine.crash.javaHint': 'A mod needs a newer Java than this Minecraft version uses.',
   'engine.crash.loaderTooOld': '{who} needs {loader} {want}, and this instance has {have}',

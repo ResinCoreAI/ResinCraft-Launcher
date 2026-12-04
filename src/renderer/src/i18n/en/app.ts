@@ -76,6 +76,7 @@ export default {
   'crash.fixed': 'Fixed',
   'crash.fix.install': 'Installs {name}',
   'crash.fix.disable': 'Turns off {file}',
+  "crash.fix.replace": "Puts back {name} {version}",
   'crash.fix.javaAuto': 'Lets ResinCraft pick the right Java',
   'crash.fix.memory': 'Gives it {mb} MB of memory',
   'crash.fix.lowEnd': 'Uses lighter game settings',

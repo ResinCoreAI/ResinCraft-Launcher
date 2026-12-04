@@ -21,6 +21,8 @@ function fixLabel(f: CrashFix): string {
       return t('crash.fix.updateLoader', { loader: f.loader })
     case 'lowEnd':
       return t('crash.fix.lowEnd')
+    case 'replaceMod':
+      return t('crash.fix.replace', { name: f.name, version: f.version })
   }
 }
 

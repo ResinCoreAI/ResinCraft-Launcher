@@ -2933,6 +2933,8 @@ export type CrashFix =
   | { kind: 'updateLoader'; loader: string; needs: string }
   /** Lighter game settings for a PC short of memory or graphics (api.instances.lowEnd). */
   | { kind: 'lowEnd' }
+  /** Puts a mod's earlier version (from Modrinth) in place of `file`: a new version that refuses another mod's. */
+  | { kind: 'replaceMod'; file: string; projectId: string; versionId: string; name: string; version: string }
 
 export interface CrashProblem {
   title: EngineText

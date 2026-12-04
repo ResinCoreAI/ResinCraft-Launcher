@@ -250,8 +250,13 @@ pub async fn versions(project_id: &str, instance_id: Option<&str>) -> Result<Vec
         Some(id) => Some(instances::get(id).await?),
         None => None,
     };
+    versions_for(project_id, inst.as_ref()).await
+}
+
+/// A project's versions for this instance's game and loader (all of them without one), newest first.
+pub async fn versions_for(project_id: &str, inst: Option<&Instance>) -> Result<Vec<ProjectVersion>> {
     let p = project(project_id).await?;
-    let list = project_versions(project_id, inst.as_ref(), kind_of(&p.project_type)).await?;
+    let list = project_versions(project_id, inst, kind_of(&p.project_type)).await?;
     Ok(list
         .into_iter()
         .map(|v| ProjectVersion {
