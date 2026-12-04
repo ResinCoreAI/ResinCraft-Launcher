@@ -186,9 +186,14 @@ public final class Agent {
         boolean changes = !mixins.isEmpty() || !widener.isEmpty();
         if (changes && !enhanced()) return "fail\tneeds-jbr";
         try {
-            if (!mixins.isEmpty()) {
-                String bound = startupBound(knot, Paths.get(path), mixins);
-                if (bound != null) return "fail\tneeds-start\t" + bound;
+            List<String> replays;
+            synchronized (REPLAYS) {
+                REPLAYS.clear();
+                if (!mixins.isEmpty()) {
+                    String bound = startupBound(knot, Paths.get(path), mixins);
+                    if (bound != null) return "fail\tneeds-start\t" + bound;
+                }
+                replays = new ArrayList<>(REPLAYS);
             }
             synchronized (ADDED) {
                 if (ADDED.containsKey(id) || loaded(loader, id)) return "fail\tloaded";
@@ -210,10 +215,16 @@ public final class Agent {
                 String failed = applyMixins(knot, id, mixins, widened, changed);
                 // Registered configs can't be taken back: the restart sorts it out.
                 if (failed != null) return failed;
+                replay(knot, replays);
             }
             lateKeys(knot);
-            for (String c : main) start(knot, c, "onInitialize");
-            for (String c : client) start(knot, c, "onInitializeClient");
+            List<Object[]> opened = openRegistries(knot);
+            try {
+                for (String c : main) start(knot, c, "onInitialize");
+                for (String c : client) start(knot, c, "onInitializeClient");
+            } finally {
+                closeRegistries(opened);
+            }
             showKeys(knot);
             guard(knot, key);
             if (hasAssets(copy)) reloadResources(knot);
@@ -266,6 +277,25 @@ public final class Agent {
         mods.add(mod);
         byId.put((String) call(cand, "getId"), mod);
         for (Object provided : (Collection<?>) call(cand, "getProvides")) byId.put((String) provided, mod);
+        // Its entrypoints, as Fabric Loader's setup notes them: other mods ask for them by key ("modmenu",
+        // "jei_mod_plugin"), and a mod asks for its own (JEI finds its plugins that way).
+        try {
+            Object storage = field(loader, "entrypointStorage");
+            Object adapters = field(loader, "adapterMap");
+            Method add = null;
+            for (Method m : storage.getClass().getDeclaredMethods()) if (m.getName().equals("add") && m.getParameterCount() == 4) add = m;
+            if (add == null) throw new NoSuchMethodException("EntrypointStorage.add");
+            add.setAccessible(true);
+            Method keys = meta.getClass().getMethod("getEntrypointKeys");
+            keys.setAccessible(true);
+            for (Object key : (Collection<?>) keys.invoke(meta)) {
+                Method list = meta.getClass().getMethod("getEntrypoints", String.class);
+                list.setAccessible(true);
+                for (Object entry : (Collection<?>) list.invoke(meta, key)) add.invoke(storage, mod, key, entry, adapters);
+            }
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: entrypoints not noted (" + oneLine(e) + ")");
+        }
     }
 
     /** Whether the jar at `jar` has client resources (an assets folder). */
@@ -297,6 +327,118 @@ public final class Agent {
         }
         reload.invoke(client);
         System.out.println("[ResinCraft] live mods: resources reloading");
+    }
+
+    /** A class's own and inherited fields that aren't static, made accessible. */
+    private static List<Field> fieldsOf(Class<?> c) {
+        List<Field> out = new ArrayList<>();
+        for (; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field f : c.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers())) continue;
+                try {
+                    f.setAccessible(true);
+                    out.add(f);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Minecraft locks ("freezes") its registries once it has started, so a mod that registers anything while it starts
+     * (a block, an item, a recipe type) fails with "Registry is already frozen". This opens every built-in registry
+     * for the time a mod's entrypoints run; closeRegistries locks them again.
+     *
+     * A frozen registry is the one boolean it has. Registries whose entries own their holder (blocks, items: the
+     * holders in them say INTRUSIVE) also need their map of holders waiting to be registered back, which freezing set
+     * to null (the registry's own plain Map field that is null; Fabric API's added fields are left alone). Returns,
+     * for each registry opened: the registry, its frozen field, its waiting field (or null) and its value-to-holder
+     * map (the IdentityHashMap).
+     */
+    static List<Object[]> openRegistries(ClassLoader knot) {
+        List<Object[]> opened = new ArrayList<>();
+        try {
+            Object root;
+            try {
+                root = Class.forName("net.minecraft.core.registries.BuiltInRegistries", true, knot).getField("REGISTRY").get(null);
+            } catch (ClassNotFoundException e) {
+                root = Class.forName("net.minecraft.class_7923", true, knot).getField("field_41167").get(null);
+            }
+            for (Object registry : (Iterable<?>) root) {
+                try {
+                    Field frozen = null;
+                    Field waiting = null;
+                    Map<?, ?> byValue = null;
+                    boolean intrusive = false;
+                    for (Field f : fieldsOf(registry.getClass())) {
+                        if (f.getName().startsWith("fabric")) continue;
+                        if (f.getType() == boolean.class) {
+                            frozen = f;
+                        } else if (f.getType() == Map.class) {
+                            Map<?, ?> m = (Map<?, ?>) f.get(registry);
+                            if (m == null) {
+                                waiting = f;
+                            } else {
+                                if (m instanceof java.util.IdentityHashMap) byValue = m;
+                                if (!intrusive && !m.isEmpty()) intrusive = holdsIntrusive(m.values().iterator().next());
+                            }
+                        }
+                    }
+                    if (frozen == null || !frozen.getBoolean(registry)) continue;
+                    if (intrusive && waiting != null) waiting.set(registry, new java.util.IdentityHashMap<>());
+                    frozen.setBoolean(registry, false);
+                    opened.add(new Object[] {registry, frozen, intrusive ? waiting : null, byValue});
+                } catch (Throwable e) {
+                    System.out.println("[ResinCraft] live mods: a registry stays locked (" + oneLine(e) + ")");
+                }
+            }
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: registries stay locked (" + oneLine(e) + ")");
+        }
+        return opened;
+    }
+
+    /** Whether a registry's holder says its value owns it (Holder.Reference.Type.INTRUSIVE). */
+    private static boolean holdsIntrusive(Object holder) throws Exception {
+        if (holder == null) return false;
+        for (Field f : fieldsOf(holder.getClass())) {
+            if (f.getType().isEnum() && "INTRUSIVE".equals(String.valueOf(f.get(holder)))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Locks the registries openRegistries opened again. Minecraft's own freeze refuses a registry whose tags are
+     * loaded, so its steps are done here: each new holder gets its value (the holder's Object field) and no tags
+     * until the next reload (its Set field), the waiting map goes back to null, and the boolean is set.
+     */
+    static void closeRegistries(List<Object[]> opened) {
+        int added = 0;
+        for (Object[] o : opened) {
+            try {
+                Map<?, ?> byValue = (Map<?, ?>) o[3];
+                if (byValue != null) {
+                    for (Map.Entry<?, ?> e : byValue.entrySet()) {
+                        Object holder = e.getValue();
+                        if (holder == null) continue;
+                        for (Field f : fieldsOf(holder.getClass())) {
+                            if (f.getType() == Object.class && f.get(holder) == null) {
+                                f.set(holder, e.getKey());
+                                added++;
+                            } else if (f.getType() == java.util.Set.class && f.get(holder) == null) {
+                                f.set(holder, Collections.emptySet());
+                            }
+                        }
+                    }
+                }
+                if (o[2] != null) ((Field) o[2]).set(o[0], null);
+                ((Field) o[1]).setBoolean(o[0], true);
+            } catch (Throwable e) {
+                System.out.println("[ResinCraft] live mods: a registry didn't lock again (" + oneLine(e) + ")");
+            }
+        }
+        if (added > 0) System.out.println("[ResinCraft] live mods: " + added + " things registered while the game runs");
     }
 
     /** Fabric API's key binding registry, under its names since 1.14 (null: this Fabric API has none). */
@@ -649,9 +791,68 @@ public final class Agent {
         return false;
     }
 
+    /** The game's one client object, under Minecraft's own name (from 26.1) and the intermediary one. */
+    private static final Set<String> CLIENT = new HashSet<>(Arrays.asList("net.minecraft.client.Minecraft", "net.minecraft.class_310"));
+    private static final String INJECT = "Lorg/spongepowered/asm/mixin/injection/Inject;";
+    /** Handlers the last startupBound found that hook the client's constructor: `replay` runs them once instead. */
+    private static final List<String> REPLAYS = new ArrayList<>();
+
+    /** The classes a mixin (an ASM ClassNode) targets, with dots. */
+    private static Set<String> targetsOf(Object node) throws Exception {
+        Set<String> out = new LinkedHashSet<>();
+        for (Object a : annotations(node)) {
+            if (!MIXIN.equals(field(a, "desc"))) continue;
+            List<?> values = (List<?>) field(a, "values");
+            for (int i = 0; values != null && i + 1 < values.size(); i += 2) {
+                String key = (String) values.get(i);
+                if (!key.equals("value") && !key.equals("targets")) continue;
+                for (Object t : (List<?>) values.get(i + 1)) {
+                    out.add((t instanceof String ? (String) t : (String) call(t, "getClassName")).replace('/', '.'));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Runs handlers a mod hooked into the client's constructor (JEI's "before the first resource reload") once, on the
+     * client that exists: the constructor won't run again, and such a hook is how a mod sets itself up at the start.
+     * Mixin merged each handler into the client class under its own name or `handler$…$name`; it gets a fresh
+     * CallbackInfo, and nothing for the constructor's own arguments (they're gone).
+     */
+    private static void replay(ClassLoader knot, List<String> handlers) throws Exception {
+        if (handlers.isEmpty()) return;
+        Object client;
+        try {
+            client = Class.forName("net.minecraft.client.Minecraft", true, knot).getMethod("getInstance").invoke(null);
+        } catch (ClassNotFoundException e) {
+            client = Class.forName("net.minecraft.class_310", true, knot).getMethod("method_1551").invoke(null);
+        }
+        for (String name : handlers) {
+            for (Method m : client.getClass().getDeclaredMethods()) {
+                if (!m.getName().equals(name) && !m.getName().endsWith("$" + name)) continue;
+                Class<?>[] types = m.getParameterTypes();
+                Object[] args = new Object[types.length];
+                for (int i = 0; i < types.length; i++) {
+                    if (types[i].getSimpleName().equals("CallbackInfo")) {
+                        args[i] = types[i].getConstructor(String.class, boolean.class).newInstance(name, false);
+                    } else if (types[i].isPrimitive()) {
+                        args[i] = Array.get(Array.newInstance(types[i], 1), 0);
+                    }
+                }
+                m.setAccessible(true);
+                m.invoke(Modifier.isStatic(m.getModifiers()) ? null : client, args);
+                System.out.println("[ResinCraft] live mods: ran the startup hook " + name);
+                break;
+            }
+        }
+    }
+
     /** What the mixin (an ASM ClassNode) sets up as objects are made, or null. */
     private static String setsUpOnCreate(Object node) throws Exception {
         String self = (String) field(node, "name");
+        // An @Inject into the constructor of the client (there is one, and it exists) can be run once now instead.
+        boolean client = CLIENT.containsAll(targetsOf(node));
         Set<String> shadows = new HashSet<>();
         for (Object f : (List<?>) field(node, "fields")) {
             for (Object a : annotations(f)) if (SHADOW.equals(field(a, "desc"))) shadows.add((String) field(f, "name"));
@@ -674,6 +875,12 @@ public final class Agent {
                     Object v = values.get(i + 1);
                     for (Object target : v instanceof List ? (List<?>) v : Collections.singletonList(v)) {
                         String t = String.valueOf(target);
+                        if (client && t.contains("<init>") && INJECT.equals(field(a, "desc"))) {
+                            synchronized (REPLAYS) {
+                                REPLAYS.add(name);
+                            }
+                            continue;
+                        }
                         if (t.contains("<init>") || t.contains("<clinit>")) return name + " changes " + (t.contains("<clinit>") ? "a static initializer" : "a constructor");
                     }
                 }
