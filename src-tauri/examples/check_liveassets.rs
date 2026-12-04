@@ -99,7 +99,9 @@ async fn main() {
 async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> anyhow::Result<bool> {
     // RESIN_TEST_NO_JBR=1: live mods without live mixin mods (the game runs on its usual Java, not the JetBrains Runtime).
     let mixins = std::env::var_os("RESIN_TEST_NO_JBR").is_none();
-    settings::set(json!({ "liveMods": true, "liveMixins": mixins, "autoJava": true, "onLaunch": "keep" })).await?;
+    // RESIN_TEST_NO_AGENT=1: live mods off, only start to the title screen (is a crash the game's own?).
+    let no_agent = std::env::var_os("RESIN_TEST_NO_AGENT").is_some();
+    settings::set(json!({ "liveMods": !no_agent, "liveMixins": mixins, "autoJava": true, "onLaunch": "keep" })).await?;
     let account = accounts::add_offline_account("ResinTester").await?;
     // RESIN_TEST_LOADER=neoforge or forge: the same check on such a game (no Fabric API there: pass - for it).
     let wanted = std::env::var("RESIN_TEST_LOADER").unwrap_or_default().to_lowercase();
@@ -126,6 +128,9 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
 
     println!("1. start to the title screen");
     game::launch_as(&inst.id, Some(&account.id), None).await?;
+    if no_agent {
+        return Ok(wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await);
+    }
     ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
     ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
     if api == "-" && !neo {
