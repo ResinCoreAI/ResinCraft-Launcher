@@ -1154,7 +1154,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     }
     // Live mods: nearly every Fabric mod needs Fabric API, and Fabric API itself can't be added to a running game, so a
     // game started without it could never take a mod live. It goes in first.
-    if super::livemods::wanted(&inst, settings) && !super::livemods::has_fabric_api(&game_dir) {
+    if inst.loader == LoaderType::Fabric && super::livemods::wanted(&inst, settings) && !super::livemods::has_fabric_api(&game_dir) {
         match crate::content::modrinth::install(id, "fabric-api", crate::core::types::ContentKind::Mod, None).await {
             Ok(_) => push(LogLine { text: "Live mods: Fabric API added, so mods can be added while the game runs".into(), level: "info" }),
             Err(e) => push(LogLine { text: format!("Live mods: Fabric API couldn't be added ({e}); mods added while the game runs will need a restart"), level: "warn" }),

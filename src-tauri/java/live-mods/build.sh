@@ -4,6 +4,6 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf out
-javac --release 17 -d out src/net/resincraft/livemods/Agent.java
+javac --release 17 -d out src/net/resincraft/livemods/*.java
 jar cfm live-mods.jar MANIFEST.MF -C out .
 rm -rf out

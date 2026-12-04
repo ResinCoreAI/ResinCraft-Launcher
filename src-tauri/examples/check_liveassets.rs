@@ -97,12 +97,15 @@ async fn main() {
 async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> anyhow::Result<bool> {
     settings::set(json!({ "liveMods": true, "liveMixins": true, "autoJava": true, "onLaunch": "keep" })).await?;
     let account = accounts::add_offline_account("ResinTester").await?;
+    // RESIN_TEST_LOADER=neoforge: the same check on a NeoForge game (no Fabric API there: pass - for it).
+    let neo = std::env::var("RESIN_TEST_LOADER").is_ok_and(|l| l.eq_ignore_ascii_case("neoforge"));
+    let loader = if neo { LoaderType::Neoforge } else { LoaderType::Fabric };
     let inst = instances::create(
-        NewInstance { name: "Live assets check".into(), mc_version: version.into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None },
+        NewInstance { name: "Live assets check".into(), mc_version: version.into(), loader, loader_version: None, color: None, group: None },
         |_| {},
     )
     .await?;
-    println!("instance {} ({version} fabric {})", inst.id, inst.loader_version.clone().unwrap_or_default());
+    println!("instance {} ({version} {} {})", inst.id, loader.as_str(), inst.loader_version.clone().unwrap_or_default());
     let mods = paths::game_dir(&inst.id).join("mods");
     std::fs::create_dir_all(&mods)?;
     // "-": the instance starts with no mods, as a new one does; the launcher must put Fabric API in for live mods.
@@ -116,7 +119,7 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     game::launch_as(&inst.id, Some(&account.id), None).await?;
     ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
     ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
-    if api == "-" {
+    if api == "-" && !neo {
         ok &= wait(seen, "the launcher added Fabric API first", 1, |s| s.lines.iter().any(|l| l.contains("Live mods: Fabric API added"))).await;
     }
     // The first resource load ends after the sound engine starts: wait for it, so the next reload is the mod's.
@@ -141,7 +144,8 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     ok &= wait(seen, "the agent reloads the resources", 5, move |s| s.lines[before..].iter().any(|l| l.contains("live mods: resources reloading"))).await;
     let pack = id.to_string();
     ok &= wait(seen, "the mod's pack is in the reload", 60, move |s| {
-        s.lines[before..].iter().any(|l| l.contains("Reloading ResourceManager") && l.split([':', ',']).any(|p| p.trim() == pack))
+        // NeoForge names a mod's pack "mod/<id>".
+        s.lines[before..].iter().any(|l| l.contains("Reloading ResourceManager") && l.split([':', ',']).any(|p| p.trim() == pack || p.trim().strip_prefix("mod/") == Some(pack.as_str())))
     })
     .await;
 

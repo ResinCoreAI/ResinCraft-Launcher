@@ -13,6 +13,6 @@ rm -rf testout && mkdir -p testout/base testout/cls testout/mod
 javac --release 17 -d testout/cls test/net/minecraft/resources/Identifier.java
 javac --release 17 -cp "testout/base${S}testout/cls" -d testout/mod test/livetest/Listener.java
 (cd testout && jar cf mod.jar -C mod .)
-javac --release 17 -cp "testout/base${S}testout/cls" -d testout/cls src/net/resincraft/livemods/Agent.java test/net/resincraft/livemods/AgentTest.java
+javac --release 17 -cp "testout/base${S}testout/cls" -d testout/cls src/net/resincraft/livemods/*.java test/net/resincraft/livemods/AgentTest.java
 java -cp "testout/base${S}testout/cls${S}testout/mod.jar${S}$libs" net.resincraft.livemods.AgentTest "$here/testout/mod.jar"
 rm -rf testout

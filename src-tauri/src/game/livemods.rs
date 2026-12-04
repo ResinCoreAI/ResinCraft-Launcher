@@ -98,7 +98,7 @@ fn ports<R>(f: impl FnOnce(&mut HashMap<String, u16>) -> R) -> R {
 /// Whether this launch gets the agent: live mods are on (the instance's own choice, else Settings), and it's Fabric
 /// on Minecraft 1.21 or newer.
 pub fn wanted(inst: &Instance, settings: &Settings) -> bool {
-    inst.live_mods.unwrap_or(settings.live_mods) && inst.loader == LoaderType::Fabric && supported(&inst.mc_version)
+    inst.live_mods.unwrap_or(settings.live_mods) && matches!(inst.loader, LoaderType::Fabric | LoaderType::Neoforge) && supported(&inst.mc_version)
 }
 
 /// Whether this launch also gets live mixin mods (beta; the instance's own choice, else Settings): it runs on a
@@ -494,7 +494,11 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
         .unwrap_or_default()
     };
     let mut done = Vec::new();
-    for step in list {
+    // An added mod that needs one still waiting in the list (the agent answers "needs": a NeoForge mod's needs are
+    // read by the game) goes to the end; `waited` counts those in a row, so a mod that needs one that isn't coming ends.
+    let mut list: std::collections::VecDeque<Step> = list.into();
+    let mut waited = 0;
+    while let Some(step) = list.pop_front() {
         let change = match step {
             Step::Change(c) => c,
             Step::Update { old, new } => {
@@ -544,6 +548,12 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
             }
             Change::Add(n) => {
                 let r = add(port, &file(&n), mixins).await;
+                if r.as_ref().is_ok_and(|a| a.starts_with("fail\tneeds\t")) && waited < list.len() {
+                    waited += 1;
+                    list.push_back(Step::Change(Change::Add(n)));
+                    continue;
+                }
+                waited = 0;
                 if let (Ok(a), Some(m)) = (&r, meta(&n)) {
                     if a == "ok" {
                         metas(|all| all.entry(run_id.to_string()).or_default().insert(n.clone(), m));
@@ -573,6 +583,11 @@ async fn read(path: &Path) -> Option<ModMeta> {
 /// and added first, as Fabric Loader does at a start; then the mod is asked for again.
 async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
     let Some(meta) = read(path).await else {
+        // A NeoForge mod: the agent reads the jar with NeoForge's own reader and answers what it needs.
+        let jar = path.to_path_buf();
+        if tokio::task::spawn_blocking(move || is_neoforge_mod(&jar)).await.unwrap_or(false) {
+            return ask(port, &["add", &path_of(path)]).await;
+        }
         return Ok("fail\tnot-live".into());
     };
     if add_configs(&meta, mixins).is_none() {
@@ -595,6 +610,11 @@ async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
         }
     }
     Ok("fail\tnot-live".into())
+}
+
+/// Whether the jar is a mod for NeoForge (it has a neoforge.mods.toml).
+fn is_neoforge_mod(path: &Path) -> bool {
+    std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()).is_some_and(|mut z| z.by_name("META-INF/neoforge.mods.toml").is_ok())
 }
 
 /// Where bundled mods taken out of their jars wait for a running game (the agent makes its own copy; a start loads

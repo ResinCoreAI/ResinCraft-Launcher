@@ -102,6 +102,10 @@ public final class Agent {
 
     private Agent() {}
 
+    static Instrumentation instrumentation() {
+        return instrumentation;
+    }
+
     public static void premain(String args, Instrumentation inst) {
         token = args == null ? "" : args.trim();
         instrumentation = inst;
@@ -111,7 +115,7 @@ public final class Agent {
     }
 
     private static void serve() {
-        try (ServerSocket server = new ServerSocket(0, 4, InetAddress.getLoopbackAddress())) {
+        try (ServerSocket server = new ServerSocket(0, 4, InetAddress.getByAddress(new byte[] {127, 0, 0, 1}))) {
             System.out.println(READY_LINE + server.getLocalPort());
             System.out.flush();
             sweep();
@@ -141,6 +145,8 @@ public final class Agent {
         if (line == null) return "fail\tempty";
         String[] f = line.split("\t", -1);
         if (f.length < 3 || !f[0].equals(token)) return "fail\ttoken";
+        ClassLoader neo = Neo.game();
+        if (neo != null) return Neo.handle(neo, f);
         Object loader = loaderImpl();
         Object game = call(loader, "getGameInstance");
         if (game == null) return "fail\tnot-ready";
@@ -737,6 +743,16 @@ public final class Agent {
         return startupBound(knot, jar, configs, loaded);
     }
 
+    /** startupBound, with the startup hooks to run once instead (see replay) added to `replays`. */
+    static String startupBoundFor(ClassLoader knot, Path jar, List<String> configs, List<String> replays) {
+        synchronized (REPLAYS) {
+            REPLAYS.clear();
+            String bound = startupBound(knot, jar, configs);
+            replays.addAll(REPLAYS);
+            return bound;
+        }
+    }
+
     /** startupBound with the loaded classes given (the test gives them). Gson and ASM come from the game. */
     static String startupBound(ClassLoader knot, Path jar, List<String> configs, Set<String> loaded) {
         try {
@@ -763,7 +779,9 @@ public final class Agent {
                             reader.getMethod("accept", visitor, int.class).invoke(r, node, 6);
                             if (!targetsLoaded(node, loaded)) continue;
                             String why = setsUpOnCreate(node);
-                            if (why != null) return prefix + m + ": " + why;
+                            // What a mixin sets up as objects are made only matters to objects that exist: AE2 gives
+                            // dropped items a field, and at the title screen there are none.
+                            if (why != null && (why.contains("static") || made(knot, targetsOf(node)))) return prefix + m + ": " + why;
                         }
                     }
                 }
@@ -771,6 +789,43 @@ public final class Agent {
             return null;
         } catch (Throwable e) {
             return "unreadable mixins: " + oneLine(e);
+        }
+    }
+
+    /**
+     * Whether an object of one of these classes (or of a class under one) exists right now, asked of the JVM itself: its
+     * class histogram (the jcmd GC.class_histogram, which collects garbage first) lists every class with objects.
+     * True when that can't be told.
+     */
+    static boolean made(ClassLoader knot, Set<String> targets) {
+        if (instrumentation == null) return true;
+        try {
+            Object server = Class.forName("java.lang.management.ManagementFactory").getMethod("getPlatformMBeanServer").invoke(null);
+            Class<?> nameType = Class.forName("javax.management.ObjectName");
+            Object command = nameType.getConstructor(String.class).newInstance("com.sun.management:type=DiagnosticCommand");
+            Method invoke = Class.forName("javax.management.MBeanServer").getMethod("invoke", nameType, String.class, Object[].class, String[].class);
+            String text = (String) invoke.invoke(server, command, "gcClassHistogram", new Object[] {new String[0]}, new String[] {String[].class.getName()});
+            Set<String> alive = new HashSet<>();
+            for (String line : text.split("\n")) {
+                String[] w = line.trim().split("\\s+");
+                if (w.length >= 4 && w[0].endsWith(":") && !w[1].equals("0")) alive.add(w[3]);
+            }
+            if (alive.isEmpty()) return true;
+            List<Class<?>> wanted = new ArrayList<>();
+            Class<?>[] all = instrumentation.getAllLoadedClasses();
+            for (Class<?> c : all) if (c.getClassLoader() == knot && targets.contains(c.getName())) wanted.add(c);
+            for (Class<?> c : all) {
+                if (!alive.contains(c.getName())) continue;
+                for (Class<?> t : wanted) {
+                    if (t.isAssignableFrom(c)) {
+                        System.out.println("[ResinCraft] live mods: objects of " + c.getName() + " exist");
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Throwable e) {
+            return true;
         }
     }
 
@@ -820,7 +875,7 @@ public final class Agent {
      * Mixin merged each handler into the client class under its own name or `handler$…$name`; it gets a fresh
      * CallbackInfo, and nothing for the constructor's own arguments (they're gone).
      */
-    private static void replay(ClassLoader knot, List<String> handlers) throws Exception {
+    static void replay(ClassLoader knot, List<String> handlers) throws Exception {
         if (handlers.isEmpty()) return;
         Object client;
         try {
@@ -861,8 +916,14 @@ public final class Agent {
             String name = (String) field(m, "name");
             int put = name.equals("<init>") ? PUTFIELD : name.equals("<clinit>") ? PUTSTATIC : -1;
             if (put >= 0) {
-                for (Object insn : (Object[]) call(field(m, "instructions"), "toArray")) {
+                Object[] insns = (Object[]) call(field(m, "instructions"), "toArray");
+                for (int at = 0; at < insns.length; at++) {
+                    Object insn = insns[at];
                     if (!insn.getClass().getSimpleName().equals("FieldInsnNode") || (int) call(insn, "getOpcode") != put) continue;
+                    // "= null", "= 0", "= false": what the field holds anyway on objects made before the mixin.
+                    int before = -1;
+                    for (int i = at - 1; i >= 0 && before < 0; i--) before = (int) call(insns[i], "getOpcode");
+                    if (before == 1 || before == 3 || before == 9 || before == 11 || before == 14) continue;
                     String f = (String) field(insn, "name");
                     if (self.equals(field(insn, "owner")) && !shadows.contains(f)) return (put == PUTFIELD ? "starting value of " : "static starting value of ") + f;
                 }
@@ -915,7 +976,7 @@ public final class Agent {
         return out;
     }
 
-    private static void setField(Object o, String name, Object value) throws Exception {
+    static void setField(Object o, String name, Object value) throws Exception {
         for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
             try {
                 Field f = c.getDeclaredField(name);
@@ -929,7 +990,7 @@ public final class Agent {
     }
 
     /** A field of `o` by name, from its class or a parent's, whatever its access. */
-    private static Object field(Object o, String name) throws Exception {
+    static Object field(Object o, String name) throws Exception {
         for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
             try {
                 Field f = c.getDeclaredField(name);
@@ -1025,7 +1086,7 @@ public final class Agent {
     }
 
     /** Copies `jar` into this game's folder, under a name no other copy has. */
-    private static Path copyOf(Path jar) throws Exception {
+    static Path copyOf(Path jar) throws Exception {
         Path dir = copies().resolve(Long.toString(ProcessHandle.current().pid()));
         Files.createDirectories(dir);
         Path to;
@@ -1377,7 +1438,7 @@ public final class Agent {
         String run() throws Exception;
     }
 
-    private static String onGame(Object game, Task task) throws Exception {
+    static String onGame(Object game, Task task) throws Exception {
         if (!(game instanceof Executor)) return task.run();
         CompletableFuture<String> done = new CompletableFuture<>();
         ((Executor) game).execute(() -> {
