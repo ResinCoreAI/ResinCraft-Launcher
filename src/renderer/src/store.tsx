@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AccountView, AppInfo, ContentKind, GameEvent, Instance, LogLine, QuickJoinRequest, Settings, TaskInfo } from '@shared/types'
 import { api } from './api'
 import { t, type EngineError } from './i18n'
+import { controllerBeforeLaunch, watchControllerDisconnect } from './controllerAuto'
 import { showTheme } from './customTheme'
 import { askNativeBuild } from './components/HorizonNative'
 import { askPackGate } from './components/PackGate'
@@ -144,6 +145,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [dismiss]
   )
 
+  // Controller mode: the controller mods it turned on go off again when the last controller disconnects.
+  useEffect(() => watchControllerDisconnect((text) => toast(text, 'success')), [toast])
+
   const refreshInstances = useCallback(async () => setInstances(await api.instances.list()), [])
   const removeInstances = useCallback(
     async (ids: string[]) => {
@@ -268,6 +272,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const bump = (n: number) => id && setStarting((s) => ({ ...s, [id]: Math.max(0, (s[id] ?? 0) + n) }))
       bump(1)
       try {
+        // Controller mode: the game's controller mod on (or off again with no controller) before it starts.
+        if (id) {
+          const told = await controllerBeforeLaunch(id)
+          if (told) toast(told.text, told.error ? 'error' : 'success')
+        }
         try {
           await launch()
         } catch (e) {
