@@ -166,6 +166,11 @@ pub fn size(c: &Contents, total_mb: u32) -> AutoMemory {
     if let Some(p) = c.pack_mb {
         mb = mb.max(round_up(p));
     }
+    // RTX Remix needs 6 GB to start its renderer, and past the RTX Pack's 8 GB a bigger heap only starves the
+    // runtime's own buffers in system memory (content/rtxpack.rs `REMIX_MAX_MB`).
+    if c.heavy.iter().any(|h| h == RTX_REMIX) {
+        mb = mb.clamp(REMIX_LEAST_MB, crate::content::rtxpack::REMIX_MAX_MB);
+    }
     let most = most_for(total_mb);
     let capped = mb > most;
     AutoMemory {
@@ -179,8 +184,12 @@ pub fn size(c: &Contents, total_mb: u32) -> AutoMemory {
     }
 }
 
+/// RTX Remix's renderer mod, as it's named among the heavy mods.
+const RTX_REMIX: &str = "RTX Remix";
+/// The least a game running RTX Remix gets.
+const REMIX_LEAST_MB: u32 = 6144;
 /// Heavy mods, by the start of their jar's name (lowercase, without separators).
-const HEAVY: &[(&str, &str)] = &[("distanthorizons", "Distant Horizons")];
+const HEAVY: &[(&str, &str)] = &[("distanthorizons", "Distant Horizons"), ("rtxremixrenderer", RTX_REMIX)];
 /// Mods that load shader packs.
 const SHADER_LOADERS: &[&str] = &["iris", "oculus", "optifine"];
 
@@ -471,6 +480,19 @@ mod tests {
         assert_eq!(size(&x, 16384).mb, 5120);
         x.heavy = vec!["Distant Horizons".into()];
         assert_eq!(size(&x, 16384).mb, 6144);
+    }
+
+    #[test]
+    fn rtx_remix_gets_6_to_8_gb() {
+        let mut x = c(LoaderType::Fabric, "1.21.1", 2);
+        x.heavy = vec![RTX_REMIX.into()];
+        assert_eq!(size(&x, 32768).mb, 6144);
+        x.mods = 600;
+        assert_eq!(size(&x, 32768).mb, 8192);
+        // The PC still caps it: an 8 GB PC can't give 6.
+        x.mods = 2;
+        let a = size(&x, 8192);
+        assert_eq!((a.mb, a.capped), (4096, true));
     }
 
     #[test]
