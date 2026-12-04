@@ -19,23 +19,21 @@ const MODRINTH = [
   { id: 'bXX9h73M', name: 'MidnightControls' }
 ]
 const KNOWN = /resin ?controller|controlify|midnightcontrols|controllable/i
-const YACL = { id: '1eAoo2KR', file: /yet_another_config_lib|yacl/i }
 const FABRIC_API = { id: 'P7dR8mSH', file: /fabric-api/i }
 const FRAMEWORK = { slug: 'framework', file: /^framework-/i }
 
 /**
- * The libraries Resin Controller needs on this version and loader, which depend on the mod it's built on there:
- * Controlify (1.19.4 Fabric, 1.20.2, 1.20.3, 1.20.5–1.20.6, 1.21 and newer) needs YACL, and Fabric API before 1.21;
- * Controllable (1.19.4 Forge, 1.20.1, 1.20.4) needs MrCrayfish's Framework (CurseForge only), and Fabric API on Fabric;
- * LambdaControls and MidnightControls (Fabric 1.15–1.19.3) need Fabric API; Controllable 1.12.2 needs nothing.
+ * The libraries Resin Controller needs on this version and loader. Every Fabric build needs Fabric API (the Controlify
+ * builds used to get it through YACL, which Resin Controller no longer uses: its settings screens are built in);
+ * Controllable (1.19.4 Forge, 1.20.1, 1.20.4) also needs MrCrayfish's Framework (CurseForge only); Forge 1.12.2 and
+ * the NeoForge builds need nothing.
  */
 export function resinNeeds(mcVersion: string, loader: string) {
   const [major, minor = 0] = mcVersion.split('.').map(Number)
   const step = major >= 26 ? 99 : minor
   const fabric = loader === 'fabric' || loader === 'quilt'
   const controllable = mcVersion === '1.20.1' || mcVersion === '1.20.4' || (mcVersion === '1.19.4' && !fabric)
-  const controlify = step >= 21 || ['1.20.2', '1.20.3', '1.20.5', '1.20.6'].includes(mcVersion) || (mcVersion === '1.19.4' && fabric)
-  return { yacl: controlify, framework: controllable, fabricApi: fabric && step >= 14 && step <= 20 }
+  return { framework: controllable, fabricApi: fabric && step >= 14 }
 }
 
 type Pick = { projectId: string; name: string; versionId: string }
@@ -66,7 +64,6 @@ async function addResinLibraries(inst: Instance) {
     if (v) await api.content.install(inst.id, lib.id, 'mod', v.id)
   }
   const needs = resinNeeds(inst.mcVersion, inst.loader)
-  if (needs.yacl) await modrinth(YACL)
   if (needs.fabricApi) await modrinth(FABRIC_API)
   if (needs.framework && !has(FRAMEWORK.file)) {
     const fw = await curseforgePick(inst, 'Framework', FRAMEWORK.slug)
