@@ -52,6 +52,7 @@ import { useStore, type Route } from './store'
 import { t, type Key } from './i18n'
 import { hasBedrockApp } from './platform'
 import { useAdminStatus } from './adminStatus'
+import { setThemeAdmin } from './themes'
 import { useInboxBadge, useInboxWatch } from './inboxState'
 import { Celebrate } from './components/Celebrate'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -192,6 +193,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', key)
   }, [])
   const isAdmin = useAdminStatus()
+  // Relay admins get Settings → Appearance → Show all themes, like Dev builds (themes.ts).
+  useEffect(() => setThemeAdmin(isAdmin), [isAdmin])
   const classic = useClassicLayout()
   const storeOpen = useStoreOpen()
   // Resin Credit of the active account, under its name in the header (while its relay has it on).

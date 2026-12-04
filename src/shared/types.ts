@@ -125,6 +125,10 @@ export interface Instance {
   optimizedFlags?: boolean
   /** ZGC instead of G1GC in those flags; unset follows Settings. */
   useZgc?: boolean
+  /** Live mods for this instance; unset follows Settings. */
+  liveMods?: boolean
+  /** Live mixin mods (beta) for this instance; unset follows Settings. */
+  liveMixins?: boolean
   modpack?: { projectId?: string; versionId?: string; name: string }
   pendingDownloads?: PendingDownload[]
   /** Library group; none = Ungrouped. */
@@ -300,6 +304,10 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   optimizedFlags?: boolean | null
   /** `null` follows Settings again. */
   useZgc?: boolean | null
+  /** `null` follows Settings again. */
+  liveMods?: boolean | null
+  /** `null` follows Settings again. */
+  liveMixins?: boolean | null
   /** `null` moves the instance back to Ungrouped. */
   group?: string | null
   /** `null` clears the instance's own environment variables. */

@@ -95,14 +95,16 @@ fn ports<R>(f: impl FnOnce(&mut HashMap<String, u16>) -> R) -> R {
     f(PORTS.lock().unwrap().get_or_insert_with(HashMap::new))
 }
 
-/// Whether this launch gets the agent: the setting is on, and it's Fabric on Minecraft 1.21 or newer.
+/// Whether this launch gets the agent: live mods are on (the instance's own choice, else Settings), and it's Fabric
+/// on Minecraft 1.21 or newer.
 pub fn wanted(inst: &Instance, settings: &Settings) -> bool {
-    settings.live_mods && inst.loader == LoaderType::Fabric && supported(&inst.mc_version)
+    inst.live_mods.unwrap_or(settings.live_mods) && inst.loader == LoaderType::Fabric && supported(&inst.mc_version)
 }
 
-/// Whether this launch also gets live mixin mods (beta): it runs on a JetBrains Runtime.
+/// Whether this launch also gets live mixin mods (beta; the instance's own choice, else Settings): it runs on a
+/// JetBrains Runtime.
 pub fn mixins_wanted(inst: &Instance, settings: &Settings) -> bool {
-    settings.live_mixins && wanted(inst, settings)
+    inst.live_mixins.unwrap_or(settings.live_mixins) && wanted(inst, settings)
 }
 
 fn supported(mc: &str) -> bool {
@@ -570,6 +572,30 @@ mod tests {
 
     fn files(list: &[(&str, u64)]) -> Vec<(String, u64)> {
         list.iter().map(|(n, s)| (n.to_string(), *s)).collect()
+    }
+
+    #[test]
+    fn an_instance_can_choose_its_own_live_mods() {
+        let inst = |extra: serde_json::Value| -> Instance {
+            let mut v = serde_json::json!({ "id": "i", "name": "i", "mcVersion": "1.21.1", "loader": "fabric", "color": "#000000", "createdAt": 0 });
+            v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            serde_json::from_value(v).unwrap()
+        };
+        let mut on = Settings::default();
+        on.live_mods = true;
+        on.live_mixins = true;
+        let off = Settings::default();
+        // Unset follows Settings.
+        assert!(wanted(&inst(serde_json::json!({})), &on) && mixins_wanted(&inst(serde_json::json!({})), &on));
+        assert!(!wanted(&inst(serde_json::json!({})), &off));
+        // Its own choice wins either way.
+        assert!(!wanted(&inst(serde_json::json!({ "liveMods": false })), &on));
+        assert!(wanted(&inst(serde_json::json!({ "liveMods": true })), &off));
+        assert!(!mixins_wanted(&inst(serde_json::json!({ "liveMods": true })), &off));
+        assert!(mixins_wanted(&inst(serde_json::json!({ "liveMods": true, "liveMixins": true })), &off));
+        assert!(!mixins_wanted(&inst(serde_json::json!({ "liveMixins": false })), &on));
+        // Live mixin mods without live mods: neither.
+        assert!(!mixins_wanted(&inst(serde_json::json!({ "liveMods": false, "liveMixins": true })), &on));
     }
 
     #[test]

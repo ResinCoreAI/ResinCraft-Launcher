@@ -91,6 +91,8 @@ pub async fn create(data: NewInstance, extra: impl FnOnce(&mut Instance)) -> Res
         jvm_args: None,
         optimized_flags: None,
         use_zgc: None,
+        live_mods: None,
+        live_mixins: None,
         modpack: None,
         pending_downloads: None,
         group: data.group.map(|g| g.trim().to_string()).filter(|g| !g.is_empty()),

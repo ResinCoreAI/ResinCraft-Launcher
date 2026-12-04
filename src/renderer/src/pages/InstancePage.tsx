@@ -1125,6 +1125,54 @@ function MemorySetting({ inst, save }: { inst: Instance; save: (patch: Parameter
 }
 
 /** Lighter game settings for a PC short of memory or with integrated graphics, applied only when asked. */
+/** Live mods work on Fabric for Minecraft 1.21 and newer (as game/livemods.rs `supported`). */
+function liveModsSupported(inst: Instance): boolean {
+  if (inst.loader !== 'fabric') return false
+  const [major, minor] = inst.mcVersion.split(/[.\- ]/).map((p) => Number(p))
+  return major === 1 ? minor >= 21 : major >= 26
+}
+
+type LiveChoice = 'default' | 'on' | 'off'
+const liveChoice = (v: boolean | undefined): LiveChoice => (v == null ? 'default' : v ? 'on' : 'off')
+const liveValue = (c: LiveChoice): boolean | null => (c === 'default' ? null : c === 'on')
+
+/** This instance's own Live mods and Live mixin mods (beta); Launcher default follows Settings. */
+function LiveModsSettings({ inst, save }: { inst: Instance; save: (patch: Parameters<typeof api.instances.update>[1]) => Promise<unknown> }) {
+  const { settings } = useStore()
+  const liveOn = inst.liveMods ?? settings?.liveMods ?? false
+  const options = (on: boolean | undefined, disabled = false) => [
+    { value: 'default' as const, label: `${t('instance.settings.flagsDefault')} (${t(on ? 'instance.settings.liveOn' : 'instance.settings.flagsOff')})`, disabled },
+    { value: 'on' as const, label: t('instance.settings.liveOn'), disabled },
+    { value: 'off' as const, label: t('instance.settings.flagsOff'), disabled }
+  ]
+  return (
+    <>
+      <div className="setting">
+        <div className="text">
+          <b>
+            {t('settings.liveMods')} <span className="chip">{t('updates.channel.beta')}</span>
+          </b>
+          <span>{t('instance.settings.liveModsHint')}</span>
+        </div>
+        <Segmented<LiveChoice> value={liveChoice(inst.liveMods)} onChange={(v) => void save({ liveMods: liveValue(v) })} options={options(settings?.liveMods)} />
+      </div>
+      <div className="setting">
+        <div className="text">
+          <b>
+            {t('settings.liveMixins')} <span className="chip">{t('updates.channel.beta')}</span>
+          </b>
+          <span>{t('instance.settings.liveMixinsHint')}</span>
+        </div>
+        <Segmented<LiveChoice>
+          value={liveChoice(inst.liveMixins)}
+          onChange={(v) => void save({ liveMixins: liveValue(v) })}
+          options={options(settings?.liveMixins, !liveOn)}
+        />
+      </div>
+    </>
+  )
+}
+
 function LowEndSetting({ inst }: { inst: Instance }) {
   const { toast, games } = useStore()
   const [busy, setBusy] = useState(false)
@@ -1273,6 +1321,7 @@ function SettingsTab({ inst }: { inst: Instance }) {
               ]}
             />
           </div>
+          {liveModsSupported(inst) && <LiveModsSettings inst={inst} save={save} />}
           <div className="setting stack">
             <div className="text">
               <b>{t('instance.settings.jvmArgs')}</b>

@@ -8,7 +8,7 @@ import { cssVarIn, draftFromScreen, forgetPicture, importThemeText, notATheme, p
 import { CssGuide } from './CssGuide'
 import { ThemeMaker } from './ThemeMaker'
 import { t } from '../i18n'
-import { activeSeason, allThemesOn, effectiveTheme, isDevBuild, setAllThemes, snowNow, THEMES, themesNow } from '../themes'
+import { activeSeason, ALL_THEMES_EVENT, allThemesOn, canShowAllThemes, effectiveTheme, isDevBuild, setAllThemes, snowNow, THEMES, themesNow } from '../themes'
 import { ConfirmModal, Switch } from './ui'
 
 /** The colour variables a custom theme usually changes, filled in with the current theme's values. */
@@ -43,8 +43,15 @@ function CustomSwatch({ th }: { th: CustomTheme }) {
 /** Settings → Appearance: the theme cards, the holiday themes, and the player's own CSS. */
 export function ThemePicker({ s, set }: { s: Settings; set: (patch: Partial<Settings>) => void }) {
   const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches
-  // Dev builds: Show all themes (themes.ts), re-read when it changes.
+  // Dev builds and Relay admins: Show all themes (themes.ts), re-read when it changes (an admin's account is only
+  // known once the relay answers).
   const [allThemes, setAll] = useState(allThemesOn)
+  const [canShowAll, setCanShowAll] = useState(canShowAllThemes)
+  useEffect(() => {
+    const check = () => (setAll(allThemesOn()), setCanShowAll(canShowAllThemes()))
+    window.addEventListener(ALL_THEMES_EVENT, check)
+    return () => window.removeEventListener(ALL_THEMES_EVENT, check)
+  }, [])
   const toggleAll = () => {
     setAllThemes(!allThemes)
     setAll(allThemesOn())
@@ -115,10 +122,10 @@ export function ThemePicker({ s, set }: { s: Settings; set: (patch: Partial<Sett
           <b>{t('settings.theme')}</b>
           <span>{t('settings.theme.hint')}</span>
         </div>
-        {isDevBuild() && (
+        {canShowAll && (
           <div className="theme-season theme-dev">
-            <span className="chip warn">Dev</span>
-            <span className="grow">{t('settings.theme.devAllHint')}</span>
+            <span className="chip warn">{isDevBuild() ? 'Dev' : 'Admin'}</span>
+            <span className="grow">{t(isDevBuild() ? 'settings.theme.devAllHint' : 'settings.theme.adminAllHint')}</span>
             <button className="btn sm" aria-pressed={allThemes} onClick={toggleAll}>
               {t(allThemes ? 'settings.theme.devAllOff' : 'settings.theme.devAll')}
             </button>

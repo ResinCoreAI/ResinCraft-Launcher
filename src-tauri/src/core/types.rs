@@ -191,6 +191,12 @@ pub struct Instance {
     /// ZGC instead of G1GC in those flags; None follows Settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub use_zgc: Option<bool>,
+    /// Live mods (game/livemods.rs) for this instance; None follows Settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live_mods: Option<bool>,
+    /// Live mixin mods (beta) for this instance; None follows Settings. Needs live mods on for it too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live_mixins: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modpack: Option<ModpackRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

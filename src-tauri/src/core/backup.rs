@@ -636,7 +636,7 @@ pub const SHARE_EXT: &str = "resinpack";
 /// screenshots, logs and the player's own options stay on this PC).
 const SHARE_FOLDERS: &[&str] = &["mods", "resourcepacks", "shaderpacks", "config", "defaultconfigs", "kubejs", "scripts", "global_packs", "datapacks", "patchouli_books", "openloader"];
 /// Fields of instance.json that only mean something on the sender's PC, or could run commands on the receiver's.
-const SHARE_DROPPED: &[&str] = &["javaPath", "jvmArgs", "env", "commands", "playtime", "playtimeBy", "lastPlayed", "group", "syncSettings", "syncGroup", "pendingDownloads"];
+const SHARE_DROPPED: &[&str] = &["javaPath", "jvmArgs", "env", "commands", "playtime", "playtimeBy", "lastPlayed", "group", "syncSettings", "syncGroup", "pendingDownloads", "liveMods", "liveMixins"];
 /// Share files older than this are leftovers (a send that never finished): removed when the next one is made.
 const SHARE_KEEP_SECS: u64 = 6 * 3600;
 

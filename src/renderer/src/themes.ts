@@ -38,9 +38,10 @@ export const SEASONS: Season[] = [
   { theme: 'christmas', month: 12, day: 31, from: [12, 20] }
 ]
 
-// ---- Dev builds: every theme, whatever the date ----
+// ---- Dev builds and Relay admins: every theme, whatever the date ----
 
 let devBuild = false
+let themeAdmin = false
 const ALL_KEY = 'resin.dev.allThemes'
 /** Fired when Show all themes is turned on or off, so the theme and the snow are worked out again. */
 export const ALL_THEMES_EVENT = 'resin-all-themes'
@@ -53,10 +54,20 @@ export function setDevBuild(on: boolean): void {
 }
 export const isDevBuild = (): boolean => devBuild
 
-/** Settings → Appearance → Show all themes (Dev builds only, kept on this PC): the holiday themes can be picked and
- * the snow falls on any day, to see them before their dates. */
+/** Set by App from the active account: one of ResinCraft Relay's admins or developers (adminStatus.ts). */
+export function setThemeAdmin(on: boolean): void {
+  if (themeAdmin === on) return
+  themeAdmin = on
+  window.dispatchEvent(new Event(ALL_THEMES_EVENT))
+}
+
+/** Whether Show all themes is offered: a Dev build, or a Relay admin's account. */
+export const canShowAllThemes = (): boolean => devBuild || themeAdmin
+
+/** Settings → Appearance → Show all themes (Dev builds and Relay admins, kept on this PC): the holiday themes can be
+ * picked and the snow falls on any day, to see them before their dates. */
 export function allThemesOn(): boolean {
-  if (!devBuild) return false
+  if (!canShowAllThemes()) return false
   try {
     return localStorage.getItem(ALL_KEY) === '1'
   } catch {
