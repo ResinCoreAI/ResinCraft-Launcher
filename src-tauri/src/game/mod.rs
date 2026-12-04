@@ -16,6 +16,7 @@ pub mod optifine;
 pub mod priority;
 pub mod rejoin;
 pub mod versionpatch;
+pub mod vr;
 pub mod window;
 
 use std::sync::atomic::{AtomicBool, Ordering};

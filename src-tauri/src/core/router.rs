@@ -38,6 +38,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         (_, "instances:launch" | "instances:kill" | "instances:restart" | "instances:restartStates" | "instances:running" | "instances:runs" | "instances:crashFix" | "instances:reinstall") => crate::game::handle(channel, args).await,
         ("app" | "settings" | "instances" | "screen", _) => crate::app_cmds::handle(channel, args).await,
         ("versions" | "java", _) => crate::game::handle(channel, args).await,
+        // Instance → Settings → Play in VR: which VR runtimes this PC has (game/vr.rs).
+        ("vr", _) => crate::game::vr::handle(channel, args).await,
         ("optifine", _) => crate::game::optifine::handle(channel, args).await,
         ("content", _) => crate::content::handle(channel, args).await,
         ("server", _) => crate::server::handle(channel, args).await,

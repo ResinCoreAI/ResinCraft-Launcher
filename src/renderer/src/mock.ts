@@ -613,6 +613,7 @@ export function mockApi(): ResinApi {
         ]),
       browse: async () => null
     },
+    vr: { runtimes: () => wait({ steamvr: true, openxr: 'SteamVR', oculus: false }) },
     optifine: {
       browse: async () => 'C:\\Users\\you\\Downloads\\OptiFine_1.21.1_HD_U_J1.jar',
       inspect: async (path, mc) => {

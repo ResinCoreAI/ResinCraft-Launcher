@@ -424,6 +424,16 @@ export interface EngineText {
   params?: Record<string, unknown>
 }
 
+/** The VR runtimes on this PC (game/vr.rs), for Instance → Settings → Play in VR. */
+export interface VrRuntimes {
+  /** SteamVR is installed. */
+  steamvr: boolean
+  /** The active OpenXR runtime's name, if one is set. */
+  openxr?: string | null
+  /** The Meta Quest Link / Oculus PC app is installed. */
+  oculus: boolean
+}
+
 export interface JavaInstall {
   path: string
   version: string
@@ -3712,6 +3722,9 @@ export interface ResinApi {
   java: {
     list(): Promise<JavaInstall[]>
     browse(): Promise<string | null>
+  }
+  vr: {
+    runtimes(): Promise<VrRuntimes>
   }
   /** Discover → My projects: posting to ResinCraft Relay for Discover's ResinCraft source. */
   community: {

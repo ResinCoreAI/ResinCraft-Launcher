@@ -69,6 +69,7 @@ import WorldsTab from '../components/WorldsTab'
 import { OptifineSteps, optifineFits, optifineHow } from '../components/Optifine'
 import { InstanceMulticore } from '../components/Multicore'
 import { InstanceController } from '../components/ControllerSupport'
+import { InstanceVr } from '../components/VrSupport'
 import { InstanceRtxRemix } from '../components/RtxRemix'
 import { OwnPackChip, PackDetailsModal } from '../components/OwnPack'
 import { instanceOwner, PackChip, PackVersionSetting } from '../components/PackVersion'
@@ -1309,6 +1310,8 @@ function SettingsTab({ inst }: { inst: Instance }) {
       </div>
 
       <InstanceController inst={inst} />
+
+      <InstanceVr inst={inst} />
 
       <InstanceSettingsSync inst={inst} />
 
