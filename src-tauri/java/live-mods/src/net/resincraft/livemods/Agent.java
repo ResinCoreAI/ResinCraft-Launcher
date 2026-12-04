@@ -25,10 +25,12 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.CodeSource;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -58,6 +60,10 @@ import java.util.concurrent.TimeUnit;
  *   registered with Mixin, which is made to pick them up although the game already started; every class the game has
  *   loaded that they target is run through Mixin again (from its bytes before any mixin) and swapped in. That needs a
  *   JetBrains Runtime with -XX:+AllowEnhancedClassRedefinition, since mixins add methods and fields.
+ *   Its access widener joins Fabric's (the loaded classes it names are swapped in widened the same way) and its
+ *   preLaunch entrypoints run first. A mod whose mixins set things up as objects of an already loaded class are made
+ *   (a field with a starting value, code added to a constructor or a static initializer) gets the restart instead:
+ *   objects the game made at its start never get that, and the mod fails on them later (Sodium does).
  * - update: swaps the code of a loaded mod's classes for its new version's in place (the JVM's class redefinition),
  *   keeping what the mod holds; classes new in that version join the class path. The JVM only swaps method bodies:
  *   a version that adds or removes methods or fields, or changes a class's parents, needs the restart.
@@ -65,7 +71,7 @@ import java.util.concurrent.TimeUnit;
  * The launcher only asks for mods with no mixins, access wideners or bundled jars, since those change Minecraft's own
  * code, which this can't undo. Anything else gets the restart card. The launcher talks to it over a socket on
  * 127.0.0.1; every request starts with the token given as the agent's argument. One request per connection, one line
- * each way, fields split by tabs: "token\tadd\tpath\tid\tdepends,…\tmain,…\tclient,…[\tmixin configs,…]", "token\tdisable\tpath",
+ * each way, fields split by tabs: "token\tadd\tpath\tid\tdepends,…\tmain,…\tclient,…[\tmixin configs,…\taccess widener\tpreLaunch,…]", "token\tdisable\tpath",
  * "token\tenable\tpath", "token\tupdate\told path\tnew path\tid". The answer is "ok" or "fail\treason".
  */
 public final class Agent {
@@ -143,7 +149,9 @@ public final class Agent {
             case "add":
                 if (f.length < 7) return "fail\tbad-request";
                 List<String> mixins = f.length > 7 ? list(f[7]) : new ArrayList<>();
-                return onGame(game, () -> add(loader, knot, f[2], key, f[3], list(f[4]), list(f[5]), list(f[6]), mixins));
+                String widener = f.length > 8 ? f[8].trim() : "";
+                List<String> preLaunch = f.length > 9 ? list(f[9]) : new ArrayList<>();
+                return onGame(game, () -> add(loader, knot, f[2], key, f[3], list(f[4]), list(f[5]), list(f[6]), mixins, widener, preLaunch));
             case "disable":
                 return onGame(game, () -> {
                     synchronized (OFF) {
@@ -169,10 +177,15 @@ public final class Agent {
         }
     }
 
-    private static String add(Object loader, ClassLoader knot, String path, String key, String id, List<String> depends, List<String> main, List<String> client, List<String> mixins) {
-        // Mixins need the JetBrains Runtime's redefinition: without it, nothing is touched.
-        if (!mixins.isEmpty() && !enhanced()) return "fail\tneeds-jbr";
+    private static String add(Object loader, ClassLoader knot, String path, String key, String id, List<String> depends, List<String> main, List<String> client, List<String> mixins, String widener, List<String> preLaunch) {
+        // Changing Minecraft's own classes needs the JetBrains Runtime's redefinition: without it, nothing is touched.
+        boolean changes = !mixins.isEmpty() || !widener.isEmpty();
+        if (changes && !enhanced()) return "fail\tneeds-jbr";
         try {
+            if (!mixins.isEmpty()) {
+                String bound = startupBound(knot, Paths.get(path), mixins);
+                if (bound != null) return "fail\tneeds-start\t" + bound;
+            }
             synchronized (ADDED) {
                 if (ADDED.containsKey(id) || loaded(loader, id)) return "fail\tloaded";
                 for (String d : depends) {
@@ -185,8 +198,11 @@ public final class Agent {
                 JARS.put(key, new LinkedHashSet<>(Collections.singleton(norm(copy.toString()))));
             }
             addToClassPath(copy);
-            if (!mixins.isEmpty()) {
-                String failed = applyMixins(knot, id, mixins);
+            Set<String> changed = new LinkedHashSet<>();
+            if (changes) {
+                Set<String> widened = widener.isEmpty() ? new LinkedHashSet<>() : widen(knot, copy, widener);
+                for (String c : preLaunch) start(knot, c, "onPreLaunch");
+                String failed = applyMixins(knot, id, mixins, widened, changed);
                 // Registered configs can't be taken back: the restart sorts it out.
                 if (failed != null) return failed;
             }
@@ -195,6 +211,9 @@ public final class Agent {
             guard(knot, key);
             return "ok";
         } catch (Throwable e) {
+            // The whole trace goes to the game's log, for finding out why.
+            System.err.println("[ResinCraft] live mods: " + id + " failed to start");
+            e.printStackTrace();
             // Whatever it hooked up before failing comes out again; its classes stay loaded until the restart.
             try {
                 take(knot, jarsOf(key));
@@ -221,7 +240,7 @@ public final class Agent {
      * the new mixins join the ones already there. The classes are swapped in all at once. Null when done, else the
      * failure to answer.
      */
-    private static String applyMixins(ClassLoader knot, String id, List<String> configs) {
+    private static String applyMixins(ClassLoader knot, String id, List<String> configs, Set<String> widened, Set<String> changed) {
         try {
             Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins", true, knot);
             Class<?> iConfig = Class.forName("org.spongepowered.asm.mixin.extensibility.IMixinConfig", true, knot);
@@ -267,7 +286,7 @@ public final class Agent {
                 select.invoke(processor, field(processor, "currentEnvironment"));
             }
 
-            Set<String> targets = new LinkedHashSet<>();
+            Set<String> targets = new LinkedHashSet<>(widened);
             for (Object config : mine) {
                 for (Object t : (Set<?>) iConfig.getMethod("getTargets").invoke(config)) targets.add(((String) t).replace('/', '.'));
             }
@@ -282,6 +301,7 @@ public final class Agent {
                 byte[] raw = (byte[]) before.invoke(delegate, c.getName());
                 if (raw == null) continue;
                 defs.add(new ClassDefinition(c, (byte[]) transform.invoke(transformer, c.getName(), c.getName(), raw)));
+                changed.add(c.getName());
             }
             if (!defs.isEmpty()) instrumentation.redefineClasses(defs.toArray(new ClassDefinition[0]));
             System.out.println("[ResinCraft] live mods: mixins of " + id + " applied (" + defs.size() + " loaded classes changed, "
@@ -290,6 +310,194 @@ public final class Agent {
         } catch (Throwable e) {
             return "fail\tmixin\t" + oneLine(e);
         }
+    }
+
+    /**
+     * Adds the mod's access widener (the file at `file` in its jar) to Fabric's, so the classes it names are widened when
+     * they're read from now on; returns those classes, for the loaded ones to be swapped in widened too.
+     */
+    private static Set<String> widen(ClassLoader knot, Path jar, String file) throws Exception {
+        byte[] text;
+        try (ZipFile z = new ZipFile(jar.toFile())) {
+            ZipEntry e = z.getEntry(file);
+            if (e == null) throw new IllegalStateException("no " + file + " in the mod");
+            text = readAll(z.getInputStream(e));
+        }
+        Set<String> classes = new LinkedHashSet<>();
+        for (String line : new String(text, StandardCharsets.UTF_8).split("\n")) {
+            // "accessible class a/B", "mutable field a/B name desc", …: the third word is the class.
+            String[] w = line.replaceAll("#.*", "").trim().split("\\s+");
+            if (w.length >= 3 && !w[0].startsWith("accessWidener") && !w[0].startsWith("classTweaker")) classes.add(w[2].replace('/', '.'));
+        }
+        Class<?> fabric = Class.forName("net.fabricmc.loader.impl.FabricLoaderImpl", true, knot);
+        Object loader = fabric.getField("INSTANCE").get(null);
+        String namespace = "intermediary";
+        try {
+            Object launcher = Class.forName("net.fabricmc.loader.impl.launch.FabricLauncherBase", true, knot).getMethod("getLauncher").invoke(null);
+            Object mappings = launcher.getClass().getMethod("getMappingConfiguration").invoke(launcher);
+            Method ns;
+            try {
+                ns = mappings.getClass().getMethod("getRuntimeNamespace");
+            } catch (NoSuchMethodException old) {
+                ns = mappings.getClass().getMethod("getTargetNamespace");
+            }
+            namespace = (String) ns.invoke(mappings);
+        } catch (Throwable ignored) {
+        }
+        BufferedReader in = new BufferedReader(new InputStreamReader(new java.io.ByteArrayInputStream(text), StandardCharsets.UTF_8));
+        try {
+            // Fabric Loader 0.17 and newer: class tweakers.
+            Object tweaker = fabric.getMethod("getClassTweaker").invoke(loader);
+            Class<?> reader = Class.forName("net.fabricmc.loader.impl.lib.classtweaker.api.ClassTweakerReader", true, knot);
+            Class<?> visitor = Class.forName("net.fabricmc.loader.impl.lib.classtweaker.api.visitor.ClassTweakerVisitor", true, knot);
+            Object r = reader.getMethod("create", visitor).invoke(null, tweaker);
+            reader.getMethod("read", BufferedReader.class, String.class).invoke(r, in, namespace);
+        } catch (NoSuchMethodException older) {
+            Object widener = fabric.getMethod("getAccessWidener").invoke(loader);
+            Class<?> reader = Class.forName("net.fabricmc.accesswidener.AccessWidenerReader", true, knot);
+            Class<?> visitor = Class.forName("net.fabricmc.accesswidener.AccessWidenerVisitor", true, knot);
+            Object r = reader.getConstructor(visitor).newInstance(widener);
+            reader.getMethod("read", BufferedReader.class, String.class).invoke(r, in, namespace);
+        }
+        return classes;
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        try (java.io.InputStream i = in) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = i.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    private static final String MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;";
+    private static final String SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
+    private static final int PUTSTATIC = 179, PUTFIELD = 181;
+
+    /**
+     * The first of the mod's mixins (in its configs `configs`, in the jar at `jar`) that sets things up as objects of a
+     * class the game has loaded are made, with why; null when none does. A field with a starting value, code added to a
+     * constructor, and a static starting value only reach objects made from now on: the game's own (made at its start,
+     * like the world renderer) never get them. When the mixins can't be read, that's the answer too.
+     */
+    private static String startupBound(ClassLoader knot, Path jar, List<String> configs) {
+        Set<String> loaded = new HashSet<>();
+        for (Class<?> c : instrumentation.getAllLoadedClasses()) if (c.getClassLoader() == knot) loaded.add(c.getName());
+        return startupBound(knot, jar, configs, loaded);
+    }
+
+    /** startupBound with the loaded classes given (the test gives them). Gson and ASM come from the game. */
+    static String startupBound(ClassLoader knot, Path jar, List<String> configs, Set<String> loaded) {
+        try {
+            Class<?> parser = Class.forName("com.google.gson.JsonParser", true, knot);
+            Class<?> reader = Class.forName("org.objectweb.asm.ClassReader", true, knot);
+            Class<?> nodeClass = Class.forName("org.objectweb.asm.tree.ClassNode", true, knot);
+            Class<?> visitor = Class.forName("org.objectweb.asm.ClassVisitor", true, knot);
+            try (ZipFile z = new ZipFile(jar.toFile())) {
+                for (String cfg : configs) {
+                    ZipEntry e = z.getEntry(cfg);
+                    if (e == null) continue;
+                    Object json = parser.getMethod("parseString", String.class).invoke(null, new String(readAll(z.getInputStream(e)), StandardCharsets.UTF_8));
+                    Object pkg = jsonGet(json, "package");
+                    if (pkg == null) continue;
+                    String prefix = (String) call(pkg, "getAsString") + ".";
+                    // The game is a client: "server" mixins aren't applied.
+                    for (String list : new String[] {"mixins", "client"}) {
+                        for (String m : jsonStrings(json, list)) {
+                            ZipEntry ce = z.getEntry((prefix + m).replace('.', '/') + ".class");
+                            if (ce == null) continue;
+                            Object node = nodeClass.getConstructor().newInstance();
+                            Object r = reader.getConstructor(byte[].class).newInstance((Object) readAll(z.getInputStream(ce)));
+                            // No debug info or frames: only the annotations and instructions are looked at.
+                            reader.getMethod("accept", visitor, int.class).invoke(r, node, 6);
+                            if (!targetsLoaded(node, loaded)) continue;
+                            String why = setsUpOnCreate(node);
+                            if (why != null) return prefix + m + ": " + why;
+                        }
+                    }
+                }
+            }
+            return null;
+        } catch (Throwable e) {
+            return "unreadable mixins: " + oneLine(e);
+        }
+    }
+
+    /** Whether a class the mixin (an ASM ClassNode) targets is loaded. */
+    private static boolean targetsLoaded(Object node, Set<String> loaded) throws Exception {
+        for (Object a : annotations(node)) {
+            if (!MIXIN.equals(field(a, "desc"))) continue;
+            List<?> values = (List<?>) field(a, "values");
+            for (int i = 0; values != null && i + 1 < values.size(); i += 2) {
+                String key = (String) values.get(i);
+                if (!key.equals("value") && !key.equals("targets")) continue;
+                for (Object t : (List<?>) values.get(i + 1)) {
+                    String name = t instanceof String ? (String) t : (String) call(t, "getClassName");
+                    if (loaded.contains(name.replace('/', '.'))) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** What the mixin (an ASM ClassNode) sets up as objects are made, or null. */
+    private static String setsUpOnCreate(Object node) throws Exception {
+        String self = (String) field(node, "name");
+        Set<String> shadows = new HashSet<>();
+        for (Object f : (List<?>) field(node, "fields")) {
+            for (Object a : annotations(f)) if (SHADOW.equals(field(a, "desc"))) shadows.add((String) field(f, "name"));
+        }
+        for (Object m : (List<?>) field(node, "methods")) {
+            String name = (String) field(m, "name");
+            int put = name.equals("<init>") ? PUTFIELD : name.equals("<clinit>") ? PUTSTATIC : -1;
+            if (put >= 0) {
+                for (Object insn : (Object[]) call(field(m, "instructions"), "toArray")) {
+                    if (!insn.getClass().getSimpleName().equals("FieldInsnNode") || (int) call(insn, "getOpcode") != put) continue;
+                    String f = (String) field(insn, "name");
+                    if (self.equals(field(insn, "owner")) && !shadows.contains(f)) return (put == PUTFIELD ? "starting value of " : "static starting value of ") + f;
+                }
+            }
+            // An injector into a constructor or static initializer: @Inject(method = "<init>"), @Redirect, …
+            for (Object a : annotations(m)) {
+                List<?> values = (List<?>) field(a, "values");
+                for (int i = 0; values != null && i + 1 < values.size(); i += 2) {
+                    if (!"method".equals(values.get(i))) continue;
+                    Object v = values.get(i + 1);
+                    for (Object target : v instanceof List ? (List<?>) v : Collections.singletonList(v)) {
+                        String t = String.valueOf(target);
+                        if (t.contains("<init>") || t.contains("<clinit>")) return name + " changes " + (t.contains("<clinit>") ? "a static initializer" : "a constructor");
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** An ASM node's annotations, visible and invisible. */
+    private static List<Object> annotations(Object node) throws Exception {
+        List<Object> all = new ArrayList<>();
+        for (String f : new String[] {"visibleAnnotations", "invisibleAnnotations"}) {
+            List<?> l = (List<?>) field(node, f);
+            if (l != null) all.addAll(l);
+        }
+        return all;
+    }
+
+    /** A Gson object's member, or null. */
+    private static Object jsonGet(Object json, String key) throws Exception {
+        if (!(boolean) call(json, "isJsonObject")) return null;
+        Object v = json.getClass().getMethod("get", String.class).invoke(json, key);
+        return v == null || (boolean) call(v, "isJsonNull") ? null : v;
+    }
+
+    /** A Gson object's member that is a list of strings; empty when it isn't there. */
+    private static List<String> jsonStrings(Object json, String key) throws Exception {
+        List<String> out = new ArrayList<>();
+        Object v = jsonGet(json, key);
+        if (v == null || !(boolean) call(v, "isJsonArray")) return out;
+        for (Object e : (Iterable<?>) v) out.add((String) call(e, "getAsString"));
+        return out;
     }
 
     private static void setField(Object o, String name, Object value) throws Exception {
@@ -452,21 +660,19 @@ public final class Agent {
         for (Object event : e.all()) {
             synchronized (e.lock.get(event)) {
                 boolean changed = false;
-                int total = 0;
-                for (Object phase : ((Map<?, ?>) e.phases.get(event)).values()) {
-                    Object[] ls = (Object[]) e.listeners.get(phase);
+                for (Object phase : e.phasesOf(event)) {
+                    Object[] ls = e.get(event, phase);
                     List<Object> keep = new ArrayList<>(ls.length);
                     for (Object l : ls) {
                         if (jars.contains(jarOf(l))) taken.add(new Object[] {event, phase, l});
                         else keep.add(l);
                     }
                     if (keep.size() != ls.length) {
-                        e.listeners.set(phase, keep.toArray((Object[]) Array.newInstance(ls.getClass().getComponentType(), 0)));
+                        e.set(event, phase, keep.toArray((Object[]) Array.newInstance(ls.getClass().getComponentType(), 0)));
                         changed = true;
                     }
-                    total += keep.size();
                 }
-                if (changed) e.rebuild.invoke(event, total);
+                if (changed) e.commit(event);
             }
         }
         return taken;
@@ -481,26 +687,35 @@ public final class Agent {
             Object event = en.getKey();
             synchronized (e.lock.get(event)) {
                 for (Object[] t : en.getValue()) {
-                    Object[] ls = (Object[]) e.listeners.get(t[1]);
+                    Object[] ls = e.get(event, t[1]);
                     Object[] more = (Object[]) Array.newInstance(ls.getClass().getComponentType(), ls.length + 1);
                     System.arraycopy(ls, 0, more, 0, ls.length);
                     more[ls.length] = t[2];
-                    e.listeners.set(t[1], more);
+                    e.set(event, t[1], more);
                 }
-                int total = 0;
-                for (Object phase : ((Map<?, ?>) e.phases.get(event)).values()) total += ((Object[]) e.listeners.get(phase)).length;
-                e.rebuild.invoke(event, total);
+                e.commit(event);
             }
         }
     }
 
-    /** Fabric API's event internals (fabric-api-base), looked up in the game's class loader. */
+    /**
+     * Fabric API's event internals (fabric-api-base), looked up in the game's class loader. Two layouts: up to
+     * fabric-api-base 2.0 each phase keeps its own `listeners` array and `rebuildInvoker(total)` makes the invoker; from
+     * 2.1 (Minecraft 26.3) the event keeps one `handlers` array, each phase owns `size` of it in `sortedPhases` order,
+     * and `update()` makes the invoker. Callers hold the event's lock.
+     */
     private static final class Events {
         final Collection<?> set;
         final Field lock;
         final Field phases;
+        // Up to 2.0.
         final Field listeners;
         final Method rebuild;
+        // From 2.1.
+        final Field handlers;
+        final Field sorted;
+        final Field size;
+        final Method update;
 
         Events(ClassLoader knot) throws Exception {
             Class<?> factory = Class.forName("net.fabricmc.fabric.impl.base.event.EventFactoryImpl", true, knot);
@@ -509,9 +724,82 @@ public final class Agent {
             set = (Collection<?>) open(factory.getDeclaredField("ARRAY_BACKED_EVENTS")).get(null);
             lock = open(event.getDeclaredField("lock"));
             phases = open(event.getDeclaredField("phases"));
-            listeners = open(phase.getDeclaredField("listeners"));
-            rebuild = event.getDeclaredMethod("rebuildInvoker", int.class);
-            rebuild.setAccessible(true);
+            Field ls = field(phase, "listeners");
+            if (ls != null) {
+                listeners = ls;
+                rebuild = event.getDeclaredMethod("rebuildInvoker", int.class);
+                rebuild.setAccessible(true);
+                handlers = sorted = size = null;
+                update = null;
+            } else {
+                listeners = null;
+                rebuild = null;
+                handlers = open(event.getDeclaredField("handlers"));
+                sorted = open(event.getDeclaredField("sortedPhases"));
+                size = open(phase.getDeclaredField("size"));
+                update = event.getDeclaredMethod("update");
+                update.setAccessible(true);
+            }
+        }
+
+        private static Field field(Class<?> c, String name) {
+            try {
+                return open(c.getDeclaredField(name));
+            } catch (NoSuchFieldException e) {
+                return null;
+            }
+        }
+
+        /** The event's phases, in the order their listeners run (from 2.1; any order before, which nothing relies on). */
+        List<Object> phasesOf(Object event) throws Exception {
+            if (listeners != null) return new ArrayList<>(((Map<?, ?>) phases.get(event)).values());
+            return new ArrayList<>((List<?>) sorted.get(event));
+        }
+
+        /** Where `phase`'s listeners start in the event's one array (from 2.1). */
+        private int start(Object event, Object phase) throws Exception {
+            int at = 0;
+            for (Object p : (List<?>) sorted.get(event)) {
+                if (p == phase) return at;
+                at += size.getInt(p);
+            }
+            throw new IllegalStateException("phase not in event");
+        }
+
+        /** A copy of `phase`'s listeners. */
+        Object[] get(Object event, Object phase) throws Exception {
+            if (listeners != null) return (Object[]) listeners.get(phase);
+            Object[] all = (Object[]) handlers.get(event);
+            int from = start(event, phase);
+            return Arrays.copyOfRange(all, from, from + size.getInt(phase));
+        }
+
+        /** Puts `ls` in as `phase`'s listeners; `commit` then makes the invoker. */
+        void set(Object event, Object phase, Object[] ls) throws Exception {
+            if (listeners != null) {
+                listeners.set(phase, ls);
+                return;
+            }
+            Object[] all = (Object[]) handlers.get(event);
+            int from = start(event, phase);
+            int had = size.getInt(phase);
+            Object[] next = (Object[]) Array.newInstance(all.getClass().getComponentType(), all.length - had + ls.length);
+            System.arraycopy(all, 0, next, 0, from);
+            System.arraycopy(ls, 0, next, from, ls.length);
+            System.arraycopy(all, from + had, next, from + ls.length, all.length - from - had);
+            size.setInt(phase, ls.length);
+            handlers.set(event, next);
+        }
+
+        /** Makes the event's invoker from its listeners now. */
+        void commit(Object event) throws Exception {
+            if (listeners == null) {
+                update.invoke(event);
+                return;
+            }
+            int total = 0;
+            for (Object p : ((Map<?, ?>) phases.get(event)).values()) total += ((Object[]) listeners.get(p)).length;
+            rebuild.invoke(event, total);
         }
 
         List<Object> all() {
@@ -544,22 +832,22 @@ public final class Agent {
         for (Object event : e.all()) {
             synchronized (e.lock.get(event)) {
                 boolean changed = false;
-                int total = 0;
-                for (Object phase : ((Map<?, ?>) e.phases.get(event)).values()) {
-                    Object[] ls = (Object[]) e.listeners.get(phase);
+                for (Object phase : e.phasesOf(event)) {
+                    Object[] ls = e.get(event, phase);
                     Class<?> type = ls.getClass().getComponentType();
-                    total += ls.length;
                     if (!type.isInterface()) continue;
                     Object[] next = ls.clone();
+                    boolean here = false;
                     for (int i = 0; i < ls.length; i++) {
                         String jar = jarOf(ls[i]);
                         if (jar == null || !jars.contains(jar) || GUARDED.containsKey(ls[i])) continue;
                         next[i] = wrap(knot, type, ls[i], jar, key);
-                        changed = true;
+                        here = true;
                     }
-                    if (changed) e.listeners.set(phase, next);
+                    if (here) e.set(event, phase, next);
+                    changed |= here;
                 }
-                if (changed) e.rebuild.invoke(event, total);
+                if (changed) e.commit(event);
             }
         }
     }

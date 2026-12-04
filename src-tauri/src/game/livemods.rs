@@ -259,8 +259,13 @@ struct ModMeta {
     mixins: Vec<String>,
     /// The mod ids of the jars bundled in it (`jars`).
     nested: Vec<String>,
-    /// Can be added live when live mixin mods are on: like `live`, but mixins and bundled jars are allowed.
+    /// Can be added live when live mixin mods are on: like `live`, but mixins, bundled jars, an access widener and
+    /// preLaunch entrypoints are allowed.
     mixin_live: bool,
+    /// Its access widener (or class tweaker) file in the jar.
+    widener: Option<String>,
+    /// Its preLaunch entrypoints, run first when it's added live with mixins.
+    pre_launch: Vec<String>,
 }
 
 fn meta_of_json(text: &str) -> Option<ModMeta> {
@@ -280,8 +285,8 @@ fn meta_of_json(text: &str) -> Option<ModMeta> {
             _ => None,
         })
         .collect();
-    let mut live = v.get("accessWidener").is_none() && v.get("classTweaker").is_none();
-    live &= v.get("environment").and_then(Value::as_str) != Some("server");
+    let widener = ["accessWidener", "classTweaker"].iter().find_map(|k| v.get(*k).and_then(Value::as_str)).map(str::to_string);
+    let mut live = v.get("environment").and_then(Value::as_str) != Some("server");
     // Entrypoints: only plain class names with the default adapter (a Kotlin one, or a field or method, can't be run here).
     let mut entry = |key: &str| -> Vec<String> {
         let mut out = Vec::new();
@@ -298,10 +303,10 @@ fn meta_of_json(text: &str) -> Option<ModMeta> {
         }
         out
     };
-    let (main, client) = (entry("main"), entry("client"));
+    let (main, client, pre_launch) = (entry("main"), entry("client"), entry("preLaunch"));
     let mixin_live = live;
-    let live = live && !not_empty("mixins") && !not_empty("jars");
-    Some(ModMeta { id, depends, main, client, live, mixins, nested: Vec::new(), mixin_live })
+    let live = live && widener.is_none() && !not_empty("mixins") && !not_empty("jars");
+    Some(ModMeta { id, depends, main, client, live, mixins, nested: Vec::new(), mixin_live, widener, pre_launch })
 }
 
 fn meta_in<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Option<ModMeta> {
@@ -533,20 +538,26 @@ async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
     let Some(meta) = read(path).await else {
         return Ok("fail\tnot-live".into());
     };
-    let Some(configs) = add_configs(&meta, mixins) else {
+    if add_configs(&meta, mixins).is_none() {
         return Ok("fail\tnot-live".into());
-    };
-    let depends: Vec<&str> = meta.depends.iter().chain(meta.nested.iter()).map(String::as_str).collect();
-    let (depends, main, client) = (depends.join(","), meta.main.join(","), meta.client.join(","));
-    if configs.is_empty() {
-        ask(port, &["add", &path_of(path), &meta.id, &depends, &main, &client]).await
-    } else {
-        ask(port, &["add", &path_of(path), &meta.id, &depends, &main, &client, &configs.join(",")]).await
     }
+    let fields = add_request(&path_of(path), &meta);
+    ask(port, &fields.iter().map(String::as_str).collect::<Vec<_>>()).await
 }
 
-/// The mixin configs to send with an add: none for a plain mod, its configs for a mixin mod when they're allowed;
-/// None when the mod can't be added live.
+/// The agent's add request: a plain mod's six fields, and for one that changes Minecraft's code (live mixin mods)
+/// also its mixin configs, its access widener file and its preLaunch entrypoints.
+fn add_request(path: &str, meta: &ModMeta) -> Vec<String> {
+    let depends: Vec<&str> = meta.depends.iter().chain(meta.nested.iter()).map(String::as_str).collect();
+    let mut f = vec!["add".to_string(), path.to_string(), meta.id.clone(), depends.join(","), meta.main.join(","), meta.client.join(",")];
+    if !meta.live {
+        f.extend([meta.mixins.join(","), meta.widener.clone().unwrap_or_default(), meta.pre_launch.join(",")]);
+    }
+    f
+}
+
+/// The mixin configs to send with an add: none for a plain mod, its configs for a mod that changes Minecraft's code
+/// (mixins, an access widener) when that's allowed; None when the mod can't be added live.
 fn add_configs(meta: &ModMeta, mixins: bool) -> Option<Vec<String>> {
     if meta.live {
         Some(Vec::new())
@@ -611,9 +622,12 @@ mod tests {
         // A plain mod goes as before, beta or not.
         let plain = meta_of_json(r#"{"id":"p"}"#).unwrap();
         assert_eq!(add_configs(&plain, false), Some(vec![]));
-        // An access widener changes Minecraft's classes' shape the agent can't redo: never live.
-        let wide = meta_of_json(r#"{"id":"w","mixins":["w.json"],"accessWidener":"w.accesswidener"}"#).unwrap();
-        assert_eq!(add_configs(&wide, true), None);
+        // An access widener and a preLaunch step: only with the beta, and sent along.
+        let wide = meta_of_json(r#"{"id":"w","mixins":["w.json"],"accessWidener":"w.accesswidener","entrypoints":{"preLaunch":["w.Pre"]}}"#).unwrap();
+        assert!(!wide.live && wide.mixin_live);
+        assert_eq!(add_configs(&wide, false), None);
+        assert_eq!(add_request("/m.jar", &wide)[6..], ["w.json", "w.accesswidener", "w.Pre"]);
+        assert_eq!(add_request("/p.jar", &plain).len(), 6);
     }
 
     #[test]
