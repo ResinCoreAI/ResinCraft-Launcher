@@ -1619,6 +1619,7 @@ const dict: Dict = {
   'engine.content.modpacksOnly': '{source} 只發布模組包',
   'engine.content.worldsCurseForgeOnly': "世界只能從 CurseForge 下載",
   "engine.content.incompatible": "未加入：{who} {version} 與 {other} {other_version} 不相容（兩者同時存在時遊戲無法啟動）",
+  "engine.content.wrongLoader": "未加入：{who} 是為 {made_for} 製作的，而此實例使用 {loader}",
   'engine.content.unknownOrigin': 'ResinCraft 不知道 {filename} 的來源，因此無法切換它的版本',
   'engine.curseforge.badKey': 'CurseForge 拒絕了這個版本的 API 金鑰。請稍後再試，或更新 ResinCraft。',
   'engine.curseforge.blockedDownload': '{name} 的作者只允許從 CurseForge 網站下載。請到那裡下載 {file}，並放進 {folder} 資料夾。',

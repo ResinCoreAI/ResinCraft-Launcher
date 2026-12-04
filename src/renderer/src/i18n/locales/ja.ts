@@ -1624,6 +1624,7 @@ const dict: Dict = {
   'engine.content.modpacksOnly': '{source}で公開されているのはModパックのみです',
   'engine.content.worldsCurseForgeOnly': "ワールドはCurseForgeからのみダウンロードできます",
   "engine.content.incompatible": "追加しませんでした: {who} {version} は {other} {other_version} と一緒に動きません（両方あるとゲームが起動しません）",
+  "engine.content.wrongLoader": "追加しませんでした: {who} は {made_for} 用で、このインスタンスは {loader} を使っています",
   'engine.content.unknownOrigin': 'ResinCraftは{filename}の入手元がわからないため、バージョンを切り替えられません',
   'engine.curseforge.badKey': 'CurseForgeがこのビルドのAPIキーを拒否しました。しばらくしてからもう一度試すか、ResinCraftを更新してください。',
   'engine.curseforge.blockedDownload':

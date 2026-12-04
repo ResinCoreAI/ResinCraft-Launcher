@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::index::{open_zip, read_zip_text};
-use super::jarmeta::parse_fabric;
+use super::jarmeta::{parse_fabric, read_jar};
+use crate::core::types::LoaderType;
 use super::multicore::{in_any_range, rules_of};
 
 /// A pair that can't run together: `who` (`version`) refuses `other` (`other_version`).
@@ -78,6 +79,78 @@ pub fn find(dir: &Path, added: &[String]) -> Option<Clash> {
     None
 }
 
+/// A jar made for another mod loader than the instance's: `name`, and the loader it's `made_for`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WrongLoader {
+    pub name: String,
+    pub made_for: &'static str,
+}
+
+/// A loader's name as players know it.
+pub fn loader_name(loader: LoaderType) -> &'static str {
+    match loader {
+        LoaderType::Vanilla => "Vanilla",
+        LoaderType::Fabric => "Fabric",
+        LoaderType::Quilt => "Quilt",
+        LoaderType::Forge => "Forge",
+        LoaderType::Neoforge => "NeoForge",
+        LoaderType::Liteloader => "LiteLoader",
+        LoaderType::Horizon => "Horizon",
+    }
+}
+
+/// The loaders a jar has a metadata file for.
+fn made_for(path: &Path) -> Vec<LoaderType> {
+    let Ok(mut zip) = open_zip(path) else { return Vec::new() };
+    let mut has = |name: &str| zip.by_name(name).is_ok();
+    let mut out = Vec::new();
+    if has("fabric.mod.json") {
+        out.push(LoaderType::Fabric);
+    }
+    if has("quilt.mod.json") {
+        out.push(LoaderType::Quilt);
+    }
+    if has("META-INF/neoforge.mods.toml") {
+        out.push(LoaderType::Neoforge);
+    }
+    if has("META-INF/mods.toml") || has("mcmod.info") {
+        out.push(LoaderType::Forge);
+    }
+    out
+}
+
+/// Whether a `loader` game loads jars made for `jar`'s loader. NeoForge began as Forge and still reads its mods.toml
+/// on 1.20.1, so that pair is left to the game.
+fn loads(loader: LoaderType, jar: LoaderType) -> bool {
+    match loader {
+        LoaderType::Fabric => jar == LoaderType::Fabric,
+        LoaderType::Quilt => matches!(jar, LoaderType::Fabric | LoaderType::Quilt),
+        LoaderType::Forge => jar == LoaderType::Forge,
+        LoaderType::Neoforge => matches!(jar, LoaderType::Neoforge | LoaderType::Forge),
+        _ => true,
+    }
+}
+
+/// The first of the jars `added` (file names in `dir`) that says which loaders it's for and names none a `loader`
+/// game loads (a NeoForge build in a Fabric instance: the game starts and the mod just isn't there). A jar that says
+/// nothing is left alone, and so is everything when Sinytra Connector (which runs Fabric mods on NeoForge) is there.
+pub fn wrong_loader(dir: &Path, added: &[String], loader: LoaderType) -> Option<WrongLoader> {
+    if !matches!(loader, LoaderType::Fabric | LoaderType::Quilt | LoaderType::Forge | LoaderType::Neoforge) {
+        return None;
+    }
+    let wrong = added.iter().find_map(|f| {
+        let path = dir.join(f);
+        let fors = made_for(&path);
+        let first = *fors.first()?;
+        if fors.iter().any(|j| loads(loader, *j)) {
+            return None;
+        }
+        Some(WrongLoader { name: read_jar(&path).name.unwrap_or_else(|| f.clone()), made_for: loader_name(first) })
+    })?;
+    let connector = jar_names(dir).iter().any(|f| read_jar(&dir.join(f)).ids.iter().any(|i| i == "connector"));
+    (!connector).then_some(wrong)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,6 +183,41 @@ mod tests {
         assert_eq!(find(&dir, &["sodium.jar".into()]).map(|c| c.other), Some("Rubidium".into()));
         std::fs::rename(dir.join("rubidium.jar"), dir.join("rubidium.jar.disabled")).unwrap();
         assert_eq!(find(&dir, &["sodium.jar".into()]), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_jar_for_another_loader_is_found() {
+        let dir = std::env::temp_dir().join(format!("rc-wrongloader-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let put = |file: &str, entries: &[(&str, &str)]| {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(dir.join(file)).unwrap());
+            for (name, text) in entries {
+                z.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(text.as_bytes()).unwrap();
+            }
+            z.finish().unwrap();
+        };
+        let neo = "[[mods]]\nmodId=\"ae2\"\ndisplayName=\"Applied Energistics 2\"\nversion=\"19.2.20\"\n";
+        put("ae2.jar", &[("META-INF/neoforge.mods.toml", neo)]);
+        put("jei.jar", &[("fabric.mod.json", r#"{"id":"jei","name":"Just Enough Items","version":"31"}"#)]);
+        put("both.jar", &[("fabric.mod.json", r#"{"id":"both"}"#), ("META-INF/neoforge.mods.toml", "[[mods]]\nmodId=\"both\"\n")]);
+        put("lib.jar", &[("some/Class.class", "")]);
+        let all: Vec<String> = ["ae2.jar", "jei.jar", "both.jar", "lib.jar"].iter().map(|s| s.to_string()).collect();
+
+        let ae2 = WrongLoader { name: "Applied Energistics 2".into(), made_for: "NeoForge" };
+        assert_eq!(wrong_loader(&dir, &all, LoaderType::Fabric), Some(ae2.clone()));
+        assert_eq!(wrong_loader(&dir, &all, LoaderType::Quilt), Some(ae2));
+        assert_eq!(wrong_loader(&dir, &all, LoaderType::Neoforge).map(|w| (w.name, w.made_for)), Some(("Just Enough Items".into(), "Fabric")));
+        // A jar for both loaders, and one that says nothing, are fine anywhere; Vanilla isn't judged.
+        let fine: Vec<String> = vec!["both.jar".into(), "lib.jar".into()];
+        assert_eq!(wrong_loader(&dir, &fine, LoaderType::Fabric), None);
+        assert_eq!(wrong_loader(&dir, &fine, LoaderType::Neoforge), None);
+        assert_eq!(wrong_loader(&dir, &all, LoaderType::Vanilla), None);
+        // With Sinytra Connector there, Fabric mods run on NeoForge.
+        put("connector.jar", &[("META-INF/neoforge.mods.toml", "[[mods]]\nmodId=\"connector\"\n")]);
+        assert_eq!(wrong_loader(&dir, &all, LoaderType::Neoforge), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

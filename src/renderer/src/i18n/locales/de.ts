@@ -1642,6 +1642,7 @@ const dict: Dict = {
   'engine.content.modpacksOnly': '{source} veröffentlicht nur Modpacks',
   'engine.content.worldsCurseForgeOnly': "Welten gibt es nur von CurseForge zum Herunterladen",
   "engine.content.incompatible": "Nicht hinzugefügt: {who} {version} funktioniert nicht mit {other} {other_version} (das Spiel würde mit beiden nicht starten)",
+  "engine.content.wrongLoader": "Nicht hinzugefügt: {who} ist für {made_for} gemacht, diese Instanz nutzt {loader}",
   'engine.content.unknownOrigin': 'ResinCraft weiß nicht, woher {filename} stammt, und kann daher die Version nicht wechseln',
   'engine.curseforge.badKey': 'CurseForge hat den API-Schlüssel dieser Version abgelehnt. Versuch es später erneut oder aktualisiere ResinCraft.',
   'engine.curseforge.blockedDownload':

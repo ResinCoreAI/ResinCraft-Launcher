@@ -47,12 +47,32 @@ pub async fn install(instance_id: &str, project_id: &str, kind: ContentKind, ver
     if kind != ContentKind::Mod {
         return install_from(instance_id, project_id, kind, version_id).await;
     }
-    let dir = super::index::folder_of(&instances::get(instance_id).await?, kind);
+    let inst = instances::get(instance_id).await?;
+    let dir = super::index::folder_of(&inst, kind);
     // A running game's live mods wait until the new jars are checked.
     let _hold = crate::game::rejoin::hold(instance_id);
     let before = clash::jar_names(&dir);
     install_from(instance_id, project_id, kind, version_id).await?;
     let added: Vec<String> = clash::jar_names(&dir).difference(&before).cloned().collect();
+    // A jar for another loader (a NeoForge build picked from GitHub for a Fabric instance) would sit there unloaded.
+    let wrong = {
+        let (dir, added, loader) = (dir.clone(), added.clone(), inst.loader);
+        tokio::task::spawn_blocking(move || clash::wrong_loader(&dir, &added, loader)).await.ok().flatten()
+    };
+    if let Some(w) = wrong {
+        for f in &added {
+            if let Err(e) = modrinth::remove_content(instance_id, kind, f).await {
+                eprintln!("[content] couldn't take {f} back out: {e:#}");
+            }
+        }
+        bail_tr!(
+            "content.wrongLoader",
+            "Not added: {who} is made for {made_for}, and this instance uses {loader}",
+            who = w.name,
+            made_for = w.made_for,
+            loader = clash::loader_name(inst.loader)
+        )
+    }
     let found = {
         let (dir, added) = (dir.clone(), added.clone());
         tokio::task::spawn_blocking(move || clash::find(&dir, &added)).await.ok().flatten()

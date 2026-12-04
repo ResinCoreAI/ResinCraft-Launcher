@@ -1623,6 +1623,7 @@ const dict: Dict = {
   'engine.content.modpacksOnly': '{source} เผยแพร่เฉพาะม็อดแพ็ก',
   'engine.content.worldsCurseForgeOnly': "ดาวน์โหลดโลกได้จาก CurseForge เท่านั้น",
   "engine.content.incompatible": "ไม่ได้เพิ่ม: {who} {version} ใช้ร่วมกับ {other} {other_version} ไม่ได้ (ถ้ามีทั้งสองตัวเกมจะเปิดไม่ขึ้น)",
+  "engine.content.wrongLoader": "ไม่ได้เพิ่ม: {who} ทำมาสำหรับ {made_for} แต่อินสแตนซ์นี้ใช้ {loader}",
   'engine.content.unknownOrigin': 'ResinCraft ไม่รู้ว่า {filename} มาจากที่ใด จึงเปลี่ยนเวอร์ชันไม่ได้',
   'engine.curseforge.badKey': 'CurseForge ปฏิเสธคีย์ API ของบิลด์นี้ ลองอีกครั้งภายหลัง หรืออัปเดต ResinCraft',
   'engine.curseforge.blockedDownload':

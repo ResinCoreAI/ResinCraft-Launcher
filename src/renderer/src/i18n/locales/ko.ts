@@ -1620,6 +1620,7 @@ const dict: Dict = {
   'engine.content.modpacksOnly': '{source}에는 모드팩만 게시돼요',
   'engine.content.worldsCurseForgeOnly': "세계는 CurseForge에서만 다운로드할 수 있습니다",
   "engine.content.incompatible": "추가하지 않음: {who} {version}은(는) {other} {other_version}와(과) 함께 작동하지 않습니다(둘 다 있으면 게임이 시작되지 않음)",
+  "engine.content.wrongLoader": "추가하지 않음: {who}은(는) {made_for}용이고 이 인스턴스는 {loader}를 사용합니다",
   'engine.content.unknownOrigin': 'ResinCraft가 {filename}의 출처를 알 수 없어서 버전을 바꿀 수 없어요',
   'engine.curseforge.badKey': 'CurseForge에서 이 빌드의 API 키를 거부했어요. 나중에 다시 시도하거나 ResinCraft를 업데이트하세요.',
   'engine.curseforge.blockedDownload':

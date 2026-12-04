@@ -1688,6 +1688,7 @@ const dict: Dict = {
   'engine.content.modpacksOnly': '{source} публикует только модпаки',
   'engine.content.worldsCurseForgeOnly': "Миры можно скачивать только с CurseForge",
   "engine.content.incompatible": "Не добавлено: {who} {version} не работает с {other} {other_version} (игра не запустится с обоими)",
+  "engine.content.wrongLoader": "Не добавлено: {who} сделан для {made_for}, а этот экземпляр использует {loader}",
   'engine.content.unknownOrigin': 'ResinCraft не знает, откуда взялся {filename}, поэтому не может сменить его версию',
   'engine.curseforge.badKey': 'CurseForge отклонил API-ключ этой версии. Попробуй позже или обнови ResinCraft.',
   'engine.curseforge.blockedDownload': 'Автор {name} разрешает скачивать файлы только с сайта CurseForge. Скачай там {file} и положи его в папку {folder}.',
