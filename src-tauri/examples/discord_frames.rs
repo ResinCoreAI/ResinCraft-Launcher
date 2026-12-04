@@ -24,13 +24,13 @@ fn samples() -> Vec<(&'static str, Option<Value>)> {
     let start = now_ms();
     let opts = Options { enabled: true, show_server: false, in_launcher: true };
     vec![
-        ("In the launcher", activity(None, opts, start)),
-        ("Fabric instance", activity(Some(&Playing::new("a", &fabric, None, start)), opts, start)),
-        ("Modpack, straight into a world", activity(Some(&Playing::new("b", &pack, Some(&Target::World("New World".into())), start)), opts, start)),
-        ("Server, address hidden (default)", activity(Some(&Playing::new("a", &fabric, Some(&Target::Server("play.example.org".into())), start)), opts, start)),
+        ("In the launcher", activity(None, opts, start, None)),
+        ("Fabric instance", activity(Some(&Playing::new("a", &fabric, None, start)), opts, start, None)),
+        ("Modpack, straight into a world", activity(Some(&Playing::new("b", &pack, Some(&Target::World("New World".into())), start)), opts, start, None)),
+        ("Server, address hidden (default)", activity(Some(&Playing::new("a", &fabric, Some(&Target::Server("play.example.org".into())), start)), opts, start, None)),
         (
             "Server, address shown",
-            activity(Some(&Playing::new("a", &fabric, Some(&Target::Server("play.example.org:25570".into())), start)), Options { show_server: true, ..opts }, start),
+            activity(Some(&Playing::new("a", &fabric, Some(&Target::Server("play.example.org:25570".into())), start)), Options { show_server: true, ..opts }, start, None),
         ),
         ("Cleared (game closed, launcher presence off)", None),
     ]
@@ -65,7 +65,10 @@ async fn main() {
         tokio::task::spawn_blocking(move || {
             let mut c = Client::connect(&id).unwrap_or_else(|e| panic!("Couldn't reach Discord: {e}"));
             for (label, a) in samples() {
-                println!("{label}: {}", c.set_activity(a.as_ref()).map(|v| v["evt"].to_string()).unwrap_or_else(|e| e.to_string()));
+                match c.set_activity(a.as_ref()) {
+                    Ok(v) => println!("{label}: {}", serde_json::to_string_pretty(&v).unwrap()),
+                    Err(e) => println!("{label}: {e}"),
+                }
                 std::thread::sleep(Duration::from_secs(10));
             }
             c.close();

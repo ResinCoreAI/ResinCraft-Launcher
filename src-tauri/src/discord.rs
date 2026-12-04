@@ -21,8 +21,9 @@ use crate::core::settings::{self, Settings};
 use crate::core::types::{Instance, LoaderType};
 use crate::game::launch::Target;
 
-/// The Rich Presence asset (uploaded under the app's Art Assets) shown when there's no modpack icon.
-pub const LOGO: &str = "logo";
+/// The ResinCraft logo, shown when there's no modpack icon. A web address rather than an Art Assets key, so it
+/// shows whether or not the Discord app has the asset uploaded (the app had none, which left the picture empty).
+pub const LOGO: &str = "https://rscraft.resincore.tech/assets/apple-touch-icon.png";
 const LAUNCHER: &str = "ResinCraft Launcher";
 /// How often a shown presence is sent again: it reconnects after Discord restarts and notices a closed pipe.
 const RESEND: Duration = Duration::from_secs(30);
@@ -192,6 +193,7 @@ pub fn activity(playing: Option<&Playing>, opts: Options, launcher_since_ms: i64
         return opts.in_launcher.then(|| {
             let (details, state) = page.cloned().unwrap_or_else(|| ("In the launcher".into(), String::new()));
             let mut a = json!({
+                "type": 0,
                 "details": field(&details),
                 "timestamps": { "start": launcher_since_ms },
                 "assets": { "large_image": LOGO, "large_text": version_label() },
@@ -206,6 +208,7 @@ pub fn activity(playing: Option<&Playing>, opts: Options, launcher_since_ms: i64
     };
     let version = p.version_line();
     let state = match &p.target {
+        Some(Target::World(world)) if !world.trim().is_empty() => format!("Singleplayer · {}", world.trim()),
         Some(Target::World(_)) => "Singleplayer".to_string(),
         Some(Target::Server(addr)) if opts.show_server => format!("Server: {}", shown_address(addr)),
         Some(Target::Server(_)) => "Multiplayer".to_string(),
@@ -216,6 +219,8 @@ pub fn activity(playing: Option<&Playing>, opts: Options, launcher_since_ms: i64
         None => json!({ "large_image": LOGO, "large_text": field(&version) }),
     };
     Some(json!({
+        // 0: "Playing", which is what puts it in the member list's and the profile's Activity.
+        "type": 0,
         "details": field(&p.name),
         "state": field(&state),
         "timestamps": { "start": p.started_ms },
@@ -524,7 +529,8 @@ mod tests {
         assert_eq!(a["details"], "My Fabric world");
         assert_eq!(a["state"], "Minecraft 1.21.1 · Fabric 0.16.5");
         assert_eq!(a["timestamps"]["start"], 1_700_000_000_000i64);
-        assert_eq!(a["assets"], json!({ "large_image": "logo", "large_text": "Minecraft 1.21.1 · Fabric 0.16.5" }));
+        assert_eq!(a["assets"], json!({ "large_image": LOGO, "large_text": "Minecraft 1.21.1 · Fabric 0.16.5" }));
+        assert_eq!(a["type"], 0);
     }
 
     #[test]
@@ -564,7 +570,7 @@ mod tests {
         let a = activity(Some(&Playing::new("abc", &inst, None, 0)), ON, 0, None).unwrap();
         assert_eq!(a["details"], "All the Mods 10");
         assert_eq!(a["assets"]["large_image"], "https://cdn.modrinth.com/data/abc/icon.png");
-        assert_eq!(a["assets"]["small_image"], "logo");
+        assert_eq!(a["assets"]["small_image"], LOGO);
         // A custom icon is a data URL: back to the modpack's own icon, or the logo.
         inst.icon_url = Some("data:image/png;base64,AAAA".into());
         assert_eq!(Playing::new("abc", &inst, None, 0).icon, None);
@@ -578,7 +584,8 @@ mod tests {
             let p = Playing::new("abc", &instance(), Some(&target), 0);
             activity(Some(&p), Options { show_server, ..ON }, 0, None).unwrap()["state"].clone()
         };
-        assert_eq!(state(Target::World("New World".into()), true), "Singleplayer");
+        assert_eq!(state(Target::World("New World".into()), false), "Singleplayer · New World");
+        assert_eq!(state(Target::World(" ".into()), false), "Singleplayer");
         assert_eq!(state(Target::Server("play.example.org:25565".into()), false), "Multiplayer");
         assert_eq!(state(Target::Server("play.example.org:25565".into()), true), "Server: play.example.org");
         assert_eq!(state(Target::Server("play.example.org:25570".into()), true), "Server: play.example.org:25570");
