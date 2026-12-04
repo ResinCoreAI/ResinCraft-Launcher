@@ -851,6 +851,8 @@ public final class Agent {
     private static final String INJECT = "Lorg/spongepowered/asm/mixin/injection/Inject;";
     /** Handlers the last startupBound found that hook the client's constructor: `replay` runs them once instead. */
     private static final List<String> REPLAYS = new ArrayList<>();
+    private static final String BOOTSTRAP = "net.minecraft.server.Bootstrap";
+    private static final String CALLBACK_ONLY = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
 
     /** The classes a mixin (an ASM ClassNode) targets, with dots. */
     private static Set<String> targetsOf(Object node) throws Exception {
@@ -879,12 +881,22 @@ public final class Agent {
         if (handlers.isEmpty()) return;
         Object client;
         try {
-            client = Class.forName("net.minecraft.client.Minecraft", true, knot).getMethod("getInstance").invoke(null);
+            Class<?> type = Class.forName("net.minecraft.client.Minecraft", true, knot);
+            try {
+                client = type.getMethod("getInstance").invoke(null);
+            } catch (NoSuchMethodException srg) {
+                // Forge 1.20.1 runs on SRG names.
+                client = type.getMethod("m_91087_").invoke(null);
+            }
         } catch (ClassNotFoundException e) {
             client = Class.forName("net.minecraft.class_310", true, knot).getMethod("method_1551").invoke(null);
         }
-        for (String name : handlers) {
-            for (Method m : client.getClass().getDeclaredMethods()) {
+        for (String handler : handlers) {
+            // "class#name" is a static hook of that class; a bare name one of the client's.
+            int hash = handler.indexOf('#');
+            String name = handler.substring(hash + 1);
+            Class<?> owner = hash < 0 ? client.getClass() : Class.forName(handler.substring(0, hash), true, knot);
+            for (Method m : owner.getDeclaredMethods()) {
                 if (!m.getName().equals(name) && !m.getName().endsWith("$" + name)) continue;
                 Class<?>[] types = m.getParameterTypes();
                 Object[] args = new Object[types.length];
@@ -908,6 +920,7 @@ public final class Agent {
         String self = (String) field(node, "name");
         // An @Inject into the constructor of the client (there is one, and it exists) can be run once now instead.
         boolean client = CLIENT.containsAll(targetsOf(node));
+        boolean bootstrap = targetsOf(node).equals(Collections.singleton(BOOTSTRAP));
         Set<String> shadows = new HashSet<>();
         for (Object f : (List<?>) field(node, "fields")) {
             for (Object a : annotations(f)) if (SHADOW.equals(field(a, "desc"))) shadows.add((String) field(f, "name"));
@@ -939,6 +952,22 @@ public final class Agent {
                         if (client && t.contains("<init>") && INJECT.equals(field(a, "desc"))) {
                             synchronized (REPLAYS) {
                                 REPLAYS.add(name);
+                            }
+                            continue;
+                        }
+                        // The game's bootstrap ran once, long ago: a static hook in it (AE2 on Forge makes its
+                        // blocks and reads its config there) is run once now instead.
+                        if (bootstrap && INJECT.equals(field(a, "desc")) && (((Integer) field(m, "access")) & Modifier.STATIC) != 0) {
+                            synchronized (REPLAYS) {
+                                REPLAYS.add(BOOTSTRAP + "#" + name);
+                            }
+                        }
+                        // A hook at a loaded class's static setup that only adds to what's there (AE2's sky effects on Forge
+                        // 1.19): its class was set up long ago, so the hook is run once now instead.
+                        if (t.contains("<clinit>") && INJECT.equals(field(a, "desc")) && targetsOf(node).size() == 1
+                                && (((Integer) field(m, "access")) & Modifier.STATIC) != 0 && CALLBACK_ONLY.equals(field(m, "desc"))) {
+                            synchronized (REPLAYS) {
+                                REPLAYS.add(targetsOf(node).iterator().next() + "#" + name);
                             }
                             continue;
                         }

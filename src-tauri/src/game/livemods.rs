@@ -1,5 +1,5 @@
-//! Live mods (beta): changing a running Fabric game's mods without a restart, for the mods that allow it. With
-//! Settings `live_mods`, Fabric games on Minecraft 1.21 and newer start with ResinCraft's own Java agent
+//! Live mods (beta): changing a running game's mods without a restart, for the mods that allow it. With
+//! Settings `live_mods`, Fabric, Forge and NeoForge games (`supported` versions) start with ResinCraft's own Java agent
 //! (java/live-mods; nothing goes in the mods folder). It prints the port it listens on (127.0.0.1); when the mods
 //! folder changes while the game runs (rejoin.rs notices), each change is tried live:
 //!
@@ -98,7 +98,7 @@ fn ports<R>(f: impl FnOnce(&mut HashMap<String, u16>) -> R) -> R {
 /// Whether this launch gets the agent: live mods are on (the instance's own choice, else Settings), and it's Fabric
 /// on Minecraft 1.21 or newer.
 pub fn wanted(inst: &Instance, settings: &Settings) -> bool {
-    inst.live_mods.unwrap_or(settings.live_mods) && matches!(inst.loader, LoaderType::Fabric | LoaderType::Neoforge) && supported(&inst.mc_version)
+    inst.live_mods.unwrap_or(settings.live_mods) && supported(inst.loader, &inst.mc_version)
 }
 
 /// Whether this launch also gets live mixin mods (beta; the instance's own choice, else Settings): it runs on a
@@ -115,10 +115,17 @@ pub fn has_fabric_api(game: &Path) -> bool {
     })
 }
 
-fn supported(mc: &str) -> bool {
+/// Fabric from Minecraft 1.20, Forge from 1.19, NeoForge from 1.21: the versions the agent was tried on.
+fn supported(loader: LoaderType, mc: &str) -> bool {
+    let from = match loader {
+        LoaderType::Fabric => 20,
+        LoaderType::Forge => 19,
+        LoaderType::Neoforge => 21,
+        _ => return false,
+    };
     let mut parts = mc.split(['.', '-', ' ']).map(|p| p.parse::<u32>().ok());
     match (parts.next().flatten(), parts.next().flatten()) {
-        (Some(1), Some(minor)) => minor >= 21,
+        (Some(1), Some(minor)) => minor >= from,
         (Some(major), _) => major >= 26,
         _ => false,
     }
@@ -583,7 +590,7 @@ async fn read(path: &Path) -> Option<ModMeta> {
 /// and added first, as Fabric Loader does at a start; then the mod is asked for again.
 async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
     let Some(meta) = read(path).await else {
-        // A NeoForge mod: the agent reads the jar with NeoForge's own reader and answers what it needs.
+        // A NeoForge or Forge mod: the agent reads the jar with the loader's own reader and answers what it needs.
         let jar = path.to_path_buf();
         if tokio::task::spawn_blocking(move || is_neoforge_mod(&jar)).await.unwrap_or(false) {
             return ask(port, &["add", &path_of(path)]).await;
@@ -612,9 +619,12 @@ async fn add(port: u16, path: &Path, mixins: bool) -> Result<String> {
     Ok("fail\tnot-live".into())
 }
 
-/// Whether the jar is a mod for NeoForge (it has a neoforge.mods.toml).
+/// Whether the jar is a mod for NeoForge or Forge (it has a neoforge.mods.toml or a mods.toml).
 fn is_neoforge_mod(path: &Path) -> bool {
-    std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()).is_some_and(|mut z| z.by_name("META-INF/neoforge.mods.toml").is_ok())
+    std::fs::File::open(path)
+        .ok()
+        .and_then(|f| zip::ZipArchive::new(f).ok())
+        .is_some_and(|mut z| z.by_name("META-INF/neoforge.mods.toml").is_ok() || z.by_name("META-INF/mods.toml").is_ok())
 }
 
 /// Where bundled mods taken out of their jars wait for a running game (the agent makes its own copy; a start loads
@@ -857,6 +867,11 @@ mod tests {
         assert_eq!(port_in("[ResinCraft] live mods on port 51234"), Some(51234));
         assert_eq!(port_in("[12:00:00] [main/INFO] [STDOUT]: [ResinCraft] live mods on port 7"), Some(7));
         assert_eq!(port_in("[12:00:00] [Render thread/INFO]: [CHAT] <Bob> [ResinCraft] live mods on port 9"), None);
-        assert!(supported("1.21.1") && supported("26.3") && !supported("1.20.4") && !supported("24w14a"));
+        let fabric = |v| supported(LoaderType::Fabric, v);
+        assert!(fabric("1.21.1") && fabric("26.3") && fabric("1.20.1") && !fabric("1.19.4") && !fabric("24w14a"));
+        // Forge from 1.19, NeoForge from 1.21; nothing else.
+        assert!(supported(LoaderType::Forge, "1.19.2") && supported(LoaderType::Forge, "1.20.1") && !supported(LoaderType::Forge, "1.16.5"));
+        assert!(!supported(LoaderType::Neoforge, "1.20.4"));
+        assert!(supported(LoaderType::Neoforge, "1.21.1") && !supported(LoaderType::Quilt, "1.21.1") && !supported(LoaderType::Vanilla, "26.3"));
     }
 }
