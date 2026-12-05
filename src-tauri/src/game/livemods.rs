@@ -590,6 +590,32 @@ pub async fn apply(instance_id: &str, run_id: &str, before: &[(String, u64)], af
     Ok(done)
 }
 
+/// Several changes at once (mods and resource packs): the agent holds back the game's reloads until `flush`, which does
+/// each once for all of them. False when there's no agent to ask.
+pub async fn hold(run_id: &str) -> bool {
+    let Some(port) = port(run_id) else { return false };
+    ask(port, &["hold", "-"]).await.is_ok_and(|a| a == "ok")
+}
+
+/// The reloads held back since `hold`, once each.
+pub async fn flush(run_id: &str) {
+    if let Some(port) = port(run_id) {
+        if let Err(e) = ask(port, &["flush", "-"]).await {
+            eprintln!("[live mods] {run_id}: flush: {e}");
+        }
+    }
+}
+
+/// Switches on resource packs just put in the game's resourcepacks folder (file or folder names), on top of the
+/// others. Ok with the ones that are on now, or Err when the game couldn't be asked.
+pub async fn packs(run_id: &str, names: &[String]) -> Result<Vec<String>, String> {
+    let port = port(run_id).ok_or("no agent")?;
+    let answer = ask(port, &["packs", &names.join(",")]).await.map_err(|e| e.to_string())?;
+    let rest = answer.strip_prefix("ok").ok_or_else(|| answer.trim_start_matches("fail\t").to_string())?;
+    let missing: Vec<&str> = rest.strip_prefix("\tmissing\t").map(|m| m.split(',').collect()).unwrap_or_default();
+    Ok(names.iter().filter(|n| !missing.contains(&n.as_str())).cloned().collect())
+}
+
 async fn read(path: &Path) -> Option<ModMeta> {
     let path = path.to_path_buf();
     tokio::task::spawn_blocking(move || meta_of(&path)).await.ok().flatten()

@@ -225,16 +225,24 @@ final class Neo {
                 if (loading != null) loading.setBoolean(null, false);
             }
             System.out.println("[ResinCraft] live mods: " + name + " started on " + (forge ? "Forge" : "NeoForge"));
+            // The crash guard: an error in one of its listeners turns the mod off instead of crashing the game.
+            Set<Module> modules = new HashSet<>(layer.modules());
+            List<Object> buses = buses(cl, containers);
+            int guarded = Guard.guard(buses, modules, key);
+            System.out.println("[ResinCraft] live mods: " + guarded + " listeners of " + name + " guarded");
             Jei.fromScan(cl, scan);
-            Object reload = callAny(mc, new String[] {"reloadResourcePacks", "m_91391_"});
-            System.out.println("[ResinCraft] live mods: resources reloading");
-            World.resourcesReloading(reload);
+            boolean data = forge && World.hasData(copy);
+            // The resources reload (now, or once for all the mods the launcher adds together).
+            World.reloadResources(cl, reload -> {
+                if (!(reload instanceof java.util.concurrent.CompletableFuture)) return;
+                java.util.concurrent.CompletableFuture<?> done = (java.util.concurrent.CompletableFuture<?>) reload;
+                // Listeners it adds while the resources load (and in the work its setup queued) are guarded once they're in.
+                done.thenRun(() -> Guard.guard(buses, modules, key));
+                // A world data reload restarts JEI on Forge; without one, JEI is restarted once the resources are in.
+                if (forge && !data) done.thenRunAsync(Jei::restart, (java.util.concurrent.Executor) mc);
+            });
             World.afterAdd(cl, copy);
-            // A world data reload restarts JEI on Forge; without one, JEI is restarted once the resources are in.
-            if (forge && World.hasData(copy)) Jei.forget();
-            else if (forge && reload instanceof java.util.concurrent.CompletableFuture) {
-                ((java.util.concurrent.CompletableFuture<?>) reload).thenRunAsync(Jei::restart, (java.util.concurrent.Executor) mc);
-            }
+            if (data) Jei.forget();
             return "ok";
         } catch (Throwable e) {
             System.err.println("[ResinCraft] live mods: " + name + " failed to start");
@@ -643,6 +651,8 @@ final class Neo {
         // The client's tables that are filled once as the game starts (tooltips, menu screens and others): this mod's
         // entries are added to them. Without its tooltip factories, hovering one of its items stops the game.
         for (String[] table : CLIENT_TABLES) addToTable(cl, context, containers, table);
+        hudLayers(cl, mc, context, containers);
+        itemDecorations(cl, context, containers);
         // NeoForge 21's item and block extensions, which its event puts straight into NeoForge's own tables.
         try {
             Class<?> ext = cls(cl, api() + "client.extensions.common.RegisterClientExtensionsEvent");
@@ -688,6 +698,104 @@ final class Neo {
         {"client.event.RegisterDimensionSpecialEffectsEvent", "client.DimensionSpecialEffectsManager", "EFFECTS"},
         {"client.event.RegisterEntitySpectatorShadersEvent", "client.EntitySpectatorShaderManager", "SHADERS"},
     };
+
+    /**
+     * The mod's HUD layers. NeoForge 21: the event adds to the HUD's own list of layers, which it draws from each frame.
+     * Forge: its overlays are a list made once from the event's map and order, made again with the mod's.
+     */
+    @SuppressWarnings("unchecked")
+    private static void hudLayers(ClassLoader cl, Object mc, Object context, List<Object> containers) {
+        try {
+            if (!forge) {
+                Class<?> managerType;
+                try {
+                    managerType = cls(cl, api() + "client.gui.GuiLayerManager");
+                } catch (ClassNotFoundException older) {
+                    return;
+                }
+                Object gui = clientPart(mc, cls(cl, "net.minecraft.client.gui.Gui"));
+                Object manager = null;
+                for (Field f : gui.getClass().getDeclaredFields()) {
+                    if (managerType.isAssignableFrom(f.getType()) && !Modifier.isStatic(f.getModifiers())) manager = reach(f, gui.getClass()).get(gui);
+                }
+                if (manager == null) return;
+                List<Object> layers = (List<Object>) get(managerType, manager, "layers");
+                int before = layers.size();
+                Class<?> event = cls(cl, api() + "client.event.RegisterGuiLayersEvent");
+                Object e = reach(event.getConstructor(List.class), event).newInstance(layers);
+                for (Object c : containers) accept(context, c, e);
+                if (layers.size() != before) System.out.println("[ResinCraft] live mods: " + (layers.size() - before) + " HUD layers added");
+                return;
+            }
+            Class<?> manager;
+            try {
+                manager = cls(cl, api() + "client.gui.overlay.GuiOverlayManager");
+            } catch (ClassNotFoundException older) {
+                return;
+            }
+            Class<?> named = cls(cl, api() + "client.gui.overlay.NamedGuiOverlay");
+            List<?> current = (List<?>) get(manager, null, "OVERLAYS");
+            Map<Object, Object> overlays = new HashMap<>();
+            List<Object> order = new ArrayList<>();
+            for (Object o : current) {
+                Object id = call(o, "id");
+                overlays.put(id, call(o, "overlay"));
+                order.add(id);
+            }
+            int before = order.size();
+            Class<?> event = cls(cl, api() + "client.event.RegisterGuiOverlaysEvent");
+            Object e = reach(event.getConstructor(Map.class, List.class), event).newInstance(overlays, order);
+            for (Object c : containers) accept(context, c, e);
+            if (order.size() == before) return;
+            Constructor<?> make = reach(named.getConstructors()[0], named);
+            List<Object> all = new ArrayList<>();
+            Map<Object, Object> byName = new LinkedHashMap<>();
+            for (Object id : order) {
+                Object o = make.newInstance(id, overlays.get(id));
+                all.add(o);
+                byName.put(id, o);
+            }
+            Field list = fieldOf(manager, "OVERLAYS");
+            list.set(null, list.getType().getMethod("copyOf", Collection.class).invoke(null, all));
+            Field names = fieldOf(manager, "OVERLAYS_BY_NAME");
+            names.set(null, names.getType().getMethod("copyOf", Map.class).invoke(null, byName));
+            System.out.println("[ResinCraft] live mods: " + (order.size() - before) + " HUD overlays added");
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: HUD layers not added (" + e + ")");
+        }
+    }
+
+    /** The mod's item decorations (drawn over items in slots): added to the decorations each item already has. */
+    @SuppressWarnings("unchecked")
+    private static void itemDecorations(ClassLoader cl, Object context, List<Object> containers) {
+        try {
+            Class<?> handler;
+            try {
+                handler = cls(cl, api() + "client.ItemDecoratorHandler");
+            } catch (ClassNotFoundException older) {
+                return;
+            }
+            Class<?> event = cls(cl, api() + "client.event.RegisterItemDecorationsEvent");
+            Map<Object, List<Object>> added = new LinkedHashMap<>();
+            Object e = reach(event.getConstructor(Map.class), event).newInstance(added);
+            for (Object c : containers) accept(context, c, e);
+            if (added.isEmpty()) return;
+            Field lookup = fieldOf(handler, "DECORATOR_LOOKUP");
+            Map<Object, Object> both = new HashMap<>((Map<Object, Object>) lookup.get(null));
+            Constructor<?> make = reach(handler.getDeclaredConstructor(List.class), handler);
+            for (Map.Entry<Object, List<Object>> en : added.entrySet()) {
+                List<Object> list = new ArrayList<>();
+                Object had = both.get(en.getKey());
+                if (had != null) list.addAll((List<Object>) get(handler, had, "itemDecorators"));
+                list.addAll(en.getValue());
+                both.put(en.getKey(), make.newInstance(list));
+            }
+            lookup.set(null, both);
+            System.out.println("[ResinCraft] live mods: decorations added for " + added.size() + " items");
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: item decorations not added (" + e + ")");
+        }
+    }
 
     /** Sends one of CLIENT_TABLES' events to these containers and adds what they put in to the client's table. */
     @SuppressWarnings("unchecked")
@@ -771,6 +879,25 @@ final class Neo {
             }
         }
         return null;
+    }
+
+    /** The game's event bus and these containers' own buses. */
+    private static List<Object> buses(ClassLoader cl, List<Object> containers) {
+        List<Object> buses = new ArrayList<>();
+        try {
+            buses.add(get(cls(cl, api() + (forge ? "common.MinecraftForge" : "common.NeoForge")), null, "EVENT_BUS"));
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: the game's event bus not found (" + e + ")");
+        }
+        for (Object c : containers) {
+            try {
+                Object bus = call(c, "getEventBus");
+                if (bus != null) buses.add(bus);
+            } catch (Throwable none) {
+                // A container without a bus of its own.
+            }
+        }
+        return buses;
     }
 
     /** One event to one container, which is the active one meanwhile (Forge mods ask the loading context for their bus). */

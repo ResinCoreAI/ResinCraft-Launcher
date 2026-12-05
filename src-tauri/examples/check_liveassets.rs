@@ -11,6 +11,11 @@
 //! while it's open: a mod with data must get the world's data reloaded. RESIN_TEST_GIVE=<item id> then gives the
 //! player that item from the mod (the command must say it gave it: the item is in the game).
 //! RESIN_TEST_JEI=1: JEI must list the recipes again after the reload.
+//! RESIN_TEST_GUARD=1: the mod's listener throws a few seconds after it's added (java/live-mods/ingame/forgelike, or
+//! livetest3 on Fabric): the crash guard turns it off, the launcher turns its file off and says why, its ticks stop,
+//! and the game keeps running. The mod's own exception is then expected in the log.
+//! RESIN_TEST_PACK=1: a small resource pack goes into the resourcepacks folder with the mods: it's switched on live,
+//! and the mods and the pack reload the game's resources once, together.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -27,6 +32,7 @@ struct Seen {
     lines: Vec<String>,
     live: Vec<Value>,
     restart: Vec<Value>,
+    failed: Vec<Value>,
 }
 
 type Shared = Arc<Mutex<Seen>>;
@@ -102,6 +108,10 @@ async fn main() {
                 "liveMods" => {
                     println!("    [liveMods] {payload}");
                     s.live.push(payload.clone());
+                }
+                "liveModFailed" => {
+                    println!("    [liveModFailed] {payload}");
+                    s.failed.push(payload.clone());
                 }
                 "gameRestart" => {
                     println!("    [gameRestart] {payload}");
@@ -215,6 +225,10 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     };
     // "a.jar;b.jar": the mods it needs go in at the same moment, as the store adds a mod with its dependencies; the
     // last one is the mod checked.
+    let with_pack = std::env::var_os("RESIN_TEST_PACK").is_some();
+    if with_pack {
+        write_pack(&paths::game_dir(&inst.id).join("resourcepacks").join("LiveTestPack.zip"), &inst.mc_version)?;
+    }
     let mut jars: Vec<&str> = jar.split(';').collect();
     let main = jars.pop().unwrap_or_default();
     for extra in jars {
@@ -225,6 +239,13 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     ok &= wait(seen, "liveMods says it was added", 90, move |s| s.live.len() > n).await;
     ok &= wait(seen, "no restart card", 1, |s| s.restart.is_empty()).await;
     ok &= wait(seen, "the agent reloads the resources", 5, move |s| s.lines[before..].iter().any(|l| l.contains("live mods: resources reloading"))).await;
+    if with_pack {
+        ok &= wait(seen, "the resource pack is switched on", 30, move |s| s.lines[before..].iter().any(|l| l.contains("resource packs on") && l.contains("LiveTestPack.zip"))).await;
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let n = seen.lock().unwrap().lines[before..].iter().filter(|l| l.contains("live mods: resources reloading")).count();
+        println!("  {}   the mods and the pack reloaded the resources once ({n})", if n == 1 { "ok" } else { "FAIL" });
+        ok &= n == 1;
+    }
     let pack = id.to_string();
     let forge_only = loader == LoaderType::Forge;
     // The launcher shortens long log lines (Fabric API's own pack names every one of its modules): the game's own log
@@ -258,11 +279,30 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
         }
     }
 
+    let guard = std::env::var_os("RESIN_TEST_GUARD").is_some();
+    if guard {
+        let file = format!("{id}.jar");
+        ok &= wait(seen, "it threw, and the guard turned it off", 60, {
+            let file = file.clone();
+            move |s| s.failed.iter().any(|e| e["file"] == file.as_str())
+        })
+        .await;
+        let disabled = mods.join(format!("{file}.disabled"));
+        ok &= wait(seen, "its file is turned off", 10, |_| disabled.exists()).await;
+    }
     println!("3. the game keeps running for 20 seconds");
     tokio::time::sleep(Duration::from_secs(20)).await;
     let alive = launch::running_instances().contains(&inst.id);
     println!("  {} still running", if alive { "ok  " } else { "FAIL" });
     ok &= alive;
+    if guard {
+        // Its ticks stop: no tick line in the last 10 seconds (it prints one every 2 seconds while it runs).
+        let n = seen.lock().unwrap().lines.len();
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        let ticking = seen.lock().unwrap().lines[n..].iter().any(|l| l.contains("CRASHTEST tick") || l.contains("LIVETEST3 tick"));
+        println!("  {} its listener stopped", if ticking { "FAIL" } else { "ok  " });
+        ok &= !ticking;
+    }
     // RESIN_TEST_JEI_DUMP=<file>: JEI's whole ingredient list is written there (to compare a live add with a normal start).
     if let Ok(file) = std::env::var("RESIN_TEST_JEI_DUMP") {
         let said = resincraft_lib::game::livemods::test_command(&format!("jei-dump {file}")).await;
@@ -283,12 +323,28 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
         .filter(|l| (l.contains("/ERROR]") || l.contains("Exception")) && !l.contains("was loaded too early") && !l.contains("/WARN]") && !l.contains("Realms"))
         .cloned()
         .collect();
-    println!("  {} {} error lines since the mod was added", if errors.is_empty() { "ok  " } else { "FAIL" }, errors.len());
+    let mark = if errors.is_empty() { "ok  " } else if guard { "ok  " } else { "FAIL" };
+    println!("  {mark} {} error lines since the mod was added{}", errors.len(), if guard && !errors.is_empty() { " (the mod's own, expected)" } else { "" });
     for e in errors.iter().take(15) {
         println!("    {}", e.chars().take(300).collect::<String>());
     }
-    ok &= errors.is_empty();
+    // With the guard's case, the mod's own exception (and the guard's report of it) is expected.
+    ok &= guard || errors.is_empty();
 
     println!("{}", if ok { "LIVE ASSETS CHECK PASSED" } else { "LIVE ASSETS CHECK FAILED" });
     Ok(ok)
+}
+
+/// A resource pack with only its pack.mcmeta (a pack format of this game's era; one that doesn't fit still lists).
+fn write_pack(path: &Path, mc: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let format = if mc.starts_with("1.20") { 15 } else if mc.starts_with("1.21") { 34 } else { 80 };
+    std::fs::create_dir_all(path.parent().unwrap())?;
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path)?);
+    zip.start_file("pack.mcmeta", zip::write::SimpleFileOptions::default())?;
+    // From pack format 65 on (26.x), a pack also says the range it supports.
+    let range = if format > 64 { format!(r#","min_format":{format},"max_format":{format}"#) } else { String::new() };
+    zip.write_all(format!(r#"{{"pack":{{"pack_format":{format}{range},"description":"live test"}}}}"#).as_bytes())?;
+    zip.finish()?;
+    Ok(())
 }

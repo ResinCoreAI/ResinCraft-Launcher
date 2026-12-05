@@ -148,9 +148,34 @@ public final class Agent {
         ClassLoader neo = Neo.game();
         // A command in the open world, for the launcher's checks (World.command).
         if (f[1].equals("command")) return World.command(neo != null ? neo : knot(), f[2]);
+        World.asked();
+        // Several mods and packs at once: their reloads wait for the flush, which does each once (World.hold).
+        if (f[1].equals("hold") || f[1].equals("flush") || f[1].equals("packs")) {
+            ClassLoader game = neo != null ? neo : knot();
+            if (f[1].equals("hold")) {
+                World.hold(game);
+                return "ok";
+            }
+            Object client = World.client(game);
+            if (client == null) return "fail	not-ready";
+            if (f[1].equals("flush")) return onGame(client, () -> World.flush(game));
+            return onGame(client, () -> World.packs(game, f[2]));
+        }
         // A mod's registrations wait for a world data reload in progress (the server reads the registries meanwhile).
-        if (f[1].equals("add")) World.awaitReload();
-        if (neo != null) return Neo.handle(neo, f);
+        if (f[1].equals("add")) {
+            World.awaitReload();
+            // The world's server waits while the mod goes in (World.holdServer).
+            Runnable release = World.holdServer(neo != null ? neo : knot());
+            try {
+                return neo != null ? Neo.handle(neo, f) : handleFabric(f);
+            } finally {
+                release.run();
+            }
+        }
+        return neo != null ? Neo.handle(neo, f) : handleFabric(f);
+    }
+
+    private static String handleFabric(String[] f) throws Exception {
         Object loader = loaderImpl();
         Object game = call(loader, "getGameInstance");
         if (game == null) return "fail\tnot-ready";
@@ -241,7 +266,7 @@ public final class Agent {
             guard(knot, key);
             lateEvents(knot, key);
             Jei.fromEntrypoints(loader, knot, id);
-            if (hasAssets(copy)) reloadResources(knot);
+            if (hasAssets(copy)) World.reloadResources(knot, null);
             World.afterAdd(knot, copy);
             return "ok";
         } catch (Throwable e) {
@@ -322,26 +347,6 @@ public final class Agent {
         } catch (Throwable ignored) {
         }
         return false;
-    }
-
-    /**
-     * Reloads the game's resources as F3+T does, which makes the resource packs again from Fabric's mod list (on the
-     * game thread). Minecraft's own names from 26.1, the intermediary ones before.
-     */
-    private static void reloadResources(ClassLoader knot) throws Exception {
-        Object client;
-        Method reload;
-        try {
-            Class<?> mc = Class.forName("net.minecraft.client.Minecraft", true, knot);
-            client = mc.getMethod("getInstance").invoke(null);
-            reload = mc.getMethod("reloadResourcePacks");
-        } catch (ClassNotFoundException e) {
-            Class<?> mc = Class.forName("net.minecraft.class_310", true, knot);
-            client = mc.getMethod("method_1551").invoke(null);
-            reload = mc.getMethod("method_1521");
-        }
-        reload.invoke(client);
-        System.out.println("[ResinCraft] live mods: resources reloading");
     }
 
     /** A class's own and inherited fields that aren't static, made accessible. */

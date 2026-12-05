@@ -40,6 +40,10 @@ struct Watch {
     place: Option<Place>,
     /// A change couldn't happen live (livemods.rs): from then on every change waits for the restart.
     live_failed: bool,
+    /// The resourcepacks folder at the last look, and the packs the game has been told about (by size: a pack whose
+    /// file changes counts as new again). A new pack is switched on live once it stays the same for a look.
+    packs: Vec<(String, u64)>,
+    packs_known: HashMap<String, u64>,
     /// Which start this is: a run id comes back when its instance starts again, and the last start's look at the
     /// mods folder (asleep when the game ended) must stop rather than look on for the new one.
     start: u64,
@@ -125,11 +129,40 @@ fn mods_of(instance_id: &str) -> Vec<(String, u64)> {
     out
 }
 
+/// The resourcepacks folder's packs: zip files and folders, with the zip's size (a folder: how many files at its top).
+fn packs_of(instance_id: &str) -> Vec<(String, u64)> {
+    let mut out: Vec<(String, u64)> = std::fs::read_dir(paths::game_dir(instance_id).join("resourcepacks"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let meta = e.metadata().ok()?;
+            if meta.is_dir() {
+                Some((name, std::fs::read_dir(e.path()).map(|d| d.count() as u64).unwrap_or(0)))
+            } else {
+                (meta.is_file() && name.to_ascii_lowercase().ends_with(".zip")).then(|| (name, meta.len()))
+            }
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// Packs that came since the game was told last and stayed the same for a look (a download in progress grows).
+fn new_packs(last: &[(String, u64)], now: &[(String, u64)], known: &HashMap<String, u64>) -> Vec<String> {
+    now.iter().filter(|(n, size)| known.get(n) != Some(size) && last.iter().any(|(l, s)| l == n && s == size)).map(|(n, _)| n.clone()).collect()
+}
+
 /// A game started: remembers its mods and looks at them until it ends.
 pub fn started(run_id: &str, instance_id: &str) {
     let mods = mods_of(instance_id);
+    let packs = packs_of(instance_id);
+    let packs_known = packs.iter().cloned().collect();
     let start = STARTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    watches(|m| m.insert(run_id.to_string(), Watch { instance_id: instance_id.to_string(), mods, changed: false, place: None, live_failed: false, start }));
+    watches(|m| {
+        m.insert(run_id.to_string(), Watch { instance_id: instance_id.to_string(), mods, changed: false, place: None, live_failed: false, packs, packs_known, start })
+    });
     let run_id = run_id.to_string();
     tokio::spawn(async move {
         loop {
@@ -142,20 +175,63 @@ pub fn started(run_id: &str, instance_id: &str) {
             if held(&instance_id) {
                 continue;
             }
-            let now = {
+            let (now, packs_now) = {
                 let instance_id = instance_id.clone();
-                tokio::task::spawn_blocking(move || mods_of(&instance_id)).await.unwrap_or_default()
+                tokio::task::spawn_blocking(move || (mods_of(&instance_id), packs_of(&instance_id))).await.unwrap_or_default()
             };
-            // Live mods (beta): what can change in the running game does, and the game carries on from there.
-            if now != before && !was && !live_failed {
-                match super::livemods::apply(&instance_id, &run_id, &before, &now).await {
-                    Ok(files) => {
-                        let known = watches(|m| m.get_mut(&run_id).filter(|w| w.start == start).map(|w| w.mods = now.clone()).is_some());
-                        if known && !files.is_empty() {
-                            super::livemods::announce(&instance_id, &run_id, files);
+            let (packs, coming) = watches(|m| {
+                let w = m.get_mut(&run_id).filter(|w| w.start == start)?;
+                let new = new_packs(&w.packs, &packs_now, &w.packs_known);
+                let coming = packs_now.iter().any(|(n, size)| w.packs_known.get(n) != Some(size) && !new.contains(n));
+                w.packs = packs_now.clone();
+                Some((new, coming))
+            })
+            .unwrap_or_default();
+            // A pack still arriving: the mods that came with it wait for it, so they all reload once.
+            if coming {
+                continue;
+            }
+            // Live mods (beta): what can change in the running game does, and the game carries on from there. Mods
+            // and resource packs that came together reload the game's resources once, after all of them.
+            let live = now != before && !was && !live_failed;
+            if live || !packs.is_empty() {
+                let held = super::livemods::hold(&run_id).await;
+                let mut files = Vec::new();
+                let mut outcome = Ok(());
+                if live {
+                    match super::livemods::apply(&instance_id, &run_id, &before, &now).await {
+                        Ok(f) => {
+                            watches(|m| m.get_mut(&run_id).filter(|w| w.start == start).map(|w| w.mods = now.clone()));
+                            files.extend(f);
                         }
-                        continue;
+                        Err(why) => outcome = Err(why),
                     }
+                }
+                if !packs.is_empty() {
+                    match super::livemods::packs(&run_id, &packs).await {
+                        Ok(on) => {
+                            watches(|m| {
+                                m.get_mut(&run_id).filter(|w| w.start == start).map(|w| {
+                                    for (n, size) in packs_now.iter().filter(|(n, _)| packs.contains(n)) {
+                                        w.packs_known.insert(n.clone(), *size);
+                                    }
+                                })
+                            });
+                            files.extend(on);
+                        }
+                        Err(why) if why != "no agent" => eprintln!("[live mods] {run_id}: resource packs not switched on: {why}"),
+                        Err(_) => {}
+                    }
+                }
+                if held {
+                    super::livemods::flush(&run_id).await;
+                }
+                if !files.is_empty() && watches(|m| m.get(&run_id).is_some_and(|w| w.start == start)) {
+                    super::livemods::announce(&instance_id, &run_id, files);
+                }
+                match outcome {
+                    Ok(()) if live => continue,
+                    Ok(()) => {}
                     Err(why) => {
                         if why != "no agent" {
                             eprintln!("[live mods] {run_id}: restart needed: {why}");
@@ -344,5 +420,17 @@ mod tests {
         assert!(!opens_worlds("1.19.4"));
         assert!(!opens_worlds("1.12.2"));
         assert!(!opens_worlds("24w14a"));
+    }
+
+    #[test]
+    fn a_pack_is_new_once_it_stops_growing() {
+        let known: HashMap<String, u64> = [("old.zip".to_string(), 5)].into();
+        let last = vec![("a.zip".to_string(), 10), ("b.zip".to_string(), 3), ("old.zip".to_string(), 5)];
+        let now = vec![("a.zip".to_string(), 10), ("b.zip".to_string(), 7), ("c".to_string(), 2), ("old.zip".to_string(), 5)];
+        // a.zip stayed the same; b.zip is still growing; c just came; old.zip the game has.
+        assert_eq!(new_packs(&last, &now, &known), vec!["a.zip".to_string()]);
+        // A pack the game has that was replaced counts again.
+        let known: HashMap<String, u64> = [("a.zip".to_string(), 4)].into();
+        assert_eq!(new_packs(&now, &now, &known), vec!["a.zip".to_string(), "b.zip".to_string(), "c".to_string(), "old.zip".to_string()]);
     }
 }
