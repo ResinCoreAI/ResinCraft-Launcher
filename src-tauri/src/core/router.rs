@@ -62,6 +62,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("share", _) => crate::content::send::handle(channel, args).await,
         // Discover → My projects: posting to ResinCraft Relay (content/community.rs).
         ("community", _) => crate::content::community::handle(channel, args).await,
+        // Shared instances kept the same between friends, with roles (sharing/).
+        ("sharedInst", _) => crate::sharing::handle(channel, args).await,
         // The in-game mod store over a running game (overlay.rs).
         ("overlay", _) => crate::overlay::handle(channel, args).await,
         _ => bail!("Unknown request: {channel}"),

@@ -1,8 +1,11 @@
 // Français. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts fr
 // French typography: U+00A0 non-breaking spaces before : ; ? ! and inside « » (also between numbers and units).
 import type { Dict } from '..'
+import sharedinst from './sharedinst/fr'
 
 const dict: Dict = {
+  // Shared instances (./sharedinst).
+  ...sharedinst,
   // common
   'common.cancel': 'Annuler',
   'common.save': 'Enregistrer',

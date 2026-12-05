@@ -1,7 +1,10 @@
 // Русский. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts ru
 import type { Dict } from '..'
+import sharedinst from './sharedinst/ru'
 
 const dict: Dict = {
+  // Shared instances (./sharedinst).
+  ...sharedinst,
   // common
   'common.cancel': 'Отмена',
   'common.save': 'Сохранить',

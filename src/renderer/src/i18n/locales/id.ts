@@ -1,7 +1,10 @@
 // Bahasa Indonesia. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts id
 import type { Dict } from '..'
+import sharedinst from './sharedinst/id'
 
 const dict: Dict = {
+  // Shared instances (./sharedinst).
+  ...sharedinst,
   // common
   'common.cancel': 'Batal',
   'common.save': 'Simpan',

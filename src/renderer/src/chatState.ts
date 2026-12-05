@@ -6,6 +6,7 @@ import { plainEmoji } from './components/chat/chatEmoji'
 import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, ChatGiftsList, ChatGroup, ChatMessage, ChatPerson, ChatProfile, ChatStatus, ChatSync, ChatVoicePass, ChatVoicePerson, FriendActivity } from '@shared/types'
 import { api } from './api'
 import { setChatBadge } from './inboxState'
+import { onRelaySync } from './sharedState'
 import { t } from './i18n'
 import { playChime } from './ringtone'
 
@@ -323,6 +324,8 @@ export function useChatWatch(accountId: string | undefined, onNew: (m: ChatMessa
           })
           cursor = Math.max(cursor, r.cursor)
           keep(r.messages, { cursor, friends: r.friends })
+          // Shared instances behind the relay's newest revision update now (sharedState.ts).
+          void onRelaySync(r.shares, r.shareInvites)
           // Not for the conversation on screen.
           if (!first && view.profile?.status !== 'dnd') {
             const shown = fresh.filter((m) => m.kind !== 'system' && (m.conv !== view.open || document.hidden))

@@ -25,6 +25,7 @@ import { mockChat } from './mock-chat'
 import { mockScan } from './mock-scan'
 import { mockOverlay } from './mock-overlay'
 import { mockShare } from './mock-send'
+import { mockSharedInst } from './mock-sharedinst'
 import { engineError } from './i18n'
 
 export function mockApi(): ResinApi {
@@ -923,6 +924,12 @@ export function mockApi(): ResinApi {
     ...mockFiles(),
     ...migrate,
     ...mockOverlay(),
+    sharedInst: mockSharedInst(
+      () => instances,
+      (inst) => {
+        instances = [inst, ...instances]
+      }
+    ),
     on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, threats: scan.onThreats, gameWindow: (cb) => {
         // The game's window "appears" 4 s after its process starts, or 4 s from now for one already running.
         const at = (e: { instanceId: string; runId: string }) => window.setTimeout(() => cb(e), 4000)

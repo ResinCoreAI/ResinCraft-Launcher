@@ -1,7 +1,10 @@
 // 한국어. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts ko
 import type { Dict } from '..'
+import sharedinst from './sharedinst/ko'
 
 const dict: Dict = {
+  // Shared instances (./sharedinst).
+  ...sharedinst,
   // common
   'common.cancel': '취소',
   'common.save': '저장',

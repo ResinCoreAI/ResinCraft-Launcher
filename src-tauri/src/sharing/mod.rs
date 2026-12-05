@@ -1,0 +1,886 @@
+//! Shared instances: an instance several friends keep the same. Its owner turns it into a share on ResinCraft Relay
+//! and invites friends with a role (owner, editor, viewer or a custom one, see model.rs); when someone allowed
+//! publishes a change, every member's copy updates (at once when their launcher is open: the chat sync carries each
+//! share's revision, and `sharedInst:onRelay` pulls a newer one).
+//!
+//! Each shared copy keeps `shared-instance.json` in its instance folder: which share, the revision it has, and that
+//! revision's manifest (the base for telling this copy's own changes from the shared ones). Only the shared folders
+//! (model.rs `SHARED_TOP`) and worlds shared on purpose take part; options.txt, screenshots, logs, other saves and the
+//! account never leave the PC.
+//!
+//! Publishing sends the picked local changes as a new manifest; files Modrinth hosts go as their exact address, the
+//! rest as blobs to the relay (which keeps them on its Telegram storage). Updating lands the new manifest with a
+//! three-way merge: files changed only in the shared copy are taken, files changed only here stay (a viewer's own
+//! changes are never sent), and files changed on both sides take the shared one, with this copy's saved under
+//! `shared-conflicts/` in the instance folder.
+
+pub mod model;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::content::index::{self, IndexEntry};
+use crate::core::events::{self, Task};
+use crate::core::fsutil::{read_json, write_json};
+use crate::core::net::{self, DownloadItem, Hash, HashAlgo};
+use crate::core::router::{done, json};
+use crate::core::types::{ContentKind, Instance, LoaderType, NewInstance};
+use crate::core::{instances, paths, shell, Args};
+use crate::{bail_tr, err_tr, tr};
+use model::{FileEntry, Manifest};
+
+const LINK_FILE: &str = "shared-instance.json";
+const CONFLICTS: &str = "shared-conflicts";
+const TMP: &str = "shared-tmp";
+
+/// One copy's tie to its share.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Link {
+    pub share: String,
+    pub name: String,
+    /// The relay account (plain UUID) that joined or made it.
+    pub account: String,
+    pub role: String,
+    /// The revision this copy has.
+    pub rev: i64,
+    /// That revision's manifest.
+    pub base: Manifest,
+    /// Worlds of this copy picked to be shared (published with the next publish).
+    pub worlds: Vec<String>,
+    /// A newer revision waits until the game closes.
+    pub pending: Option<i64>,
+    /// This account is no longer in the share (removed, or the share was deleted).
+    pub removed: bool,
+    /// The files the last update put aside (changed here and in the shared copy).
+    pub conflicts: Vec<String>,
+}
+
+/// What the library and the instance page show of a shared copy.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkInfo {
+    pub instance_id: String,
+    pub share: String,
+    pub name: String,
+    pub role: String,
+    pub rev: i64,
+    pub pending: bool,
+    pub removed: bool,
+    pub conflicts: Vec<String>,
+}
+
+fn link_file(id: &str) -> PathBuf {
+    paths::instance_dir(id).join(LINK_FILE)
+}
+
+pub async fn link_of(id: &str) -> Option<Link> {
+    read_json(&link_file(id)).await
+}
+
+async fn save_link(id: &str, l: &Link) -> Result<()> {
+    write_json(&link_file(id), l).await
+}
+
+fn info_of(id: &str, l: &Link) -> LinkInfo {
+    LinkInfo { instance_id: id.to_string(), share: l.share.clone(), name: l.name.clone(), role: l.role.clone(), rev: l.rev, pending: l.pending.is_some(), removed: l.removed, conflicts: l.conflicts.clone() }
+}
+
+async fn need_link(id: &str) -> Result<Link> {
+    link_of(id).await.ok_or_else(|| err_tr!("sharedInst.notShared", "This instance isn't shared."))
+}
+
+/// Every shared copy on this PC.
+pub async fn links() -> Result<Vec<LinkInfo>> {
+    let mut out = Vec::new();
+    for inst in instances::list().await? {
+        if let Some(l) = link_of(&inst.id).await {
+            out.push(info_of(&inst.id, &l));
+        }
+    }
+    Ok(out)
+}
+
+/// One at a time: an update and a publish of the same copy must not cross.
+static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn running(id: &str) -> bool {
+    crate::game::running_ids().iter().any(|r| r == id)
+}
+
+// ---------- The relay ----------
+
+async fn relay(method: &str, path: &str, body: Option<Value>) -> Result<Value> {
+    crate::chat::call(method, path, body).await
+}
+
+fn q(s: &str) -> String {
+    urlencoding::encode(s).into_owned()
+}
+
+/// The shared state at `rev` (0: the newest) and its revision.
+async fn remote_manifest(share: &str, rev: i64) -> Result<(i64, Manifest)> {
+    let v = relay("GET", &format!("/api/chat/shares/manifest?id={}&rev={rev}", q(share)), None).await?;
+    let m: Manifest = serde_json::from_value(v["manifest"].clone()).context("the shared instance's manifest is damaged")?;
+    model::check(&m).map_err(|e| anyhow::anyhow!("the shared instance's manifest was refused: {e}"))?;
+    Ok((v["rev"].as_i64().unwrap_or(0), m))
+}
+
+/// Uploads one blob (a file of the game folder, or a zipped world) unless the relay has it.
+async fn upload_blob(share: &str, sha1: &str, file: &Path) -> Result<()> {
+    let len = tokio::fs::metadata(file).await?.len();
+    let (share, sha1, file) = (share.to_string(), sha1.to_string(), file.to_path_buf());
+    let res = crate::chat::relay_send(move |http, base| {
+        let f = std::fs::File::open(&file).ok();
+        let body = match f {
+            Some(f) => reqwest::Body::wrap_stream(tokio_util::io::ReaderStream::with_capacity(tokio::fs::File::from_std(f), 256 * 1024)),
+            None => reqwest::Body::from(Vec::new()),
+        };
+        http.post(format!("{base}/api/chat/shares/upload?id={}&sha1={}", q(&share), q(&sha1)))
+            .header("Content-Type", "application/octet-stream")
+            .header("Content-Length", len)
+            .body(body)
+            .timeout(std::time::Duration::from_secs(1800 + len / 250_000))
+    })
+    .await?;
+    crate::chat::relay_json(res).await?;
+    Ok(())
+}
+
+/// Downloads a blob to `dest`, checking its SHA-1.
+async fn download_blob(share: &str, sha1: &str, dest: &Path) -> Result<()> {
+    use tokio::io::AsyncWriteExt;
+    let (s, h) = (share.to_string(), sha1.to_string());
+    let mut res = crate::chat::relay_send(move |http, base| http.get(format!("{base}/api/chat/shares/blob?id={}&sha1={}", q(&s), q(&h))).timeout(std::time::Duration::from_secs(4 * 3600))).await?;
+    if !res.status().is_success() {
+        crate::chat::relay_json(res).await?;
+        bail!("couldn't download a shared file");
+    }
+    let mut out = tokio::fs::File::create(dest).await?;
+    while let Some(chunk) = res.chunk().await.context("the download stopped")? {
+        out.write_all(&chunk).await?;
+    }
+    out.flush().await?;
+    drop(out);
+    verify(dest, sha1).await
+}
+
+async fn verify(path: &Path, sha1: &str) -> Result<()> {
+    let got = net::file_hash(path, HashAlgo::Sha1).await?;
+    if !got.eq_ignore_ascii_case(sha1) {
+        let _ = tokio::fs::remove_file(path).await;
+        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        bail_tr!("sharedInst.badFile", "{name} didn't match the shared copy. Try updating again.", name = name);
+    }
+    Ok(())
+}
+
+// ---------- This copy's files ----------
+
+fn loader_name(inst: &Instance) -> String {
+    inst.loader.as_str().to_string()
+}
+
+fn rel(root: &Path, p: &Path) -> String {
+    p.strip_prefix(root).unwrap_or(p).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let Ok(t) = e.file_type() else { continue };
+        if t.is_dir() {
+            walk(&e.path(), out);
+        } else if t.is_file() {
+            out.push(e.path());
+        }
+    }
+}
+
+/// A world's content hash: every file in it but `session.lock`, by path and SHA-1.
+fn world_hash(dir: &Path) -> Result<(String, u64)> {
+    let mut files = Vec::new();
+    walk(dir, &mut files);
+    let mut lines: Vec<String> = Vec::new();
+    let mut size = 0;
+    for f in files {
+        let r = rel(dir, &f);
+        if r == "session.lock" {
+            continue;
+        }
+        size += f.metadata().map(|m| m.len()).unwrap_or(0);
+        lines.push(format!("{r}\t{}\n", net::file_hash_now(&f, HashAlgo::Sha1)?));
+    }
+    lines.sort();
+    Ok((net::hash_bytes(lines.concat().as_bytes(), HashAlgo::Sha1), size))
+}
+
+/// What this copy has now, as a manifest (blocking: hashes files; known ones come from the hash cache).
+fn scan(game: &Path, inst: &Instance, link: &Link, idx: &index::ContentIndex) -> Result<Manifest> {
+    let mut m = Manifest { format: 1, mc: inst.mc_version.clone(), loader: loader_name(inst), loader_version: inst.loader_version.clone(), files: BTreeMap::new() };
+    for top in model::SHARED_TOP {
+        let mut files = Vec::new();
+        walk(&game.join(top), &mut files);
+        for f in files {
+            let path = rel(game, &f);
+            if !model::is_shared_path(&path) {
+                continue;
+            }
+            let size = f.metadata().map(|x| x.len()).unwrap_or(0);
+            let sha1 = net::file_hash_now(&f, HashAlgo::Sha1)?;
+            let mut e = FileEntry { sha1, size, ..Default::default() };
+            model::carry_meta(&mut e, link.base.files.get(&path));
+            // The Content tab's record of where it came from, when it's the same file.
+            let kind = match top {
+                "mods" => Some(ContentKind::Mod),
+                "resourcepacks" => Some(ContentKind::Resourcepack),
+                "shaderpacks" => Some(ContentKind::Shader),
+                _ => None,
+            };
+            if let (Some(kind), Some(name)) = (kind, path.split_once('/').map(|(_, n)| n).filter(|n| !n.contains('/'))) {
+                if let Some(ie) = idx.get(&index::index_key(kind, name)).filter(|ie| ie.sha1.eq_ignore_ascii_case(&e.sha1)) {
+                    e.project = e.project.take().or_else(|| Some(ie.project_id.clone()).filter(|s| !s.is_empty()));
+                    e.version = e.version.take().or_else(|| Some(ie.version_id.clone()).filter(|s| !s.is_empty()));
+                    e.version_number = e.version_number.take().or_else(|| Some(ie.version_number.clone()).filter(|s| !s.is_empty()));
+                    e.title = e.title.take().or_else(|| Some(ie.title.clone()).filter(|s| !s.is_empty()));
+                    e.icon_url = e.icon_url.take().or_else(|| ie.icon_url.clone());
+                }
+            }
+            m.files.insert(path, e);
+        }
+    }
+    let worlds: BTreeSet<String> = link.base.files.iter().filter(|(_, e)| e.world).filter_map(|(p, _)| p.strip_prefix("saves/").map(str::to_string)).chain(link.worlds.iter().cloned()).collect();
+    for w in worlds {
+        let dir = game.join("saves").join(&w);
+        if dir.is_dir() {
+            let (sha1, size) = world_hash(&dir)?;
+            let path = format!("saves/{w}");
+            let mut e = FileEntry { sha1, size, world: true, title: Some(w.clone()), ..Default::default() };
+            model::carry_meta(&mut e, link.base.files.get(&path));
+            m.files.insert(path, e);
+        }
+    }
+    Ok(m)
+}
+
+async fn local_manifest(id: &str, link: &Link) -> Result<Manifest> {
+    let inst = instances::get(id).await?;
+    let idx = index::load_index(id).await;
+    let game = paths::game_dir(id);
+    let link = link.clone();
+    tokio::task::spawn_blocking(move || scan(&game, &inst, &link, &idx)).await?
+}
+
+// ---------- Publish ----------
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Published {
+    pub rev: i64,
+    pub changes: model::Diff,
+}
+
+/// A world zipped for upload (`TMP/<sha1>.zip`), without its session.lock.
+fn zip_world(dir: &Path, dest: &Path) -> Result<()> {
+    let f = std::fs::File::create(dest)?;
+    let mut z = zip::ZipWriter::new(f);
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(true);
+    let mut files = Vec::new();
+    walk(dir, &mut files);
+    for p in files {
+        let r = rel(dir, &p);
+        if r == "session.lock" {
+            continue;
+        }
+        z.start_file(r, opts)?;
+        std::io::copy(&mut std::fs::File::open(&p)?, &mut z)?;
+    }
+    z.finish()?.flush()?;
+    Ok(())
+}
+
+fn unzip_world(zip_path: &Path, dest: &Path) -> Result<()> {
+    let mut z = zip::ZipArchive::new(std::fs::File::open(zip_path)?)?;
+    for i in 0..z.len() {
+        let mut e = z.by_index(i)?;
+        let Some(name) = e.enclosed_name() else { continue };
+        let out = dest.join(name);
+        if e.is_dir() {
+            std::fs::create_dir_all(&out)?;
+            continue;
+        }
+        if let Some(p) = out.parent() {
+            std::fs::create_dir_all(p)?;
+        }
+        std::io::copy(&mut e, &mut std::fs::File::create(&out)?)?;
+    }
+    Ok(())
+}
+
+/// Publishes the picked local changes (paths from `info`'s `local`), and the game version when `with_version`.
+pub async fn publish(id: &str, picked: Vec<String>, with_version: bool, note: String) -> Result<Published> {
+    let _busy = BUSY.lock().await;
+    let mut link = need_link(id).await?;
+    let inst = instances::get(id).await?;
+    let (rev, _) = remote_manifest(&link.share, 0).await?;
+    if rev != link.rev {
+        bail_tr!("sharedInst.updateFirst", "Someone changed the shared instance since you last updated. Update first, then publish.");
+    }
+    let local = local_manifest(id, &link).await?;
+    let picked: BTreeSet<String> = picked.into_iter().collect();
+    let next = model::publish_manifest(&link.base, &local, &picked, with_version);
+    let changes = model::diff(&link.base, &next);
+    if changes.is_empty() {
+        return Ok(Published { rev, changes });
+    }
+    let title = tr!("sharedInst.publishing", "Publishing {name}", name = inst.name);
+    let share = link.share.clone();
+    let game = paths::game_dir(id);
+    let tmp = paths::instance_dir(id).join(TMP);
+    let next = Task::run(title, Some(id.to_string()), |task| async move {
+        let mut next = next;
+        // Files Modrinth hosts go as their address: everyone downloads that exact file from Modrinth.
+        let ask: Vec<String> = next.files.iter().filter(|(p, e)| e.url.is_none() && !e.world && matches!(model::category(p), "mods" | "resourcepacks" | "shaders")).map(|(_, e)| e.sha1.clone()).collect();
+        if !ask.is_empty() {
+            if let Ok(hits) = crate::content::modrinth::lookup_hashes(&ask).await {
+                for e in next.files.values_mut() {
+                    if let Some(h) = hits.get(&e.sha1).filter(|h| model::url_ok(&h.url)) {
+                        e.url = Some(h.url.clone());
+                    }
+                }
+            }
+        }
+        let blobs: BTreeMap<String, String> = next.files.iter().filter(|(_, e)| e.url.is_none() && e.sha1 != model::EMPTY_SHA1).map(|(p, e)| (e.sha1.clone(), p.clone())).collect();
+        let answer = relay("POST", "/api/chat/shares/need", Some(json!({ "id": share, "sha1s": blobs.keys().collect::<Vec<_>>() }))).await?;
+        let missing: Vec<String> = answer["missing"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+        tokio::fs::create_dir_all(&tmp).await?;
+        let count = task.counter(tr!("sharedInst.uploading", "Uploading files"));
+        for (n, sha1) in missing.iter().enumerate() {
+            count(n, missing.len());
+            let Some(path) = blobs.get(&sha1.to_ascii_lowercase()).or_else(|| blobs.get(sha1)) else { continue };
+            let entry = &next.files[path];
+            if entry.world {
+                let zip = tmp.join(format!("{sha1}.zip"));
+                let dir = game.join(path);
+                let z = zip.clone();
+                tokio::task::spawn_blocking(move || zip_world(&dir, &z)).await??;
+                let up = upload_blob(&share, sha1, &zip).await;
+                let _ = tokio::fs::remove_file(&zip).await;
+                up?;
+            } else {
+                upload_blob(&share, sha1, &game.join(path)).await?;
+            }
+        }
+        count(missing.len(), missing.len());
+        anyhow::Ok(next)
+    })
+    .await?;
+    let answer = relay("POST", "/api/chat/shares/push", Some(json!({ "id": link.share, "base": link.rev, "manifest": next, "note": note.trim() }))).await?;
+    let new_rev = answer["rev"].as_i64().unwrap_or(link.rev);
+    link.rev = new_rev;
+    link.base = next;
+    link.conflicts.clear();
+    save_link(id, &link).await?;
+    events::emit("sharedInst:changed", json!({ "instanceId": id }));
+    Ok(Published { rev: new_rev, changes })
+}
+
+// ---------- Update ----------
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Pulled {
+    pub rev: i64,
+    pub changes: model::Diff,
+    /// Files changed here and in the shared copy: the shared one is in place, this copy's is in shared-conflicts.
+    pub conflicts: Vec<String>,
+    /// This copy's own changes, left as they are.
+    pub local_only: Vec<String>,
+    /// The game is running: the update waits until it closes.
+    pub deferred: bool,
+}
+
+fn conflict_dir(id: &str, rev: i64) -> PathBuf {
+    let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
+    paths::instance_dir(id).join(CONFLICTS).join(format!("{stamp}_rev{rev}"))
+}
+
+/// Moves a file or folder of the game folder aside (keeping its path under `to`).
+async fn put_aside(game: &Path, path: &str, to: &Path) -> Result<()> {
+    let from = game.join(path);
+    if !from.exists() {
+        return Ok(());
+    }
+    let dest = to.join(path);
+    if let Some(p) = dest.parent() {
+        tokio::fs::create_dir_all(p).await?;
+    }
+    if tokio::fs::rename(&from, &dest).await.is_err() {
+        // Another drive: copy, then remove.
+        if from.is_dir() {
+            let (f, d) = (from.clone(), dest.clone());
+            tokio::task::spawn_blocking(move || instances::copy_dir(&f, &d, &[])).await??;
+            tokio::fs::remove_dir_all(&from).await?;
+        } else {
+            tokio::fs::copy(&from, &dest).await?;
+            tokio::fs::remove_file(&from).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Fetches one file of the shared state into `tmp` (checked against its SHA-1).
+async fn fetch(share: &str, e: &FileEntry, tmp: &Path) -> Result<PathBuf> {
+    let dest = tmp.join(&e.sha1);
+    if dest.exists() && verify(&dest, &e.sha1).await.is_ok() {
+        return Ok(dest);
+    }
+    if e.sha1 == model::EMPTY_SHA1 {
+        tokio::fs::write(&dest, b"").await?;
+        return Ok(dest);
+    }
+    match e.url.as_deref().filter(|u| model::url_ok(u)) {
+        Some(url) => {
+            let item = DownloadItem::new(url, dest.clone()).hash(Some(Hash::sha1(&e.sha1))).size(Some(e.size).filter(|s| *s > 0));
+            net::download_file(&item).await?;
+        }
+        None => download_blob(share, &e.sha1, &dest).await?,
+    }
+    Ok(dest)
+}
+
+/// Brings this copy up to the newest shared state.
+pub async fn pull(id: &str) -> Result<Pulled> {
+    let _busy = BUSY.lock().await;
+    pull_locked(id).await
+}
+
+async fn pull_locked(id: &str) -> Result<Pulled> {
+    let mut link = need_link(id).await?;
+    let (rev, remote) = remote_manifest(&link.share, 0).await?;
+    if rev == link.rev && link.pending.is_none() {
+        return Ok(Pulled { rev, ..Default::default() });
+    }
+    if running(id) {
+        link.pending = Some(rev);
+        save_link(id, &link).await?;
+        events::emit("sharedInst:changed", json!({ "instanceId": id }));
+        return Ok(Pulled { rev, deferred: true, ..Default::default() });
+    }
+    let inst = instances::get(id).await?;
+    let local = local_manifest(id, &link).await?;
+    let plan = model::merge(&link.base, &local, &remote);
+    let changes = model::diff(&link.base, &remote);
+    let game = paths::game_dir(id);
+    let tmp = paths::instance_dir(id).join(TMP);
+    let aside = conflict_dir(id, rev);
+    let share = link.share.clone();
+    let title = tr!("sharedInst.updating", "Updating {name}", name = inst.name);
+    let p = plan.clone();
+    let g = game.clone();
+    Task::run(title, Some(id.to_string()), |task| async move {
+        tokio::fs::create_dir_all(&tmp).await?;
+        // Everything is fetched before anything changes, so a failed download leaves the copy as it was.
+        let writes: Vec<(&String, &FileEntry)> = p.apply.iter().filter_map(|(path, e)| e.as_ref().map(|e| (path, e))).collect();
+        let count = task.counter(tr!("sharedInst.downloading", "Downloading files"));
+        let mut fetched: Vec<(String, PathBuf, bool)> = Vec::new();
+        for (n, (path, e)) in writes.iter().enumerate() {
+            count(n, writes.len());
+            fetched.push(((*path).clone(), fetch(&share, e, &tmp).await?, e.world));
+        }
+        count(writes.len(), writes.len());
+        for c in &p.conflicts {
+            put_aside(&g, c, &aside).await?;
+        }
+        for (path, file, world) in fetched {
+            let dest = g.join(&path);
+            if world {
+                let incoming = g.join("saves").join(format!(".{}.incoming", path.trim_start_matches("saves/")));
+                let _ = tokio::fs::remove_dir_all(&incoming).await;
+                let (z, i) = (file.clone(), incoming.clone());
+                tokio::task::spawn_blocking(move || unzip_world(&z, &i)).await??;
+                if dest.exists() {
+                    tokio::fs::remove_dir_all(&dest).await?;
+                }
+                tokio::fs::rename(&incoming, &dest).await?;
+                let _ = tokio::fs::remove_file(&file).await;
+            } else {
+                if let Some(parent) = dest.parent() {
+                    tokio::fs::create_dir_all(parent).await?;
+                }
+                if dest.exists() {
+                    tokio::fs::remove_file(&dest).await?;
+                }
+                if tokio::fs::rename(&file, &dest).await.is_err() {
+                    tokio::fs::copy(&file, &dest).await?;
+                    let _ = tokio::fs::remove_file(&file).await;
+                }
+            }
+        }
+        for (path, e) in &p.apply {
+            // A world taken out of the share stays on this PC as an ordinary world.
+            if e.is_none() && !model::is_world_path(path) && !p.conflicts.contains(path) {
+                let _ = tokio::fs::remove_file(g.join(path)).await;
+            }
+        }
+        let _ = tokio::fs::remove_dir_all(&tmp).await;
+        anyhow::Ok(())
+    })
+    .await?;
+    // The game version and loader follow the shared copy.
+    if (remote.mc.as_str(), remote.loader.as_str(), remote.loader_version.as_deref()) != (inst.mc_version.as_str(), inst.loader.as_str(), inst.loader_version.as_deref()) {
+        if let Some(loader) = index::parse_loader(&remote.loader).filter(|l| *l != LoaderType::Horizon) {
+            instances::set_version(id, &remote.mc, loader, remote.loader_version.clone()).await?;
+        }
+    }
+    update_index(id, &plan.apply).await;
+    link.rev = rev;
+    link.base = remote;
+    link.pending = None;
+    link.worlds.retain(|w| !link.base.files.contains_key(&format!("saves/{w}")));
+    link.conflicts = plan.conflicts.clone();
+    save_link(id, &link).await?;
+    events::list_changed("instances");
+    events::emit("sharedInst:changed", json!({ "instanceId": id }));
+    Ok(Pulled { rev, changes, conflicts: plan.conflicts, local_only: plan.local_only, deferred: false })
+}
+
+/// The Content tab's index follows what landed: each mod, pack and shader with its project and version.
+async fn update_index(id: &str, apply: &BTreeMap<String, Option<FileEntry>>) {
+    let mut idx = index::load_index(id).await;
+    for (path, e) in apply {
+        let Some((top, name)) = path.split_once('/').filter(|(_, n)| !n.contains('/')) else { continue };
+        let kind = match top {
+            "mods" => ContentKind::Mod,
+            "resourcepacks" => ContentKind::Resourcepack,
+            "shaderpacks" => ContentKind::Shader,
+            _ => continue,
+        };
+        let key = index::index_key(kind, name);
+        match e {
+            Some(e) if e.project.is_some() => {
+                idx.insert(
+                    key,
+                    IndexEntry {
+                        project_id: e.project.clone().unwrap_or_default(),
+                        version_id: e.version.clone().unwrap_or_default(),
+                        version_number: e.version_number.clone().unwrap_or_default(),
+                        title: e.title.clone().unwrap_or_default(),
+                        icon_url: e.icon_url.clone(),
+                        sha1: e.sha1.clone(),
+                    },
+                );
+            }
+            Some(_) => {}
+            None => {
+                idx.remove(&key);
+            }
+        }
+    }
+    let _ = index::save_index(id, &idx).await;
+}
+
+/// Puts the shared copy back over this copy's own changes (all, or the paths given); this copy's go aside.
+pub async fn reset(id: &str, paths_only: Option<Vec<String>>) -> Result<Pulled> {
+    let _busy = BUSY.lock().await;
+    let link = need_link(id).await?;
+    if running(id) {
+        bail_tr!("sharedInst.closeGame", "Close the game first: a shared instance changes only while it isn't running.");
+    }
+    let local = local_manifest(id, &link).await?;
+    let mut put_back: BTreeSet<String> = model::diff(&link.base, &local).files.into_iter().map(|f| f.path).collect();
+    if let Some(only) = paths_only {
+        let only: BTreeSet<String> = only.into_iter().collect();
+        put_back.retain(|p| only.contains(p));
+    }
+    let game = paths::game_dir(id);
+    let aside = conflict_dir(id, link.rev);
+    for p in &put_back {
+        if link.base.files.get(p).is_some_and(|e| e.world) {
+            continue;
+        }
+        put_aside(&game, p, &aside).await?;
+    }
+    // With those gone, an update brings the shared files back (the base says this copy lacks them).
+    let mut stale = link.clone();
+    stale.base = Manifest { files: link.base.files.iter().filter(|(p, _)| !put_back.contains(*p)).map(|(p, e)| (p.clone(), e.clone())).collect(), ..link.base.clone() };
+    stale.pending = Some(link.rev);
+    save_link(id, &stale).await?;
+    pull_locked(id).await
+}
+
+// ---------- The share ----------
+
+/// Turns an instance into a shared one, owned by this account, and publishes all of it.
+pub async fn create(id: &str, name: Option<String>) -> Result<LinkInfo> {
+    if link_of(id).await.is_some_and(|l| !l.removed) {
+        bail_tr!("sharedInst.already", "This instance is already shared.");
+    }
+    let inst = instances::get(id).await?;
+    if inst.loader == LoaderType::Horizon {
+        bail_tr!("sharedInst.horizon", "Horizon instances can't be shared.");
+    }
+    let header = Manifest { format: 1, mc: inst.mc_version.clone(), loader: loader_name(&inst), loader_version: inst.loader_version.clone(), files: BTreeMap::new() };
+    let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| inst.name.clone());
+    let me = relay("GET", "/api/chat/shares", None).await?["me"].as_str().unwrap_or("").to_string();
+    let made = relay("POST", "/api/chat/shares/create", Some(json!({ "name": name, "manifest": header }))).await?;
+    let link = Link { share: made["id"].as_str().unwrap_or("").to_string(), name, account: me, role: "owner".into(), rev: made["rev"].as_i64().unwrap_or(1), base: header, ..Default::default() };
+    save_link(id, &link).await?;
+    // Everything this copy has goes in the first real revision.
+    let local = local_manifest(id, &link).await?;
+    let all: Vec<String> = model::diff(&link.base, &local).files.into_iter().map(|f| f.path).collect();
+    publish(id, all, false, String::new()).await?;
+    events::list_changed("instances");
+    Ok(info_of(id, &need_link(id).await?))
+}
+
+/// Accepts (a new instance with the shared copy) or declines an invite.
+pub async fn respond(share: &str, accept: bool) -> Result<Option<Instance>> {
+    let answer = relay("POST", "/api/chat/shares/respond", Some(json!({ "id": share, "accept": accept }))).await?;
+    if !accept {
+        return Ok(None);
+    }
+    let me = relay("GET", "/api/chat/shares", None).await?["me"].as_str().unwrap_or("").to_string();
+    let (_, remote) = remote_manifest(share, 0).await?;
+    let loader = index::parse_loader(&remote.loader).unwrap_or(LoaderType::Vanilla);
+    let name = answer["name"].as_str().unwrap_or("Shared instance").to_string();
+    let inst = instances::create(NewInstance { name: name.clone(), mc_version: remote.mc.clone(), loader, loader_version: remote.loader_version.clone(), color: None, group: None }, |_| {}).await?;
+    let link = Link { share: share.to_string(), name, account: me, role: String::new(), rev: 0, base: remote.header(), ..Default::default() };
+    save_link(&inst.id, &link).await?;
+    events::list_changed("instances");
+    pull(&inst.id).await?;
+    refresh_role(&inst.id).await;
+    Ok(Some(instances::get(&inst.id).await?))
+}
+
+async fn refresh_role(id: &str) {
+    if let Some(mut l) = link_of(id).await {
+        if let Ok(v) = relay("GET", &format!("/api/chat/shares/get?id={}", q(&l.share)), None).await {
+            l.role = v["role"].as_str().unwrap_or("").to_string();
+            l.name = v["name"].as_str().unwrap_or(&l.name).to_string();
+            let _ = save_link(id, &l).await;
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldInfo {
+    pub name: String,
+    pub shared: bool,
+    /// Picked here, not published yet.
+    pub picked: bool,
+}
+
+/// What the Share panel shows: the share (from the relay), this copy's own changes, and its worlds.
+pub async fn info(id: &str) -> Result<Value> {
+    let mut link = need_link(id).await?;
+    let (share, error) = match relay("GET", &format!("/api/chat/shares/get?id={}", q(&link.share)), None).await {
+        Ok(v) => (v, None),
+        Err(e) => (Value::Null, Some(e.to_string())),
+    };
+    if share.is_object() {
+        let role = share["role"].as_str().unwrap_or("").to_string();
+        let name = share["name"].as_str().unwrap_or(&link.name).to_string();
+        if role != link.role || name != link.name || link.removed {
+            link.role = role;
+            link.name = name;
+            link.removed = false;
+            save_link(id, &link).await?;
+        }
+    } else if error.as_deref().is_some_and(|e| e.contains("not in that shared instance") || e.contains("no such shared instance")) && !link.removed {
+        link.removed = true;
+        save_link(id, &link).await?;
+    }
+    let local = local_manifest(id, &link).await?;
+    let mine = model::diff(&link.base, &local);
+    let game = paths::game_dir(id);
+    let mut worlds = Vec::new();
+    if let Ok(mut rd) = tokio::fs::read_dir(game.join("saves")).await {
+        while let Ok(Some(e)) = rd.next_entry().await {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with('.') || !e.file_type().await.map(|t| t.is_dir()).unwrap_or(false) {
+                continue;
+            }
+            worlds.push(WorldInfo { shared: link.base.files.contains_key(&format!("saves/{n}")), picked: link.worlds.contains(&n), name: n });
+        }
+    }
+    worlds.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    let remote_rev = share["rev"].as_i64().unwrap_or(link.rev);
+    Ok(json!({
+        "link": info_of(id, &link),
+        "share": share,
+        "error": error,
+        "local": mine,
+        "behind": remote_rev > link.rev,
+        "remoteRev": remote_rev,
+        "running": running(id),
+        "worlds": worlds,
+        "base": model::base_label(&link.base),
+        "files": link.base.files.len(),
+    }))
+}
+
+/// What a revision changed (against the one before it).
+pub async fn revision(id: &str, rev: i64) -> Result<model::Diff> {
+    let link = need_link(id).await?;
+    let (_, after) = remote_manifest(&link.share, rev).await?;
+    let before = if rev > 1 { remote_manifest(&link.share, rev - 1).await?.1 } else { after.header() };
+    Ok(model::diff(&before, &after))
+}
+
+/// Picks a world to share with the next publish (or takes back the pick).
+pub async fn pick_world(id: &str, world: &str, on: bool) -> Result<()> {
+    let mut link = need_link(id).await?;
+    if !model::is_world_path(&format!("saves/{world}")) {
+        bail!("not a world: {world}");
+    }
+    link.worlds.retain(|w| w != world);
+    if on {
+        link.worlds.push(world.to_string());
+    }
+    save_link(id, &link).await
+}
+
+/// Calls one of the share's own actions on the relay (invite, kick, role, …) with the share's id filled in.
+async fn act(id: &str, action: &str, mut body: Value) -> Result<Value> {
+    let link = need_link(id).await?;
+    body["id"] = json!(link.share);
+    let v = relay("POST", &format!("/api/chat/shares/{action}"), Some(body)).await?;
+    events::emit("sharedInst:changed", json!({ "instanceId": id }));
+    Ok(v)
+}
+
+/// Stops sharing this copy here (it stays as an ordinary instance).
+async fn unlink(id: &str) -> Result<()> {
+    let _ = tokio::fs::remove_file(link_file(id)).await;
+    events::list_changed("instances");
+    events::emit("sharedInst:changed", json!({ "instanceId": id }));
+    Ok(())
+}
+
+/// The chat sync's `shares` ({share: rev}): copies behind it update now (one after another), unless their game runs.
+pub async fn on_relay(revs: BTreeMap<String, i64>) -> Result<Vec<String>> {
+    let mut updated = Vec::new();
+    for l in links().await? {
+        let Some(rev) = revs.get(&l.share) else { continue };
+        if *rev > l.rev || (l.pending && !running(&l.instance_id)) {
+            match pull(&l.instance_id).await {
+                Ok(p) if !p.deferred => updated.push(l.instance_id.clone()),
+                Ok(_) => {}
+                Err(e) => eprintln!("shared instance {} couldn't update: {e:#}", l.instance_id),
+            }
+        }
+    }
+    Ok(updated)
+}
+
+pub async fn handle(channel: &str, args: Args) -> Result<Value> {
+    match channel {
+        "sharedInst:list" => {
+            let mut v = relay("GET", "/api/chat/shares", None).await?;
+            v["links"] = json!(links().await?);
+            Ok(v)
+        }
+        "sharedInst:links" => json(links().await?),
+        "sharedInst:info" => info(&args.get::<String>(0)?).await,
+        "sharedInst:create" => json(create(&args.get::<String>(0)?, args.get::<Option<String>>(1)?).await?),
+        "sharedInst:respond" => json(respond(&args.get::<String>(0)?, args.get::<bool>(1)?).await?),
+        "sharedInst:publish" => json(publish(&args.get::<String>(0)?, args.get::<Vec<String>>(1)?, args.get::<Option<bool>>(2)?.unwrap_or(false), args.get::<Option<String>>(3)?.unwrap_or_default()).await?),
+        "sharedInst:pull" => json(pull(&args.get::<String>(0)?).await?),
+        "sharedInst:reset" => json(reset(&args.get::<String>(0)?, args.get::<Option<Vec<String>>>(1)?).await?),
+        "sharedInst:revision" => json(revision(&args.get::<String>(0)?, args.get::<i64>(1)?).await?),
+        "sharedInst:pickWorld" => {
+            pick_world(&args.get::<String>(0)?, &args.get::<String>(1)?, args.get::<bool>(2)?).await?;
+            done()
+        }
+        "sharedInst:invite" => {
+            let (id, who, role) = (args.get::<String>(0)?, args.get::<String>(1)?, args.get::<String>(2)?);
+            let body = if who.len() >= 32 && who.chars().all(|c| c.is_ascii_hexdigit() || c == '-') { json!({ "uuid": who, "role": role }) } else { json!({ "name": who, "role": role }) };
+            act(&id, "invite", body).await
+        }
+        "sharedInst:uninvite" => act(&args.get::<String>(0)?, "uninvite", json!({ "uuid": args.get::<String>(1)? })).await,
+        "sharedInst:kick" => act(&args.get::<String>(0)?, "kick", json!({ "uuid": args.get::<String>(1)? })).await,
+        "sharedInst:setRole" => act(&args.get::<String>(0)?, "role", json!({ "uuid": args.get::<String>(1)?, "role": args.get::<String>(2)? })).await,
+        "sharedInst:saveRoles" => act(&args.get::<String>(0)?, "roles", json!({ "roles": args.get::<Vec<model::CustomRole>>(1)? })).await,
+        "sharedInst:transfer" => act(&args.get::<String>(0)?, "transfer", json!({ "uuid": args.get::<String>(1)? })).await,
+        "sharedInst:rename" => act(&args.get::<String>(0)?, "rename", json!({ "name": args.get::<String>(1)? })).await,
+        "sharedInst:leave" => {
+            let id = args.get::<String>(0)?;
+            act(&id, "leave", json!({})).await?;
+            unlink(&id).await?;
+            done()
+        }
+        "sharedInst:delete" => {
+            let id = args.get::<String>(0)?;
+            act(&id, "delete", json!({})).await?;
+            unlink(&id).await?;
+            done()
+        }
+        "sharedInst:unlink" => {
+            unlink(&args.get::<String>(0)?).await?;
+            done()
+        }
+        "sharedInst:openConflicts" => {
+            let dir = paths::instance_dir(&args.get::<String>(0)?).join(CONFLICTS);
+            tokio::fs::create_dir_all(&dir).await?;
+            shell::open_path(&dir)?;
+            done()
+        }
+        "sharedInst:onRelay" => json(on_relay(args.get::<BTreeMap<String, i64>>(0)?).await?),
+        _ => bail!("Unknown channel {channel}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn worlds_hash_by_content_and_round_trip_through_a_zip() {
+        let root = std::env::temp_dir().join(format!("rc-share-world-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let w = root.join("World");
+        std::fs::create_dir_all(w.join("region")).unwrap();
+        std::fs::write(w.join("level.dat"), b"level").unwrap();
+        std::fs::write(w.join("region/r.0.0.mca"), b"region").unwrap();
+        std::fs::write(w.join("session.lock"), b"lock1").unwrap();
+        let (a, size) = world_hash(&w).unwrap();
+        assert_eq!(size, 11);
+        std::fs::write(w.join("session.lock"), b"another").unwrap();
+        assert_eq!(world_hash(&w).unwrap().0, a, "session.lock doesn't count");
+        let zip = root.join("w.zip");
+        zip_world(&w, &zip).unwrap();
+        let back = root.join("Back");
+        unzip_world(&zip, &back).unwrap();
+        assert_eq!(world_hash(&back).unwrap().0, a);
+        assert!(!back.join("session.lock").exists());
+        std::fs::write(back.join("level.dat"), b"changed").unwrap();
+        assert_ne!(world_hash(&back).unwrap().0, a);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn scanning_takes_only_shared_folders() {
+        let root = std::env::temp_dir().join(format!("rc-share-scan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (p, body) in [("mods/a.jar", "a"), ("config/a.toml", "x=1"), ("options.txt", "key_jump:32"), ("screenshots/s.png", "png"), ("logs/latest.log", "log"), ("saves/Mine/level.dat", "m"), ("saves/Ours/level.dat", "o")] {
+            let f = root.join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, body).unwrap();
+        }
+        let inst: Instance = serde_json::from_value(json!({ "id": "t", "name": "T", "mcVersion": "1.21.1", "loader": "fabric", "color": "#fff", "createdAt": 0 })).unwrap();
+        let link = Link { worlds: vec!["Ours".into()], ..Default::default() };
+        let m = scan(&root, &inst, &link, &Default::default()).unwrap();
+        let paths: Vec<&str> = m.files.keys().map(String::as_str).collect();
+        assert_eq!(paths, vec!["config/a.toml", "mods/a.jar", "saves/Ours"]);
+        assert!(m.files["saves/Ours"].world);
+        assert_eq!((m.mc.as_str(), m.loader.as_str()), ("1.21.1", "fabric"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

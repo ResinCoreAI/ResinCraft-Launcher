@@ -61,6 +61,7 @@ import { describe, hasCustomIcon, instancePath, playtime } from '../util'
 import { t } from '../i18n'
 import { OwnPackChip } from '../components/OwnPack'
 import { PackUpdateBadge } from '../components/PackUpdates'
+import { SharedBadge, SharedInvites } from '../components/SharedInstance'
 import { SelectBox, SelectionBar, SelectionContext, useBulkActions, useSelection, type Selection } from './LibrarySelection'
 import { Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
@@ -404,6 +405,7 @@ export default function Library() {
           <Plus /> {t('library.newInstance')}
         </button>
       </div>
+      <SharedInvites />
 
       {instances.length === 0 ? (
         <Empty
@@ -696,6 +698,7 @@ export function InstanceCard({
                   <>
                     {inst.ownPack && <OwnPackChip pack={inst.ownPack} compact />}
                     <PackUpdateBadge target="instance" id={inst.id} compact />
+                    <SharedBadge instanceId={inst.id} />
                     <span className="ellipsis">{describe(inst)}</span>
                     <span>·</span>
                     <span>{playtime(inst.playtime)}</span>

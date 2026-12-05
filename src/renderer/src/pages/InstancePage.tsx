@@ -58,6 +58,7 @@ import ExportModal from '../components/ExportModal'
 import { ReinstallInstanceModal, type InstanceReinstall } from '../components/Reinstall'
 import { BannerPicker, IconPicker } from '../components/ImagePicker'
 import VersionPicker from '../components/VersionPicker'
+import { SharedBadge, ShareTab, ShareTabIcon } from '../components/SharedInstance'
 import { DeleteInstance } from './Library'
 import { Camera, Earth, FolderInput, FolderTree, NotebookPen, Server } from 'lucide-react'
 import CopyFromModal from '../components/CopyFromModal'
@@ -84,7 +85,7 @@ import { sendToChat } from '../components/chat/SendToChat'
 // Loaded with the Files tab, so the editor and file browser stay out of the startup bundle.
 const FileManager = lazy(() => import('../components/FileManager'))
 
-type Tab = 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'logs' | 'options' | 'settings'
+type Tab = 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'logs' | 'options' | 'settings' | 'share'
 
 export default function InstancePage({ id, tab: initialTab }: { id: string; tab?: Tab }) {
   const { instances, go, games, activeAccount } = useStore()
@@ -217,6 +218,9 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
         <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>
           <Settings2 /> {t('instance.tab.settings')}
         </button>
+        <button className={tab === 'share' ? 'on' : ''} onClick={() => setTab('share')}>
+          <ShareTabIcon /> {t('sharedInst.tab')} <SharedBadge instanceId={inst.id} />
+        </button>
       </div>
 
       {tab === 'content' && <ContentTab key={copies} inst={inst} />}
@@ -236,6 +240,7 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
       )}
       {tab === 'options' && <GameOptionsTab inst={inst} />}
       {tab === 'settings' && <SettingsTab inst={inst} />}
+      {tab === 'share' && <ShareTab inst={inst} />}
     </div>
   )
 }

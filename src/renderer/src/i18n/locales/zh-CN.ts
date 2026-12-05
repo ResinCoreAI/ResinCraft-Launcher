@@ -1,7 +1,10 @@
 // 简体中文. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts zh-CN
 import type { Dict } from '..'
+import sharedinst from './sharedinst/zh-CN'
 
 const dict: Dict = {
+  // Shared instances (./sharedinst).
+  ...sharedinst,
   // common
   'common.cancel': '取消',
   'common.save': '保存',

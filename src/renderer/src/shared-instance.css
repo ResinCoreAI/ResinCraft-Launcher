@@ -1,0 +1,365 @@
+/* Shared instances: the Share tab, the library's badge and the Library's invites (components/SharedInstance.tsx).
+   Uses only the app's theme variables. */
+
+.si-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+  position: relative;
+}
+.si-badge svg {
+  width: 12px;
+  height: 12px;
+}
+.si-badge.off {
+  background: var(--surface-3);
+  color: var(--text-faint);
+}
+.si-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.si-invites {
+  margin-bottom: 14px;
+}
+
+.si-panel,
+.si-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.si-start h3,
+.si-removed h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+.si-start h3 svg,
+.si-removed h3 svg {
+  width: 18px;
+  height: 18px;
+}
+.si-start-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 16px;
+  display: grid;
+  gap: 6px;
+  color: var(--text-dim);
+}
+.si-start-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.si-start-list svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-faint);
+}
+.si-loading,
+.si-clean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+.si-loading {
+  padding: 16px;
+}
+.si-clean svg {
+  width: 16px;
+  height: 16px;
+  color: var(--success);
+}
+.si-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--danger);
+}
+
+.si-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+.si-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.si-uptodate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.si-uptodate svg {
+  width: 15px;
+  height: 15px;
+  color: var(--success);
+}
+.si-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.si-role svg {
+  width: 12px;
+  height: 12px;
+}
+.si-role.owner {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.si-role.editor {
+  color: var(--text);
+}
+.si-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.si-note svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.si-note.warn {
+  color: var(--warning);
+}
+.si-note .btn {
+  margin-left: auto;
+}
+
+/* A list of changes, by kind of thing. */
+.si-diff {
+  display: flex;
+  flex-direction: column;
+}
+.si-group-head {
+  padding: 8px 16px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+  display: flex;
+  gap: 6px;
+}
+.si-change {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  font-size: 13px;
+  min-width: 0;
+}
+.si-change:hover {
+  background: var(--surface-2);
+}
+.si-change.locked {
+  opacity: 0.55;
+}
+.si-change input[type='checkbox'] {
+  flex: none;
+}
+.si-kind {
+  flex: none;
+  width: 72px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.si-kind.added {
+  color: var(--success);
+}
+.si-kind.removed {
+  color: var(--danger);
+}
+.si-kind.changed {
+  color: var(--warning);
+}
+.si-ver {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.si-publish {
+  gap: 10px;
+}
+
+.si-toggle {
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.si-toggle > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-faint);
+}
+.si-worlds b svg,
+.si-history b svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+
+.si-member {
+  gap: 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.si-member.invited {
+  opacity: 0.75;
+}
+.si-member .select {
+  width: auto;
+  min-width: 120px;
+}
+.si-online {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.si-invite {
+  gap: 10px;
+}
+.si-invite > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-faint);
+  flex: none;
+}
+.si-invite .select {
+  width: auto;
+}
+
+.si-role-table {
+  display: grid;
+  gap: 6px;
+  padding: 4px 16px 14px;
+}
+.si-role-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  min-width: 0;
+}
+.si-role-row .si-role {
+  min-width: 80px;
+  justify-content: center;
+}
+.si-role-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.si-role-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.si-perms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.si-perms label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.si-perms label.locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.si-role-editor > .btn {
+  align-self: flex-start;
+}
+
+.si-hist {
+  border-top: 1px solid var(--border);
+}
+.si-hist-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 16px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.si-hist-row.event {
+  cursor: default;
+  color: var(--text-dim);
+}
+.si-hist-row > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--text-faint);
+}
+.si-hist .si-diff {
+  padding-bottom: 8px;
+}
+
+.si-danger .btn.danger svg {
+  width: 15px;
+  height: 15px;
+}

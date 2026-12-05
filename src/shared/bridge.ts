@@ -465,6 +465,31 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       reveal: fn('files:reveal')
     },
     overlay: { state: fn('overlay:state'), close: fn('overlay:close'), opened: on('overlay') },
+    sharedInst: {
+      list: fn('sharedInst:list'),
+      links: fn('sharedInst:links'),
+      info: fn('sharedInst:info'),
+      create: fn('sharedInst:create'),
+      respond: fn('sharedInst:respond'),
+      publish: fn('sharedInst:publish'),
+      pull: fn('sharedInst:pull'),
+      reset: fn('sharedInst:reset'),
+      revision: fn('sharedInst:revision'),
+      pickWorld: fn('sharedInst:pickWorld'),
+      invite: fn('sharedInst:invite'),
+      uninvite: fn('sharedInst:uninvite'),
+      kick: fn('sharedInst:kick'),
+      setRole: fn('sharedInst:setRole'),
+      saveRoles: fn('sharedInst:saveRoles'),
+      transfer: fn('sharedInst:transfer'),
+      rename: fn('sharedInst:rename'),
+      leave: fn('sharedInst:leave'),
+      delete: fn('sharedInst:delete'),
+      unlink: fn('sharedInst:unlink'),
+      openConflicts: fn('sharedInst:openConflicts'),
+      onRelay: fn('sharedInst:onRelay'),
+      changed: on('sharedInst:changed')
+    },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },
     on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameRestart: on('gameRestart'), liveMods: on('liveMods'), liveModFailed: on('liveModFailed'), threats: on('threats'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
   } as ResinApi

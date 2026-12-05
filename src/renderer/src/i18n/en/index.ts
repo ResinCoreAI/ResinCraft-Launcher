@@ -31,6 +31,7 @@ import welcome from './welcome'
 import extras from './extras'
 import voice from './voice'
 import overlay from './overlay'
+import sharedinst from './sharedinst'
 
 const en = {
   ...common,
@@ -63,6 +64,7 @@ const en = {
   ...gamepad,
   ...voice,
   ...overlay,
+  ...sharedinst,
   ...engine
 }
 export default en

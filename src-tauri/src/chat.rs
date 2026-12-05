@@ -205,7 +205,7 @@ pub fn mime_of(name: &str) -> &'static str {
 
 /// A chat file request to the relay (to its direct address when it has one: [`files_base`]) with the active account's
 /// session (one sign-in again on 401).
-async fn relay_send(build: impl Fn(&reqwest::Client, &str) -> reqwest::RequestBuilder) -> Result<reqwest::Response> {
+pub(crate) async fn relay_send(build: impl Fn(&reqwest::Client, &str) -> reqwest::RequestBuilder) -> Result<reqwest::Response> {
     if relay::settings().is_none() {
         return Err(err_tr!("chat.noRelay", "This build of ResinCraft has no relay, so it has no chat."));
     }
@@ -226,7 +226,7 @@ async fn relay_send(build: impl Fn(&reqwest::Client, &str) -> reqwest::RequestBu
     Err(err_tr!("chat.relaySaid", "ResinCraft Relay: {error}", error = "HTTP 401"))
 }
 
-async fn relay_json(res: reqwest::Response) -> Result<Value> {
+pub(crate) async fn relay_json(res: reqwest::Response) -> Result<Value> {
     let status = res.status();
     let answer: Value = res.json().await.unwrap_or(Value::Null);
     if !status.is_success() {

@@ -2523,6 +2523,10 @@ export interface ChatSync {
   activity?: FriendActivity[]
   /** The relay has calls (a voice server). */
   voiceOn?: boolean
+  /** Shared instances the account is in: share id → newest revision (a newer one than a copy has is pulled at once). */
+  shares?: Record<string, number>
+  /** Invites to shared instances waiting for an answer. */
+  shareInvites?: number
 }
 /** Someone in a chat's call. */
 export interface ChatVoicePerson {
@@ -4286,6 +4290,8 @@ export interface ResinApi {
   }
   /** Move from another launcher: find and copy other launchers' instances and server folders. */
   migrate: MigrateApi
+  /** Shared instances kept the same between friends, with roles (src-tauri/src/sharing). */
+  sharedInst: SharedInstApi
   /** The in-game mod store: a launcher window over the running game, opened with Settings' hotkey (overlay.rs). */
   overlay: {
     /** The game the store is open for; null when it's closed. */
@@ -4341,4 +4347,201 @@ export interface ResinApi {
     /** 20 ms of the shared window's or screen's sound: 48 kHz stereo float, base64. */
     screenAudio(cb: (pcm: string) => void): () => void
   }
+}
+
+// ---------- Shared instances (src-tauri/src/sharing, relay instshare.rs) ----------
+
+/** What a role may do: content (mods, packs = resource packs and shaders, configs, version = Minecraft and loader,
+ * worlds) and members (invite, kick, roles = change roles and make custom ones). */
+export type SharedPerm = 'mods' | 'packs' | 'configs' | 'version' | 'worlds' | 'invite' | 'kick' | 'roles'
+/** "owner", "editor", "viewer" or a custom role's id (`c-…`). */
+export type SharedRole = string
+export interface SharedCustomRole {
+  id: string
+  name: string
+  perms: SharedPerm[]
+}
+/** A shared copy on this PC. */
+export interface SharedLink {
+  instanceId: string
+  share: string
+  name: string
+  role: SharedRole
+  /** The revision this copy has. */
+  rev: number
+  /** A newer revision waits for the game to close. */
+  pending: boolean
+  /** This account is no longer in the share. */
+  removed: boolean
+  /** Files the last update put aside (changed here and in the shared copy). */
+  conflicts: string[]
+}
+export interface SharedMember {
+  uuid: string
+  name: string
+  role: SharedRole
+  roleName: string
+  joined: number
+  online: boolean
+}
+export interface SharedPendingInvite {
+  uuid: string
+  name: string
+  role: SharedRole
+  roleName: string
+  by: string
+  at: number
+}
+/** One published change: who, when, and how many files. */
+export interface SharedRevision {
+  rev: number
+  by: string
+  byName: string
+  at: number
+  note: string
+  added: number
+  removed: number
+  changed: number
+  /** The Minecraft version or loader changed. */
+  base: boolean
+}
+export interface SharedEvent {
+  at: number
+  by: string
+  byName: string
+  kind: 'created' | 'invited' | 'joined' | 'declined' | 'kicked' | 'left' | 'role' | 'roles' | 'transferred' | 'renamed'
+  target: string
+  targetName: string
+  detail: string
+}
+export interface SharedDetails {
+  id: string
+  name: string
+  owner: string
+  ownerName: string
+  rev: number
+  role: SharedRole
+  roleName: string
+  perms: SharedPerm[]
+  roles: SharedCustomRole[]
+  members: SharedMember[]
+  invites: SharedPendingInvite[]
+  revisions: SharedRevision[]
+  events: SharedEvent[]
+}
+export type SharedCategory = 'mods' | 'resourcepacks' | 'shaders' | 'configs' | 'worlds'
+export interface SharedFileChange {
+  path: string
+  kind: 'added' | 'removed' | 'changed'
+  category: SharedCategory
+  title: string
+  from?: string
+  to?: string
+}
+export interface SharedDiff {
+  files: SharedFileChange[]
+  /** "1.21.1 fabric 0.16.5" → "1.21.4 fabric 0.16.10". */
+  base?: { from: string; to: string }
+}
+export interface SharedWorld {
+  name: string
+  /** In the shared copy. */
+  shared: boolean
+  /** Picked here to share with the next publish. */
+  picked: boolean
+}
+export interface SharedInfo {
+  link: SharedLink
+  /** Null when the relay couldn't be asked (see `error`). */
+  share: SharedDetails | null
+  error: string | null
+  /** This copy's own changes against the shared copy. */
+  local: SharedDiff
+  /** The shared copy has a newer revision. */
+  behind: boolean
+  remoteRev: number
+  running: boolean
+  worlds: SharedWorld[]
+  /** The shared copy's game ("1.21.1 fabric 0.16.5"). */
+  base: string
+  files: number
+}
+export interface SharedPulled {
+  rev: number
+  changes: SharedDiff
+  conflicts: string[]
+  localOnly: string[]
+  deferred: boolean
+}
+export interface SharedListEntry {
+  id: string
+  name: string
+  owner: string
+  ownerName: string
+  rev: number
+  mc: string
+  loader: string
+  role: SharedRole
+  roleName: string
+  perms: SharedPerm[]
+  members: number
+}
+export interface SharedInvite {
+  id: string
+  name: string
+  role: SharedRole
+  roleName: string
+  by: string
+  byName: string
+  at: number
+  mc: string
+  loader: string
+  rev: number
+}
+export interface SharedList {
+  me: string
+  shares: SharedListEntry[]
+  invites: SharedInvite[]
+  links: SharedLink[]
+}
+export interface SharedInstApi {
+  /** The shares this account is in and its invites (from the relay), with the copies on this PC. */
+  list(): Promise<SharedList>
+  /** The shared copies on this PC (for the library). */
+  links(): Promise<SharedLink[]>
+  /** The Share tab: the share, this copy's own changes, and its worlds. */
+  info(instanceId: string): Promise<SharedInfo>
+  /** Turns an instance into a shared one owned by this account, and publishes all of it. */
+  create(instanceId: string, name?: string): Promise<SharedLink>
+  /** Accepts (a new instance with the shared copy) or declines an invite. */
+  respond(shareId: string, accept: boolean): Promise<Instance | null>
+  /** Publishes the picked local changes (paths from `info().local`), and the game version when `withVersion`. */
+  publish(instanceId: string, paths: string[], withVersion: boolean, note: string): Promise<{ rev: number; changes: SharedDiff }>
+  /** Brings the copy up to the newest shared state. */
+  pull(instanceId: string): Promise<SharedPulled>
+  /** Puts the shared files back over this copy's own changes (all, or these paths); this copy's go aside. */
+  reset(instanceId: string, paths?: string[] | null): Promise<SharedPulled>
+  /** What a revision changed. */
+  revision(instanceId: string, rev: number): Promise<SharedDiff>
+  /** Picks a world to share with the next publish (or takes back the pick). */
+  pickWorld(instanceId: string, world: string, on: boolean): Promise<void>
+  /** `who`: a friend's UUID or name. */
+  invite(instanceId: string, who: string, role: SharedRole): Promise<unknown>
+  uninvite(instanceId: string, uuid: string): Promise<unknown>
+  kick(instanceId: string, uuid: string): Promise<unknown>
+  setRole(instanceId: string, uuid: string, role: SharedRole): Promise<unknown>
+  saveRoles(instanceId: string, roles: SharedCustomRole[]): Promise<unknown>
+  transfer(instanceId: string, uuid: string): Promise<unknown>
+  rename(instanceId: string, name: string): Promise<unknown>
+  /** Leaves the share; the copy stays as an ordinary instance. */
+  leave(instanceId: string): Promise<void>
+  /** The owner deletes the share for everyone; the copies stay as ordinary instances. */
+  delete(instanceId: string): Promise<void>
+  /** Forgets the share here (after being removed from it). */
+  unlink(instanceId: string): Promise<void>
+  openConflicts(instanceId: string): Promise<void>
+  /** The chat sync's `shares`: copies behind it update now. Returns the instances that updated. */
+  onRelay(revs: Record<string, number>): Promise<string[]>
+  /** A shared copy changed (updated, published, its share changed). */
+  changed(cb: (e: { instanceId: string }) => void): () => void
 }

@@ -1,0 +1,827 @@
+// Shared instances (src-tauri/src/sharing): the instance page's Share tab (members, roles, invites, this copy's own
+// changes and publishing them, history), the library's badge, and invites waiting on the Library page.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Crown, Earth, FolderOpen, History, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
+import type { Instance, SharedCategory, SharedCustomRole, SharedDiff, SharedInfo, SharedInvite, SharedMember, SharedPerm, SharedRole } from '@shared/types'
+import { api } from '../api'
+import { useStore } from '../store'
+import { t, type Key } from '../i18n'
+import { timeAgo } from '../util'
+import { useChat } from '../chatState'
+import { markSeen, refreshShared, useShared } from '../sharedState'
+import { ConfirmModal, Modal } from './ui'
+import PlayerHead from './PlayerHead'
+import '../shared-instance.css'
+
+export const ShareTabIcon = Users
+
+// ---------- The rules (the engine's sharing/model.rs and the relay check the same) ----------
+
+export const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles']
+const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
+
+export function permsOf(role: SharedRole, custom: SharedCustomRole[]): SharedPerm[] | null {
+  if (role === 'owner') return PERMS
+  if (role === 'editor') return EDITOR
+  if (role === 'viewer') return []
+  return custom.find((r) => r.id === role)?.perms ?? null
+}
+const can = (role: SharedRole, perm: SharedPerm, custom: SharedCustomRole[]) => !!permsOf(role, custom)?.includes(perm)
+/** Whether `actor` may give (or act on someone with) `role`. */
+export function within(actor: SharedRole, role: SharedRole, custom: SharedCustomRole[]): boolean {
+  if (role === 'owner') return false
+  if (actor === 'owner') return permsOf(role, custom) != null
+  const mine = permsOf(actor, custom)
+  const theirs = permsOf(role, custom)
+  return !!mine && !!theirs && theirs.every((p) => mine.includes(p))
+}
+const PERM_OF: Record<SharedCategory, SharedPerm> = { mods: 'mods', resourcepacks: 'packs', shaders: 'packs', configs: 'configs', worlds: 'worlds' }
+
+function roleLabel(role: SharedRole, roleName: string | undefined): string {
+  if (role === 'owner' || role === 'editor' || role === 'viewer') return t(`sharedInst.role.${role}`)
+  return roleName || role
+}
+
+const bad = (e: unknown) => (e as Error).message
+
+const LOADER_NAMES: Record<string, string> = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', vanilla: 'Vanilla', minecraft: 'Vanilla' }
+/** "1.20.1 quilt 0.27.1" as the app shows it: "1.20.1 Quilt 0.27.1". */
+const game = (label: string) => label.split(' ').map((w, i) => (i === 1 ? (LOADER_NAMES[w.toLowerCase()] ?? w) : w)).join(' ')
+
+// ---------- Library ----------
+
+/** "Shared" on a library card (with a dot when it updated on its own since the player last looked). */
+export function SharedBadge({ instanceId }: { instanceId: string }) {
+  const { links, unseen } = useShared()
+  const l = links[instanceId]
+  if (!l) return null
+  const title = l.removed ? t('sharedInst.badge.removed') : l.pending ? t('sharedInst.badge.pending') : t('sharedInst.badge.title', { name: l.name, role: roleLabel(l.role, '') })
+  return (
+    <span className={`si-badge ${l.removed ? 'off' : ''}`} title={title}>
+      <Users /> {t('sharedInst.badge')}
+      {(unseen.includes(instanceId) || l.pending) && <i className="si-dot" aria-label={t('sharedInst.badge.updated')} />}
+    </span>
+  )
+}
+
+/** Invites to shared instances, on the Library page. */
+export function SharedInvites() {
+  const { invites: count } = useShared()
+  const { toast, go, refreshInstances } = useStore()
+  const [invites, setInvites] = useState<SharedInvite[]>([])
+  const [busy, setBusy] = useState<string | null>(null)
+  useEffect(() => {
+    api.sharedInst
+      .list()
+      .then((l) => setInvites(l.invites))
+      .catch(() => setInvites([]))
+  }, [count])
+  if (!invites.length) return null
+  const answer = async (inv: SharedInvite, accept: boolean) => {
+    setBusy(inv.id)
+    try {
+      const inst = await api.sharedInst.respond(inv.id, accept)
+      setInvites((l) => l.filter((i) => i.id !== inv.id))
+      await refreshInstances()
+      void refreshShared()
+      if (inst) {
+        toast(t('sharedInst.joined', { name: inv.name }), 'success')
+        go({ page: 'instance', id: inst.id })
+      }
+    } catch (e) {
+      toast(bad(e), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div className="card si-invites">
+      {invites.map((inv) => (
+        <div className="setting" key={inv.id}>
+          <PlayerHead who={inv.by} name={inv.byName} size={32} />
+          <div className="text">
+            <b>{t('sharedInst.invite.title', { name: inv.byName || '?', share: inv.name })}</b>
+            <span>
+              {t('sharedInst.invite.detail', { role: roleLabel(inv.role, inv.roleName), game: game(`${inv.mc} ${inv.loader}`) })} · {timeAgo(inv.at * 1000)}
+            </span>
+          </div>
+          <button className="btn ghost" disabled={busy === inv.id} onClick={() => void answer(inv, false)}>
+            {t('sharedInst.invite.decline')}
+          </button>
+          <button className="btn primary" disabled={busy === inv.id} onClick={() => void answer(inv, true)}>
+            {busy === inv.id ? <Loader2 className="spin" /> : <Check />} {t('sharedInst.invite.accept')}
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ---------- The Share tab ----------
+
+export function ShareTab({ inst }: { inst: Instance }) {
+  const { toast } = useStore()
+  const { links } = useShared()
+  const linked = links[inst.id]
+  const [info, setInfo] = useState<SharedInfo | null>(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(async () => {
+    try {
+      setInfo(await api.sharedInst.info(inst.id))
+      setError('')
+    } catch (e) {
+      setInfo(null)
+      setError(bad(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [inst.id])
+
+  useEffect(() => {
+    markSeen(inst.id)
+    if (!linked) {
+      setLoading(false)
+      setInfo(null)
+      return
+    }
+    setLoading(true)
+    void load()
+    return api.sharedInst.changed((e) => {
+      if (e.instanceId === inst.id) void load()
+    })
+  }, [inst.id, linked?.share, load]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!linked) return <StartSharing inst={inst} />
+  if (loading && !info) {
+    return (
+      <div className="si-loading">
+        <Loader2 className="spin" /> {t('sharedInst.loading')}
+      </div>
+    )
+  }
+  if (!info) {
+    return (
+      <div className="card pad si-error">
+        <AlertTriangle /> {error}
+        <button className="btn sm" onClick={() => void load()}>
+          <RefreshCw /> {t('sharedInst.retry')}
+        </button>
+      </div>
+    )
+  }
+  return <SharedPanel inst={inst} info={info} reload={load} toast={toast} />
+}
+
+function StartSharing({ inst }: { inst: Instance }) {
+  const { toast } = useStore()
+  const [name, setName] = useState(inst.name)
+  const [busy, setBusy] = useState(false)
+  const horizon = inst.loader === 'horizon'
+  return (
+    <div className="si-start">
+      <div className="card pad">
+        <h3>
+          <Users /> {t('sharedInst.start.title')}
+        </h3>
+        <p className="muted">{t('sharedInst.start.lead')}</p>
+        <ul className="si-start-list">
+          <li>
+            <Check /> {t('sharedInst.start.synced')}
+          </li>
+          <li>
+            <Shield /> {t('sharedInst.start.roles')}
+          </li>
+          <li>
+            <X /> {t('sharedInst.start.personal')}
+          </li>
+        </ul>
+        <div className="row">
+          <input className="input grow" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} aria-label={t('sharedInst.start.name')} placeholder={t('sharedInst.start.name')} />
+          <button
+            className="btn primary"
+            disabled={busy || horizon}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await api.sharedInst.create(inst.id, name)
+                await refreshShared()
+                toast(t('sharedInst.start.done', { name }), 'success')
+              } catch (e) {
+                toast(bad(e), 'error')
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {busy ? <Loader2 className="spin" /> : <Users />} {t('sharedInst.start.button')}
+          </button>
+        </div>
+        {horizon && <p className="hint">{t('sharedInst.start.horizon')}</p>}
+      </div>
+    </div>
+  )
+}
+
+const CATEGORY_KEY: Record<SharedCategory, Key> = {
+  mods: 'sharedInst.cat.mods',
+  resourcepacks: 'sharedInst.cat.resourcepacks',
+  shaders: 'sharedInst.cat.shaders',
+  configs: 'sharedInst.cat.configs',
+  worlds: 'sharedInst.cat.worlds'
+}
+
+function DiffList({ diff, picked, onPick, allowed }: { diff: SharedDiff; picked?: Set<string>; onPick?: (path: string, on: boolean) => void; allowed?: (c: SharedCategory) => boolean }) {
+  const groups = useMemo(() => {
+    const out = new Map<SharedCategory, SharedDiff['files']>()
+    for (const f of diff.files) out.set(f.category, [...(out.get(f.category) ?? []), f])
+    return [...out.entries()]
+  }, [diff])
+  return (
+    <div className="si-diff">
+      {diff.base && (
+        <div className="si-change">
+          <span className="si-kind changed">{t('sharedInst.kind.version')}</span>
+          <span className="grow ellipsis">
+            {game(diff.base.from)} → <b>{game(diff.base.to)}</b>
+          </span>
+        </div>
+      )}
+      {groups.map(([cat, files]) => (
+        <div key={cat} className="si-group">
+          <div className="si-group-head">
+            {t(CATEGORY_KEY[cat])} <span className="faint">{files.length}</span>
+          </div>
+          {files.map((f) => {
+            const ok = allowed ? allowed(cat) : true
+            return (
+              <label key={f.path} className={`si-change ${ok ? '' : 'locked'}`} title={ok ? f.path : t('sharedInst.local.notAllowed', { what: t(CATEGORY_KEY[cat]) })}>
+                {picked && onPick && <input type="checkbox" disabled={!ok} checked={ok && picked.has(f.path)} onChange={(e) => onPick(f.path, e.target.checked)} />}
+                <span className={`si-kind ${f.kind}`}>{t(`sharedInst.kind.${f.kind}`)}</span>
+                <span className="grow ellipsis">{f.title}</span>
+                <span className="faint mono si-ver">
+                  {f.kind === 'changed' ? `${f.from} → ${f.to}` : (f.to ?? f.from ?? '')}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: SharedInfo; reload: () => Promise<void>; toast: (text: string, kind?: 'success' | 'error' | 'info') => void }) {
+  const share = info.share
+  const link = info.link
+  const role = share?.role ?? link.role
+  const custom = share?.roles ?? []
+  const [busy, setBusy] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<null | 'leave' | 'delete' | 'reset'>(null)
+  const run = async (what: string, f: () => Promise<unknown>, done?: string) => {
+    setBusy(what)
+    try {
+      await f()
+      if (done) toast(done, 'success')
+      await reload()
+      void refreshShared()
+    } catch (e) {
+      toast(bad(e), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (link.removed) {
+    return (
+      <div className="card pad si-removed">
+        <h3>
+          <AlertTriangle /> {t('sharedInst.removed.title')}
+        </h3>
+        <p className="muted">{t('sharedInst.removed.body', { name: link.name })}</p>
+        <button className="btn" onClick={() => void run('unlink', () => api.sharedInst.unlink(inst.id))}>
+          {t('sharedInst.removed.keep')}
+        </button>
+      </div>
+    )
+  }
+
+  const pull = () =>
+    run('pull', async () => {
+      const r = await api.sharedInst.pull(inst.id)
+      if (r.deferred) toast(t('sharedInst.status.pending'), 'info')
+      else if (r.conflicts.length) toast(t('sharedInst.conflicts.toast', { count: r.conflicts.length }), 'info')
+      else toast(t('sharedInst.updated', { rev: r.rev }), 'success')
+    })
+
+  const latest = share?.revisions[0]
+  return (
+    <div className="si-panel">
+      <div className="card si-head">
+        <div className="setting">
+          <div className="si-icon">
+            <Users />
+          </div>
+          <div className="text">
+            <b className="row">
+              {share?.name ?? link.name}
+              <span className={`si-role ${role}`}>{roleLabel(role, share?.roleName)}</span>
+            </b>
+            <span>
+              {t('sharedInst.head.detail', { game: game(info.base), count: info.files })}
+              {share && <> · {t('sharedInst.head.owner', { name: share.ownerName || '?' })}</>}
+            </span>
+          </div>
+          {info.behind || link.pending ? (
+            <button className="btn primary" disabled={!!busy || info.running} title={info.running ? t('sharedInst.status.pending') : undefined} onClick={() => void pull()}>
+              {busy === 'pull' ? <Loader2 className="spin" /> : <RefreshCw />} {t('sharedInst.update')}
+            </button>
+          ) : (
+            <span className="si-uptodate">
+              <Check /> {t('sharedInst.status.upToDate', { rev: link.rev })}
+            </span>
+          )}
+        </div>
+        {link.pending && <div className="si-note">{t('sharedInst.status.pending')}</div>}
+        {info.error && (
+          <div className="si-note warn">
+            <AlertTriangle /> {info.error}
+          </div>
+        )}
+        {latest && latest.rev === link.rev && latest.rev > 1 && (
+          <div className="si-note">
+            <History />{' '}
+            {t('sharedInst.head.last', { name: latest.byName || '?', when: timeAgo(latest.at * 1000) })}
+            {latest.note && <i> “{latest.note}”</i>}
+          </div>
+        )}
+        {link.conflicts.length > 0 && (
+          <div className="si-note warn">
+            <AlertTriangle /> {t('sharedInst.conflicts.body', { count: link.conflicts.length })}
+            <button className="btn sm" onClick={() => void api.sharedInst.openConflicts(inst.id)}>
+              <FolderOpen /> {t('sharedInst.conflicts.open')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <LocalChanges inst={inst} info={info} role={role} custom={custom} busy={busy} run={run} onReset={() => setConfirm('reset')} />
+
+      <Worlds inst={inst} info={info} role={role} custom={custom} run={run} />
+
+      {share && <Members inst={inst} info={info} run={run} busy={busy} />}
+
+      {share && (role === 'owner' || can(role, 'roles', custom)) && <Roles inst={inst} role={role} custom={custom} run={run} />}
+
+      {share && <HistoryList inst={inst} info={info} />}
+
+      <div className="card si-danger">
+        {role === 'owner' ? (
+          <>
+            <Rename inst={inst} name={share?.name ?? link.name} run={run} />
+            <div className="setting">
+              <div className="text">
+                <b>{t('sharedInst.delete.title')}</b>
+                <span>{t('sharedInst.delete.hint')}</span>
+              </div>
+              <button className="btn danger" onClick={() => setConfirm('delete')}>
+                <Trash2 /> {t('sharedInst.delete.button')}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="setting">
+            <div className="text">
+              <b>{t('sharedInst.leave.title')}</b>
+              <span>{t('sharedInst.leave.hint')}</span>
+            </div>
+            <button className="btn danger" onClick={() => setConfirm('leave')}>
+              <LogOut /> {t('sharedInst.leave.button')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {confirm === 'leave' && (
+        <ConfirmModal title={t('sharedInst.leave.title')} body={t('sharedInst.leave.confirm', { name: link.name })} confirm={t('sharedInst.leave.button')} onClose={() => setConfirm(null)} onConfirm={() => run('leave', () => api.sharedInst.leave(inst.id))} />
+      )}
+      {confirm === 'delete' && (
+        <ConfirmModal title={t('sharedInst.delete.title')} body={t('sharedInst.delete.confirm', { name: link.name })} confirm={t('sharedInst.delete.button')} onClose={() => setConfirm(null)} onConfirm={() => run('delete', () => api.sharedInst.delete(inst.id))} />
+      )}
+      {confirm === 'reset' && (
+        <ConfirmModal
+          title={t('sharedInst.reset.title')}
+          body={t('sharedInst.reset.confirm')}
+          confirm={t('sharedInst.reset.button')}
+          onClose={() => setConfirm(null)}
+          onConfirm={() => run('reset', () => api.sharedInst.reset(inst.id, null), t('sharedInst.reset.done'))}
+        />
+      )}
+    </div>
+  )
+}
+
+type Run = (what: string, f: () => Promise<unknown>, done?: string) => Promise<void>
+
+function LocalChanges({ inst, info, role, custom, busy, run, onReset }: { inst: Instance; info: SharedInfo; role: SharedRole; custom: SharedCustomRole[]; busy: string | null; run: Run; onReset: () => void }) {
+  const allowed = useCallback((c: SharedCategory) => can(role, PERM_OF[c], custom), [role, custom])
+  const canVersion = can(role, 'version', custom)
+  const editor = EDITOR.some((p) => can(role, p, custom))
+  const files = info.local.files
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [withVersion, setWithVersion] = useState(true)
+  const [note, setNote] = useState('')
+  useEffect(() => setPicked(new Set(files.filter((f) => allowed(f.category)).map((f) => f.path))), [info, allowed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const count = files.length + (info.local.base ? 1 : 0)
+  if (!count) {
+    return (
+      <div className="card pad si-clean">
+        <Check /> {t('sharedInst.local.none')}
+      </div>
+    )
+  }
+  const sending = picked.size + (info.local.base && canVersion && withVersion ? 1 : 0)
+  return (
+    <div className="card si-local">
+      <div className="setting">
+        <div className="text">
+          <b>{t('sharedInst.local.title', { count })}</b>
+          <span>{editor ? t('sharedInst.local.hintEditor') : t('sharedInst.local.hintViewer')}</span>
+        </div>
+        <button className="btn" disabled={!!busy || info.running} onClick={onReset} title={t('sharedInst.reset.title')}>
+          <Undo2 /> {t('sharedInst.reset.button')}
+        </button>
+      </div>
+      <DiffList
+        diff={{ files, base: undefined }}
+        picked={editor ? picked : undefined}
+        onPick={(p, on) =>
+          setPicked((s) => {
+            const n = new Set(s)
+            if (on) n.add(p)
+            else n.delete(p)
+            return n
+          })
+        }
+        allowed={allowed}
+      />
+      {info.local.base && (
+        <label className={`si-change ${canVersion ? '' : 'locked'}`}>
+          {editor && <input type="checkbox" disabled={!canVersion} checked={canVersion && withVersion} onChange={(e) => setWithVersion(e.target.checked)} />}
+          <span className="si-kind changed">{t('sharedInst.kind.version')}</span>
+          <span className="grow ellipsis">
+            {game(info.local.base.from)} → <b>{game(info.local.base.to)}</b>
+          </span>
+        </label>
+      )}
+      {editor && (
+        <div className="setting si-publish">
+          <input className="input grow" value={note} maxLength={500} placeholder={t('sharedInst.publish.note')} onChange={(e) => setNote(e.target.value)} />
+          <button
+            className="btn primary"
+            disabled={!!busy || !sending || info.behind}
+            title={info.behind ? t('sharedInst.publish.behind') : undefined}
+            onClick={() =>
+              void run(
+                'publish',
+                () => api.sharedInst.publish(inst.id, [...picked], !!info.local.base && canVersion && withVersion, note).then(() => setNote('')),
+                t('sharedInst.publish.done', { count: sending })
+              )
+            }
+          >
+            {busy === 'publish' ? <Loader2 className="spin" /> : <Upload />} {t('sharedInst.publish.button', { count: sending })}
+          </button>
+        </div>
+      )}
+      {editor && info.behind && <div className="si-note warn">{t('sharedInst.publish.behind')}</div>}
+    </div>
+  )
+}
+
+function Worlds({ inst, info, role, custom, run }: { inst: Instance; info: SharedInfo; role: SharedRole; custom: SharedCustomRole[]; run: Run }) {
+  const [open, setOpen] = useState(false)
+  if (!info.worlds.length) return null
+  const mayShare = can(role, 'worlds', custom)
+  const sharedCount = info.worlds.filter((w) => w.shared).length
+  return (
+    <div className="card si-worlds">
+      <button className="setting si-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {open ? <ChevronDown /> : <ChevronRight />}
+        <div className="text">
+          <b>
+            <Earth /> {t('sharedInst.worlds.title')}
+          </b>
+          <span>{t('sharedInst.worlds.hint', { count: sharedCount })}</span>
+        </div>
+      </button>
+      {open &&
+        info.worlds.map((w) => (
+          <div className="setting" key={w.name}>
+            <div className="text">
+              <b>{w.name}</b>
+              <span>{w.shared ? t('sharedInst.worlds.shared') : w.picked ? t('sharedInst.worlds.picked') : t('sharedInst.worlds.local')}</span>
+            </div>
+            {!w.shared && (
+              <button className="btn sm" disabled={!mayShare} title={mayShare ? undefined : t('sharedInst.local.notAllowed', { what: t('sharedInst.cat.worlds') })} onClick={() => void run('world', () => api.sharedInst.pickWorld(inst.id, w.name, !w.picked))}>
+                {w.picked ? t('sharedInst.worlds.unpick') : t('sharedInst.worlds.pick')}
+              </button>
+            )}
+          </div>
+        ))}
+    </div>
+  )
+}
+
+function Members({ inst, info, run, busy }: { inst: Instance; info: SharedInfo; run: Run; busy: string | null }) {
+  const share = info.share!
+  const me = share.role
+  const custom = share.roles
+  const chat = useChat()
+  const [who, setWho] = useState('')
+  const [inviteRole, setInviteRole] = useState<SharedRole>('viewer')
+  const [transfer, setTransfer] = useState<SharedMember | null>(null)
+  const roleChoices = (actor: SharedRole) => ['editor', 'viewer', ...custom.map((r) => r.id)].filter((r) => within(actor, r, custom))
+  const inside = new Set([...share.members.map((m) => m.uuid), ...share.invites.map((i) => i.uuid)].map((u) => u.replace(/-/g, '')))
+  const friends = chat.friends.friends.filter((f) => !inside.has(f.uuid.replace(/-/g, '')))
+  const mayInvite = can(me, 'invite', custom)
+  return (
+    <div className="card si-members">
+      <div className="setting">
+        <div className="text">
+          <b>{t('sharedInst.members.title', { count: share.members.length })}</b>
+          <span>{t('sharedInst.members.hint')}</span>
+        </div>
+      </div>
+      {share.members.map((m) => {
+        const mayRole = m.role !== 'owner' && can(me, 'roles', custom) && within(me, m.role, custom)
+        const mayKick = m.role !== 'owner' && can(me, 'kick', custom) && within(me, m.role, custom) && m.uuid !== chat.me
+        return (
+          <div className="setting si-member" key={m.uuid}>
+            <PlayerHead who={m.uuid} name={m.name} size={28} />
+            <div className="text">
+              <b className="row">
+                {m.name || m.uuid.slice(0, 8)}
+                {m.online && <i className="si-online" title={t('sharedInst.members.online')} />}
+              </b>
+              <span>{t('sharedInst.members.joined', { when: timeAgo(m.joined * 1000) })}</span>
+            </div>
+            {mayRole ? (
+              <select className="select" value={m.role} aria-label={t('sharedInst.members.role')} onChange={(e) => void run('role', () => api.sharedInst.setRole(inst.id, m.uuid, e.target.value))}>
+                {[...new Set([m.role, ...roleChoices(me)])].map((r) => (
+                  <option key={r} value={r}>
+                    {roleLabel(r, custom.find((c) => c.id === r)?.name)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className={`si-role ${m.role}`}>
+                {m.role === 'owner' && <Crown />}
+                {roleLabel(m.role, m.roleName)}
+              </span>
+            )}
+            {me === 'owner' && m.role !== 'owner' && (
+              <button className="btn ghost icon sm" title={t('sharedInst.transfer.button')} onClick={() => setTransfer(m)}>
+                <Crown />
+              </button>
+            )}
+            {mayKick && (
+              <button className="btn ghost icon sm" title={t('sharedInst.members.kick')} aria-label={t('sharedInst.members.kick')} disabled={!!busy} onClick={() => void run('kick', () => api.sharedInst.kick(inst.id, m.uuid), t('sharedInst.members.kicked', { name: m.name }))}>
+                <X />
+              </button>
+            )}
+          </div>
+        )
+      })}
+      {share.invites.map((i) => (
+        <div className="setting si-member invited" key={i.uuid}>
+          <PlayerHead who={i.uuid} name={i.name} size={28} />
+          <div className="text">
+            <b>{i.name || i.uuid.slice(0, 8)}</b>
+            <span>{t('sharedInst.members.invited', { role: roleLabel(i.role, i.roleName), when: timeAgo(i.at * 1000) })}</span>
+          </div>
+          {mayInvite && (
+            <button className="btn ghost sm" onClick={() => void run('uninvite', () => api.sharedInst.uninvite(inst.id, i.uuid))}>
+              {t('sharedInst.members.cancelInvite')}
+            </button>
+          )}
+        </div>
+      ))}
+      {mayInvite && (
+        <div className="setting si-invite">
+          <UserPlus />
+          <input className="input grow" list={`si-friends-${inst.id}`} value={who} placeholder={t('sharedInst.invite.placeholder')} onChange={(e) => setWho(e.target.value)} />
+          <datalist id={`si-friends-${inst.id}`}>
+            {friends.map((f) => (
+              <option key={f.uuid} value={f.name} />
+            ))}
+          </datalist>
+          <select className="select" value={inviteRole} aria-label={t('sharedInst.members.role')} onChange={(e) => setInviteRole(e.target.value)}>
+            {roleChoices(me).map((r) => (
+              <option key={r} value={r}>
+                {roleLabel(r, custom.find((c) => c.id === r)?.name)}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn primary"
+            disabled={!who.trim() || !!busy}
+            onClick={() => {
+              const friend = friends.find((f) => f.name.toLowerCase() === who.trim().toLowerCase())
+              void run('invite', () => api.sharedInst.invite(inst.id, friend?.uuid ?? who.trim(), inviteRole).then(() => setWho('')), t('sharedInst.invite.sent', { name: who.trim() }))
+            }}
+          >
+            {busy === 'invite' ? <Loader2 className="spin" /> : <Plus />} {t('sharedInst.invite.button')}
+          </button>
+        </div>
+      )}
+      {transfer && (
+        <ConfirmModal
+          title={t('sharedInst.transfer.button')}
+          body={t('sharedInst.transfer.confirm', { name: transfer.name })}
+          confirm={t('sharedInst.transfer.button')}
+          onClose={() => setTransfer(null)}
+          onConfirm={() => run('transfer', () => api.sharedInst.transfer(inst.id, transfer.uuid))}
+        />
+      )}
+    </div>
+  )
+}
+
+function Roles({ inst, role, custom, run }: { inst: Instance; role: SharedRole; custom: SharedCustomRole[]; run: Run }) {
+  const [editing, setEditing] = useState<SharedCustomRole[] | null>(null)
+  const mine = permsOf(role, custom) ?? []
+  const save = (next: SharedCustomRole[]) => run('roles', () => api.sharedInst.saveRoles(inst.id, next).then(() => setEditing(null)), t('sharedInst.roles.saved'))
+  return (
+    <div className="card si-roles">
+      <div className="setting">
+        <div className="text">
+          <b>{t('sharedInst.roles.title')}</b>
+          <span>{t('sharedInst.roles.hint')}</span>
+        </div>
+        <button className="btn" onClick={() => setEditing(custom.map((r) => ({ ...r, perms: [...r.perms] })))}>
+          <Pencil /> {t('sharedInst.roles.edit')}
+        </button>
+      </div>
+      <div className="si-role-table">
+        {(['owner', 'editor', 'viewer'] as const).map((r) => (
+          <div key={r} className="si-role-row">
+            <span className={`si-role ${r}`}>{roleLabel(r, '')}</span>
+            <span className="faint">{(permsOf(r, []) ?? []).map((p) => t(`sharedInst.perm.${p}`)).join(', ') || t('sharedInst.perm.none')}</span>
+          </div>
+        ))}
+        {custom.map((r) => (
+          <div key={r.id} className="si-role-row">
+            <span className="si-role custom">{r.name}</span>
+            <span className="faint">{r.perms.map((p) => t(`sharedInst.perm.${p}`)).join(', ') || t('sharedInst.perm.none')}</span>
+          </div>
+        ))}
+      </div>
+      {editing && (
+        <Modal
+          title={t('sharedInst.roles.editTitle')}
+          subtitle={t('sharedInst.roles.editHint')}
+          wide
+          onClose={() => setEditing(null)}
+          footer={
+            <>
+              <button className="btn ghost" onClick={() => setEditing(null)}>
+                {t('common.cancel')}
+              </button>
+              <button className="btn primary" disabled={editing.some((r) => !r.name.trim())} onClick={() => void save(editing.map((r) => ({ ...r, name: r.name.trim() })))}>
+                {t('common.save')}
+              </button>
+            </>
+          }
+        >
+          <div className="si-role-editor">
+            {editing.map((r, i) => (
+              <div key={r.id} className="si-role-edit">
+                <div className="row">
+                  <input
+                    className="input grow"
+                    value={r.name}
+                    maxLength={32}
+                    placeholder={t('sharedInst.roles.name')}
+                    onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                  />
+                  <button className="btn ghost icon sm" title={t('sharedInst.roles.delete')} aria-label={t('sharedInst.roles.delete')} onClick={() => setEditing(editing.filter((_, j) => j !== i))}>
+                    <Trash2 />
+                  </button>
+                </div>
+                <div className="si-perms">
+                  {PERMS.map((p) => (
+                    <label key={p} className={mine.includes(p) ? '' : 'locked'} title={mine.includes(p) ? t(`sharedInst.permHint.${p}`) : t('sharedInst.roles.notYours')}>
+                      <input
+                        type="checkbox"
+                        disabled={!mine.includes(p)}
+                        checked={r.perms.includes(p)}
+                        onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, perms: e.target.checked ? [...x.perms, p] : x.perms.filter((q) => q !== p) } : x)))}
+                      />
+                      {t(`sharedInst.perm.${p}`)}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <button
+              className="btn"
+              disabled={editing.length >= 20}
+              onClick={() => setEditing([...editing, { id: `c-${Date.now().toString(36)}`, name: '', perms: mine.includes('mods') ? ['mods'] : [] }])}
+            >
+              <Plus /> {t('sharedInst.roles.add')}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function HistoryList({ inst, info }: { inst: Instance; info: SharedInfo }) {
+  const share = info.share!
+  const [open, setOpen] = useState<number | null>(null)
+  const [diffs, setDiffs] = useState<Record<number, SharedDiff | string>>({})
+  const items = useMemo(() => {
+    const revs = share.revisions.map((r) => ({ at: r.at, rev: r }))
+    const events = share.events.filter((e) => e.kind !== 'created').map((e) => ({ at: e.at, event: e }))
+    return [...revs, ...events].sort((a, b) => b.at - a.at).slice(0, 80)
+  }, [share])
+  const show = async (rev: number) => {
+    setOpen(open === rev ? null : rev)
+    if (diffs[rev]) return
+    try {
+      const d = await api.sharedInst.revision(inst.id, rev)
+      setDiffs((x) => ({ ...x, [rev]: d }))
+    } catch (e) {
+      setDiffs((x) => ({ ...x, [rev]: bad(e) }))
+    }
+  }
+  return (
+    <div className="card si-history">
+      <div className="setting">
+        <div className="text">
+          <b>
+            <History /> {t('sharedInst.history.title')}
+          </b>
+          <span>{t('sharedInst.history.hint')}</span>
+        </div>
+      </div>
+      {items.map((it) =>
+        'rev' in it && it.rev ? (
+          <div key={`r${it.rev.rev}`} className="si-hist">
+            <button className="si-hist-row" onClick={() => void show(it.rev.rev)} aria-expanded={open === it.rev.rev}>
+              {open === it.rev.rev ? <ChevronDown /> : <ChevronRight />}
+              <PlayerHead who={it.rev.by} name={it.rev.byName} size={20} />
+              <span className="grow ellipsis">
+                {it.rev.rev === 1
+                  ? t('sharedInst.history.created', { name: it.rev.byName || '?' })
+                  : t('sharedInst.history.published', { name: it.rev.byName || '?', added: it.rev.added, removed: it.rev.removed, changed: it.rev.changed })}
+                {it.rev.rev > 1 && it.rev.base && ` · ${t('sharedInst.kind.version')}`}
+                {it.rev.rev > 1 && it.rev.note && <i className="faint"> “{it.rev.note}”</i>}
+              </span>
+              <span className="faint">
+                #{it.rev.rev} · {timeAgo(it.rev.at * 1000)}
+              </span>
+            </button>
+            {open === it.rev.rev &&
+              (typeof diffs[it.rev.rev] === 'string' ? (
+                <div className="si-note warn">{diffs[it.rev.rev] as string}</div>
+              ) : diffs[it.rev.rev] ? (
+                <DiffList diff={diffs[it.rev.rev] as SharedDiff} />
+              ) : (
+                <div className="si-loading">
+                  <Loader2 className="spin" />
+                </div>
+              ))}
+          </div>
+        ) : 'event' in it && it.event ? (
+          <div key={`e${it.event.at}${it.event.kind}${it.event.target}`} className="si-hist si-hist-row event">
+            <Users />
+            <span className="grow ellipsis">
+              {t(`sharedInst.event.${it.event.kind}`, { name: it.event.byName || '?', target: it.event.targetName || '?', detail: it.event.detail })}
+            </span>
+            <span className="faint">{timeAgo(it.event.at * 1000)}</span>
+          </div>
+        ) : null
+      )}
+    </div>
+  )
+}
+
+function Rename({ inst, name, run }: { inst: Instance; name: string; run: Run }) {
+  const [value, setValue] = useState(name)
+  useEffect(() => setValue(name), [name])
+  return (
+    <div className="setting">
+      <div className="text">
+        <b>{t('sharedInst.rename.title')}</b>
+        <span>{t('sharedInst.rename.hint')}</span>
+      </div>
+      <input className="input" value={value} maxLength={64} onChange={(e) => setValue(e.target.value)} aria-label={t('sharedInst.rename.title')} />
+      <button className="btn" disabled={!value.trim() || value.trim() === name} onClick={() => void run('rename', () => api.sharedInst.rename(inst.id, value.trim()))}>
+        {t('common.save')}
+      </button>
+    </div>
+  )
+}

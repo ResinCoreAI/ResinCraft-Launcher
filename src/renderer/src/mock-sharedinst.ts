@@ -1,0 +1,381 @@
+// Preview stand-in for shared instances (src-tauri/src/sharing and the relay's instshare.rs). "Tech & Automation" is
+// SteveMines's share with you as an editor and a couple of changes of your own; Alex_Builds has invited you to
+// another one (Library page). 25 seconds after the Share tab first opens, Steve publishes an update, which the
+// preview takes in at once like a launcher that's online would.
+import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedWorld } from '@shared/types'
+
+const ME = '8667ba71b85a4004af54457a9734eed7'
+const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
+const ALEX = '2a3b4c5d6e7f40818293a4b5c6d7e8f9'
+const NAMES: Record<string, string> = { [ME]: 'Puirkle', [STEVE]: 'SteveMines', [ALEX]: 'Alex_Builds' }
+const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles']
+const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
+
+const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))
+const now = () => Math.floor(Date.now() / 1000)
+const fail = (msg: string) => Promise.reject(new Error(`ResinCraft Relay: ${msg}`))
+
+function permsOf(role: string, custom: SharedCustomRole[]): SharedPerm[] | null {
+  if (role === 'owner') return PERMS
+  if (role === 'editor') return EDITOR
+  if (role === 'viewer') return []
+  return custom.find((r) => r.id === role)?.perms ?? null
+}
+function within(actor: string, role: string, custom: SharedCustomRole[]) {
+  if (role === 'owner') return false
+  if (actor === 'owner') return permsOf(role, custom) != null
+  const a = permsOf(actor, custom)
+  const b = permsOf(role, custom)
+  return !!a && !!b && b.every((p) => a.includes(p))
+}
+const roleName = (role: string, custom: SharedCustomRole[]) => custom.find((r) => r.id === role)?.name ?? role
+
+interface Copy {
+  link: SharedLink
+  local: SharedDiff
+  worlds: SharedWorld[]
+  base: string
+  files: number
+}
+
+export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: Instance) => void): SharedInstApi {
+  const listeners = new Set<(e: { instanceId: string }) => void>()
+  const changed = (instanceId: string) => listeners.forEach((f) => f({ instanceId }))
+  const t0 = now()
+  const custom: SharedCustomRole[] = [{ id: 'c-modhelper', name: 'Mod helper', perms: ['mods', 'packs'] }]
+  const shares: Record<string, SharedDetails> = {
+    tech: {
+      id: 'tech',
+      name: 'Tech & Automation',
+      owner: STEVE,
+      ownerName: 'SteveMines',
+      rev: 6,
+      role: 'editor',
+      roleName: 'editor',
+      perms: EDITOR,
+      roles: custom,
+      members: [
+        { uuid: STEVE, name: 'SteveMines', role: 'owner', roleName: 'owner', joined: t0 - 86400 * 12, online: true },
+        { uuid: ME, name: 'Puirkle', role: 'editor', roleName: 'editor', joined: t0 - 86400 * 11, online: true },
+        { uuid: ALEX, name: 'Alex_Builds', role: 'c-modhelper', roleName: 'Mod helper', joined: t0 - 86400 * 3, online: false }
+      ],
+      invites: [],
+      revisions: [
+        { rev: 6, by: ALEX, byName: 'Alex_Builds', at: t0 - 3600 * 5, note: 'Create 0.5.1j', added: 0, removed: 0, changed: 1, base: false },
+        { rev: 5, by: STEVE, byName: 'SteveMines', at: t0 - 86400, note: 'Faster startup', added: 2, removed: 1, changed: 0, base: false },
+        { rev: 4, by: ME, byName: 'Puirkle', at: t0 - 86400 * 4, note: '', added: 0, removed: 0, changed: 3, base: false },
+        { rev: 3, by: STEVE, byName: 'SteveMines', at: t0 - 86400 * 9, note: 'Quilt 0.27.1', added: 0, removed: 0, changed: 0, base: true },
+        { rev: 2, by: STEVE, byName: 'SteveMines', at: t0 - 86400 * 12, note: '', added: 84, removed: 0, changed: 0, base: false },
+        { rev: 1, by: STEVE, byName: 'SteveMines', at: t0 - 86400 * 12, note: 'created', added: 0, removed: 0, changed: 0, base: true }
+      ],
+      events: [
+        { at: t0 - 86400 * 3, by: STEVE, byName: 'SteveMines', kind: 'role', target: ALEX, targetName: 'Alex_Builds', detail: 'Mod helper' },
+        { at: t0 - 86400 * 3 - 600, by: ALEX, byName: 'Alex_Builds', kind: 'joined', target: '', targetName: '', detail: '' },
+        { at: t0 - 86400 * 3 - 900, by: STEVE, byName: 'SteveMines', kind: 'invited', target: ALEX, targetName: 'Alex_Builds', detail: 'viewer' },
+        { at: t0 - 86400 * 11, by: ME, byName: 'Puirkle', kind: 'joined', target: '', targetName: '', detail: '' }
+      ]
+    }
+  }
+  const diffs: Record<string, Record<number, SharedDiff>> = {
+    tech: {
+      6: { files: [{ path: 'mods/create-1.20.1-0.5.1.j.jar', kind: 'changed', category: 'mods', title: 'Create', from: '0.5.1.f', to: '0.5.1.j' }] },
+      5: {
+        files: [
+          { path: 'mods/modernfix-quilt-5.19.jar', kind: 'added', category: 'mods', title: 'ModernFix', to: '5.19.4' },
+          { path: 'mods/ferritecore-6.0.1.jar', kind: 'added', category: 'mods', title: 'FerriteCore', to: '6.0.1' },
+          { path: 'mods/lazydfu-0.1.3.jar', kind: 'removed', category: 'mods', title: 'LazyDFU', from: '0.1.3' }
+        ]
+      },
+      4: {
+        files: [
+          { path: 'config/create-client.toml', kind: 'changed', category: 'configs', title: 'create-client.toml', from: '3a9f01c2', to: '77b0e1d4' },
+          { path: 'config/jei/jei-client.ini', kind: 'changed', category: 'configs', title: 'jei-client.ini', from: '0c11aa9e', to: 'f00d0b1e' },
+          { path: 'resourcepacks/Create Dark UI.zip', kind: 'changed', category: 'resourcepacks', title: 'Create Dark UI', from: '1.2', to: '1.3' }
+        ]
+      },
+      3: { files: [], base: { from: '1.20.1 quilt 0.26.4', to: '1.20.1 quilt 0.27.1' } }
+    }
+  }
+  const copies: Record<string, Copy> = {
+    create: {
+      link: { instanceId: 'create', share: 'tech', name: 'Tech & Automation', role: 'editor', rev: 6, pending: false, removed: false, conflicts: [] },
+      local: {
+        files: [
+          { path: 'config/sodium-options.json', kind: 'changed', category: 'configs', title: 'sodium-options.json', from: '19be0c2a', to: 'a41f3b9d' },
+          { path: 'mods/jei-1.20.1-15.20.0.106.jar', kind: 'changed', category: 'mods', title: 'Just Enough Items', from: '15.20.0.104', to: '15.20.0.106' },
+          { path: 'shaderpacks/ComplementaryReimagined_r5.3.zip', kind: 'added', category: 'shaders', title: 'Complementary Reimagined', to: 'r5.3' }
+        ]
+      },
+      worlds: [
+        { name: 'Factory Island', shared: true, picked: false },
+        { name: 'Test World', shared: false, picked: false }
+      ],
+      base: '1.20.1 quilt 0.27.1',
+      files: 96
+    }
+  }
+  const invites = [{ id: 'sky', name: 'Skyblock Co-op', role: 'editor', roleName: 'editor', by: ALEX, byName: 'Alex_Builds', at: t0 - 1800, mc: '1.20.1', loader: 'fabric', rev: 3 }]
+  let updateTimer: ReturnType<typeof setTimeout> | null = null
+
+  const copyOf = (id: string) => copies[id] ?? Promise.reject(new Error("This instance isn't shared."))
+  const shareOf = (id: string): SharedDetails => {
+    const c = copies[id]
+    if (!c) throw new Error("This instance isn't shared.")
+    return shares[c.link.share]
+  }
+  const myRole = (s: SharedDetails) => s.members.find((m) => m.uuid === ME)?.role ?? 'viewer'
+  const can = (s: SharedDetails, p: SharedPerm) => !!permsOf(myRole(s), s.roles)?.includes(p)
+  const log = (s: SharedDetails, kind: SharedDetails['events'][number]['kind'], target = '', detail = '') => {
+    s.events.unshift({ at: now(), by: ME, byName: NAMES[ME], kind, target, targetName: NAMES[target] ?? '', detail })
+  }
+
+  /** Steve publishes revision 7 a while after the Share tab opens; the copy takes it in at once. */
+  const scheduleUpdate = () => {
+    if (updateTimer || shares.tech.rev > 6) return
+    updateTimer = setTimeout(() => {
+      const s = shares.tech
+      s.rev = 7
+      s.revisions.unshift({ rev: 7, by: STEVE, byName: 'SteveMines', at: now(), note: 'Added Sophisticated Backpacks', added: 2, removed: 0, changed: 1, base: false })
+      diffs.tech[7] = {
+        files: [
+          { path: 'mods/sophisticatedbackpacks-1.20.1-3.20.5.jar', kind: 'added', category: 'mods', title: 'Sophisticated Backpacks', to: '3.20.5' },
+          { path: 'mods/sophisticatedcore-1.20.1-0.6.22.jar', kind: 'added', category: 'mods', title: 'Sophisticated Core', to: '0.6.22' },
+          { path: 'config/create-common.toml', kind: 'changed', category: 'configs', title: 'create-common.toml', from: '5e2d91aa', to: '0b7c44e1' }
+        ]
+      }
+      const c = copies.create
+      if (c) {
+        c.link.rev = 7
+        c.files += 2
+      }
+      changed('create')
+    }, 25_000)
+  }
+
+  const info = (id: string): SharedInfo => {
+    const c = copies[id]
+    const s = shares[c.link.share] ?? null
+    if (s) {
+      s.role = myRole(s)
+      s.roleName = roleName(s.role, s.roles)
+      s.perms = permsOf(s.role, s.roles) ?? []
+      c.link.role = s.role
+    }
+    return { link: { ...c.link }, share: s ? structuredClone(s) : null, error: null, local: structuredClone(c.local), behind: !!s && s.rev > c.link.rev, remoteRev: s?.rev ?? c.link.rev, running: false, worlds: structuredClone(c.worlds), base: c.base, files: c.files }
+  }
+
+  return {
+    list: () => wait({ me: ME, shares: Object.values(shares).map((s) => ({ id: s.id, name: s.name, owner: s.owner, ownerName: s.ownerName, rev: s.rev, mc: '1.20.1', loader: 'quilt', role: myRole(s), roleName: roleName(myRole(s), s.roles), perms: permsOf(myRole(s), s.roles) ?? [], members: s.members.length })), invites: structuredClone(invites), links: Object.values(copies).map((c) => ({ ...c.link })) }),
+    links: () => wait(Object.values(copies).map((c) => ({ ...c.link })), 50),
+    async info(id) {
+      await copyOf(id)
+      if (id === 'create') scheduleUpdate()
+      return wait(info(id), 300)
+    },
+    async create(id, name) {
+      const inst = getInstances().find((i) => i.id === id)
+      if (!inst) return fail('there is no such instance')
+      const sid = `s-${id}`
+      const label = name?.trim() || inst.name
+      shares[sid] = {
+        id: sid,
+        name: label,
+        owner: ME,
+        ownerName: NAMES[ME],
+        rev: 2,
+        role: 'owner',
+        roleName: 'owner',
+        perms: PERMS,
+        roles: [],
+        members: [{ uuid: ME, name: NAMES[ME], role: 'owner', roleName: 'owner', joined: now(), online: true }],
+        invites: [],
+        revisions: [
+          { rev: 2, by: ME, byName: NAMES[ME], at: now(), note: '', added: 41, removed: 0, changed: 0, base: false },
+          { rev: 1, by: ME, byName: NAMES[ME], at: now(), note: 'created', added: 0, removed: 0, changed: 0, base: true }
+        ],
+        events: []
+      }
+      diffs[sid] = { 2: { files: [{ path: 'mods/sodium.jar', kind: 'added', category: 'mods', title: 'Sodium', to: '0.6.5' }] } }
+      copies[id] = { link: { instanceId: id, share: sid, name: label, role: 'owner', rev: 2, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [{ name: 'New World', shared: false, picked: false }], base: `${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?? ''}`.trim(), files: 41 }
+      changed(id)
+      return wait({ ...copies[id].link }, 1200)
+    },
+    async respond(shareId, accept) {
+      const i = invites.findIndex((x) => x.id === shareId)
+      if (i < 0) return fail('that invite is gone')
+      const inv = invites.splice(i, 1)[0]
+      if (!accept) return wait(null)
+      const inst: Instance = { id: `sky-${Date.now().toString(36)}`, name: inv.name, mcVersion: inv.mc, loader: 'fabric', loaderVersion: '0.16.10', color: '#a78bfa', createdAt: Date.now(), playtime: 0 } as Instance
+      addInstance(inst)
+      shares[inv.id] = {
+        id: inv.id,
+        name: inv.name,
+        owner: ALEX,
+        ownerName: 'Alex_Builds',
+        rev: inv.rev,
+        role: inv.role,
+        roleName: inv.roleName,
+        perms: [],
+        roles: [],
+        members: [
+          { uuid: ALEX, name: 'Alex_Builds', role: 'owner', roleName: 'owner', joined: now() - 86400 * 2, online: true },
+          { uuid: ME, name: NAMES[ME], role: inv.role, roleName: inv.roleName, joined: now(), online: true }
+        ],
+        invites: [],
+        revisions: [
+          { rev: 3, by: ALEX, byName: 'Alex_Builds', at: now() - 7200, note: 'Island generator', added: 3, removed: 0, changed: 2, base: false },
+          { rev: 2, by: ALEX, byName: 'Alex_Builds', at: now() - 86400 * 2, note: '', added: 27, removed: 0, changed: 0, base: false },
+          { rev: 1, by: ALEX, byName: 'Alex_Builds', at: now() - 86400 * 2, note: 'created', added: 0, removed: 0, changed: 0, base: true }
+        ],
+        events: [{ at: now(), by: ME, byName: NAMES[ME], kind: 'joined', target: '', targetName: '', detail: '' }]
+      }
+      copies[inst.id] = { link: { instanceId: inst.id, share: inv.id, name: inv.name, role: inv.role, rev: inv.rev, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [{ name: 'Skyblock', shared: true, picked: false }], base: '1.20.1 fabric 0.16.10', files: 30 }
+      return wait(inst, 1500)
+    },
+    async publish(id, paths, withVersion, note) {
+      const c = await copyOf(id)
+      const s = shareOf(id)
+      if (s.rev > c.link.rev) return fail('the shared instance changed since you last updated; update first')
+      const picked = c.local.files.filter((f) => paths.includes(f.path))
+      const PERM: Record<string, SharedPerm> = { mods: 'mods', resourcepacks: 'packs', shaders: 'packs', configs: 'configs', worlds: 'worlds' }
+      const denied = picked.find((f) => !can(s, PERM[f.category]))
+      if (denied) return fail(`your role can't change ${PERM[denied.category]}`)
+      const sent: SharedDiff = { files: picked, base: withVersion ? c.local.base : undefined }
+      s.rev += 1
+      s.revisions.unshift({ rev: s.rev, by: ME, byName: NAMES[ME], at: now(), note: note.trim(), added: picked.filter((f) => f.kind === 'added').length, removed: picked.filter((f) => f.kind === 'removed').length, changed: picked.filter((f) => f.kind === 'changed').length, base: !!sent.base })
+      ;(diffs[s.id] ??= {})[s.rev] = sent
+      c.local = { files: c.local.files.filter((f) => !paths.includes(f.path)), base: withVersion ? undefined : c.local.base }
+      c.link.rev = s.rev
+      c.link.conflicts = []
+      c.files += sent.files.filter((f) => f.kind === 'added').length - sent.files.filter((f) => f.kind === 'removed').length
+      for (const w of c.worlds) if (w.picked) Object.assign(w, { shared: true, picked: false })
+      changed(id)
+      return wait({ rev: s.rev, changes: sent }, 900)
+    },
+    async pull(id) {
+      const c = await copyOf(id)
+      const s = shareOf(id)
+      const changes = diffs[s.id]?.[s.rev] ?? { files: [] }
+      c.link.rev = s.rev
+      c.link.pending = false
+      changed(id)
+      return wait({ rev: s.rev, changes, conflicts: [], localOnly: c.local.files.map((f) => f.path), deferred: false }, 800)
+    },
+    async reset(id, paths) {
+      const c = await copyOf(id)
+      c.local = { files: paths ? c.local.files.filter((f) => !paths.includes(f.path)) : [], base: paths ? c.local.base : undefined }
+      changed(id)
+      return wait({ rev: c.link.rev, changes: { files: [] }, conflicts: [], localOnly: [], deferred: false }, 600)
+    },
+    async revision(id, rev) {
+      const s = shareOf(id)
+      return wait(diffs[s.id]?.[rev] ?? { files: [] }, 300)
+    },
+    async pickWorld(id, world, on) {
+      const c = await copyOf(id)
+      const w = c.worlds.find((x) => x.name === world)
+      if (w) {
+        w.picked = on
+        const path = `saves/${world}`
+        c.local.files = c.local.files.filter((f) => f.path !== path)
+        if (on) c.local.files.push({ path, kind: 'added', category: 'worlds', title: world, to: 'e3b0c442' })
+      }
+      changed(id)
+      return wait(undefined, 100)
+    },
+    async invite(id, who, role) {
+      const s = shareOf(id)
+      const me = myRole(s)
+      if (!can(s, 'invite')) return fail("your role can't invite players")
+      if (!within(me, role, s.roles)) return fail("you can't give a role with more than yours")
+      const uuid = Object.keys(NAMES).find((u) => u === who || NAMES[u].toLowerCase() === who.toLowerCase())
+      if (!uuid) return fail('you can only invite your friends')
+      if (s.members.some((m) => m.uuid === uuid)) return fail("they're already in it")
+      s.invites.push({ uuid, name: NAMES[uuid], role, roleName: roleName(role, s.roles), by: ME, at: now() })
+      log(s, 'invited', uuid, roleName(role, s.roles))
+      changed(id)
+      return wait({ ok: true })
+    },
+    async uninvite(id, uuid) {
+      const s = shareOf(id)
+      s.invites = s.invites.filter((i) => i.uuid !== uuid)
+      changed(id)
+      return wait({ ok: true })
+    },
+    async kick(id, uuid) {
+      const s = shareOf(id)
+      const target = s.members.find((m) => m.uuid === uuid)
+      if (!target || target.role === 'owner' || !can(s, 'kick') || !within(myRole(s), target.role, s.roles)) return fail("you can't remove that player")
+      s.members = s.members.filter((m) => m.uuid !== uuid)
+      log(s, 'kicked', uuid)
+      changed(id)
+      return wait({ ok: true })
+    },
+    async setRole(id, uuid, role) {
+      const s = shareOf(id)
+      const target = s.members.find((m) => m.uuid === uuid)
+      const me = myRole(s)
+      if (!target || target.role === 'owner' || !can(s, 'roles') || !within(me, target.role, s.roles) || !within(me, role, s.roles)) return fail("you can't give a role with more than yours")
+      target.role = role
+      target.roleName = roleName(role, s.roles)
+      log(s, 'role', uuid, target.roleName)
+      changed(id)
+      return wait({ ok: true })
+    },
+    async saveRoles(id, roles) {
+      const s = shareOf(id)
+      if (!can(s, 'roles')) return fail("your role can't change roles")
+      const gone = s.roles.filter((r) => !roles.some((n) => n.id === r.id)).map((r) => r.id)
+      s.roles = roles
+      for (const m of s.members) if (gone.includes(m.role)) Object.assign(m, { role: 'viewer', roleName: 'viewer' })
+      for (const m of s.members) m.roleName = roleName(m.role, roles)
+      log(s, 'roles', '', roles.map((r) => r.name).join(', '))
+      changed(id)
+      return wait({ ok: true })
+    },
+    async transfer(id, uuid) {
+      const s = shareOf(id)
+      if (myRole(s) !== 'owner') return fail('only the owner hands the share over')
+      for (const m of s.members) {
+        if (m.uuid === ME) Object.assign(m, { role: 'editor', roleName: 'editor' })
+        if (m.uuid === uuid) Object.assign(m, { role: 'owner', roleName: 'owner' })
+      }
+      s.owner = uuid
+      s.ownerName = NAMES[uuid] ?? '?'
+      log(s, 'transferred', uuid)
+      changed(id)
+      return wait({ ok: true })
+    },
+    async rename(id, name) {
+      const s = shareOf(id)
+      s.name = name
+      copies[id].link.name = name
+      log(s, 'renamed', '', name)
+      changed(id)
+      return wait({ ok: true })
+    },
+    async leave(id) {
+      delete copies[id]
+      changed(id)
+      return wait(undefined)
+    },
+    async delete(id) {
+      const s = shareOf(id)
+      delete shares[s.id]
+      delete copies[id]
+      changed(id)
+      return wait(undefined)
+    },
+    async unlink(id) {
+      delete copies[id]
+      changed(id)
+      return wait(undefined)
+    },
+    openConflicts: () => wait(undefined),
+    onRelay: () => wait([]),
+    changed(cb) {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    }
+  }
+}

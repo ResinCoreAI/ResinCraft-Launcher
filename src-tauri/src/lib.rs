@@ -29,6 +29,7 @@ pub mod overlay;
 pub mod player;
 pub mod screenshare;
 pub mod server;
+pub mod sharing;
 pub mod remote;
 pub mod remoteview;
 pub mod report;
