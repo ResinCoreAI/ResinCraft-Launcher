@@ -146,6 +146,10 @@ public final class Agent {
         String[] f = line.split("\t", -1);
         if (f.length < 3 || !f[0].equals(token)) return "fail\ttoken";
         ClassLoader neo = Neo.game();
+        // A command in the open world, for the launcher's checks (World.command).
+        if (f[1].equals("command")) return World.command(neo != null ? neo : knot(), f[2]);
+        // A mod's registrations wait for a world data reload in progress (the server reads the registries meanwhile).
+        if (f[1].equals("add")) World.awaitReload();
         if (neo != null) return Neo.handle(neo, f);
         Object loader = loaderImpl();
         Object game = call(loader, "getGameInstance");
@@ -221,19 +225,24 @@ public final class Agent {
                 String failed = applyMixins(knot, id, mixins, widened, changed);
                 // Registered configs can't be taken back: the restart sorts it out.
                 if (failed != null) return failed;
-                replay(knot, replays);
             }
             lateKeys(knot);
             List<Object[]> opened = openRegistries(knot);
             try {
                 for (String c : main) start(knot, c, "onInitialize");
                 for (String c : client) start(knot, c, "onInitializeClient");
+                // The mod's hooks into the game's start run after its entrypoints, as at a start (the client's
+                // entrypoints run early in its constructor): what they announce (JEI's own startup event) is listened for.
+                replay(knot, replays);
             } finally {
                 closeRegistries(opened);
             }
             showKeys(knot);
             guard(knot, key);
+            lateEvents(knot, key);
+            Jei.fromEntrypoints(loader, knot, id);
             if (hasAssets(copy)) reloadResources(knot);
+            World.afterAdd(knot, copy);
             return "ok";
         } catch (Throwable e) {
             // The whole trace goes to the game's log, for finding out why.
@@ -1147,10 +1156,34 @@ public final class Agent {
     }
 
     private static void start(ClassLoader knot, String name, String method) throws Exception {
-        Class<?> c = Class.forName(name, true, knot);
-        Object o = c.getDeclaredConstructor().newInstance();
-        Method m = c.getMethod(method);
-        m.invoke(o);
+        int sep = name.indexOf("::");
+        if (sep < 0) {
+            Class<?> c = Class.forName(name, true, knot);
+            Object o = c.getDeclaredConstructor().newInstance();
+            Method m = c.getMethod(method);
+            m.invoke(o);
+            return;
+        }
+        // Fabric's default adapter also takes "Class::member": a method run as the entrypoint (static, or on a new
+        // object of the class), else a static field holding the entrypoint object.
+        Class<?> c = Class.forName(name.substring(0, sep), true, knot);
+        String member = name.substring(sep + 2);
+        for (Method m : c.getDeclaredMethods()) {
+            if (!m.getName().equals(member) || m.getParameterCount() != 0) continue;
+            m.setAccessible(true);
+            Object target = null;
+            if (!Modifier.isStatic(m.getModifiers())) {
+                java.lang.reflect.Constructor<?> k = c.getDeclaredConstructor();
+                k.setAccessible(true);
+                target = k.newInstance();
+            }
+            m.invoke(target);
+            return;
+        }
+        Field f = c.getDeclaredField(member);
+        f.setAccessible(true);
+        Object o = f.get(null);
+        o.getClass().getMethod(method).invoke(o);
     }
 
     /** Takes every listener from `jar` out of every Fabric API event; returns what it took. */
@@ -1355,6 +1388,81 @@ public final class Agent {
                 if (changed) e.commit(event);
             }
         }
+    }
+
+    private static final String[] CONNECTION = {"getConnection", "method_1562"};
+    private static final String[] LEVELS = {"getAllLevels", "method_3738"};
+
+    /**
+     * Fabric's events that fire once, long before a mod is added live: the client started; the open world's server
+     * started and loaded its worlds; the player joined it. Mods set themselves up in them (JEI makes its configs and
+     * starts listening as the client starts), so the mod's own listeners get them now, once, as at a start. They're
+     * guarded by now: one that fails turns the mod off.
+     */
+    static void lateEvents(ClassLoader knot, String key) {
+        Set<String> jars = jarsOf(key);
+        try {
+            Events e = new Events(knot);
+            Object mc = World.client(knot);
+            String client = "net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents";
+            fireMine(knot, e, jars, client, "CLIENT_STARTED", mc);
+            Object server = World.server(mc);
+            if (server != null) {
+                String life = "net.fabricmc.fabric.api.event.lifecycle.v1.";
+                // The server's own thread, where they ran at its start.
+                ((java.util.concurrent.Executor) server).execute(() -> {
+                    try {
+                        fireMine(knot, e, jars, life + "ServerLifecycleEvents", "SERVER_STARTING", server);
+                        fireMine(knot, e, jars, life + "ServerLifecycleEvents", "SERVER_STARTED", server);
+                        for (Object level : (Iterable<?>) World.callAny(server, LEVELS)) {
+                            fireMine(knot, e, jars, life + "ServerWorldEvents", "LOAD", server, level);
+                        }
+                    } catch (Throwable t) {
+                        System.out.println("[ResinCraft] live mods: server start events not sent (" + oneLine(t) + ")");
+                    }
+                });
+            }
+            Object handler = World.callAny(mc, CONNECTION);
+            if (handler != null) {
+                String play = "net.fabricmc.fabric.api.client.networking.v1.";
+                fireMine(knot, e, jars, play + "ClientPlayConnectionEvents", "INIT", handler, mc);
+                Object sender = null;
+                try {
+                    sender = Class.forName(play + "ClientPlayNetworking", true, knot).getMethod("getSender").invoke(null);
+                } catch (Throwable older) {
+                    // A Fabric API without it: JOIN is left out.
+                }
+                if (sender != null) fireMine(knot, e, jars, play + "ClientPlayConnectionEvents", "JOIN", handler, sender, mc);
+            }
+        } catch (Throwable t) {
+            System.out.println("[ResinCraft] live mods: start events not sent (" + oneLine(t) + ")");
+        }
+    }
+
+    /** The listeners from `jars` of the event in `holder`'s static field `name`, called with `args`. */
+    private static void fireMine(ClassLoader knot, Events e, Set<String> jars, String holder, String name, Object... args) throws Exception {
+        Object event;
+        try {
+            event = Class.forName(holder, true, knot).getField(name).get(null);
+        } catch (ClassNotFoundException | NoSuchFieldException absent) {
+            return;
+        }
+        int sent = 0;
+        for (Object phase : e.phasesOf(event)) {
+            Object[] ls = e.get(event, phase);
+            Method call = null;
+            for (Method m : ls.getClass().getComponentType().getMethods()) {
+                if (Modifier.isAbstract(m.getModifiers()) && m.getParameterCount() == args.length) call = m;
+            }
+            if (call == null) continue;
+            call.setAccessible(true);
+            for (Object l : ls) {
+                if (!jars.contains(jarOf(l))) continue;
+                call.invoke(l, args);
+                sent++;
+            }
+        }
+        if (sent > 0) System.out.println("[ResinCraft] live mods: " + name + " sent to " + sent + " listeners");
     }
 
     private static Object wrap(ClassLoader knot, Class<?> type, Object listener, String jar, String key) {

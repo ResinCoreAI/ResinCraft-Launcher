@@ -225,8 +225,15 @@ final class Neo {
                 if (loading != null) loading.setBoolean(null, false);
             }
             System.out.println("[ResinCraft] live mods: " + name + " started on " + (forge ? "Forge" : "NeoForge"));
-            callAny(mc, new String[] {"reloadResourcePacks", "m_91391_"});
+            Jei.fromScan(cl, scan);
+            Object reload = callAny(mc, new String[] {"reloadResourcePacks", "m_91391_"});
             System.out.println("[ResinCraft] live mods: resources reloading");
+            World.afterAdd(cl, copy);
+            // A world data reload restarts JEI on Forge; without one, JEI is restarted once the resources are in.
+            if (forge && World.hasData(copy)) Jei.forget();
+            else if (forge && reload instanceof java.util.concurrent.CompletableFuture) {
+                ((java.util.concurrent.CompletableFuture<?>) reload).thenRunAsync(Jei::restart, (java.util.concurrent.Executor) mc);
+            }
             return "ok";
         } catch (Throwable e) {
             System.err.println("[ResinCraft] live mods: " + name + " failed to start");
@@ -433,7 +440,70 @@ final class Neo {
             stat(gameData, "freezeData");
         }
         if (!forge) for (Object c : containers) accept(context, c, make(cls(cl, api() + "event.BlockEntityTypeAddBlocksEvent")));
+        if (!forge) payloads(cl, mc, context, containers);
         finish(cl, mc, context, containers);
+    }
+
+    /**
+     * NeoForge's network messages: at a start every mod registers its own (RegisterPayloadHandlersEvent) and the
+     * registry is locked; a connection then agrees on the channels both sides have, once, as it joins. The new mod
+     * registers its messages the same way (the lock opened for it), and every open connection of this game, the
+     * client's and the world server's side of it, gets the new channels added to what it agreed on. Without that,
+     * the mod's first message to its own world ("may not be sent to the server") stops the game.
+     */
+    private static void payloads(ClassLoader cl, Object mc, Object context, List<Object> containers) throws Exception {
+        String net = api() + "network.registration.";
+        Class<?> registry = cls(cl, net + "NetworkRegistry");
+        Field lock = fieldOf(registry, "setup");
+        Map<?, ?> all = (Map<?, ?>) fieldOf(registry, "PAYLOAD_REGISTRATIONS").get(null);
+        Map<Object, Set<Object>> before = new HashMap<>();
+        for (Map.Entry<?, ?> e : all.entrySet()) before.put(e.getKey(), new HashSet<>(((Map<?, ?>) e.getValue()).keySet()));
+        lock.setBoolean(null, false);
+        try {
+            Object event = make(cls(cl, api() + "network.event.RegisterPayloadHandlersEvent"));
+            for (Object c : containers) accept(context, c, event);
+        } finally {
+            lock.setBoolean(null, true);
+        }
+        // protocol → the new channels (id → version).
+        Map<Object, Map<Object, String>> added = new HashMap<>();
+        for (Map.Entry<?, ?> e : all.entrySet()) {
+            for (Map.Entry<?, ?> r : ((Map<?, ?>) e.getValue()).entrySet()) {
+                if (before.get(e.getKey()).contains(r.getKey())) continue;
+                added.computeIfAbsent(e.getKey(), k -> new HashMap<>()).put(r.getKey(), (String) call(r.getValue(), "version"));
+            }
+        }
+        if (added.isEmpty()) return;
+        List<Object> connections = new ArrayList<>();
+        Object listener = call(mc, "getConnection");
+        if (listener != null) connections.add(call(listener, "getConnection"));
+        Object server = call(mc, "getSingleplayerServer");
+        if (server != null) {
+            Object serverSide = call(server, "getConnection");
+            if (serverSide != null) synchronized (serverSide) {
+                connections.addAll((Collection<?>) call(serverSide, "getConnections"));
+            }
+        }
+        Class<?> attributes = cls(cl, net + "ChannelAttributes");
+        Class<?> setupType = cls(cl, net + "NetworkPayloadSetup");
+        Class<?> channelType = cls(cl, net + "NetworkChannel");
+        int opened = 0;
+        for (Object connection : connections) {
+            Object setup = stat(attributes, "getPayloadSetup", connection);
+            // A connection that never agreed on channels (not NeoForge on both sides) is left as it is.
+            if (setup == null) continue;
+            Map<Object, Map<Object, Object>> channels = new HashMap<>();
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) call(setup, "channels")).entrySet()) channels.put(e.getKey(), new HashMap<>((Map<?, ?>) e.getValue()));
+            for (Map.Entry<Object, Map<Object, String>> e : added.entrySet()) {
+                Map<Object, Object> mine = channels.computeIfAbsent(e.getKey(), k -> new HashMap<>());
+                for (Map.Entry<Object, String> ch : e.getValue().entrySet()) mine.put(ch.getKey(), make(channelType, ch.getKey(), ch.getValue()));
+            }
+            stat(attributes, "setPayloadSetup", connection, make(setupType, channels));
+            opened++;
+        }
+        int count = 0;
+        for (Map<Object, String> m : added.values()) count += m.size();
+        System.out.println("[ResinCraft] live mods: " + count + " network channels added (" + opened + " open connections)");
     }
 
     private static void construct(ClassLoader cl, Object context, List<Object> containers) throws Exception {
@@ -633,7 +703,7 @@ final class Neo {
     }
 
     /** Makes `o` reachable; a module that isn't open (ModLauncher's) is opened to the agent first. */
-    private static <T extends AccessibleObject> T reach(T o, Class<?> owner) {
+    static <T extends AccessibleObject> T reach(T o, Class<?> owner) {
         try {
             o.setAccessible(true);
         } catch (RuntimeException e) {

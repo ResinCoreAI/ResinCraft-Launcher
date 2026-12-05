@@ -251,6 +251,17 @@ fn port(run_id: &str) -> Option<u16> {
     ports(|m| m.get(run_id).copied())
 }
 
+/// For the launcher's own checks (examples/check_liveassets.rs): runs a command in the open world of every game with
+/// the agent, as its server's console does. The agent only takes it while RESIN_LIVEMODS_TEST is set for the game.
+pub async fn test_command(text: &str) -> Vec<String> {
+    let all: Vec<u16> = ports(|m| m.values().copied().collect());
+    let mut out = Vec::new();
+    for p in all {
+        out.push(ask(p, &["command", text]).await.unwrap_or_else(|e| format!("fail\t{e}")));
+    }
+    out
+}
+
 /// What the UI is told when mods changed live.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -302,7 +313,8 @@ fn meta_of_json(text: &str) -> Option<ModMeta> {
         .collect();
     let widener = ["accessWidener", "classTweaker"].iter().find_map(|k| v.get(*k).and_then(Value::as_str)).map(str::to_string);
     let mut live = v.get("environment").and_then(Value::as_str) != Some("server");
-    // Entrypoints: only plain class names with the default adapter (a Kotlin one, or a field or method, can't be run here).
+    // Entrypoints with the default adapter: a class name, or "Class::member" (a method or a static field), which the agent
+    // runs as Fabric does. Another adapter's (Kotlin's) can't be run here.
     let mut entry = |key: &str| -> Vec<String> {
         let mut out = Vec::new();
         for e in v.pointer(&format!("/entrypoints/{key}")).and_then(Value::as_array).into_iter().flatten() {
@@ -312,7 +324,7 @@ fn meta_of_json(text: &str) -> Option<ModMeta> {
                 _ => None,
             };
             match value {
-                Some(s) if !s.contains("::") => out.push(s.to_string()),
+                Some(s) => out.push(s.to_string()),
                 _ => live = false,
             }
         }
@@ -858,7 +870,9 @@ mod tests {
         assert!(!meta_of_json(r#"{"id":"x","accessWidener":"x.accesswidener"}"#).unwrap().live);
         assert!(!meta_of_json(r#"{"id":"x","jars":[{"file":"META-INF/jars/lib.jar"}]}"#).unwrap().live);
         assert!(!meta_of_json(r#"{"id":"x","entrypoints":{"client":[{"adapter":"kotlin","value":"x.Client"}]}}"#).unwrap().live);
-        assert!(!meta_of_json(r#"{"id":"x","entrypoints":{"main":["x.Main::init"]}}"#).unwrap().live);
+        let member = meta_of_json(r#"{"id":"x","entrypoints":{"main":["x.Main::init"]}}"#).unwrap();
+        assert!(member.live);
+        assert_eq!(member.main, vec!["x.Main::init"]);
         assert!(meta_of_json("not json").is_none());
     }
 

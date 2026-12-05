@@ -7,6 +7,10 @@
 //!   2. The mod is dropped into the mods folder: it's added live, it joins Fabric Loader's mod list, and the resources
 //!      reload with the mod's own pack among them ("Reloading ResourceManager: …, <mod id>").
 //!   3. The game keeps running for 20 seconds without errors.
+//! RESIN_TEST_WORLD=<world folder>: the game starts straight into a copy of that world instead, and the mod is added
+//! while it's open: a mod with data must get the world's data reloaded. RESIN_TEST_GIVE=<item id> then gives the
+//! player that item from the mod (the command must say it gave it: the item is in the game).
+//! RESIN_TEST_JEI=1: JEI must list the recipes again after the reload.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -38,6 +42,33 @@ async fn wait(seen: &Shared, what: &str, secs: u64, ok: impl Fn(&Seen) -> bool) 
     }
     println!("  FAIL {what} (waited {secs} s)");
     false
+}
+
+/// Whether any of the jars has game data or is a recipe viewer (JEI, REI, EMI): the world's data reloads after those.
+fn reloads_world(jars: &str) -> bool {
+    jars.split(';').filter(|j| !j.is_empty()).any(|j| {
+        let Ok(mut z) = std::fs::File::open(j).map_err(|_| ()).and_then(|f| zip::ZipArchive::new(f).map_err(|_| ())) else { return false };
+        (0..z.len()).any(|i| {
+            z.by_index(i).is_ok_and(|e| {
+                let n = e.name();
+                n.starts_with("data/") || n.starts_with("mezz/jei/") || n.starts_with("me/shedaniel/rei/") || n.starts_with("dev/emi/emi/")
+            })
+        })
+    })
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let target = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            copy_dir(&e.path(), &target)?;
+        } else {
+            std::fs::copy(e.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 #[tokio::main]
@@ -128,13 +159,27 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     }
     std::fs::write(paths::game_dir(&inst.id).join("options.txt"), "onboardAccessibility:false\nsoundCategory_master:0.0\n")?;
     let mut ok = true;
+    // RESIN_TEST_PRE="a.jar;b.jar": mods in the folder from the start (a normal start to compare a live one with).
+    if let Ok(pre) = std::env::var("RESIN_TEST_PRE") {
+        for jar in pre.split(';').filter(|j| !j.is_empty()) {
+            let name = Path::new(jar).file_name().map(|n| n.to_owned()).unwrap_or_default();
+            std::fs::copy(jar, mods.join(name))?;
+        }
+    }
+    let world = std::env::var_os("RESIN_TEST_WORLD").map(PathBuf::from);
+    if let Some(w) = &world {
+        copy_dir(w, &paths::game_dir(&inst.id).join("saves").join("LiveTest"))?;
+        // The agent only runs commands for checks: the game gets this from the launcher's environment.
+        std::env::set_var("RESIN_LIVEMODS_TEST", "1");
+    }
 
-    println!("1. start to the title screen");
+    println!("1. start {}", if world.is_some() { "straight into the world" } else { "to the title screen" });
     let vr_test = no_agent && loader == LoaderType::Vanilla && std::env::var_os("RESIN_TEST_VR").is_some();
     if vr_test {
         println!("  VR mod added: {}", game::vr::install_vanilla(&inst.id).await?);
     }
-    game::launch_as(&inst.id, Some(&account.id), None).await?;
+    let target = world.as_ref().map(|_| launch::Target::World("LiveTest".into()));
+    game::launch_as(&inst.id, Some(&account.id), target).await?;
     if no_agent {
         // A game that exits first (a crash) ends the wait at once.
         let up = |s: &Seen| s.lines.iter().any(|l| l.contains("Sound engine started"));
@@ -154,6 +199,9 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     }
     ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
     ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
+    if world.is_some() {
+        ok &= wait(seen, "the world is open", 600, |s| s.lines.iter().any(|l| l.contains("joined the game"))).await;
+    }
     if api == "-" && !neo {
         ok &= wait(seen, "the launcher added Fabric API first", 1, |s| s.lines.iter().any(|l| l.contains("Live mods: Fabric API added"))).await;
     }
@@ -193,16 +241,39 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     })
     .await;
 
+    if world.is_some() && reloads_world(jar) {
+        ok &= wait(seen, "the world's data reloads", 30, move |s| s.lines[before..].iter().any(|l| l.contains("live mods: world data reloading"))).await;
+        // The server says "Reloading!" as it starts, and logs the data packs it loaded once done.
+        ok &= wait(seen, "the reload started", 60, move |s| s.lines[before..].iter().any(|l| l.contains("Reloading!"))).await;
+        tokio::time::sleep(Duration::from_secs(15)).await;
+        if std::env::var_os("RESIN_TEST_JEI").is_some() {
+            // JEI starts (again) once the player has recipes and tags: after the reload, they're sent anew.
+            ok &= wait(seen, "JEI started in the world", 60, move |s| s.lines[before..].iter().any(|l| l.contains("Starting JEI"))).await;
+        }
+        if let Ok(item) = std::env::var("RESIN_TEST_GIVE") {
+            let n = seen.lock().unwrap().lines.len();
+            let said = resincraft_lib::game::livemods::test_command(&format!("give @a {item}")).await;
+            println!("  /give {item}: {said:?}");
+            ok &= wait(seen, "the item from the mod was given", 20, move |s| s.lines[n..].iter().any(|l| l.contains("Gave 1"))).await;
+        }
+    }
+
     println!("3. the game keeps running for 20 seconds");
     tokio::time::sleep(Duration::from_secs(20)).await;
     let alive = launch::running_instances().contains(&inst.id);
     println!("  {} still running", if alive { "ok  " } else { "FAIL" });
     ok &= alive;
+    // RESIN_TEST_JEI_DUMP=<file>: JEI's whole ingredient list is written there (to compare a live add with a normal start).
+    if let Ok(file) = std::env::var("RESIN_TEST_JEI_DUMP") {
+        let said = resincraft_lib::game::livemods::test_command(&format!("jei-dump {file}")).await;
+        println!("  JEI's ingredients to {file}: {said:?}");
+    }
     let errors: Vec<String> = seen.lock().unwrap().lines[before..]
         .iter()
         // Mixin says each loaded target was "loaded too early" before the agent changes it anyway: that's expected. Warnings
         // (an optional mixin for a mod that isn't there) aren't errors.
-        .filter(|l| (l.contains("/ERROR]") || l.contains("Exception")) && !l.contains("was loaded too early") && !l.contains("/WARN]"))
+        // Nor is Realms refusing the offline test profile.
+        .filter(|l| (l.contains("/ERROR]") || l.contains("Exception")) && !l.contains("was loaded too early") && !l.contains("/WARN]") && !l.contains("Realms"))
         .cloned()
         .collect();
     println!("  {} {} error lines since the mod was added", if errors.is_empty() { "ok  " } else { "FAIL" }, errors.len());
