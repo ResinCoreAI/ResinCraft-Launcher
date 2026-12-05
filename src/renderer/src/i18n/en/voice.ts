@@ -98,5 +98,16 @@ export default {
   'voice.picker.sharp': 'Sharper text',
   'voice.picker.quality': 'Quality and sound',
   'voice.picker.soundOn': 'Sound on',
-  'voice.picker.soundOff': 'Sound off'
+  'voice.picker.soundOff': 'Sound off',
+  'voice.picker.share': 'Share',
+  'voice.picker.qualityOnly': 'Quality',
+  'voice.picker.sound': 'Sound',
+  'voice.picker.soundNone': 'No sound',
+  'voice.picker.soundApp': 'App only',
+  'voice.picker.soundSystem': 'Whole PC',
+  'voice.picker.soundOffHint': 'Share the picture without sound.',
+  'voice.picker.soundAppHint': 'Only what the shared app plays, like the game.',
+  'voice.picker.soundSystemHint': "Everything your PC plays, except the call's own voices.",
+  'voice.picker.unsupported': "This version of Windows can't share windows or screens. Windows 10 version 2004 or newer is needed.",
+  'voice.picker.startFailed': "Couldn't start sharing. Try again, or pick something else."
 } as const

@@ -2,9 +2,8 @@
 //! windows and screens itself (with a picture of each and the app's icon), captures the one picked with Windows'
 //! own screen capture (Windows.Graphics.Capture), and hands the frames to the page through WebView2 shared memory,
 //! where voiceCall.ts makes a video track of them for the call. The sound comes from the window's app alone, or for
-//! a whole screen from everything but the launcher (so the call's voices don't echo back), like Discord's.
-//!
-//! Elsewhere (and in the browser preview) the page uses the browser's own picker instead.
+//! a whole screen (or when asked, for a window too) from everything but the launcher (so the call's voices don't
+//! echo back), like Discord's. WebView2's own "Choose what to share" box is never used (webview.rs turns it down).
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -36,6 +35,10 @@ pub struct StartOptions {
     pub height: u32,
     pub fps: u32,
     pub audio: bool,
+    /// The sound of the whole PC (but the launcher) even for a window, instead of the window's app alone. A screen
+    /// always shares the whole PC's.
+    #[serde(default)]
+    pub system_sound: bool,
 }
 
 /// Whether this launcher shares screens itself (Windows 10 2004 and newer).
@@ -500,10 +503,11 @@ mod win {
         };
         let audio_stop = Arc::new(AtomicBool::new(false));
         if o.audio {
-            // A window: its app's sound. A screen: everything but the launcher (the call's own voices).
+            // A window: its app's sound, or the whole PC's if asked. A screen: everything but the launcher (the
+            // call's own voices).
             let (target, include) = match pid {
-                Some(p) => (p, true),
-                None => (std::process::id(), false),
+                Some(p) if !o.system_sound => (p, true),
+                _ => (std::process::id(), false),
             };
             let stop = audio_stop.clone();
             std::thread::spawn(move || {

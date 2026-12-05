@@ -3504,12 +3504,13 @@ export interface ResinApi {
   }
   /** Screen share in calls with the launcher's own picker (Windows; screenshare.rs). */
   screen: {
-    /** Whether this launcher captures screens itself; elsewhere the browser's picker is used. */
+    /** Whether this launcher captures screens itself (Windows). WebView2's own picker is never used. */
     supported(): Promise<boolean>
     /** The windows and screens to pick from, each with a picture of it now. */
     sources(): Promise<ScreenSource[]>
     /** Starts capturing; frames come as WebView2 shared buffers, sound as on.screenAudio. */
-    start(opts: { id: string; height: number; fps: number; audio: boolean }): Promise<{ width: number; height: number }>
+    /** `systemSound`: the whole PC's sound (but the launcher's) for a window too, instead of its app's alone. */
+    start(opts: { id: string; height: number; fps: number; audio: boolean; systemSound?: boolean }): Promise<{ width: number; height: number }>
     stop(): Promise<void>
   }
   /** Where instances and game files are kept, and moving them (Settings → Storage). */

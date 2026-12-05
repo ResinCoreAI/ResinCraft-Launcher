@@ -62,6 +62,36 @@ pub fn allow_own_media() {
             &mut token,
         );
     });
+    no_browser_screen_picker(&window);
+}
+
+/// Screen share always goes through the launcher's own picker (screenshare.rs); WebView2's "Choose what to share with
+/// tauri.localhost" box must never show. If anything in the page still asks the browser for the screen
+/// (`getDisplayMedia`), the request is turned down before that box opens. Older WebView2 runtimes don't have the
+/// event; the page doesn't ask there either (voiceCall.ts).
+#[cfg(windows)]
+fn no_browser_screen_picker(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_27;
+    use webview2_com::ScreenCaptureStartingEventHandler;
+    use windows_core::Interface;
+
+    let _ = window.with_webview(|w| unsafe {
+        let Some(core) = w.controller().CoreWebView2().ok().and_then(|c| c.cast::<ICoreWebView2_27>().ok()) else {
+            eprintln!("[screen] this WebView2 can't turn down its own screen picker");
+            return;
+        };
+        let mut token = Default::default();
+        let _ = core.add_ScreenCaptureStarting(
+            &ScreenCaptureStartingEventHandler::create(Box::new(|_, args| {
+                if let Some(args) = args {
+                    eprintln!("[screen] the page asked for WebView2's screen picker; turned down");
+                    args.SetCancel(true)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        );
+    });
 }
 
 #[cfg(not(windows))]

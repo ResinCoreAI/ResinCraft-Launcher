@@ -334,23 +334,28 @@ export async function toggleDeaf(): Promise<void> {
 }
 
 /** How to share a screen (the Go Live picker): a window or a whole screen, its quality and its sound. `source` is
- * the window or screen the launcher's own picker chose (screenshare.rs); without it the browser asks. */
+ * the window or screen the launcher's own picker chose (screenshare.rs). `systemSound`: a window shares the whole
+ * PC's sound (but the launcher's) instead of its app's alone; a screen always does. */
 export interface ShareOptions {
   surface: 'window' | 'monitor'
   height: number
   fps: number
   audio: boolean
+  systemSound?: boolean
   source?: string
 }
+
+/** Inside WebView2 (the launcher on Windows): screen share never goes through the browser's own "Choose what to
+ * share" box, only through the launcher's picker. */
+export const inWebView2 = () => !!(window as unknown as { chrome?: { webview?: unknown } }).chrome?.webview
 
 /** Whether the launcher shares windows and screens itself here (Windows), so its own picker is used: the page gets
  * frames through WebView2 shared buffers and the engine can capture. */
 let nativeOk: Promise<boolean> | null = null
 export function nativeShareSupported(): Promise<boolean> {
-  const w = window as unknown as { chrome?: { webview?: unknown } }
   nativeOk ??= mock
     ? Promise.resolve(true)
-    : w.chrome?.webview
+    : inWebView2()
       ? api.screen.supported().then(
           (ok) => (ok || console.warn('[share] Windows screen capture is not available here'), ok),
           (e) => (console.warn('[share] screen.supported failed', e), false)
@@ -527,7 +532,7 @@ async function shareNative(o: ShareOptions): Promise<void> {
   }
   native = { video: video.track, audio: audio?.track ?? null, end }
   try {
-    await api.screen.start({ id: o.source, height: o.height, fps: o.fps, audio: o.audio })
+    await api.screen.start({ id: o.source, height: o.height, fps: o.fps, audio: o.audio, systemSound: o.systemSound ?? false })
     const { Track, AudioPresets } = lk
     await room.localParticipant.publishTrack(video.track, {
       source: Track.Source.ScreenShare,
@@ -565,13 +570,22 @@ export async function stopShare(): Promise<void> {
   if (view.sharing) await toggleShare()
 }
 
-/** Starts sharing my screen with `opts` (Windows then asks which window or screen), or stops sharing it. The quality
- * is held to this account's limit (more with a Store plan). */
+/** Starts sharing my screen with `opts`, or stops sharing it. In the launcher on Windows `opts.source` is the window
+ * or screen picked in its own picker (a failed start throws); elsewhere the browser asks which one. The quality is
+ * held to this account's limit (more with a Store plan). */
 export async function toggleShare(opts?: ShareOptions): Promise<void> {
   if (view.state !== 'connected') return
   const on = !view.sharing
   const limit = view.screen ?? { height: 720, fps: 30, plan: false }
-  const o: ShareOptions = { surface: opts?.surface ?? 'window', height: Math.min(opts?.height ?? limit.height, limit.height), fps: Math.min(opts?.fps ?? limit.fps, limit.fps), audio: opts?.audio ?? true }
+  // `source` must come along: without it the share went to the browser's picker (WebView2's "Choose what to share").
+  const o: ShareOptions = {
+    surface: opts?.surface ?? 'window',
+    height: Math.min(opts?.height ?? limit.height, limit.height),
+    fps: Math.min(opts?.fps ?? limit.fps, limit.fps),
+    audio: opts?.audio ?? true,
+    systemSound: opts?.systemSound,
+    source: opts?.source
+  }
   if (mock) {
     ;(on ? playShareOn : playShareOff)()
     if (on) mock.screens.set('me', drawnScreen('Your screen', '#3b82f6'))
@@ -588,11 +602,19 @@ export async function toggleShare(opts?: ShareOptions): Promise<void> {
       if (on) await shareNative(o)
       else stopNative()
       ;(on ? playShareOn : playShareOff)()
-    } catch {
-      // The window closed, or capturing it failed.
+    } catch (e) {
+      // The window closed, or capturing it failed: the picker says so.
+      set({ screensV: view.screensV + 1 })
+      refresh()
+      throw e
     }
     set({ screensV: view.screensV + 1 })
     return refresh()
+  }
+  // Never WebView2's own picker: without a window or screen from the launcher's, nothing starts.
+  if (on && inWebView2()) {
+    console.warn('[share] no window or screen picked; not asking the browser')
+    return
   }
   try {
     await room?.localParticipant.setScreenShareEnabled(

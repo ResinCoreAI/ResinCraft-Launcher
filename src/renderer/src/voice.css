@@ -693,11 +693,12 @@
 .picker-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .picker-nothumb { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-dim); }
 .picker-nothumb svg { width: 32px; height: 32px; opacity: 0.5; }
-.picker-go { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: rgba(0, 0, 0, 0.45); color: #fff; font-weight: 700; opacity: 0; transition: opacity 0.15s; }
-.picker-go svg { width: 18px; height: 18px; }
-.picker-tile:hover .picker-thumb, .picker-tile:focus-visible .picker-thumb { box-shadow: 0 0 0 2px var(--accent); }
-.picker-tile:hover .picker-go, .picker-tile:focus-visible .picker-go { opacity: 1; }
+.picker-tile:hover .picker-thumb { box-shadow: 0 0 0 1px var(--text-dim); }
+.picker-tile:focus-visible .picker-thumb { box-shadow: 0 0 0 2px var(--text-dim); }
+.picker-tile.on .picker-thumb { box-shadow: 0 0 0 2px var(--accent); }
 .picker-tile:focus-visible { outline: none; }
+.picker-check { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); }
+.picker-check svg { width: 14px; height: 14px; stroke-width: 3; }
 .picker-name { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 20px; font-weight: 600; font-size: 13.5px; }
 .picker-icon { width: 18px; height: 18px; flex: none; color: var(--text-dim); }
 .picker-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -712,6 +713,10 @@
 .picker-settings { position: absolute; right: 0; bottom: 60px; z-index: 2; width: min(380px, 100%); padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; gap: 10px; animation: picker-pop 0.14s ease-out; }
 @keyframes picker-pop { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .picker-settings { animation: none; } }
+.picker-sound { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.picker-sound .golive-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.picker-sound .golive-label svg { width: 15px; height: 15px; }
+.picker-sound .golive-pills { flex: 1; min-width: 260px; }
 .picker-foot { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .picker-quality { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .picker-quality b { font-size: 14px; }
