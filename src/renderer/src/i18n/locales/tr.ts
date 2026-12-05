@@ -1,10 +1,13 @@
 // Türkçe. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts tr
 import type { Dict } from '..'
 import sharedinst from './sharedinst/tr'
+import crashfix from './crashfix/tr'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // The crash fixer's new parts (./crashfix).
+  ...crashfix,
   // common
   'common.cancel': 'İptal',
   'common.save': 'Kaydet',

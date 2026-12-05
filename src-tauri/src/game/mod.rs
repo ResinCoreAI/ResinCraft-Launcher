@@ -69,10 +69,17 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
 
         // (instance id, account id?): the account plays this once without becoming the active one.
         // A Fix button in the "Minecraft crashed" window: [instance id, fix].
-        "instances:crashFix" => {
-            crashfix::apply(&args.get::<String>(0)?, &args.get::<crashfix::Fix>(1)?).await?;
+        // Returns { undo: the undo entry's id, or null when there's nothing to undo }.
+        "instances:crashFix" => json(serde_json::json!({ "undo": crashfix::apply(&args.get::<String>(0)?, &args.get::<crashfix::Fix>(1)?).await? })),
+        // [instance id, undo id]: takes a crash fix back.
+        "instances:crashUndo" => {
+            crashfix::undo_fix(&args.get::<String>(0)?, args.get::<u64>(1)?).await?;
             done()
         }
+        // [instance id]: the crash fixer on the instance's last run.
+        "instances:crashCheck" => json(crashfix::check(&args.get::<String>(0)?).await?),
+        // [instance id, action]: the mod test that finds the mod behind a crash by halves.
+        "instances:bisect" => json(crashfix::bisect(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
         // Downloads the instance's game files again (Instance → Reinstall).
         "instances:reinstall" => {
             launch::reinstall(&args.get::<String>(0)?).await?;

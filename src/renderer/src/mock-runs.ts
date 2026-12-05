@@ -1,5 +1,6 @@
 // Running games for the browser preview, shaped like the engine's (src-tauri/src/game/launch.rs): an instance can
 // run once per account at a time, the first run's id is the instance id and later ones `{id}~2`…
+import { crashfix } from './mock-crashfix'
 import type { AccountView, GameEvent, Instance, LogEvent, RunView, GameCrashEvent, RestartState } from '@shared/types'
 import { engineError } from './i18n'
 import { mockEngine } from './mock-engine'
@@ -86,8 +87,28 @@ export function mockRuns(getInstances: () => Instance[], getAccounts: () => Acco
       let tick = 0
       live.timer = setInterval(() => tick++ >= 5 && log(live, `[Server thread/INFO]: ${acc.username} tick ${tick}`, tick % 7 ? 'info' : 'warn'), 2000)
       game(live, 'running')
-      // ?crash=1 in the preview URL: the game crashes after a few seconds, as a pack missing a mod would.
-      if (new URLSearchParams(location.search).get('crash')) {
+      // ?crash=1 in the preview URL: the game crashes after a few seconds, as a pack missing a mod would; ?crash=unknown
+      // crashes with no cause found (the mod test), as does a mod test round with its pretend culprit on.
+      const crash = new URLSearchParams(location.search).get('crash')
+      if (crash === 'unknown' || crashfix.crashesNow(id)) {
+        setTimeout(() => {
+          clearInterval(live.timer)
+          runs.splice(runs.indexOf(live), 1)
+          log(live, 'Game exited with code -1073741819')
+          gameListeners.forEach((l) => l({ instanceId: live.instanceId, runId: live.runId, accountId: live.accountId, username: live.username, state: 'crashed', code: -1073741819 }))
+          const text = (key: string, english: string, params?: Record<string, unknown>) => ({ key, text: english, params })
+          crashListeners.forEach((l) =>
+            l({
+              instanceId: live.instanceId,
+              runId: live.runId,
+              problems: [],
+              explanation: text('crashfix.exitAccess', "Java crashed in native code (code 0xC0000005), outside Minecraft itself: usually the graphics driver, an overlay, or a mod's native library."),
+              canBisect: true,
+              bisect: crashfix.state(id)
+            })
+          )
+        }, 4000)
+      } else if (crash) {
         setTimeout(() => {
           clearInterval(live.timer)
           runs.splice(runs.indexOf(live), 1)
@@ -110,7 +131,8 @@ export function mockRuns(getInstances: () => Instance[], getAccounts: () => Acco
                   fix: { kind: 'disableMod', file: 'citresewn-1.20.1-5.jar' }
                 },
                 { title: text('crash.memory', 'Minecraft ran out of memory'), detail: text('crash.memoryHint', 'It has 4096 MB; more lets bigger modpacks run.', { now: 4096 }), fix: { kind: 'memory', mb: 6144 } }
-              ]
+              ],
+              canBisect: true
             })
           )
         }, 4000)

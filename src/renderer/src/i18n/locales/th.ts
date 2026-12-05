@@ -1,10 +1,13 @@
 // ไทย. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts th
 import type { Dict } from '..'
 import sharedinst from './sharedinst/th'
+import crashfix from './crashfix/th'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // The crash fixer's new parts (./crashfix).
+  ...crashfix,
   // common
   'common.cancel': 'ยกเลิก',
   'common.save': 'บันทึก',

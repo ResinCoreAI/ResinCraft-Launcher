@@ -32,6 +32,7 @@ import extras from './extras'
 import voice from './voice'
 import overlay from './overlay'
 import sharedinst from './sharedinst'
+import crashfix from './crashfix'
 
 const en = {
   ...common,
@@ -65,6 +66,7 @@ const en = {
   ...voice,
   ...overlay,
   ...sharedinst,
+  ...crashfix,
   ...engine
 }
 export default en

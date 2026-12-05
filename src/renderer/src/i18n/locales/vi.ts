@@ -1,10 +1,13 @@
 // Tiếng Việt. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts vi
 import type { Dict } from '..'
 import sharedinst from './sharedinst/vi'
+import crashfix from './crashfix/vi'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // The crash fixer's new parts (./crashfix).
+  ...crashfix,
   // common
   'common.cancel': 'Hủy',
   'common.save': 'Lưu',

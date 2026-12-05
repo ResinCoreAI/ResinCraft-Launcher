@@ -1,0 +1,12 @@
+---- Minecraft Crash Report ----
+Description: Rendering overlay
+
+java.lang.NullPointerException: Cannot read field "value" because "this.bar" is null
+	at dev.example.hud.HudRenderer.render(HudRenderer.java:88)
+
+Suspected Mods: 
+	Fancy HUD (fancyhud), Version: 2.1.0
+		Issue tracker URL: https://example.invalid/issues
+	Minecraft (minecraft), Version: 1.20.1
+
+Stacktrace:

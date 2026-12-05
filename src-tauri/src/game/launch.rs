@@ -1112,8 +1112,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
                     tokio::time::sleep(Duration::from_millis(1500)).await;
                     let lines: Vec<String> = console.lock().unwrap().iter().cloned().collect();
                     if let Ok(inst) = instances::get(&instance_id).await {
-                        let (problems, crash_report) = super::crashfix::diagnose(&inst, since, &lines).await;
-                        emit("gameCrash", super::crashfix::CrashReport { instance_id, run_id, problems, crash_report });
+                        emit("gameCrash", super::crashfix::report(&inst, &run_id, since, &lines, None).await);
                     }
                 });
             }
@@ -1416,8 +1415,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             // Says what went wrong (and how to fix it) in the "Minecraft crashed" window.
             let lines: Vec<String> = console.lock().unwrap().iter().cloned().collect();
             if let Ok(inst) = instances::get(&id).await {
-                let (problems, crash_report) = super::crashfix::diagnose(&inst, since, &lines).await;
-                emit("gameCrash", super::crashfix::CrashReport { instance_id: id.clone(), run_id: run.run_id.clone(), problems, crash_report });
+                emit("gameCrash", super::crashfix::report(&inst, &run.run_id, since, &lines, code).await);
             }
         }
         crate::discord::stopped(&run.run_id).await;

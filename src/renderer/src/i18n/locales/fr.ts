@@ -2,10 +2,13 @@
 // French typography: U+00A0 non-breaking spaces before : ; ? ! and inside « » (also between numbers and units).
 import type { Dict } from '..'
 import sharedinst from './sharedinst/fr'
+import crashfix from './crashfix/fr'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // The crash fixer's new parts (./crashfix).
+  ...crashfix,
   // common
   'common.cancel': 'Annuler',
   'common.save': 'Enregistrer',

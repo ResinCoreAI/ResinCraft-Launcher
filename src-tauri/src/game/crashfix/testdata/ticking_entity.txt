@@ -1,0 +1,10 @@
+---- Minecraft Crash Report ----
+Description: Ticking entity
+
+java.lang.NullPointerException: Cannot invoke "net.minecraft.world.entity.Entity.getX()" because "target" is null
+	at com.github.alexthe666.alexsmobs.entity.EntityCrow.tick(EntityCrow.java:301)
+
+-- Entity being ticked --
+Details:
+	Entity Type: alexsmobs:crow (com.github.alexthe666.alexsmobs.entity.EntityCrow)
+	Entity ID: 1234

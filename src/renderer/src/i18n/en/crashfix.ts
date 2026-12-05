@@ -1,0 +1,33 @@
+// Strings for this area of the UI (see ../index.tsx for the format).
+// The crash fixer's new parts: fixes' words, Undo, the Logs tab's check and the mod test (components/CrashFixer.tsx).
+export default {
+  'crashfix.fix.java': 'Uses Java {major} for this instance (downloads it if needed)',
+  'crashfix.fix.clearJvmArgs': 'Removes the Java arguments set for this instance',
+  'crashfix.fix.resetFile': 'Moves {file} aside; the game makes a fresh one',
+  'crashfix.fix.shadersOff': 'Turns shaders off',
+  'crashfix.fix.reverify': 'Checks the game files and downloads broken ones again',
+  'crashfix.fix.natives': "Unpacks Minecraft's graphics library again",
+  'crashfix.undo': 'Undo',
+  'crashfix.undoNone': "Only the game's own files were downloaded again: nothing of yours changed.",
+  'crashfix.undoNoneShort': 'Nothing to undo',
+  'crashfix.canUndo': 'Every fix can be undone here, and nothing is deleted: removed files go to the Recycle Bin.',
+  'crashfix.check': 'Find what crashed',
+  'crashfix.bisect.title': 'Find the mod behind it',
+  'crashfix.bisect.intro': 'ResinCraft turns half of your mods off, you play, and say whether the game crashed. After a few rounds it knows which mod it is. Stop at any time and every mod goes back on.',
+  'crashfix.bisect.start': 'Start the mod test',
+  'crashfix.bisect.round': 'Mod test: round {round} of about {rounds}',
+  'crashfix.bisect.status': 'Mods on: {on} · off: {off} · still suspected: {suspects}',
+  'crashfix.bisect.howTo': 'Play and do what made the game crash before. Then say how it went.',
+  'crashfix.bisect.crashedNow': 'The game crashed in this round. If it was the same crash, press It crashed.',
+  'crashfix.bisect.didItCrash': 'The game closed. Did it work this time?',
+  'crashfix.bisect.play': 'Play this round',
+  'crashfix.bisect.crashed': 'It crashed',
+  'crashfix.bisect.worked': 'It worked',
+  'crashfix.bisect.stop': 'Stop and turn every mod back on',
+  'crashfix.bisect.found': 'Found it: {name} causes the crash',
+  'crashfix.bisect.foundBody': 'It ({file}) is off now, and every other mod is back on. Keep it off and look for an update of it, or turn everything back on.',
+  'crashfix.bisect.keepOff': 'Keep it off',
+  'crashfix.bisect.allOn': 'Turn every mod back on',
+  'crashfix.bisect.none': "It isn't one mod",
+  'crashfix.bisect.noneBody': 'The game crashed even with the mods being tested turned off, so the cause is somewhere else. The Logs tab and the crash report say more.'
+}

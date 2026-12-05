@@ -1,10 +1,13 @@
 // Bahasa Indonesia. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts id
 import type { Dict } from '..'
 import sharedinst from './sharedinst/id'
+import crashfix from './crashfix/id'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // The crash fixer's new parts (./crashfix).
+  ...crashfix,
   // common
   'common.cancel': 'Batal',
   'common.save': 'Simpan',

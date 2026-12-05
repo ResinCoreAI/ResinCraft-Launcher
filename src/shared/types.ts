@@ -3009,6 +3009,38 @@ export type CrashFix =
   | { kind: 'lowEnd' }
   /** Puts a mod's earlier version (from Modrinth) in place of `file`: a new version that refuses another mod's. */
   | { kind: 'replaceMod'; file: string; projectId: string; versionId: string; name: string; version: string }
+  /** Uses Java `major` for this instance (one installed, else downloaded). */
+  | { kind: 'java'; major: number }
+  /** Takes away the instance's own Java arguments, which Java refused. */
+  | { kind: 'clearJvmArgs' }
+  /** Moves a broken settings file (`path`, in the game folder) aside; the game makes a fresh one. */
+  | { kind: 'resetFile'; path: string }
+  /** Turns shaders off (Iris, Oculus, OptiFine). */
+  | { kind: 'shadersOff' }
+  /** Checks the game's own files and downloads broken ones again (like Reinstall). */
+  | { kind: 'reverify' }
+  /** Unpacks Minecraft's native libraries (LWJGL) again, with ResinCraft's fix for their start crash. */
+  | { kind: 'natives' }
+
+/** The mod test that finds the mod behind a crash by halves (src-tauri/src/game/crashfix/bisect.rs). */
+export interface BisectState {
+  /** Rounds played so far, and about how many it takes in all. */
+  step: number
+  steps: number
+  /** Mods that may still be the cause. */
+  suspects: number
+  /** Mods on and off in this round. */
+  on: number
+  off: number
+  done: boolean
+  /** The mod found (its name and file), when done; done without one means it isn't one mod. */
+  culprit?: string
+  culpritFile?: string
+  /** Mods turned back on because a mod being tested needs them (the round is played again). */
+  backOn?: string[]
+}
+
+export type BisectAction = 'start' | 'crashed' | 'worked' | 'stop' | 'finish' | 'state'
 
 export interface CrashProblem {
   title: EngineText
@@ -3104,6 +3136,12 @@ export interface GameCrashEvent {
   problems: CrashProblem[]
   /** The crash report file it read, if Minecraft wrote one. */
   crashReport?: string
+  /** When nothing explained the crash: what the exit code says. */
+  explanation?: EngineText
+  /** The instance has mods the mod test can narrow down. */
+  canBisect: boolean
+  /** A mod test running for this instance. */
+  bisect?: BisectState
 }
 
 export interface ServerEvent {
@@ -3757,8 +3795,14 @@ export interface ResinApi {
     launch(id: string, accountId?: string): Promise<void>
     /** `runId`: stop only that run; without it, every run of the instance stops. */
     kill(id: string, runId?: string): Promise<void>
-    /** Does what a Fix button in the "Minecraft crashed" window says. */
-    crashFix(id: string, fix: CrashFix): Promise<void>
+    /** Does what a Fix button in the "Minecraft crashed" window says. `undo` takes it back (crashUndo); null: nothing to undo. */
+    crashFix(id: string, fix: CrashFix): Promise<{ undo: number | null }>
+    /** Takes a crash fix back. */
+    crashUndo(id: string, undo: number): Promise<void>
+    /** The crash fixer on the instance's last run (a crash seen earlier). */
+    crashCheck(id: string): Promise<GameCrashEvent>
+    /** The mod test that finds the mod behind a crash. Null: no test running. */
+    bisect(id: string, action: BisectAction): Promise<BisectState | null>
     running(): Promise<string[]>
     runs(): Promise<RunView[]>
     /** Closes the run's game the normal way (it saves), then starts it again on the server or in the world it was in. */

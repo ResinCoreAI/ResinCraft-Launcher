@@ -62,6 +62,8 @@ import { SharedBadge, ShareTab, ShareTabIcon } from '../components/SharedInstanc
 import { DeleteInstance } from './Library'
 import { Camera, Earth, FolderInput, FolderTree, NotebookPen, Server } from 'lucide-react'
 import CopyFromModal from '../components/CopyFromModal'
+import { checkLastCrash } from '../components/CrashFixer'
+import { Stethoscope } from 'lucide-react'
 import NotesTab from '../components/NotesTab'
 import GameOptionsTab from '../components/GameOptions'
 import ScreenshotsTab from '../components/ScreenshotsTab'
@@ -1080,6 +1082,11 @@ function LogsTab({ inst }: { inst: Instance }) {
         <button className="btn icon" title={t('instance.logs.openFolder')} onClick={() => void api.instances.openFolder(inst.id, 'logs')}>
           <FolderOpen />
         </button>
+        {!games[inst.id] && (
+          <button className="btn icon" title={t('crashfix.check')} onClick={() => checkLastCrash(inst.id)}>
+            <Stethoscope />
+          </button>
+        )}
       </div>
       <div className="console" ref={box} onWheel={(e) => e.deltaY < 0 && setFollow(false)}>
         {shown.length === 0 ? (

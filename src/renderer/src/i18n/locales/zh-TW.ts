@@ -1,10 +1,13 @@
 // 繁體中文（台灣）. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts zh-TW
 import type { Dict } from '..'
 import sharedinst from './sharedinst/zh-TW'
+import crashfix from './crashfix/zh-TW'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // The crash fixer's new parts (./crashfix).
+  ...crashfix,
   // common
   'common.cancel': '取消',
   'common.save': '儲存',

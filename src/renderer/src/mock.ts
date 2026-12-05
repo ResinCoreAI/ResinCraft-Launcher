@@ -2,6 +2,7 @@
 import type { AccountView, BackupFormat, ContentItem,Instance, InstanceMemory, McVersion, MemoryCheck, ProjectHit, RemoteGrant, ResinApi, Settings, SyncInfo } from '@shared/types'
 import { mockInstanceTabs } from './mock-instance-tabs'
 import { mockEngine } from './mock-engine'
+import { crashfix } from './mock-crashfix'
 import { mockProfile } from './mock-profile'
 import { mockServers } from './mock-servers'
 import { onJoinAnswered, onJoinStates, setMockPackInstanceMaker } from './mock-serverlist'
@@ -605,7 +606,10 @@ export function mockApi(): ResinApi {
         memoryGate(id)
         return runs.launch(id, accountId)
       },
-      crashFix: () => new Promise((r) => setTimeout(r, 600)),
+      crashFix: crashfix.fix,
+      crashUndo: crashfix.undo,
+      crashCheck: crashfix.check,
+      bisect: crashfix.bisect,
       kill: runs.kill,
       running: runs.running,
       runs: runs.runs,

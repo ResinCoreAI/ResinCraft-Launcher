@@ -35,7 +35,7 @@ pub fn done() -> Result<Value> {
 pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
     let group = channel.split(':').next().unwrap_or_default();
     match (group, channel) {
-        (_, "instances:launch" | "instances:kill" | "instances:restart" | "instances:restartStates" | "instances:running" | "instances:runs" | "instances:crashFix" | "instances:reinstall") => crate::game::handle(channel, args).await,
+        (_, "instances:launch" | "instances:kill" | "instances:restart" | "instances:restartStates" | "instances:running" | "instances:runs" | "instances:crashFix" | "instances:crashUndo" | "instances:crashCheck" | "instances:bisect" | "instances:reinstall") => crate::game::handle(channel, args).await,
         ("app" | "settings" | "instances" | "screen", _) => crate::app_cmds::handle(channel, args).await,
         ("versions" | "java", _) => crate::game::handle(channel, args).await,
         // Instance → Settings → Play in VR: which VR runtimes this PC has (game/vr.rs).

@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use resincraft_lib::core::types::{LoaderType, NewInstance};
 use resincraft_lib::core::{ctx, instances, paths};
-use resincraft_lib::game::crashfix::{apply, diagnose, Fix};
+use resincraft_lib::game::crashfix::{apply, report, undo_fix, Fix};
 
 fn jar(path: &std::path::Path, toml_id: &str) {
     let mut z = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
@@ -40,26 +40,37 @@ async fn main() {
     let console = vec!["Exception in thread \"main\" java.lang.UnsupportedClassVersionError: net/minecraft/x has been compiled by a more recent version of the Java Runtime (class file version 61.0), this version of the Java Runtime only recognizes class file versions up to 52.0".to_string()];
 
     let fresh = instances::get(&inst.id).await.unwrap();
-    let (problems, report) = diagnose(&fresh, since, &console).await;
+    let found = report(&fresh, "", since, &console, Some(1)).await;
+    let problems = found.problems.clone();
     for p in &problems {
         println!("- {}  ->  {:?}", p.title.text, p.fix);
     }
-    println!("crash report: {report:?}");
+    println!("crash report: {:?}", found.crash_report);
 
     let fixes: Vec<Fix> = problems.iter().filter_map(|p| p.fix.clone()).collect();
     let mut ok = fixes.iter().any(|f| matches!(f, Fix::InstallMod { name, .. } if name == "geckolib"))
         && fixes.contains(&Fix::DisableMod { file: "citresewn-1.20.1-5.jar".into() })
-        && fixes.contains(&Fix::JavaAuto)
+        && fixes.iter().any(|f| matches!(f, Fix::Java { major: 17 }))
         && fixes.iter().any(|f| matches!(f, Fix::Memory { .. }));
 
-    // The fixes that need no download.
+    // The fixes that need no download (Java 17 is found on this PC, or the check skips it).
+    let mut undos = Vec::new();
     for f in fixes.iter().filter(|f| !matches!(f, Fix::InstallMod { .. })) {
-        apply(&inst.id, f).await.unwrap();
+        match apply(&inst.id, f).await {
+            Ok(u) => undos.extend(u),
+            Err(e) if matches!(f, Fix::Java { .. }) => println!("(Java fix skipped: {e:#})"),
+            Err(e) => panic!("{e:#}"),
+        }
     }
     let after = instances::get(&inst.id).await.unwrap();
     ok &= game.join("mods/citresewn-1.20.1-5.jar.disabled").is_file();
-    ok &= after.java_path.is_none();
     ok &= after.memory_mb.is_some();
+    // Every fix undone: back as it was.
+    for u in undos.into_iter().rev() {
+        undo_fix(&inst.id, u).await.unwrap();
+    }
+    let undone = instances::get(&inst.id).await.unwrap();
+    ok &= game.join("mods/citresewn-1.20.1-5.jar").is_file() && undone.memory_mb.is_none() && undone.java_path.as_deref() == Some("C:/old/java8/bin/javaw.exe");
     println!("after fixes: java {:?}, memory {:?}, citresewn off: {}", after.java_path, after.memory_mb, game.join("mods/citresewn-1.20.1-5.jar.disabled").is_file());
 
     let _ = std::fs::remove_dir_all(&data);
