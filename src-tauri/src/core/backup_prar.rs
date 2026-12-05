@@ -111,18 +111,23 @@ fn readable(files: Vec<Entry>) -> Vec<util::Entry> {
 /// Writes the backup to `dest` (PuirkleRAR writes a hidden file next to it and puts it in place at the end, so a
 /// failed or cancelled backup leaves nothing behind).
 pub fn write(dest: &Path, files: Vec<Entry>, manifest: &Manifest, stop: &AtomicBool, done: &AtomicU64) -> Result<()> {
-    let json = serde_json::to_string(manifest)?;
+    pack_with_manifest(dest, files, MANIFEST, &serde_json::to_string(manifest)?, stop, done)
+}
+
+/// Packs `files` with the JSON text `json` as the file `name` inside, and as the archive comment when it fits (read
+/// without unpacking anything). Also for files sent in chat (content/send.rs).
+pub fn pack_with_manifest(dest: &Path, files: Vec<Entry>, name: &str, json: &str, stop: &AtomicBool, done: &AtomicU64) -> Result<()> {
     let manifest_file = std::env::temp_dir().join(format!("resincraft-backup-manifest-{}-{}.json", std::process::id(), super::fsutil::now_ms()));
-    std::fs::write(&manifest_file, &json)?;
+    std::fs::write(&manifest_file, json)?;
     let result = (|| {
         let mut entries = readable(files);
         if stop.load(Ordering::Relaxed) {
             bail!(super::events::cancelled_error());
         }
         let md = std::fs::metadata(&manifest_file)?;
-        entries.push(util::Entry { name: MANIFEST.into(), path: manifest_file.clone(), is_dir: false, size: md.len(), mtime_ns: util::mtime_ns(&md) });
+        entries.push(util::Entry { name: name.into(), path: manifest_file.clone(), is_dir: false, size: md.len(), mtime_ns: util::mtime_ns(&md) });
         // (A manifest too long for a comment is still read, from the file.)
-        let comment = (json.len() <= util::MAX_COMMENT).then_some(json.as_str());
+        let comment = (json.len() <= util::MAX_COMMENT).then_some(json);
         let report = Report::new(stop, done, 0.9);
         cancel_aware(prar::pack(dest, entries, util::Level::Normal, None, comment, &report), stop)
     })();
@@ -132,16 +137,21 @@ pub fn write(dest: &Path, files: Vec<Entry>, manifest: &Manifest, stop: &AtomicB
 
 /// The backup's manifest text: the archive comment, or else the manifest file inside.
 pub fn manifest_text(path: &Path) -> Result<String> {
+    manifest_named(path, MANIFEST, |c| serde_json::from_str::<Manifest>(c).is_ok())
+}
+
+/// A manifest's text: the archive comment when `fits` takes it, or else the file `name` inside.
+pub fn manifest_named(path: &Path, name: &str, fits: impl Fn(&str) -> bool) -> Result<String> {
     if let Some(c) = prar::comment(path, None)? {
-        if serde_json::from_str::<Manifest>(&c).is_ok() {
+        if fits(&c) {
             return Ok(c);
         }
     }
     let dir = std::env::temp_dir().join(format!("resincraft-backup-manifest-{}-{}", std::process::id(), super::fsutil::now_ms()));
-    let sel = util::Selection { names: vec![MANIFEST.into()], ..Default::default() };
+    let sel = util::Selection { names: vec![name.into()], ..Default::default() };
     let never = AtomicBool::new(false);
     let sink = AtomicU64::new(0);
-    let read = prar::extract(path, &dir, None, true, &sel, &Report::new(&never, &sink, 1.0)).and_then(|_| Ok(std::fs::read_to_string(dir.join(MANIFEST))?));
+    let read = prar::extract(path, &dir, None, true, &sel, &Report::new(&never, &sink, 1.0)).and_then(|_| Ok(std::fs::read_to_string(dir.join(name))?));
     let _ = std::fs::remove_dir_all(&dir);
     read
 }

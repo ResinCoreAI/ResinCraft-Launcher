@@ -415,7 +415,7 @@ async fn upload_icon(project: &str, path: &Path) -> Result<Value> {
 /// The packed file is removed once it's sent (or failed).
 async fn upload_instance(project: &str, instance_id: &str, version: &str, changelog: &str) -> Result<Value> {
     let inst = instances::get(instance_id).await?;
-    let packed = crate::core::backup::share_instance(instance_id.to_string()).await?;
+    let packed = crate::core::backup::share_instance(instance_id.to_string(), None).await?;
     let path = PathBuf::from(&packed.path);
     let loaders = match inst.loader {
         LoaderType::Vanilla => String::new(),

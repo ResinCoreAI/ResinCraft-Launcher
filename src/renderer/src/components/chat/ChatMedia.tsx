@@ -8,6 +8,7 @@ import { avatarOf, nameOf, statusOf } from '../../chatState'
 import { useStore } from '../../store'
 import { t } from '../../i18n'
 import { Modal, openContextMenu } from '../ui'
+import { PackReviewModal, RECEIVABLE, ReceiveModal, versionLinks, type ReceiveSource } from './SendItems'
 import PlayerHead from '../PlayerHead'
 
 // ----- Files the page shows, as blob URLs (one fetch per file) -----
@@ -99,10 +100,14 @@ function VoicePlayer({ f }: { f: ChatFile }) {
 }
 
 function FileCard({ f }: { f: ChatFile }) {
-  const { toast, instances, refreshInstances, go } = useStore()
-  const [adding, setAdding] = useState<null | 'mods' | 'shaderpacks' | 'resourcepacks'>(null)
+  const { toast, instances } = useStore()
+  const [adding, setAdding] = useState<null | 'shaderpacks' | 'resourcepacks'>(null)
   const [installing, setInstalling] = useState(false)
+  // A mod, or a pack, shader or world sent from a launcher (content/send.rs): looked over first (ReceiveModal).
+  const [receiving, setReceiving] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const mod = /\.jar$/i.test(f.name)
+  const sent = /\.(resinrp|resinshader|rcworld)$/i.test(f.name)
   const pack = /\.mrpack$/i.test(f.name)
   const resinpack = /\.resinpack$/i.test(f.name)
   const zip = /\.zip$/i.test(f.name)
@@ -119,30 +124,17 @@ function FileCard({ f }: { f: ChatFile }) {
       setInstalling(false)
     }
   }
-  // An instance sent from a launcher (.resinpack, PRAR): added to the Library as it is.
-  const addInstance = async () => {
-    setInstalling(true)
-    try {
-      const path = await api.chat.fileLocal(f.id)
-      const added = await api.backup.importShare(path)
-      await refreshInstances()
-      toast(t('chat.file.instanceAdded', { name: added.name }), 'success', { label: t('chat.file.openInstance'), run: () => go({ page: 'instance', id: added.id }) })
-    } catch (e) {
-      toast((e as Error).message, 'error')
-    } finally {
-      setInstalling(false)
-    }
-  }
   const save = async () => {
     try {
-      const where = await api.chat.fileSave(f.id, f.name)
+      // A pack, shader or world comes back out as a plain zip.
+      const where = sent ? await api.share.saveZip(await api.chat.fileLocal(f.id), f.name) : await api.chat.fileSave(f.id, f.name)
       if (where) toast(t('chat.file.saved'), 'success')
     } catch (e) {
       toast((e as Error).message, 'error')
     }
   }
   const addTo = async (instanceId: string, name: string) => {
-    const folder = adding ?? 'mods'
+    const folder = adding ?? 'resourcepacks'
     setAdding(null)
     try {
       const path = await api.chat.fileLocal(f.id)
@@ -155,14 +147,14 @@ function FileCard({ f }: { f: ChatFile }) {
   return (
     <div className="chat-embed chat-file">
       <span className="chat-embed-icon" aria-hidden>
-        {mod || resinpack ? <Package /> : /\.(zip|mrpack|rar|7z|prar)$/i.test(f.name) ? <FileArchive /> : <FileText />}
+        {mod || resinpack || sent ? <Package /> : /\.(zip|mrpack|rar|7z|prar)$/i.test(f.name) ? <FileArchive /> : <FileText />}
       </span>
       <span className="chat-embed-text">
         <b className="ellipsis">{f.name}</b>
         <span className="hint">{size(f.size)}</span>
       </span>
-      {mod && instances.length > 0 && (
-        <button className="btn sm" onClick={() => setAdding('mods')}>
+      {(mod || sent) && instances.length > 0 && (
+        <button className="btn sm" onClick={() => setReceiving(true)}>
           {t('chat.file.addToInstance')}
         </button>
       )}
@@ -172,8 +164,8 @@ function FileCard({ f }: { f: ChatFile }) {
         </button>
       )}
       {resinpack && (
-        <button className="btn sm" disabled={installing} onClick={() => void addInstance()}>
-          {installing ? <Loader2 className="spin" /> : <Package />} {t('chat.file.addInstance')}
+        <button className="btn sm" onClick={() => setReviewing(true)}>
+          <Package /> {t('chat.file.addInstance')}
         </button>
       )}
       {zip && instances.length > 0 && (
@@ -189,9 +181,11 @@ function FileCard({ f }: { f: ChatFile }) {
           {t('chat.file.addToInstance')} <ChevronDown />
         </button>
       )}
-      <button className="btn ghost icon sm" title={t('chat.file.save')} aria-label={t('chat.file.save')} onClick={() => void save()}>
+      <button className="btn ghost icon sm" title={sent ? t('chat.receive.saveZip') : t('chat.file.save')} aria-label={sent ? t('chat.receive.saveZip') : t('chat.file.save')} onClick={() => void save()}>
         <Download />
       </button>
+      {receiving && <ReceiveModal sources={[{ file: f }]} onClose={() => setReceiving(false)} />}
+      {reviewing && <PackReviewModal file={f} onClose={() => setReviewing(false)} />}
       {adding && (
         <Modal title={t('chat.file.pickInstance', { name: f.name })} onClose={() => setAdding(null)}>
           <div className="chat-pick-list">
@@ -210,8 +204,27 @@ function FileCard({ f }: { f: ChatFile }) {
   )
 }
 
+/**
+ * Mods, packs, shaders, worlds and mod version links in one message (sent from an instance together): one look over
+ * for all of them.
+ */
+function ReceiveAll({ files, body }: { files: ChatFile[]; body: string }) {
+  const { instances } = useStore()
+  const [open, setOpen] = useState(false)
+  const sources: ReceiveSource[] = [...versionLinks(body).map((link) => ({ link })), ...files.filter((f) => f.kind === 'file' && RECEIVABLE.test(f.name)).map((file) => ({ file }))]
+  if (sources.length < 2 || instances.length === 0) return null
+  return (
+    <>
+      <button className="btn sm chat-receive-all" onClick={() => setOpen(true)}>
+        <Package /> {t('chat.receive.reviewAll', { count: sources.length })}
+      </button>
+      {open && <ReceiveModal sources={sources} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 /** A message's files: pictures in a grid (click: full size), voice messages and file cards. */
-export function MessageFiles({ files }: { files: ChatFile[] }) {
+export function MessageFiles({ files, body = '' }: { files: ChatFile[]; body?: string }) {
   const [big, setBig] = useState<ChatFile | null>(null)
   const { toast } = useStore()
   const pics = files.filter((f) => f.kind === 'image')
@@ -230,6 +243,7 @@ export function MessageFiles({ files }: { files: ChatFile[] }) {
       {files.filter((f) => f.kind === 'file').map((f) => (
         <FileCard key={f.id} f={f} />
       ))}
+      <ReceiveAll files={files} body={body} />
       {big && (
         <div className="chat-lightbox" role="dialog" aria-label={big.name} onClick={() => setBig(null)}>
           <FileImage id={big.id} alt={big.name} className="chat-lightbox-img" />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Archive, ArrowRightLeft, Boxes, ClipboardCopy, Clock, Copy, Download, Earth, FolderOpen, HardDrive, Loader2, Pencil, Play, RefreshCw, RotateCcw, Search, Skull, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, Archive, ArrowRightLeft, Boxes, ClipboardCopy, Clock, Copy, Download, Earth, FolderOpen, HardDrive, Loader2, Pencil, Play, RefreshCw, RotateCcw, Search, Send, Skull, Trash2, Upload } from 'lucide-react'
 import type { GameMode, Instance, WorldInfo } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -8,6 +8,7 @@ import { currentLanguage, rich, t, tx, type Key } from '../i18n'
 import { ConfirmModal, Empty, Modal, MoreButton, openContextMenu, useCopy, type ContextEntry } from './ui'
 import { RestoreModal } from './BackupRestore'
 import WorldElsewhereModal, { type ElsewhereMode } from './WorldElsewhereModal'
+import { sendToChat } from './chat/SendToChat'
 import '../instance-tabs.css'
 
 const MODE_LABEL: Record<GameMode, Key> = {
@@ -77,6 +78,8 @@ export default function WorldsTab({ inst }: { inst: Instance }) {
     { label: t('worlds.elsewhere.menuPlay'), icon: <Boxes />, disabled: running || !!w.error, onSelect: () => setElsewhere({ world: w, mode: 'play' }) },
     { label: t('worlds.elsewhere.menuMove'), icon: <ArrowRightLeft />, disabled: running || !!w.error, onSelect: () => setElsewhere({ world: w, mode: 'move' }) },
     { label: t('worlds.elsewhere.menuCopy'), icon: <Copy />, disabled: running || !!w.error, onSelect: () => setElsewhere({ world: w, mode: 'copy' }) },
+    // As a .rcworld (content/send.rs); the window lists the other worlds to tick too.
+    { label: t('chat.send.menu'), icon: <Send />, disabled: !!w.error, onSelect: () => sendToChat({ kind: 'items', title: w.name, inst, picks: [{ category: 'worlds', key: w.folder }] }) },
     '-',
     { label: t('common.openFolder'), icon: <FolderOpen />, onSelect: () => void api.worlds.openFolder(inst.id, w.folder).catch((e) => toast(e.message, 'error')) },
     { label: t('worlds.backup'), icon: <Archive />, disabled: backingUp.includes(w.folder), onSelect: () => void backup(w) },

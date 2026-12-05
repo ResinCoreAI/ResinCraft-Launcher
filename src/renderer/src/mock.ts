@@ -24,6 +24,7 @@ import { mockCommunity } from './mock-community'
 import { mockChat } from './mock-chat'
 import { mockScan } from './mock-scan'
 import { mockOverlay } from './mock-overlay'
+import { mockShare } from './mock-send'
 import { engineError } from './i18n'
 
 export function mockApi(): ResinApi {
@@ -469,7 +470,26 @@ export function mockApi(): ResinApi {
         gameFiles: false,
         bytes: 1.2e9,
         existing: instances.slice(0, 2).map((i) => i.id),
-        freeBytes: 210e9
+        freeBytes: 210e9,
+        // Anything else is a .resinpack from chat (its manifest lists what's inside).
+        ...(/\.(prar|resincraft)$/i.test(path)
+          ? {}
+          : {
+              instances: [{ id: 'cozy', name: 'Cozy Farms' }],
+              servers: [],
+              bytes: 312e6,
+              existing: [],
+              send: {
+                mc: '1.20.1',
+                loader: 'fabric',
+                items: [
+                  { category: 'mods' as const, key: 'sodium-fabric-0.5.11+mc1.20.1.jar', name: 'Sodium', version: '0.5.11+mc1.20.1', bytes: 1_020_000, projectId: 'AANobbMI', versionId: 'OihdIimA' },
+                  { category: 'mods' as const, key: 'farmers-delight-1.20.1-2.1.jar', name: "Farmer's Delight", version: '1.20.1-2.1', bytes: 3_400_000 },
+                  { category: 'resourcepacks' as const, key: 'Faithful 32x.zip', name: 'Faithful 32x', bytes: 18_400_000 },
+                  { category: 'config' as const, key: 'config', name: 'config', bytes: 840_000, folder: true }
+                ]
+              }
+            })
       }),
       import: async () => {
         await mockEngine.download({ key: 'backup.importing', text: 'Importing a backup', params: {} })
@@ -880,6 +900,7 @@ export function mockApi(): ResinApi {
     friends: friends.friends,
     mail: { call: (method: 'GET' | 'POST', path: string, body?: unknown) => mockMailCall(method, path, body) },
     chat: mockChat(),
+    share: mockShare(() => instances, (id) => contentOf(id)),
     horizon: {
       status: async () => ({ supported: true, minecraft: '26.3', installed: null, latest: '0.2.30' }),
       install: async () => '0.2.30',

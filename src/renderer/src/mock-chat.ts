@@ -101,6 +101,9 @@ function newFile(kind: ChatFile['kind'], name: string, mime: string, size: numbe
 const castle = newFile('image', 'castle.png', 'image/png', 182_000, { w: 480, h: 300 })
 const clip = newFile('voice', 'voice.webm', 'audio/wav', 8044, { duration: 1 })
 const modFile = newFile('file', 'create-0.5.1.jar', 'application/java-archive', 14_200_000)
+// Sent from an instance's Content and Worlds tabs (content/send.rs): a world, a resource pack and a mod's version link.
+const sentWorld = newFile('file', 'Riverside Homestead.rcworld', 'application/octet-stream', 21_400_000)
+const sentPack = newFile('file', 'Faithful 32x.resinrp', 'application/octet-stream', 17_900_000)
 void picture('#8b5cf6').then((d) => stored.set(castle.id, { mime: 'image/png', data: d }))
 stored.set(clip.id, { mime: 'audio/wav', data: tone() })
 const profiles: Record<string, ChatProfile> = {}
@@ -167,6 +170,7 @@ add(CREW, ALEX, 'look at this build https://i.imgur.com/example.png', 5000)
 add(CREW, STEVE, 'the castle so far', 3800, { data: { files: [castle] } })
 add(CREW, ALEX, '', 3700, { data: { files: [clip] } })
 add(CREW, STEVE, 'here is the mod', 3600, { data: { files: [modFile] } })
+add(CREW, ALEX, 'our world and pack https://rscraft.resincore.tech/mod/AANobbMI?v=OihdIimA', 3500, { data: { files: [sentWorld, sentPack] } })
 add(CREW, ME, 'we should get this for the server', 4000, { data: { embed: { type: 'store', product: 'relay-plus', name: 'Relay Plus', description: 'More servers and data', icon: 'rocket', monthly: 9900, yearly: 99000, currency: 'thb' } } })
 const reads: Record<string, Record<string, number>> = { [s]: { [ME]: 7, [STEVE]: 6 }, [dm(ME, ALEX)]: { [ME]: 0, [ALEX]: 9 }, [CREW]: { [ME]: 12, [STEVE]: nextId, [ALEX]: 12 } }
 

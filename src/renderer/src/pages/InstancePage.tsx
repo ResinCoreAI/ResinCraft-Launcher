@@ -35,7 +35,7 @@ import {
   Trash2,
   Wrench
 } from 'lucide-react'
-import type { ContentItem, ContentKind, Instance, InstanceImage, InstanceMemory, JavaInstall, PendingDownload } from '@shared/types'
+import type { ContentItem, ContentKind, Instance, InstanceImage, InstanceMemory, JavaInstall, PendingDownload, SendCategory } from '@shared/types'
 import { api } from '../api'
 import {
   ConfirmModal,
@@ -52,7 +52,7 @@ import {
 } from '../components/ui'
 import { CommandFields, CommandsWarning, EnvEditor, NO_COMMANDS } from '../components/LaunchCommands'
 import { isLive, useStore } from '../store'
-import { bytes, describe, fixed, instancePath, playtime, projectUrl, timeAgo } from '../util'
+import { bytes, describe, fixed, playtime, projectUrl, timeAgo } from '../util'
 import { currentLanguage, engineError, rich, t } from '../i18n'
 import ExportModal from '../components/ExportModal'
 import { ReinstallInstanceModal, type InstanceReinstall } from '../components/Reinstall'
@@ -79,7 +79,7 @@ import { NativeBuildBar } from '../components/HorizonNative'
 import { GameMemoryChip } from '../components/Memory'
 import { InstanceSettingsSync } from '../components/SettingsSync'
 import { Send } from 'lucide-react'
-import { sendProject, sendToChat } from '../components/chat/SendToChat'
+import { sendToChat } from '../components/chat/SendToChat'
 
 // Loaded with the Files tab, so the editor and file browser stay out of the startup bundle.
 const FileManager = lazy(() => import('../components/FileManager'))
@@ -245,6 +245,8 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
 type Kind = Exclude<ContentKind, 'modpack' | 'world'>
 const KINDS: Kind[] = ['mod', 'resourcepack', 'shader']
 const KIND_FOLDER: Record<Kind, string> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }
+/** The send category of a kind (content/send.rs). */
+const KIND_SEND: Record<Kind, SendCategory> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaders' }
 /** The folder of a kind in an instance: Horizon's content mods (from its registry) have their own. */
 const folderOf = (inst: Instance, kind: Kind) => (kind === 'mod' && inst.loader === 'horizon' ? 'horizon-mods' : KIND_FOLDER[kind])
 /** A file's name without its extension, for files nobody named. */
@@ -512,25 +514,21 @@ function ContentTab({ inst }: { inst: Instance }) {
         icon: <Copy />,
         onSelect: () => void copy(list.map((m) => m.filename).join('\n'))
       },
-      // One with a project: its card (a link); else the file itself (all of them when several are picked).
-      one?.projectId
-        ? { label: t('chat.send.menu'), icon: <Send />, onSelect: () => void sendProject(one.projectId!, one.title || one.filename).catch((e) => toast(e.message, 'error')) }
-        : info && !list.some((m) => m.native)
-          ? {
-              label: t('chat.send.menu'),
-              icon: <Send />,
-              onSelect: () =>
-                sendToChat({
-                  kind: 'files',
-                  title: one ? one.title || one.filename : t('chat.send.files', { count: list.length }),
-                  files: list.map((m) => ({ path: instancePath(info.dataDir, inst.id, `${folderOf(inst, kind)}/${m.filename}`), size: m.size }))
-                })
-            }
-          : null,
+      // Mods with a source go as a link to their exact version, other mods as their .jar, packs and shaders in their
+      // own file (content/send.rs); all of them in one message when several are picked.
+      !list.some((m) => m.native) ? { label: t('chat.send.menu'), icon: <Send />, onSelect: () => sendPicked(list) } : null,
       '-',
       { label: t('common.remove'), icon: <Trash2 />, danger: true, shortcut: 'Del', onSelect: () => setRemoving(list) }
     ]
   }
+
+  const sendPicked = (list: ContentItem[]) =>
+    sendToChat({
+      kind: 'items',
+      title: list.length === 1 ? list[0].title || list[0].filename : t('chat.send.items', { count: list.length }),
+      inst,
+      picks: list.map((m) => ({ category: KIND_SEND[kind], key: m.filename }))
+    })
 
   /** What can be done to the ticked rows at once. */
   const SelectionBar = ({ list }: { list: ContentItem[] }) => {
@@ -557,6 +555,11 @@ function ContentTab({ inst }: { inst: Instance }) {
         {on.length > 0 && (
           <button className="btn sm" onClick={() => setEnabled(on, false)}>
             <ToggleLeft /> {t('menu.content.disableMany', { count: on.length })}
+          </button>
+        )}
+        {!list.some((m) => m.native) && (
+          <button className="btn sm" onClick={() => sendPicked(list)}>
+            <Send /> {t('chat.send.menu')}
           </button>
         )}
         <button className="btn sm danger" onClick={() => setRemoving(list)}>

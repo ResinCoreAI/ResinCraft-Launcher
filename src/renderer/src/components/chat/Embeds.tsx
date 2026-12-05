@@ -8,11 +8,12 @@ import { api } from '../../api'
 import { money } from '../../storeStatus'
 import { useStore } from '../../store'
 import { t } from '../../i18n'
+import { ReceiveModal } from './SendItems'
 
 const SERVER = /\b([a-z0-9][a-z0-9-]{0,62})\.rscraft\.resincore\.tech(?::\d{2,5})?\b/gi
 const IMAGE = /https?:\/\/[^\s<>"]+?\.(?:png|jpe?g|gif|webp)(?:\?[^\s<>"]*)?(?=[\s)>\]]|$)/gi
 /** A share link for a mod or modpack: the relay's page (https://rscraft.resincore.tech/mod/<id>) or resincraft://mod/<id>. */
-const MOD = /(?:https?:\/\/(?:[a-z0-9-]+\.)*rscraft\.resincore\.tech\/mod\/|resincraft:\/\/mod\/)([^\s<>"?#]+)/gi
+const MOD = /(?:https?:\/\/(?:[a-z0-9-]+\.)*rscraft\.resincore\.tech\/mod\/|resincraft:\/\/mod\/)([^\s<>"?#]+)(?:\?v=([^\s<>"#&]+))?/gi
 
 /** Projects looked up for cards, kept while the launcher runs (each link asks once). */
 const projects = new Map<string, Promise<ProjectHit | null>>()
@@ -28,10 +29,14 @@ function projectOf(id: string): Promise<ProjectHit | null> {
   return p
 }
 
-/** A mod or modpack link's card, like Discord's: the launcher, its name, what it is and its logo; Open goes to its page. */
-function ModCard({ id }: { id: string }) {
-  const { go } = useStore()
+/**
+ * A mod or modpack link's card, like Discord's: the launcher, its name, what it is and its logo; Open goes to its page.
+ * A link to one version (`?v=`, a mod sent from an instance) also offers to add that exact version to an instance.
+ */
+function ModCard({ id, version }: { id: string; version?: string }) {
+  const { go, instances } = useStore()
   const [p, setP] = useState<ProjectHit | null | undefined>()
+  const [adding, setAdding] = useState(false)
   useEffect(() => {
     let live = true
     void projectOf(id).then((x) => live && setP(x))
@@ -49,12 +54,19 @@ function ModCard({ id }: { id: string }) {
         </button>
         {p?.description && <span className="chat-modcard-desc">{p.description}</span>}
         <span className="chat-modcard-foot">
-          <button className="btn sm primary" onClick={open}>
+          {version && instances.length > 0 && (
+            <button className="btn sm primary" onClick={() => setAdding(true)}>
+              {t('chat.file.addToInstance')}
+            </button>
+          )}
+          <button className={`btn sm ${version ? '' : 'primary'}`} onClick={open}>
             {t('chat.embed.openMod')}
           </button>
+          {version && <span className="hint">{t('chat.embed.exactVersion')}</span>}
           {!!p?.downloads && <span className="hint">{t('chat.embed.downloads', { n: new Intl.NumberFormat().format(p.downloads) })}</span>}
         </span>
       </div>
+      {adding && version && <ReceiveModal sources={[{ link: { projectId: id, versionId: version } }]} onClose={() => setAdding(false)} />}
       {p?.iconUrl ? (
         <img className="chat-modcard-icon" src={p.iconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
       ) : (
@@ -152,13 +164,17 @@ export default function Embeds({ m }: { m: ChatMessage }) {
   const text = m.body.replace(/```[\s\S]*?```/g, ' ')
   const servers = [...new Set([...text.matchAll(SERVER)].map((x) => x[0].toLowerCase()))].slice(0, 3)
   const images = [...new Set([...text.matchAll(IMAGE)].map((x) => x[0]))].slice(0, 3)
-  const mods = [...new Set([...text.matchAll(MOD)].map((x) => decodeURIComponent(x[1]).replace(/[).,!]+$/, '')))].filter(Boolean).slice(0, 3)
+  const seen = new Set<string>()
+  const mods = [...text.matchAll(MOD)]
+    .map((x) => ({ id: decodeURIComponent(x[1]).replace(/[).,!]+$/, ''), version: x[2] ? decodeURIComponent(x[2]).replace(/[).,!]+$/, '') : undefined }))
+    .filter((m) => m.id && !seen.has(`${m.id}@${m.version ?? ''}`) && seen.add(`${m.id}@${m.version ?? ''}`))
+    .slice(0, 6)
   if (!shared && !servers.length && !images.length && !mods.length) return null
   return (
     <div className="chat-embeds">
       {shared?.type === 'store' && <StoreCard e={shared} />}
-      {mods.map((id) => (
-        <ModCard key={id} id={id} />
+      {mods.map((m) => (
+        <ModCard key={`${m.id}@${m.version ?? ''}`} id={m.id} version={m.version} />
       ))}
       {servers.map((a) => (
         <ServerCard key={a} address={a} />

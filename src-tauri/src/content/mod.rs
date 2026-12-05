@@ -27,6 +27,7 @@ pub mod rtxlook;
 pub mod rtxpack;
 pub mod rtxremix;
 pub mod scan;
+pub mod send;
 pub mod sources;
 pub mod technic;
 

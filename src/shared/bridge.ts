@@ -74,6 +74,13 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       dropShare: fn('backup:dropShare'),
       importShare: fn('backup:importShare')
     },
+    share: {
+      instanceContents: fn('share:instanceContents'),
+      packItems: fn('share:packItems'),
+      inspect: fn('share:inspect'),
+      accept: fn('share:accept'),
+      saveZip: fn('share:saveZip')
+    },
     horizon: {
       status: fn('horizon:status'),
       install: fn('horizon:install'),

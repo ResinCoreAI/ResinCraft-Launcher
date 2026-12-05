@@ -1490,3 +1490,98 @@
     animation: none;
   }
 }
+
+/* Choosing what of an instance goes (SendItems.tsx SendPicker), and looking over what came in (ReceiveModal). */
+.send-what {
+  display: grid;
+  gap: 8px;
+}
+.send-advanced {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.send-picker {
+  display: grid;
+  gap: 4px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.send-cat {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.send-cat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+.send-cat-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.send-cat-items {
+  max-height: none;
+  padding: 0 6px 6px 22px;
+}
+.send-version {
+  max-width: 160px;
+}
+.receive-list {
+  max-height: 340px;
+}
+.receive-row {
+  align-items: flex-start;
+}
+.receive-row.off {
+  opacity: 0.6;
+}
+.receive-row input {
+  margin-top: 3px;
+}
+.receive-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.receive-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.receive-misfit {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--warning);
+}
+.chat-gift .hint.bad {
+  color: var(--danger);
+}
+.receive-group {
+  display: grid;
+  gap: 2px;
+  padding: 4px 6px 8px;
+}
+.chat-receive-all {
+  justify-self: start;
+}

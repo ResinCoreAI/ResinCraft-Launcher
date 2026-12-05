@@ -63,6 +63,9 @@ pub struct Manifest {
     pub game_files: bool,
     /// Uncompressed size of everything in it.
     pub bytes: u64,
+    /// A `.resinpack` sent in chat: what's in it, for the receiver to look over before adding it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send: Option<crate::content::send::SendInfo>,
 }
 
 /// The kind of backup file.
@@ -145,7 +148,7 @@ pub struct ImportResult {
 }
 
 /// One file to put in the backup: where it is, its name in the backup, its size.
-pub(super) type Entry = (PathBuf, String, u64);
+pub(crate) type Entry = (PathBuf, String, u64);
 
 /// The name of an instance or server, from its own meta file.
 fn name_of(meta: &Path) -> String {
@@ -157,7 +160,7 @@ fn name_of(meta: &Path) -> String {
 }
 
 /// Every file under `dir` as zip entries under `prefix`, leaving out top-level names in `skip` (relative to `dir`).
-fn walk(dir: &Path, prefix: &str, skip: &[&str], out: &mut Vec<Entry>) {
+pub(crate) fn walk(dir: &Path, prefix: &str, skip: &[&str], out: &mut Vec<Entry>) {
     fn go(dir: &Path, prefix: &str, skip: &[&str], top: bool, out: &mut Vec<Entry>) {
         let Ok(rd) = std::fs::read_dir(dir) else { return };
         for e in rd.flatten() {
@@ -218,7 +221,7 @@ fn collect(game_files: bool) -> (Vec<Entry>, Manifest) {
     (files, manifest)
 }
 
-fn options_for(name: &str, size: u64) -> SimpleFileOptions {
+pub(crate) fn options_for(name: &str, size: u64) -> SimpleFileOptions {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     let opts = if STORED.contains(&ext.as_str()) {
         SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)
@@ -278,7 +281,7 @@ impl Drop for StopOnDrop {
 }
 
 /// Runs `work` on a blocking thread, reporting `done` of `total` bytes as `label` until it ends.
-async fn run_blocking<T: Send + 'static>(
+pub(crate) async fn run_blocking<T: Send + 'static>(
     task: &Arc<Task>,
     label: impl Fn() -> crate::core::text::Text,
     total: u64,
@@ -632,9 +635,6 @@ async fn import_with(path: String, use_settings: bool, share: bool) -> Result<(I
 // ----- Sharing an instance in chat: `.resinpack` -----
 
 pub const SHARE_EXT: &str = "resinpack";
-/// What of an instance's game folder goes: its content and the folders a modpack export suggests (worlds,
-/// screenshots, logs and the player's own options stay on this PC).
-const SHARE_FOLDERS: &[&str] = &["mods", "resourcepacks", "shaderpacks", "config", "defaultconfigs", "kubejs", "scripts", "global_packs", "datapacks", "patchouli_books", "openloader"];
 /// Fields of instance.json that only mean something on the sender's PC, or could run commands on the receiver's.
 const SHARE_DROPPED: &[&str] = &["javaPath", "jvmArgs", "env", "commands", "playtime", "playtimeBy", "lastPlayed", "group", "syncSettings", "syncGroup", "pendingDownloads", "liveMods", "liveMixins"];
 /// Share files older than this are leftovers (a send that never finished): removed when the next one is made.
@@ -669,7 +669,7 @@ fn share_file_name(name: &str, id: &str) -> String {
 }
 
 /// Removes share files left from sends that never finished.
-fn clear_old_shares(dir: &Path) {
+pub(crate) fn clear_old_shares(dir: &Path) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let old = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age.as_secs() > SHARE_KEEP_SECS);
@@ -688,8 +688,9 @@ pub struct ShareFile {
 }
 
 /// Packs instance `id` into `<name>.resinpack` in `share_dir()`, for sending in chat. Remove it with `drop_share`
-/// once it's sent.
-pub async fn share_instance(id: String) -> Result<ShareFile> {
+/// once it's sent. What of its game folder goes is `selection` (content/send.rs: mods, resource packs, shaders,
+/// worlds and configs, item by item); None is the default, everything but worlds. Screenshots and logs never go.
+pub async fn share_instance(id: String, selection: Option<crate::content::send::Selection>) -> Result<ShareFile> {
     if let Some(why) = storage::blocker().await {
         bail!(why);
     }
@@ -699,6 +700,8 @@ pub async fn share_instance(id: String) -> Result<ShareFile> {
         bail!("There's no instance {id}.");
     }
     let name = name_of(&meta);
+    let contents = crate::content::send::instance_contents(&id).await?;
+    let selection = selection.unwrap_or_else(|| contents.defaults.clone());
     let folder = share_dir();
     tokio::fs::create_dir_all(&folder).await?;
     let format = formats()[0];
@@ -720,10 +723,12 @@ pub async fn share_instance(id: String) -> Result<ShareFile> {
                     files.push((e.path(), format!("{prefix}/{n}"), e.metadata().map(|m| m.len()).unwrap_or(0)));
                 }
             }
-            let game = dir.join("minecraft");
-            for f in SHARE_FOLDERS {
-                walk(&game.join(f), &format!("{prefix}/minecraft/{f}"), &[], &mut files);
+            let picked = crate::content::send::picked(&contents.items, &selection);
+            let game = paths::game_dir(&id2);
+            for item in &picked {
+                crate::content::send::item_entries(&game, &contents, item, &format!("{prefix}/minecraft"), &mut files);
             }
+            let send = crate::content::send::SendInfo { mc: contents.mc.clone(), loader: contents.loader.clone(), items: picked.into_iter().cloned().collect() };
             let manifest = Manifest {
                 format: FORMAT.into(),
                 version: VERSION,
@@ -733,6 +738,7 @@ pub async fn share_instance(id: String) -> Result<ShareFile> {
                 servers: vec![],
                 game_files: false,
                 bytes: files.iter().map(|f| f.2).sum(),
+                send: Some(send),
             };
             Ok((files, manifest, dest, meta_copy))
         })
@@ -902,7 +908,7 @@ pub async fn handle(channel: &str, args: super::Args) -> Result<Value> {
         "backup:pick" => json(pick().await?),
         "backup:inspect" => json(inspect(&args.get::<String>(0)?).await?),
         "backup:import" => json(import(args.get::<String>(0)?, args.get::<Option<bool>>(1)?.unwrap_or(true)).await?),
-        "backup:shareInstance" => json(share_instance(args.get::<String>(0)?).await?),
+        "backup:shareInstance" => json(share_instance(args.get::<String>(0)?, args.get(1)?).await?),
         "backup:dropShare" => json(drop_share(&args.get::<String>(0)?).await?),
         "backup:importShare" => json(import_share(args.get::<String>(0)?).await?),
         _ => bail!("Unknown request: {channel}"),

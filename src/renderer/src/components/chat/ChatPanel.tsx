@@ -920,7 +920,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                         ) : (
                           <>
                             {m.body && <ChatText text={m.body} emoji={group?.emoji} />}
-                            {m.data && 'files' in m.data && m.data.files && <MessageFiles files={m.data.files} />}
+                            {m.data && 'files' in m.data && m.data.files && <MessageFiles files={m.data.files} body={m.body} />}
                             <Embeds m={m} />
                           </>
                         )}

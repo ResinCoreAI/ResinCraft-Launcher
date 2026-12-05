@@ -100,7 +100,7 @@ pub fn loader_name(loader: LoaderType) -> &'static str {
 }
 
 /// The loaders a jar has a metadata file for.
-fn made_for(path: &Path) -> Vec<LoaderType> {
+pub(crate) fn made_for(path: &Path) -> Vec<LoaderType> {
     let Ok(mut zip) = open_zip(path) else { return Vec::new() };
     let mut has = |name: &str| zip.by_name(name).is_ok();
     let mut out = Vec::new();

@@ -68,6 +68,62 @@ export interface BackupInfo {
   /** Ids that already exist here (they come in as copies). */
   existing: string[]
   freeBytes: number | null
+  /** A `.resinpack` sent in chat: the game it's for and what's inside, for the receiver to look over. */
+  send?: { mc: string; loader: string; items: SendItem[] }
+}
+
+/** What of an instance can be sent in chat (content/send.rs). Config: config folders, scripts and options files. */
+export type SendCategory = 'mods' | 'resourcepacks' | 'shaders' | 'worlds' | 'config'
+/** One thing in an instance that can be sent. */
+export interface SendItem {
+  category: SendCategory
+  /** Its file or folder name in its category's folder: its id in a selection. */
+  key: string
+  name: string
+  version?: string
+  bytes: number
+  /** Where it came from ("cf:<id>", "gh:owner/repo", Modrinth's bare id), and which version. */
+  projectId?: string
+  versionId?: string
+  folder?: boolean
+}
+/** Each category's chosen keys (a category left out sends none of it). */
+export type SendSelection = Partial<Record<SendCategory, string[]>>
+export interface SendContents {
+  mc: string
+  loader: string
+  modsFolder: string
+  items: SendItem[]
+  /** Ticked before the player changes anything: everything but worlds. */
+  defaults: SendSelection
+}
+/** One thing readied for a chat: a link to its exact version (mods with a source), or a file. */
+export interface SendOutgoing extends SendItem {
+  link?: { projectId: string; versionId: string }
+  path?: string
+  /** Made for this send: remove it with backup.dropShare once it's sent. */
+  temp: boolean
+}
+/** Something received in chat: a mod's link to its version, or a chat file downloaded to this PC. */
+export type SendIncoming = { type: 'link'; projectId: string; versionId: string } | { type: 'file'; path: string; name: string }
+/** Something that doesn't fit the instance it would go into. */
+export interface SendMisfit {
+  what: 'mc' | 'loader'
+  madeFor: string[]
+  instance: string
+}
+/** What a received thing is. */
+export interface SendReceived {
+  category: SendCategory
+  name: string
+  version?: string
+  bytes: number
+  projectId?: string
+  gameVersions: string[]
+  loaders: string[]
+  misfits: SendMisfit[]
+  /** Why it can't be read (it won't be added). */
+  error?: string
 }
 
 export interface BackupExport {
@@ -3477,12 +3533,31 @@ export interface ResinApi {
     inspect(path: string): Promise<BackupInfo>
     /** Adds the backup to this launcher (nothing here is replaced). */
     import(path: string, useSettings: boolean): Promise<BackupImport>
-    /** Packs an instance into `<name>.resinpack` (PRAR) in the launcher's cache, for sending in chat. */
-    shareInstance(id: string): Promise<{ path: string; bytes: number }>
+    /**
+     * Packs an instance into `<name>.resinpack` (PRAR) in the launcher's cache, for sending in chat. `selection`: what
+     * of it goes (share.instanceContents); none: the default, everything but worlds.
+     */
+    shareInstance(id: string, selection?: SendSelection): Promise<{ path: string; bytes: number }>
     /** Removes a file `shareInstance` made, once it's sent. */
     dropShare(path: string): Promise<void>
     /** Adds the instance in a `.resinpack` (only that instance; no launch commands or Java settings come with it). */
     importShare(path: string): Promise<{ id: string; name: string }>
+  }
+  /**
+   * Sending chosen things in chat (content/send.rs): mods with a source as a link to their exact version, other mods
+   * as their .jar, resource packs as .resinrp, shaders as .resinshader and worlds as .rcworld (PRAR).
+   */
+  share: {
+    /** What an instance can send, and the default choice. */
+    instanceContents(instanceId: string): Promise<SendContents>
+    /** Readies chosen things for sending (packing the ones that need it, a task on the instance). */
+    packItems(instanceId: string, picks: { category: SendCategory; key: string }[]): Promise<SendOutgoing[]>
+    /** What each received thing is; with `instanceId`, what doesn't fit it. Nothing is installed. */
+    inspect(items: SendIncoming[], instanceId?: string): Promise<SendReceived[]>
+    /** Adds received things to an instance. */
+    accept(items: SendIncoming[], instanceId: string): Promise<{ added: string[]; failed: { name: string; why: string }[] }>
+    /** Saves a received .resinrp / .resinshader / .rcworld as a plain .zip (asks where). Null if cancelled. */
+    saveZip(path: string, name: string): Promise<string | null>
   }
   /** Horizon's own launcher (playhorizon.dev), kept in the data folder. */
   horizon: {
