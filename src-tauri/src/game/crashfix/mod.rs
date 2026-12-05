@@ -7,6 +7,7 @@
 //! the bisect helper (bisect.rs) finds the mod behind it by halves.
 
 pub mod bisect;
+pub mod range;
 pub mod scan;
 pub mod undo;
 
@@ -733,17 +734,24 @@ async fn problems(f: &Facts<'_>) -> Vec<Problem> {
                 );
             }
             _ => match n.have {
-                // There, but not in the version it needs: updated from the Content tab.
-                Some(have) => add(
-                    format!("version:{}", n.id),
-                    Problem {
-                        title: tr!("crash.modTooOld", "{who} needs {dep} {want}, and this instance has {have}", who = n.who, dep = n.name.clone(), want = n.want, have = have),
-                        detail: Some(tr!("crash.modTooOldHint", "Update {dep} in the Content tab.", dep = n.name)),
-                        fix: None,
-                    },
-                ),
+                // There, but not in the version it needs: the version that fits goes in its place (newer or older),
+                // when Modrinth has one for this game and loader; else updated from the Content tab.
+                Some(have) => {
+                    let fix = match f.file_of(&n.id) {
+                        Some(file) => fitting_version(inst, &n.id, &n.name, &n.want, &have, &file).await,
+                        None => None,
+                    };
+                    add(
+                        format!("version:{}", n.id),
+                        Problem {
+                            title: tr!("crash.modTooOld", "{who} needs {dep} {want}, and this instance has {have}", who = n.who, dep = n.name.clone(), want = n.want, have = have),
+                            detail: fix.is_none().then(|| tr!("crash.modTooOldHint", "Update {dep} in the Content tab.", dep = n.name)),
+                            fix,
+                        },
+                    )
+                }
                 None => {
-                    let project = modrinth_project(&n.id).await;
+                    let project = modrinth_project(inst, &n.id).await;
                     add(
                         format!("missing:{}", n.id),
                         Problem {
@@ -1045,10 +1053,28 @@ fn broken_files_problem() -> Problem {
 /// The fix that puts back the version of mod `id` (installed: `have`, in `file`) before the one installed, from Modrinth,
 /// for this instance's game and loader. None when it isn't on Modrinth or nothing older is.
 async fn earlier_version(inst: &Instance, id: &str, name: &str, have: &str, file: &str) -> Option<Fix> {
-    let project_id = modrinth_project(id).await?;
-    let list = crate::content::modrinth::versions_for(&project_id, Some(inst)).await.ok()?;
+    let project_id = modrinth_project(inst, id).await.filter(|p| !p.starts_with("cf:"))?;
+    let list = modrinth_versions(inst, &project_id).await?;
     let v = before(&list, have)?;
     Some(Fix::ReplaceMod { file: file.to_string(), project_id, version_id: v.id.clone(), name: name.to_string(), version: plain_version(&v.version_number) })
+}
+
+/// The fix that puts the version of mod `id` (installed: `have`, in `file`) that another mod wants (`want`, as the
+/// loader worded it) in its place: the newest release of it on Modrinth for this game and loader that fits.
+async fn fitting_version(inst: &Instance, id: &str, name: &str, want: &str, have: &str, file: &str) -> Option<Fix> {
+    let range = range::Range::parse(want)?;
+    let project_id = modrinth_project(inst, id).await.filter(|p| !p.starts_with("cf:"))?;
+    let list = modrinth_versions(inst, &project_id).await?;
+    let v = fitting(&list, &range, have)?;
+    Some(Fix::ReplaceMod { file: file.to_string(), project_id, version_id: v.id.clone(), name: name.to_string(), version: plain_version(&v.version_number) })
+}
+
+/// The newest release in `list` (newest first) whose version fits `range`, else the newest one that fits; not the
+/// version already there (`have`).
+fn fitting<'a>(list: &'a [crate::core::types::ProjectVersion], range: &range::Range, have: &str) -> Option<&'a crate::core::types::ProjectVersion> {
+    let have = plain_version(have);
+    let fits: Vec<&crate::core::types::ProjectVersion> = list.iter().filter(|v| range.allows(&plain_version(&v.version_number)) && plain_version(&v.version_number) != have).collect();
+    fits.iter().find(|v| v.kind == "release").or(fits.first()).copied()
 }
 
 /// A mod version as people say it: Modrinth's and the mods' own wrappings of it ("mc26.3-0.9.3-fabric",
@@ -1090,27 +1116,28 @@ fn contains_version(text: &str, version: &str) -> bool {
     })
 }
 
-/// A Modrinth project for mod id `id` (mod ids and Modrinth slugs usually match; `_` is often `-`).
+/// The project with a version of mod `id` for this instance: Modrinth first (by known name, the id as a slug, then a
+/// search), then CurseForge ("cf:<id>"); see content/autodeps.rs `find`.
 #[cfg(not(test))]
-async fn modrinth_project(id: &str) -> Option<String> {
-    let mut tries = vec![id.to_string()];
-    if id.contains('_') {
-        tries.push(id.replace('_', "-"));
-    }
-    for slug in tries {
-        let url = format!("https://api.modrinth.com/v2/project/{}", urlencoding::encode(&slug));
-        if let Ok(v) = crate::core::net::fetch_json::<serde_json::Value>(&url).await {
-            if v["project_type"] == "mod" {
-                return v["id"].as_str().map(str::to_string);
-            }
-        }
-    }
+async fn modrinth_project(inst: &Instance, id: &str) -> Option<String> {
+    crate::content::autodeps::find(inst, id).await
+}
+
+/// A Modrinth project's versions for this instance's game and loader, newest first.
+#[cfg(not(test))]
+async fn modrinth_versions(inst: &Instance, project_id: &str) -> Option<Vec<crate::core::types::ProjectVersion>> {
+    crate::content::modrinth::versions_for(project_id, Some(inst)).await.ok()
+}
+
+/// Tests don't go online.
+#[cfg(test)]
+async fn modrinth_versions(_inst: &Instance, _project_id: &str) -> Option<Vec<crate::core::types::ProjectVersion>> {
     None
 }
 
 /// Tests don't go online: every id is a project of the same name.
 #[cfg(test)]
-async fn modrinth_project(id: &str) -> Option<String> {
+async fn modrinth_project(_inst: &Instance, id: &str) -> Option<String> {
     Some(format!("mr-{id}"))
 }
 

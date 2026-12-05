@@ -506,3 +506,32 @@ fn the_version_before_is_picked() {
 fn java_versions_by_minecraft() {
     assert_eq!([java_by_version("1.12.2"), java_by_version("1.16.5"), java_by_version("1.17.1"), java_by_version("1.18.2"), java_by_version("1.20.4"), java_by_version("1.20.5"), java_by_version("1.21.1")], [8, 8, 16, 17, 17, 21, 21]);
 }
+
+#[test]
+fn the_version_another_mod_wants_is_picked() {
+    use crate::core::types::ProjectVersion;
+    let v = |id: &str, number: &str, kind: &str| ProjectVersion {
+        id: id.into(),
+        name: number.into(),
+        version_number: number.into(),
+        game_versions: vec![],
+        loaders: vec![],
+        kind: kind.into(),
+        published: String::new(),
+        downloads: 0,
+    };
+    // Newest first, as Modrinth lists them; Modrinth's numbers wrap the mod's own.
+    let list = vec![v("a", "mc1.20.1-0.6.0-beta.1-fabric", "beta"), v("b", "mc1.20.1-0.5.11-fabric", "release"), v("c", "mc1.20.1-0.5.8-fabric", "release"), v("d", "0.4.10+mc1.20.1", "release")];
+    // Too new for the mod that needs it: back to the newest 0.5.
+    let r = range::Range::parse("0.5.x").unwrap();
+    assert_eq!(fitting(&list, &r, "0.6.0-beta.1").map(|v| v.id.as_str()), Some("b"));
+    // Too old: up to the newest release that fits, not the beta.
+    let r = range::Range::parse("[0.5,)").unwrap();
+    assert_eq!(fitting(&list, &r, "0.4.10").map(|v| v.id.as_str()), Some("b"));
+    // Only a beta fits.
+    let r = range::Range::parse("0.6.0-beta.1 or later").unwrap();
+    assert_eq!(fitting(&list, &r, "0.5.11").map(|v| v.id.as_str()), Some("a"));
+    // Nothing fits but what's there.
+    let r = range::Range::parse("0.4.10").unwrap();
+    assert!(fitting(&list, &r, "0.4.10+mc1.20.1").is_none());
+}

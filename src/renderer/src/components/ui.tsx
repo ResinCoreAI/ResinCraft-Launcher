@@ -8,6 +8,7 @@ import { isLive, useInstanceTask, useStore, type Run } from '../store'
 import { t, tx, type Key } from '../i18n'
 import TaskIsland from './TaskIsland'
 import RestartCards from './RestartCards'
+import ModDepsToasts from './ModDepsToasts'
 
 /** The ResinCraft mark: a resin drop holding a block, with a pixel "R" on its side. Same art as resources/logo.svg. */
 export function Logo({ className }: { className?: string }) {
@@ -1083,6 +1084,7 @@ export function Dock() {
     <div className="dock" aria-live="polite">
       <TaskIsland />
       <RestartCards />
+      <ModDepsToasts />
       {toasts.map((toast) => (
         <div className={`toast ${toast.kind}`} key={toast.id}>
           {icons[toast.kind]}

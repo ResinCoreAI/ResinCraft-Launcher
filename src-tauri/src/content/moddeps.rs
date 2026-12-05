@@ -21,8 +21,8 @@ pub struct Links {
 }
 
 /// Ids every game has, never a mod file of its own.
-fn builtin(id: &str) -> bool {
-    matches!(id, "minecraft" | "java" | "fabricloader" | "fabric-loader" | "quilt_loader" | "forge" | "neoforge" | "mixinextras")
+pub(crate) fn builtin(id: &str) -> bool {
+    matches!(id, "minecraft" | "java" | "fabricloader" | "fabric-loader" | "quilt_loader" | "forge" | "neoforge" | "fml" | "javafml" | "lowcodefml" | "mixinextras")
 }
 
 fn json(text: &str) -> Option<Value> {
@@ -34,7 +34,7 @@ fn lower(s: &str) -> String {
 }
 
 /// fabric.mod.json: `id`, `provides`, `depends` (keys).
-fn fabric(text: &str, out: &mut Links) {
+pub(crate) fn fabric(text: &str, out: &mut Links) {
     let Some(v) = json(text) else { return };
     out.ids.extend(v.get("id").and_then(Value::as_str).map(lower));
     for p in v.get("provides").and_then(Value::as_array).into_iter().flatten() {
@@ -46,7 +46,7 @@ fn fabric(text: &str, out: &mut Links) {
 }
 
 /// quilt.mod.json: `quilt_loader.id`, `provides` and `depends` (strings, or objects that aren't `optional`).
-fn quilt(text: &str, out: &mut Links) {
+pub(crate) fn quilt(text: &str, out: &mut Links) {
     let Some(v) = json(text) else { return };
     let Some(q) = v.get("quilt_loader") else { return };
     out.ids.extend(q.get("id").and_then(Value::as_str).map(lower));
@@ -66,17 +66,19 @@ fn quilt(text: &str, out: &mut Links) {
 }
 
 /// mods.toml / neoforge.mods.toml: every `[[mods]]` modId, and each `[[dependencies.x]]` table's modId when it is
-/// `mandatory = true` (Forge) or `type = "required"` (NeoForge).
-fn mods_toml(text: &str, out: &mut Links) {
+/// `mandatory = true` (Forge) or `type = "required"` (NeoForge), unless it is only needed on a server
+/// (`side = "SERVER"`).
+pub(crate) fn mods_toml(text: &str, out: &mut Links) {
     #[derive(Default)]
     struct Dep {
         id: Option<String>,
         required: bool,
+        server_only: bool,
     }
     let value = |v: &str| v.split('#').next().unwrap_or_default().trim().trim_matches(['"', '\'']).to_string();
     let (mut table, mut dep) = (String::new(), Dep::default());
     let finish = |table: &str, dep: &mut Dep, out: &mut Links| {
-        if table.starts_with("[[dependencies") && dep.required {
+        if table.starts_with("[[dependencies") && dep.required && !dep.server_only {
             out.needs.extend(dep.id.take().map(|i| lower(&i)));
         }
         *dep = Dep::default();
@@ -97,6 +99,7 @@ fn mods_toml(text: &str, out: &mut Links) {
             (t, "modId") if t.starts_with("[[dependencies") => dep.id = Some(v),
             (t, "mandatory") if t.starts_with("[[dependencies") => dep.required = v == "true",
             (t, "type") if t.starts_with("[[dependencies") => dep.required = v.eq_ignore_ascii_case("required"),
+            (t, "side") if t.starts_with("[[dependencies") => dep.server_only = v.eq_ignore_ascii_case("server"),
             _ => {}
         }
     }
@@ -228,6 +231,21 @@ mod tests {
             &mut l,
         );
         assert_eq!(l, links(&["create"], &["flywheel", "ponder"]));
+
+        // A dependency only a server needs isn't needed in the game.
+        let mut l = Links::default();
+        mods_toml("[[mods]]
+modId=\"a\"
+[[dependencies.a]]
+modId=\"srv\"
+type=\"required\"
+side=\"SERVER\"
+[[dependencies.a]]
+modId=\"b\"
+mandatory=true
+side=\"BOTH\"
+", &mut l);
+        assert_eq!(l, links(&["a"], &["b"]));
     }
 
     #[test]

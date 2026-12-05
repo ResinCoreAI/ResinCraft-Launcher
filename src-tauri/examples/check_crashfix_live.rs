@@ -148,6 +148,8 @@ async fn run(seen: &Shared, account: &str, case: &str) -> anyhow::Result<bool> {
             z.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default())?;
             std::io::Write::write_all(&mut z, br#"{"schemaVersion":1,"id":"crashtest","name":"Crash Test","version":"1.0","depends":{"fabric-api":"*"}}"#)?;
             z.finish()?;
+            // The launch would install Fabric API itself first (content/autodeps.rs): this case is about the crash fixer.
+            resincraft_lib::content::autodeps::mark_checked(&id)?;
         }
         "memory" | "tinyheap" => {
             let mb = if case == "tinyheap" { 64 } else { std::env::var("RESIN_TEST_MB").ok().and_then(|m| m.parse().ok()).unwrap_or(96) };

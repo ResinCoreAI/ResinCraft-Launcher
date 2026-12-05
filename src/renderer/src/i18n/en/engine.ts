@@ -42,6 +42,8 @@ export default {
   'engine.atlauncher.noSuchVersion': '{name} has no version {version} to install',
   'engine.atlauncher.unsupportedFileType': "{name} {version} installs \"{file}\" as a {kind} file, which ResinCraft can't install.",
   'engine.atlauncher.unsupportedLoader': "{name} needs the {loader} loader, which ResinCraft doesn't support yet.",
+  'engine.autodeps.finding': 'Looking for {id} (needed by {by})',
+  'engine.autodeps.title': 'Adding mods that other mods need',
   'engine.backup.addingShare': 'Adding {name}',
   'engine.backup.exporting': 'Making a backup',
   'engine.backup.exportingDetail': 'Making a backup',

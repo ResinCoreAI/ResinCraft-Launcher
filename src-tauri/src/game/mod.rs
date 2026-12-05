@@ -129,6 +129,9 @@ pub async fn launch_then(id: &str, account: Option<&str>, target: Option<launch:
     }
     // Malware in the mods stops the launch; the threat dialog says what and lets the player decide.
     crate::content::scan::guard(id).await?;
+    // Mods that another mod needs and nobody installed (a jar dropped in by hand, a modpack, a short dependency list)
+    // come first, so the loader doesn't stop on a missing dependency (content/autodeps.rs).
+    crate::content::autodeps::before_launch(id).await;
     // More memory than this PC can give, or than is free now: the memory dialog asks first (core/automemory.rs).
     crate::core::automemory::before_launch(id).await?;
     let settings = settings::get().await;

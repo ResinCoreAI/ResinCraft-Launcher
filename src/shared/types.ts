@@ -3121,6 +3121,21 @@ export interface LiveModsEvent {
 }
 
 /** A mod added live failed in the running game: it was taken out, and its file turned off (game/livemods.rs). */
+/** A mod that another mod needs, and the mods that need it (src-tauri/src/content/autodeps.rs). */
+export interface ModNeed {
+  name: string
+  id: string
+  neededBy: string[]
+}
+
+/** Mods added on their own because other mods in the instance need them, after an install or before a launch. */
+export interface ModDepsEvent {
+  instanceId: string
+  added: ModNeed[]
+  /** Not found on Modrinth or CurseForge for the instance's Minecraft version and loader. */
+  notFound: ModNeed[]
+}
+
 export interface LiveModFailedEvent {
   instanceId: string
   runId: string
@@ -4364,6 +4379,8 @@ export interface ResinApi {
     liveMods(cb: (e: LiveModsEvent) => void): () => void
     /** Live mods (beta): a mod added live threw in the game, so it was taken out and turned off. */
     liveModFailed(cb: (e: LiveModFailedEvent) => void): () => void
+    /** Mods another mod needs were added on their own, or couldn't be found (content/autodeps.rs). */
+    modDeps(cb: (e: ModDepsEvent) => void): () => void
     /** The mod scanner found something (after an install, at a launch, or fractureiser's files on this PC). */
     threats(cb: (e: ThreatReport) => void): () => void
     /** The game's own window has appeared (Windows only; game/window.rs): the launch screen folds away. */

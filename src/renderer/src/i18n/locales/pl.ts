@@ -2,12 +2,15 @@
 import type { Dict } from '..'
 import sharedinst from './sharedinst/pl'
 import crashfix from './crashfix/pl'
+import moddeps from './moddeps/pl'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
   // The crash fixer's new parts (./crashfix).
   ...crashfix,
+  // Required mods added on their own (./moddeps).
+  ...moddeps,
   // common
   'common.cancel': 'Anuluj',
   'common.save': 'Zapisz',

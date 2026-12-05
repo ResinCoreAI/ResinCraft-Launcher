@@ -3,6 +3,7 @@
 //! Handles every `content:*` channel (argument order as in `ResinApi` in src/shared/types.ts).
 
 pub mod atlauncher;
+pub mod autodeps;
 pub mod clash;
 pub mod community;
 pub mod curseforge;
@@ -46,6 +47,7 @@ use crate::core::Args;
 fn ready(inst: crate::core::types::Instance) -> Result<Value> {
     crate::game::launch::get_ready(&inst.id);
     scan::after_install(&inst.id);
+    autodeps::after_install(&inst.id);
     dupes::pack_result(inst)
 }
 
@@ -62,8 +64,12 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "content:packMods" => json(details::pack_mods(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
         "content:install" => {
             let id: String = args.get(0)?;
-            sources::install(&id, &args.get::<String>(1)?, args.get::<ContentKind>(2)?, args.get(3)?).await?;
+            let kind = args.get::<ContentKind>(2)?;
+            sources::install(&id, &args.get::<String>(1)?, kind, args.get(3)?).await?;
             scan::after_install(&id);
+            if kind == ContentKind::Mod {
+                autodeps::after_install(&id);
+            }
             done()
         }
         // The mod scanner (scan.rs): Settings → Protection, and what the player decides in the threat dialog.
@@ -108,8 +114,12 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "content:importList" => json(lists::import_list(&args.get::<String>(0)?, args.get::<ContentKind>(1)?, args.get(2)?).await?),
         "content:installFromLink" => {
             let id: String = args.get(0)?;
-            links::install_link(&id, &args.get::<String>(1)?, args.get::<ContentKind>(2)?).await?;
+            let kind = args.get::<ContentKind>(2)?;
+            links::install_link(&id, &args.get::<String>(1)?, kind).await?;
             scan::after_install(&id);
+            if kind == ContentKind::Mod {
+                autodeps::after_install(&id);
+            }
             done()
         }
         "content:duplicates" => json(dupes::check(&args.get::<String>(0)?, args.get(1)?).await?),
@@ -117,6 +127,7 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             let id: String = args.get(0)?;
             let out = dupes::install_many(&id, args.get(1)?, args.get::<Option<_>>(2)?.unwrap_or_default()).await?;
             scan::after_install(&id);
+            autodeps::after_install(&id);
             json(out)
         }
         // A map from Discover's Worlds: [instanceId, projectId, versionId?] → the new world.
@@ -127,6 +138,8 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             done()
         }
         // [instanceId, filenames, on] → the other mod files to turn on or off with them (moddeps.rs).
+        // [instanceId] → installs what the instance's mods need and don't have (autodeps.rs).
+        "content:missingDeps" => json(autodeps::fill_now(&args.get::<String>(0)?).await?),
         "content:related" => json(moddeps::related_files(&args.get::<String>(0)?, args.get(1)?, args.get(2)?).await?),
         "content:remove" => {
             // Recycle Bin, not a permanent delete.
