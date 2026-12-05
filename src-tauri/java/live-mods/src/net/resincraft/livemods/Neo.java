@@ -228,6 +228,7 @@ final class Neo {
             Jei.fromScan(cl, scan);
             Object reload = callAny(mc, new String[] {"reloadResourcePacks", "m_91391_"});
             System.out.println("[ResinCraft] live mods: resources reloading");
+            World.resourcesReloading(reload);
             World.afterAdd(cl, copy);
             // A world data reload restarts JEI on Forge; without one, JEI is restarted once the resources are in.
             if (forge && World.hasData(copy)) Jei.forget();
@@ -410,7 +411,12 @@ final class Neo {
         Class<?> packLoader = cls(cl, api() + "resource.ResourcePackLoader");
         @SuppressWarnings("unchecked")
         Map<Object, Object> packs = (Map<Object, Object>) get(packLoader, null, "modResourcePacks");
-        if (packs != null) packs.put(modFile, stat(packLoader, "createPackForMod", fileInfo));
+        if (packs != null) {
+            Object pack = stat(packLoader, "createPackForMod", fileInfo);
+            packs.put(modFile, pack);
+            // Forge makes that map anew for each world's data packs: the client's pack finder still holds the first one.
+            for (Map<Object, Object> held : finderMaps(cl, packs)) held.put(modFile, pack);
+        }
 
         Object loading = stat(cls(cl, fml() + "loading.FMLLoader"), "getLoadingModList");
         if (loading != null) {
@@ -418,6 +424,47 @@ final class Neo {
             append(loading.getClass(), loading, "sortedList", infos);
             put(loading.getClass(), loading, "fileById", fileById);
         }
+    }
+
+    /**
+     * The mod pack maps the client's pack finders hold, other than `current`: a finder is a lambda that keeps the map it
+     * was made with.
+     */
+    @SuppressWarnings("unchecked")
+    private static List<Map<Object, Object>> finderMaps(ClassLoader cl, Map<Object, Object> current) {
+        List<Map<Object, Object>> found = new ArrayList<>();
+        try {
+            Object repo = World.callAny(World.client(cl), new String[] {"getResourcePackRepository", "m_91099_"});
+            for (Class<?> c = repo.getClass(); c != null; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !java.util.Collection.class.isAssignableFrom(f.getType())) continue;
+                    f.setAccessible(true);
+                    Object sources = f.get(repo);
+                    if (sources == null) continue;
+                    for (Object source : new ArrayList<>((java.util.Collection<?>) sources)) {
+                        if (source == null) continue;
+                        for (java.lang.reflect.Field g : source.getClass().getDeclaredFields()) {
+                            if (java.lang.reflect.Modifier.isStatic(g.getModifiers()) || !Map.class.isAssignableFrom(g.getType())) continue;
+                            g.setAccessible(true);
+                            Object m = g.get(source);
+                            if (m == null || m == current || found.contains(m) || !sameKind((Map<?, ?>) m, current)) continue;
+                            found.add((Map<Object, Object>) m);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: client mod packs not found (" + e + ")");
+        }
+        return found;
+    }
+
+    /** Whether `m` maps the same kind of keys to the same kind of values as `current` (mod files to their packs). */
+    private static boolean sameKind(Map<?, ?> m, Map<?, ?> current) {
+        if (m.isEmpty() || current.isEmpty()) return false;
+        Map.Entry<?, ?> a = m.entrySet().iterator().next(), b = current.entrySet().iterator().next();
+        return a.getKey() != null && b.getKey() != null && a.getKey().getClass() == b.getKey().getClass()
+                && a.getValue() != null && b.getValue() != null && a.getValue().getClass().getSuperclass() == b.getValue().getClass().getSuperclass();
     }
 
     /** What the loader sends every mod while the game starts, sent to these containers alone, in its order. */
@@ -593,6 +640,19 @@ final class Neo {
         for (Object c : containers) {
             for (Object e : events) accept(context, c, e);
         }
+        // The client's tables that are filled once as the game starts (tooltips, menu screens and others): this mod's
+        // entries are added to them. Without its tooltip factories, hovering one of its items stops the game.
+        for (String[] table : CLIENT_TABLES) addToTable(cl, context, containers, table);
+        // NeoForge 21's item and block extensions, which its event puts straight into NeoForge's own tables.
+        try {
+            Class<?> ext = cls(cl, api() + "client.extensions.common.RegisterClientExtensionsEvent");
+            Object e = reach(ext.getDeclaredConstructor(), ext).newInstance();
+            for (Object c : containers) accept(context, c, e);
+        } catch (ClassNotFoundException | NoSuchMethodException absent) {
+            // An older loader: items make their own as they're made.
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: client extensions not added (" + e + ")");
+        }
 
         dispatch(cl, containers, "InterModEnqueueEvent", "ENQUEUE_IMC");
         dispatch(cl, containers, "InterModProcessEvent", "PROCESS_IMC");
@@ -616,6 +676,56 @@ final class Neo {
         "EntityRenderersEvent$RegisterLayerDefinitions",
         "EntityRenderersEvent$RegisterRenderers",
     };
+
+    /**
+     * The client's tables filled once at a start, by an event given an empty map: {event, the class holding the table,
+     * its static field}. A class not under net.minecraft is the loader's own. A loader without the event skips it.
+     */
+    private static final String[][] CLIENT_TABLES = {
+        {"client.event.RegisterClientTooltipComponentFactoriesEvent", "client.gui.ClientTooltipComponentManager", "FACTORIES"},
+        {"client.event.RegisterMenuScreensEvent", "net.minecraft.client.gui.screens.MenuScreens", "SCREENS"},
+        {"client.event.RegisterNamedRenderTypesEvent", "client.NamedRenderTypeManager", "RENDER_TYPES"},
+        {"client.event.RegisterDimensionSpecialEffectsEvent", "client.DimensionSpecialEffectsManager", "EFFECTS"},
+        {"client.event.RegisterEntitySpectatorShadersEvent", "client.EntitySpectatorShaderManager", "SHADERS"},
+    };
+
+    /** Sends one of CLIENT_TABLES' events to these containers and adds what they put in to the client's table. */
+    @SuppressWarnings("unchecked")
+    private static void addToTable(ClassLoader cl, Object context, List<Object> containers, String[] table) {
+        String name = table[0].substring(table[0].lastIndexOf('.') + 1);
+        try {
+            Class<?> type;
+            try {
+                type = cls(cl, api() + table[0]);
+            } catch (ClassNotFoundException absent) {
+                return;
+            }
+            Constructor<?> make = null;
+            for (Constructor<?> k : type.getDeclaredConstructors()) {
+                if (k.getParameterCount() == 1 && k.getParameterTypes()[0] == Map.class) make = k;
+            }
+            if (make == null) return;
+            Class<?> holder = cls(cl, table[1].startsWith("net.minecraft.") ? table[1] : api() + table[1]);
+            Field field = reach(holder.getDeclaredField(table[2]), holder);
+            Map<Object, Object> added = new LinkedHashMap<>();
+            Object event = reach(make, type).newInstance(added);
+            for (Object c : containers) accept(context, c, event);
+            if (added.isEmpty()) return;
+            Map<Object, Object> held = (Map<Object, Object>) field.get(null);
+            try {
+                held.putAll(added);
+            } catch (UnsupportedOperationException fixed) {
+                // An unchangeable copy (Guava's): replaced by one with this mod's entries too.
+                Map<Object, Object> both = new LinkedHashMap<>(held);
+                both.putAll(added);
+                Object value = field.getType().isInstance(both) ? both : field.getType().getMethod("copyOf", Map.class).invoke(null, both);
+                field.set(null, value);
+            }
+            System.out.println("[ResinCraft] live mods: " + added.size() + " added by " + name);
+        } catch (Throwable e) {
+            System.out.println("[ResinCraft] live mods: " + name + " not sent (" + e + ")");
+        }
+    }
 
     /** An event made of the client's own objects by type, or null when this loader has no such event or can't fill it. */
     private static Object fromClient(ClassLoader cl, Object mc, String name) {

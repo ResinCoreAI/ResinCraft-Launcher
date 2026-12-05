@@ -90,10 +90,76 @@ final class World {
     static String command(ClassLoader cl, String text) throws Exception {
         if (System.getenv("RESIN_LIVEMODS_TEST") == null) return "fail\tbad-request";
         if (text.startsWith("jei-dump ")) return Jei.dump(cl, text.substring("jei-dump ".length()));
+        if (text.startsWith("res ")) return resources(cl, text.substring(4).trim().split(" "));
         Object server = server(client(cl));
         if (server == null) return "fail\tno-world";
         run(server, text);
         return "ok";
+    }
+
+    private static final String[] RESOURCE_MANAGER = {"getResourceManager", "method_1478", "m_91098_"};
+    private static final String[] LIST = {"listResources", "method_14488", "m_214159_"};
+    private static final String[] GET = {"getResource", "method_14486", "m_213713_"};
+    private static final String[] PACKS = {"listPacks", "method_29213", "m_7536_"};
+    private static final String[] PACK_ID = {"packId", "method_14409", "m_5542_"};
+
+    /**
+     * For the launcher's checks: what the client's resource manager has of a namespace. Asked "res ae2 models/item
+     * ae2:models/item/controller.json", says how many files it lists under that folder, whether it opens that file, and
+     * its packs.
+     */
+    static String resources(ClassLoader cl, String[] a) throws Exception {
+        Object manager = callAny(client(cl), RESOURCE_MANAGER);
+        String ns = a[0];
+        java.util.function.Predicate<Object> mine = rl -> rl.toString().startsWith(ns + ":");
+        java.util.Map<?, ?> listed = (java.util.Map<?, ?>) invoke(manager, manager.getClass(), LIST, a[1], mine);
+        Class<?> rl;
+        try {
+            rl = Class.forName("net.minecraft.resources.ResourceLocation", true, cl);
+        } catch (ClassNotFoundException fabric) {
+            rl = Class.forName("net.minecraft.class_2960", true, cl);
+        }
+        Object id;
+        try {
+            java.lang.reflect.Constructor<?> make = rl.getDeclaredConstructor(String.class);
+            make.setAccessible(true);
+            id = make.newInstance(a[2]);
+        } catch (NoSuchMethodException newer) {
+            id = invoke(null, rl, new String[] {"parse", "method_60654"}, a[2]);
+        }
+        Object got = invoke(manager, manager.getClass(), GET, id);
+        boolean found = got instanceof java.util.Optional ? ((java.util.Optional<?>) got).isPresent() : got != null;
+        java.util.List<String> packs = new java.util.ArrayList<>();
+        Object all = callAny(manager, PACKS);
+        java.util.Iterator<?> it = all instanceof java.util.stream.Stream ? ((java.util.stream.Stream<?>) all).iterator() : ((Iterable<?>) all).iterator();
+        while (it.hasNext()) {
+            Object pack = it.next();
+            String name = String.valueOf(callAny(pack, PACK_ID));
+            // Forge's and NeoForge's one pack of all mods: the mods' packs it holds.
+            try {
+                java.lang.reflect.Field d = pack.getClass().getDeclaredField("delegates");
+                d.setAccessible(true);
+                java.util.List<String> inner = new java.util.ArrayList<>();
+                for (Object x : (java.util.List<?>) d.get(pack)) inner.add(String.valueOf(callAny(x, PACK_ID)));
+                name += inner;
+            } catch (NoSuchFieldException plain) {
+                // Not one.
+            }
+            packs.add(name);
+        }
+        for (String loader : new String[] {"net.minecraftforge.resource.ResourcePackLoader", "net.neoforged.neoforge.resource.ResourcePackLoader"}) {
+            try {
+                java.lang.reflect.Field f = Class.forName(loader, true, cl).getDeclaredField("modResourcePacks");
+                f.setAccessible(true);
+                java.util.Map<?, ?> m = (java.util.Map<?, ?>) f.get(null);
+                java.util.List<String> ids = new java.util.ArrayList<>();
+                for (Object v : m.values()) ids.add(String.valueOf(callAny(v, PACK_ID)));
+                packs.add("loader:" + ids);
+            } catch (Throwable absent) {
+                // The other loader.
+            }
+        }
+        return "ok\tlisted=" + listed.size() + " found=" + found + " packs=" + packs;
     }
 
     /** The world data reload started last: done once the server has the new data (or gave up). */
@@ -108,6 +174,19 @@ final class World {
             reloading.get(60, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Throwable ignored) {
         }
+        // So does the client's resource reload: models made while the next mod adds blocks would miss its files.
+        try {
+            resources.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The client's resource reload started last. */
+    private static volatile java.util.concurrent.CompletableFuture<?> resources = java.util.concurrent.CompletableFuture.completedFuture(null);
+
+    /** Keeps `reload` (what reloading the client's resources returned) for the next mod to wait for. */
+    static void resourcesReloading(Object reload) {
+        if (reload instanceof java.util.concurrent.CompletableFuture) resources = (java.util.concurrent.CompletableFuture<?>) reload;
     }
 
     private static void run(Object server, String text) {
@@ -147,6 +226,15 @@ final class World {
                     } catch (java.lang.reflect.InvocationTargetException e) {
                         throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
                     }
+                }
+            }
+            // Default methods of its interfaces (packId on 1.21).
+            for (Method m : type.getMethods()) {
+                if (!m.isDefault() || !m.getName().equals(name) || m.getParameterCount() != args.length || target == null) continue;
+                try {
+                    return m.invoke(target, args);
+                } catch (java.lang.reflect.InvocationTargetException e) {
+                    throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
                 }
             }
         }

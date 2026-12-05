@@ -268,6 +268,13 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
         let said = resincraft_lib::game::livemods::test_command(&format!("jei-dump {file}")).await;
         println!("  JEI's ingredients to {file}: {said:?}");
     }
+    // RESIN_TEST_PROBE="res ae2 models/item ae2:models/item/controller.json|…": the agent's test commands, answers printed.
+    if let Ok(probes) = std::env::var("RESIN_TEST_PROBE") {
+        for p in probes.split('|').filter(|p| !p.trim().is_empty()) {
+            let said = resincraft_lib::game::livemods::test_command(p.trim()).await;
+            println!("  probe {p}: {said:?}");
+        }
+    }
     let errors: Vec<String> = seen.lock().unwrap().lines[before..]
         .iter()
         // Mixin says each loaded target was "loaded too early" before the agent changes it anyway: that's expected. Warnings
