@@ -1,0 +1,5 @@
+[Render thread/ERROR]: GLFW error during init: [0x10007]65543
+[Render thread/ERROR]: GLFW error 65542: WGL: The driver does not appear to support OpenGL
+---- Minecraft Crash Report ----
+Description: Initializing game
+java.lang.IllegalStateException: GLFW error before init: [0x10008]Failed to create the OpenGL context

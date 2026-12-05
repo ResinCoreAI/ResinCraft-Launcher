@@ -1,0 +1,4 @@
+Exception in thread "main" java.util.zip.ZipException: zip END header not found
+	at java.base/java.util.zip.ZipFile$Source.findEND(ZipFile.java:1469)
+	at java.base/java.util.zip.ZipFile.<init>(ZipFile.java:182)
+Caused by: C:\ResinCraft\libraries\org\ow2\asm\asm\9.6\asm-9.6.jar

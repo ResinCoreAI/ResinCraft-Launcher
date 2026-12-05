@@ -1,0 +1,8 @@
+[main/ERROR]: Incompatible mods found!
+net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!
+A potential solution has been determined, this may resolve your problem:
+	 - Install fabric-api, any version.
+More details:
+	 - Mod 'Sodium Extra' (sodium-extra) 0.5.1 requires any version of mod sodium, which is missing!
+	 - Mod 'Zoomify' (zoomify) 2.13.2 requires version 0.90.0 or later of 'Fabric API' (fabric-api), which is missing!
+	 - Mod 'Better Clouds' (betterclouds) 1.3 requires any version of cloth-config, which is missing!

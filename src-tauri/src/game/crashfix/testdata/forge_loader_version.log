@@ -1,0 +1,2 @@
+Missing or unsupported mandatory dependencies:
+	Mod ID: 'forge', Requested by: 'create', Expected range: '[47.2.6,)', Actual version: '47.1.0'

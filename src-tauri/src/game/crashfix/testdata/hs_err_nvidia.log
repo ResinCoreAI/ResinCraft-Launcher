@@ -1,0 +1,5 @@
+#  EXCEPTION_ACCESS_VIOLATION (0xc0000005) at pc=0x00007ffb3c2d1e4f, pid=4242, tid=9100
+#
+# JRE version: OpenJDK Runtime Environment Temurin-17.0.12+7 (17.0.12+7) (build 17.0.12+7)
+# Problematic frame:
+# C  [nvoglv64.dll+0xd31e4f]

@@ -1,0 +1,2 @@
+[main/ERROR]: Failed to open mod file C:\ResinCraft\instances\x\minecraft\mods\create-1.20.1-0.5.1.f.jar
+java.util.zip.ZipException: invalid LOC header (bad signature)

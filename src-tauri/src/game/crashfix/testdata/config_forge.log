@@ -1,0 +1,3 @@
+[main/ERROR] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Failed loading config file jei-client.toml of type CLIENT for modid jei
+com.electronwill.nightconfig.core.io.ParsingException: Not enough data available
+	at com.electronwill.nightconfig.core.io.ParsingException.notEnoughData(ParsingException.java:22)

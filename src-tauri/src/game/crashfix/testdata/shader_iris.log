@@ -1,0 +1,2 @@
+[Render thread/ERROR]: Failed to load shader pack!
+net.irisshaders.iris.gl.shader.ShaderCompileException: composite1.fsh: composite1.fsh: 0(87) : error C1503: undefined variable "shadowcolor2"

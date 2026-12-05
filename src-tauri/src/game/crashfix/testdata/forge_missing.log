@@ -1,0 +1,3 @@
+[main/ERROR] [ne.mi.fm.lo.ModSorter/LOADING]: Missing or unsupported mandatory dependencies:
+	Mod ID: 'geckolib', Requested by: 'mowziesmobs', Expected range: '[4.4,)', Actual version: '[MISSING]'
+	Mod ID: 'curios', Requested by: 'mowziesmobs', Expected range: '[5.4,)', Actual version: '5.1.0'

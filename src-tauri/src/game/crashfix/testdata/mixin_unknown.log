@@ -1,0 +1,2 @@
+[Render thread/FATAL]: Mixin apply failed!
+org.spongepowered.asm.mixin.injection.throwables.InvalidInjectionException: Critical injection failure: @Inject annotation on onRender could not find any targets matching 'render' in net.minecraft.class_757. Using refmap betterclouds-refmap.json [PREINJECT Applicator Phase -> betterclouds.mixins.json:WorldRendererMixin from mod (unknown) -> Prepare Injections -> handler$zza000$onRender(Lnet/minecraft/class_4587;)V]

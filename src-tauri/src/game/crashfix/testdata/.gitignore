@@ -1,0 +1,2 @@
+# Crash logs written for the crash fixer tests: the repo ignores *.log elsewhere.
+!*.log
