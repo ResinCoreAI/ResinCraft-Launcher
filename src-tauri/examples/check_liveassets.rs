@@ -109,6 +109,8 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     let loader = match wanted.as_str() {
         "neoforge" => LoaderType::Neoforge,
         "forge" => LoaderType::Forge,
+        // Plain Minecraft: only with RESIN_TEST_NO_AGENT (does the game itself start?).
+        "vanilla" => LoaderType::Vanilla,
         _ => LoaderType::Fabric,
     };
     let inst = instances::create(
@@ -129,7 +131,10 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     println!("1. start to the title screen");
     game::launch_as(&inst.id, Some(&account.id), None).await?;
     if no_agent {
-        return Ok(wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await);
+        // A game that exits first (a crash) ends the wait at once.
+        let up = |s: &Seen| s.lines.iter().any(|l| l.contains("Sound engine started"));
+        wait(seen, "the game started or exited", 600, move |s| up(s) || s.lines.iter().any(|l| l.contains("Game exited with code"))).await;
+        return Ok(wait(seen, "the game reached the title screen", 1, up).await);
     }
     ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
     ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
