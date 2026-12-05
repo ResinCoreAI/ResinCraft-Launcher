@@ -524,8 +524,10 @@ export interface Settings {
   liveMods: boolean
   /** Live mixin mods (beta, with liveMods): those games run on JetBrains Runtime, and mods with mixins change live too. */
   liveMixins: boolean
-  /** VR mode: while a VR runtime runs, modded instances start with VR (Vivecraft added or turned on); without one, it is turned off. */
+  /** VR mode (on by default): while a VR runtime runs, every instance starts with VR (Resin VR added or turned on; a vanilla one starts with Fabric for it); without one, it is turned off. */
   vrMode: boolean
+  /** Controller detection (on by default): a game started with a controller connected gets a controller mod, off again once none is connected. Off: only in controller mode. */
+  autoController: boolean
   javaPath: string
   autoJava: boolean
   onLaunch: CloseBehavior
@@ -4031,6 +4033,9 @@ export interface ResinApi {
     /** Changes a plugin server's software to Folia, after a world backup. `confirmed` is the player's answer to the warning. */
     moveToFolia(id: string, confirmed: boolean): Promise<ServerMulticorePlan>
     undoFolia(id: string): Promise<ServerMulticorePlan>
+    /** Settings → VR players: Resin VR (else Vivecraft) on a mod server, Vivecraft Spigot Extension on a plugin server. */
+    vr(id: string): Promise<{ supported: boolean; installed: boolean; enabled: boolean }>
+    setVr(id: string, on: boolean): Promise<{ supported: boolean; installed: boolean; enabled: boolean }>
     antiCheat(id: string): Promise<{ supported: boolean; installed: boolean; enabled: boolean }>
     setAntiCheat(id: string, on: boolean): Promise<{ supported: boolean; installed: boolean; enabled: boolean }>
     /** Settings → Server list: this server in the public list (off by default). */

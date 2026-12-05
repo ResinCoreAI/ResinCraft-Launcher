@@ -494,7 +494,7 @@ export default {
   "controller.off": "{name} is installed but turned off.",
   // VR play through Vivecraft (components/VrSupport.tsx, game/vr.rs).
   "settings.vrMode": "VR mode",
-  "settings.vrMode.hint": "While SteamVR, Meta Quest Link or another VR runtime is running, every modded instance you play starts in VR: Resin VR is added or turned on for it. With no VR runtime running, it is turned off so the game starts on your monitor.",
+  "settings.vrMode.hint": "On by default. While SteamVR, Meta Quest Link or another VR runtime is running, every instance you play starts in VR: Resin VR is added or turned on (a vanilla instance starts with Fabric for it). With no VR runtime running, it is turned off so the game starts on your monitor.",
   "vr.title": "Virtual reality",
   "vr.switch": "Play in VR",
   "vr.hint": "Play with a VR headset: Meta Quest and Rift, HTC Vive, Valve Index, Windows Mixed Reality and other SteamVR or OpenXR headsets. One click adds Resin VR made for this version.",

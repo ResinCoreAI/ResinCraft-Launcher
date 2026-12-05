@@ -204,6 +204,8 @@ export default {
   "gamepad.connected": "Controller connected: {name}. D-pad moves, A selects, B goes back, LB/RB switch pages.",
   "settings.gamepad": "Controller support",
   "settings.gamepad.hint": "Use an Xbox, PlayStation or other game controller in the launcher: D-pad or left stick to move, A to select, B to go back, LB/RB for pages, right stick to scroll, Start for Home.",
+  "settings.autoController": "Add a controller mod by itself",
+  "settings.autoController.hint": "When you play with a controller connected, the game gets a controller mod (Resin Controller first), and it's turned off again once no controller is connected. Off: only in controller mode.",
   'settings.discord': 'Show on Discord',
   'settings.discord.hint': 'Friends see which game you’re playing and for how long, while Discord is open.',
   'settings.discord.unavailable': 'This build of ResinCraft has no Discord app, so it can’t show your game there.',

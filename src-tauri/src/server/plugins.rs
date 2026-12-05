@@ -1336,6 +1336,72 @@ pub async fn anticheat_set(id: &str, on: bool) -> Result<()> {
     Ok(())
 }
 
+/// Vivecraft Spigot Extension on Modrinth (LGPL-3.0-or-later): VR players' server side on Paper, Purpur, Spigot and Folia.
+const VIVECRAFT_SPIGOT: &str = "o8TGTrsR";
+
+/// Whether a server jar is VR players' server side: Resin VR or Vivecraft (mods), or Vivecraft Spigot Extension.
+fn is_vr_jar(project_id: &str, name: &str) -> bool {
+    let lower = name.to_lowercase();
+    [crate::game::vr::RESIN_VR_GITHUB, crate::game::vr::VIVECRAFT_MODRINTH, VIVECRAFT_SPIGOT].contains(&project_id) || lower.contains("vivecraft") || lower.starts_with("resinvr")
+}
+
+/// The server's VR jars (on or switched off): a hybrid's are its mods.
+async fn vr_jars(meta: &View) -> Vec<String> {
+    let idx = load_index(meta).await;
+    let Ok(dir) = folder(meta) else { return Vec::new() };
+    jar_names(&dir)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|n| {
+            let base = n.strip_suffix(".disabled").unwrap_or(n);
+            let pid = idx.get(&key(n)).or_else(|| idx.get(&key(base))).map(|e| e.project_id.as_str()).unwrap_or_default();
+            is_vr_jar(pid, base)
+        })
+        .collect()
+}
+
+/// Settings → VR players: whether the server can have VR players' server side, and whether it's there and on.
+pub async fn vr_status(id: &str) -> Result<Value> {
+    let meta = view(id, Some("mods")).await?;
+    let supported = meta.kind.loader().is_some() || meta.kind.bukkit();
+    let jars = if supported { vr_jars(&meta).await } else { Vec::new() };
+    Ok(json!({ "supported": supported, "installed": !jars.is_empty(), "enabled": jars.iter().any(|n| !n.ends_with(".disabled")) }))
+}
+
+/// VR players on: the server gets VR's server side, so VR players are seen with their real head and hands, can
+/// crawl, climb and roomscale-swing, and the server keeps their reach and hitbox right; players without VR join as
+/// before. A mod server gets Resin VR (else Vivecraft, the same mod VR players have); a plugin server, Vivecraft Spigot
+/// Extension. A copy that was off goes back on. Off: it goes to the Recycle Bin. While the server runs, the change
+/// waits for it to stop.
+pub async fn vr_set(id: &str, on: bool) -> Result<()> {
+    let meta = view(id, Some("mods")).await?;
+    let modded = meta.kind.loader().is_some();
+    if !modded && !meta.kind.bukkit() {
+        bail!("VR players' server side needs a mod server (Fabric, NeoForge, Forge, Quilt) or a plugin server (Paper, Purpur, Spigot…).");
+    }
+    let jars = vr_jars(&meta).await;
+    if on {
+        if jars.iter().any(|n| !n.ends_with(".disabled")) {
+            return Ok(());
+        }
+        if let Some(off) = jars.iter().find(|n| n.ends_with(".disabled")) {
+            return toggle(id, off, Some("mods")).await;
+        }
+        if !modded {
+            return install(id, VIVECRAFT_SPIGOT, None, Some("mods")).await;
+        }
+        return match install(id, crate::game::vr::RESIN_VR_GITHUB, None, Some("mods")).await {
+            Ok(()) => Ok(()),
+            Err(_) => install(id, crate::game::vr::VIVECRAFT_MODRINTH, None, Some("mods")).await,
+        };
+    }
+    for n in jars {
+        remove(id, &n, Some("mods")).await?;
+    }
+    Ok(())
+}
+
 /// Lets Bedrock players join a Java server: installs Floodgate, then Geyser (and Fabric API on Fabric). With
 /// Floodgate there, Geyser signs Bedrock players in through Floodgate by itself, so they need no Java account.
 pub async fn bedrock_enable(id: &str) -> Result<()> {
@@ -2158,6 +2224,18 @@ pub async fn check_updates(id: &str, area: Option<&str>) -> Result<Vec<ServerAdd
         }
     }
     Ok(items)
+}
+
+#[cfg(test)]
+mod vr_tests {
+    #[test]
+    fn vr_jars_are_known_by_project_or_name() {
+        assert!(super::is_vr_jar("gh:ResinCoreAI/ResinVR", "anything.jar"));
+        assert!(super::is_vr_jar("", "ResinVR-1.0.0-fabric-1.21-1.21.1.jar"));
+        assert!(super::is_vr_jar("", "vivecraft-1.21.1-1.3.15-neoforge.jar"));
+        assert!(super::is_vr_jar("o8TGTrsR", "VSE.jar"));
+        assert!(!super::is_vr_jar("P7dR8mSH", "fabric-api.jar"));
+    }
 }
 
 #[cfg(test)]

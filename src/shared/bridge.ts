@@ -363,6 +363,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       multicoreUndo: fn('server:multicoreUndo'),
       moveToFolia: fn('server:moveToFolia'),
       undoFolia: fn('server:undoFolia'),
+      vr: fn('server:vr'),
+      setVr: fn('server:setVr'),
       antiCheat: fn('server:antiCheat'),
       setAntiCheat: fn('server:setAntiCheat'),
       listing: fn('server:listing'),

@@ -527,6 +527,13 @@ export default function SettingsPage() {
                 </div>
                 <Switch on={s.gamepad !== false} onChange={(v) => set({ gamepad: v })} label={t('settings.gamepad')} />
               </div>
+              <div className="setting">
+                <div className="text">
+                  <b>{t('settings.autoController')}</b>
+                  <span>{t('settings.autoController.hint')}</span>
+                </div>
+                <Switch on={s.autoController !== false} onChange={(v) => set({ autoController: v })} label={t('settings.autoController')} />
+              </div>
               <BigScreenSettings />
               <div className="setting">
                 <div className="text">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Blocks, Combine, Cpu, Fish, FileArchive, FlaskConical, Hammer, Layers, Leaf, Loader2, Network, Package, Pickaxe, Plug, Puzzle, Search, Server, Smartphone, Sparkles, Star, Sunrise } from 'lucide-react'
+import { Blocks, Combine, Cpu, Fish, FileArchive, FlaskConical, Glasses, Hammer, Layers, Leaf, Loader2, Network, Package, Pickaxe, Plug, Puzzle, Search, Server, Smartphone, Sparkles, Star, Sunrise } from 'lucide-react'
 import type {
   ContentSource,
   Instance,
@@ -204,6 +204,8 @@ export default function NewServerModal({
   const instances = pc ? (there ?? []) : here
   const [mode, setMode] = useState<Mode>(fromInstance ? 'instance' : 'software')
   const [name, setName] = useState('')
+  // Support VR players: VR's server side goes in once the server is made (api.server.setVr).
+  const [vr, setVr] = useState(false)
   const [error, setError] = useState<string>()
 
   // Server software, all on one page: what the middle shows ("Start here", one group, or a search) and the pick.
@@ -360,6 +362,10 @@ export default function NewServerModal({
           ? !!instance
           : true
 
+  // VR's server side fits mod servers (Fabric, Quilt, Forge, NeoForge) and plugin servers (Paper and its family); a
+  // modpack or instance becomes a mod server, mostly. The engine says so plainly when the server can't have it.
+  const vrPossible = mode !== 'software' || ['fabric', 'quilt', 'forge', 'neoforge', 'paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit'].includes(serverKind)
+
   // The dialog closes right away: downloading and installing goes on in the background, shown at the bottom right.
   const create = () => {
     let source: ServerSource | undefined
@@ -374,7 +380,17 @@ export default function NewServerModal({
       source
     })
     onClose()
-    request.then(onCreated, (e) => toast((e as Error).message, 'error'))
+    request.then(
+      (r) => {
+        onCreated(r)
+        if (vr)
+          void api.server.setVr(r.server.id, true).then(
+            () => toast(t('servers.vr.on'), 'success'),
+            (e) => toast((e as Error).message, 'error')
+          )
+      },
+      (e) => toast((e as Error).message, 'error')
+    )
   }
 
   return (
@@ -392,6 +408,12 @@ export default function NewServerModal({
               </b>
               {loader && loaderVersion ? ` · ${loaderVersion}` : build ? ` · ${builds?.find((b) => b.id === build)?.label ?? build}` : ''}
             </span>
+          )}
+          {vrPossible && (
+            <label className="row" style={{ gap: 6, marginRight: 'auto' }} title={t('servers.vr.hint')}>
+              <input type="checkbox" checked={vr} onChange={(e) => setVr(e.target.checked)} />
+              <Glasses size={16} /> {t('servers.create.vr')}
+            </label>
           )}
           <button className="btn ghost" onClick={onClose}>
             {t('common.cancel')}

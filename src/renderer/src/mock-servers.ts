@@ -90,6 +90,7 @@ export function mockServers(): {
   const cfTokens: Record<string, boolean> = {}
   const owns: Record<string, DomainOwnership> = {}
   const grim: Record<string, boolean> = {}
+  const vrOn: Record<string, boolean> = {}
   /** Mirrors domain.rs: the records the server's domain needs for its current route. */
   const domainInfo = (id: string): DomainInfo => {
     const s = find(id)
@@ -924,6 +925,12 @@ export function mockServers(): {
     multicoreUndo: async (id) => mockMulticore(find(id).type),
     moveToFolia: async () => ({ reason: 'folia', items: [], undo: [], moved: { kind: 'paper' } }),
     undoFolia: async (id) => mockMulticore(find(id).type),
+    vr: async (id) => ({ supported: find(id).type !== 'vanilla', installed: !!vrOn[id], enabled: !!vrOn[id] }),
+    setVr: async (id, on) => {
+      await wait(null, on ? 1600 : 500)
+      vrOn[id] = on
+      return { supported: true, installed: on, enabled: on }
+    },
     antiCheat: async (id) => ({ supported: find(id).type !== 'vanilla', installed: !!grim[id], enabled: !!grim[id] }),
     setAntiCheat: async (id, on) => {
       await wait(null, on ? 1600 : 500)

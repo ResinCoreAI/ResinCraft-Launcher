@@ -1,5 +1,5 @@
-// Controller mode (big screen mode) and controller mods. When a game starts in big screen mode with a controller
-// connected, it gets a controller mod: the one it has is turned on, or one made for its version and loader is added
+// Controller detection and controller mods. When a game starts with a controller connected (Settings → "Add a
+// controller mod by itself", on by default; with it off, only in controller mode), it gets a controller mod: the one it has is turned on, or one made for its version and loader is added
 // (components/ControllerSupport.tsx). The instances this turned on are remembered, and their mod is turned off again
 // once no controller is connected: when the last one disconnects, or at a start without one. While that game runs,
 // the engine turns the file off as the game closes. An instance whose switch the player set by hand is left alone.
@@ -64,7 +64,7 @@ export async function controllerBeforeLaunch(id: string): Promise<{ text: string
       const text = await turnOffAuto(id)
       return text ? { text } : undefined
     }
-    if (!isBigScreen()) return undefined
+    if (!isBigScreen() && (await api.settings.get()).autoController === false) return undefined
     const inst: Instance | undefined = (await api.instances.list()).find((i) => i.id === id)
     if (!inst || inst.loader === 'vanilla' || inst.loader === 'horizon') return undefined
     // An instance whose switch the player turned off by hand stays off.

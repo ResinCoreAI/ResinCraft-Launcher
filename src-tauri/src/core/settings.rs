@@ -60,9 +60,13 @@ pub struct Settings {
     /// Live mixin mods (beta, needs `live_mods`): those games run on a JetBrains Runtime, and mods with mixins can be
     /// added live too (their mixins are applied to the classes the game already loaded).
     pub live_mixins: bool,
-    /// VR mode (game/vr.rs `before_launch`): while a VR runtime runs, every modded instance started gets VR (Vivecraft
-    /// added or turned on); without one, its VR mod is turned off so the game starts on the monitor.
+    /// VR mode (game/vr.rs `before_launch`, on by default): while a VR runtime runs, every instance started gets VR
+    /// (Resin VR added or turned on; a vanilla one starts with Fabric for it); without one, its VR mod is turned off so
+    /// the game starts on the monitor.
     pub vr_mode: bool,
+    /// Controller detection (renderer controllerAuto.ts, on by default): a game started with a controller connected gets
+    /// a controller mod, turned off again once no controller is connected. Off: only in controller mode.
+    pub auto_controller: bool,
     pub java_path: String,
     pub auto_java: bool,
     /// "keep" | "minimize" | "hide"
@@ -174,7 +178,8 @@ impl Default for Settings {
             friends_offline: false,
             live_mods: false,
             live_mixins: false,
-            vr_mode: false,
+            vr_mode: true,
+            auto_controller: true,
             java_path: String::new(),
             auto_java: true,
             on_launch: "minimize".into(),

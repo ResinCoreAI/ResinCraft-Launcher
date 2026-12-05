@@ -243,6 +243,12 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "server:devUpload" => json(admin::dev_upload(args.get(0)?).await?),
         // Admin -> Dev for the relay's developers (not admins): the same routes with the relay session.
         "server:devCall" => json(admin::dev_call(&args.get::<String>(0)?, &args.get::<String>(1)?, args.get::<Option<Value>>(2)?).await?),
+        "server:vr" => json(plugins::vr_status(&args.get::<String>(0)?).await?),
+        "server:setVr" => {
+            let id: String = args.get(0)?;
+            plugins::vr_set(&id, args.get(1)?).await?;
+            json(plugins::vr_status(&id).await?)
+        }
         "server:antiCheat" => json(plugins::anticheat_status(&args.get::<String>(0)?).await?),
         "server:setAntiCheat" => {
             let id: String = args.get(0)?;

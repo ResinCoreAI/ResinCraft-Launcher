@@ -13,6 +13,7 @@ import {
   FolderOpen,
   FolderTree,
   Gamepad2,
+  Glasses,
   Globe,
   Home as HomeIcon,
   ImagePlus,
@@ -1952,7 +1953,47 @@ function AntiXraySection({ s }: { s: ServerInfo }) {
           </div>
         )}
         <AntiCheatSetting s={s} />
+        <VrPlayersSetting s={s} />
       </div>
+    </div>
+  )
+}
+
+/** VR players: a switch that installs VR's server side (Resin VR or Vivecraft on a mod server, Vivecraft Spigot
+ * Extension on a plugin server) or takes it away. */
+function VrPlayersSetting({ s }: { s: ServerInfo }) {
+  const { toast } = useStore()
+  const [vr, setVr] = useState<{ supported: boolean; installed: boolean; enabled: boolean }>()
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    void api.server.vr(s.id).then(
+      (v) => live && setVr(v),
+      () => {}
+    )
+    return () => void (live = false)
+  }, [s.id])
+  if (!vr?.supported) return null
+  const set = async (on: boolean) => {
+    setBusy(true)
+    try {
+      setVr(await api.server.setVr(s.id, on))
+      toast(t(on ? 'servers.vr.on' : 'servers.vr.off'), s.state === 'running' ? 'info' : 'success')
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="setting">
+      <div className="text">
+        <b className="row" style={{ gap: 8 }}>
+          <Glasses size={16} /> {t('servers.vr')}
+        </b>
+        <span>{t(vr.enabled ? 'servers.vr.onHint' : 'servers.vr.hint')}</span>
+      </div>
+      {busy ? <Loader2 className="spin" /> : <Switch on={vr.enabled} onChange={(v) => void set(v)} label={t('servers.vr')} />}
     </div>
   )
 }
