@@ -4585,6 +4585,8 @@ const dict: Dict = {
   "vr.ready": "준비됨",
   "vr.none": "아직 {what}을(를) 지원하는 VR 모드가 없습니다. Resin VR는 Minecraft 1.18.2 이상에서 작동합니다.",
   "vr.needsLoader": "VR에는 모드 로더(Fabric, NeoForge, Forge 또는 Quilt)가 필요합니다. 이 인스턴스에는 없습니다.",
+  "vr.vanilla": "이 인스턴스는 바닐라로 유지됩니다. VR에서는 Fabric과 VR 모드만 넣고 시작하고, VR이 꺼져 있으면 넣지 않고 시작합니다.",
+  "vr.optifine": "바닐라 인스턴스에서는 OptiFine과 VR을 함께 쓸 수 없습니다. 여기서 OptiFine을 빼거나 Fabric, NeoForge, Forge, Quilt 인스턴스에서 VR을 플레이하세요.",
   "vr.runtime.found": "VR 런타임 발견: {names}",
   "vr.runtime.none": "이 PC에서 VR 런타임을 찾지 못했습니다. SteamVR(HTC Vive, Valve Index, Windows Mixed Reality, Steam Link를 통한 Quest) 또는 Meta Quest Link 앱(Rift, Link·Air Link를 통한 Quest)을 설치한 뒤 헤드셋을 연결하세요.",
   "controller.title": "컨트롤러 지원",

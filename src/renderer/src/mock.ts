@@ -614,7 +614,16 @@ export function mockApi(): ResinApi {
         ]),
       browse: async () => null
     },
-    vr: { runtimes: () => wait({ steamvr: true, openxr: 'SteamVR', oculus: false }) },
+    vr: {
+      runtimes: () => wait({ steamvr: true, openxr: 'SteamVR', oculus: false }),
+      install: async (id) => {
+        if (!mods.some((m) => m.projectId === 'gh:ResinCoreAI/ResinVR'))
+          mods.push({ filename: 'ResinVR-1.0.0-fabric-1.21-1.21.1.jar', enabled: true, size: 3_100_000, kind: 'mod', title: 'Resin VR', projectId: 'gh:ResinCoreAI/ResinVR', versionNumber: '1.0.0' })
+        await wait(undefined, 800)
+        runs.modsChanged(id)
+        return 'Resin VR'
+      }
+    },
     optifine: {
       browse: async () => 'C:\\Users\\you\\Downloads\\OptiFine_1.21.1_HD_U_J1.jar',
       inspect: async (path, mc) => {

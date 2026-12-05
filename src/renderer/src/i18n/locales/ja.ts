@@ -4589,6 +4589,8 @@ const dict: Dict = {
   "vr.ready": "準備完了",
   "vr.none": "{what}に対応したVR Modはまだありません。Resin VRはMinecraft 1.18.2以降で動作します。",
   "vr.needsLoader": "VRにはModローダー（Fabric、NeoForge、Forge、Quilt）が必要です。このインスタンスにはありません。",
+  "vr.vanilla": "このインスタンスはバニラのままです。VRではFabricとVR Modだけを入れて起動し、VRオフのときは入れずに起動します。",
+  "vr.optifine": "バニラのインスタンスではOptiFineとVRを一緒に使えません。ここでOptiFineを外すか、Fabric、NeoForge、Forge、QuiltのインスタンスでVRを遊んでください。",
   "vr.runtime.found": "VRランタイムが見つかりました：{names}",
   "vr.runtime.none": "このPCにVRランタイムが見つかりません。SteamVR（HTC Vive、Valve Index、Windows Mixed Reality、Steam Link経由のQuest）またはMeta Quest Linkアプリ（Rift、LinkやAir Link経由のQuest）をインストールし、ヘッドセットを接続してください。",
   "controller.title": "コントローラー対応",

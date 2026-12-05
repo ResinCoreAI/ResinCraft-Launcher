@@ -4684,6 +4684,8 @@ const dict: Dict = {
   "vr.ready": "Gotowe",
   "vr.none": "Żaden mod VR nie obsługuje jeszcze {what}. Resin VR działa na Minecraft 1.18.2 i nowszych.",
   "vr.needsLoader": "VR wymaga mod loadera (Fabric, NeoForge, Forge lub Quilt). Ta instancja go nie ma.",
+  "vr.vanilla": "Ta instancja zostaje vanilla: w VR gra startuje tylko z Fabric i modem VR, a bez nich, gdy VR jest wyłączone.",
+  "vr.optifine": "VR nie działa z OptiFine w instancji vanilla. Usuń tu OptiFine albo graj w VR w instancji Fabric, NeoForge, Forge lub Quilt.",
   "vr.runtime.found": "Znaleziono środowisko VR: {names}",
   "vr.runtime.none": "Nie znaleziono środowiska VR na tym komputerze. Zainstaluj SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest przez Steam Link) lub aplikację Meta Quest Link (Rift, Quest przez Link lub Air Link), a potem podłącz gogle.",
   "controller.title": "Obsługa kontrolera",

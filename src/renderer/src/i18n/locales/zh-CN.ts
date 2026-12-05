@@ -4580,6 +4580,8 @@ const dict: Dict = {
   "vr.ready": "就绪",
   "vr.none": "暂无支持 {what} 的 VR 模组。Resin VR 支持 Minecraft 1.18.2 及更新版本。",
   "vr.needsLoader": "VR 需要模组加载器（Fabric、NeoForge、Forge 或 Quilt）。此实例没有。",
+  "vr.vanilla": "此实例仍是原版：VR 时游戏只加上 Fabric 和 VR 模组启动，关闭 VR 时不加。",
+  "vr.optifine": "原版实例上的 OptiFine 无法与 VR 一起使用。请在此移除 OptiFine，或在 Fabric、NeoForge、Forge 或 Quilt 实例中玩 VR。",
   "vr.runtime.found": "已找到 VR 运行时：{names}",
   "vr.runtime.none": "此电脑上未找到 VR 运行时。请安装 SteamVR（HTC Vive、Valve Index、Windows Mixed Reality、通过 Steam Link 的 Quest）或 Meta Quest Link 应用（Rift、通过 Link 或 Air Link 的 Quest），然后连接头显。",
   "controller.title": "手柄支持",

@@ -63,7 +63,10 @@ export function InstanceVr({ inst }: { inst: Instance }) {
   const [mod, setMod] = useState<ContentItem | null>()
   const [busy, setBusy] = useState<'on' | 'off'>()
   const [runtimes, setRuntimes] = useState<VrRuntimes | null>()
-  const modded = inst.loader !== 'vanilla' && inst.loader !== 'horizon'
+  // A vanilla instance plays in VR too: its VR game starts with Fabric and the VR mod alone (game/vr.rs). Not with
+  // OptiFine on vanilla, which starts through launchwrapper.
+  const vanilla = inst.loader === 'vanilla'
+  const modded = inst.loader !== 'horizon' && !(vanilla && inst.optifine)
   const running = games[inst.id] === 'running' || games[inst.id] === 'preparing'
   const on = !!mod?.enabled
 
@@ -88,6 +91,8 @@ export function InstanceVr({ inst }: { inst: Instance }) {
       if (mod) {
         if (mod.enabled !== want) await api.content.toggle(inst.id, 'mod', mod.filename)
         toast(want ? t('vr.turnedOn', { name: mod.title ?? mod.filename }) : t('vr.turnedOff', { name: mod.title ?? mod.filename }), 'success')
+      } else if (want && vanilla) {
+        toast(t('vr.added', { name: await api.vr.install(inst.id) }), 'success')
       } else if (want) {
         const pick = await findVrMod(inst)
         if (!pick) {
@@ -107,7 +112,7 @@ export function InstanceVr({ inst }: { inst: Instance }) {
   const usable = modded && !running && !busy && !task && mod !== undefined
 
   const status = !modded
-    ? t('vr.needsLoader')
+    ? t(vanilla ? 'vr.optifine' : 'vr.needsLoader')
     : running
       ? t('vr.running')
       : busy === 'on' && !mod
@@ -129,6 +134,7 @@ export function InstanceVr({ inst }: { inst: Instance }) {
               <Glasses size={16} /> {t('vr.switch')}
             </b>
             <span>{status}</span>
+            {modded && vanilla && <div className="hint">{t('vr.vanilla')}</div>}
             {modded && runtimes !== undefined && (
               <div className={found ? 'hint' : 'hint warn'}>
                 {found ? t('vr.runtime.found', { names: runtimeNames(runtimes!) }) : t('vr.runtime.none')}

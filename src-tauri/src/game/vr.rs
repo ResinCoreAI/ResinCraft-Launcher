@@ -44,6 +44,10 @@ impl VrRuntimes {
 pub async fn handle(channel: &str, _args: Args) -> Result<Value> {
     match channel {
         "vr:runtimes" => json(tokio::task::spawn_blocking(detect).await?),
+        "vr:install" => {
+            let id: String = _args.get(0)?;
+            json(install_vanilla(&id).await?)
+        }
         _ => bail!("Unknown request: {channel}"),
     }
 }
@@ -226,7 +230,7 @@ pub fn plan(mod_files: &[String], vr_running: bool) -> VrStep {
 /// Modrinth, or turned back on); without one, its VR mod is turned off so the game starts on the monitor. Returns lines
 /// for the game log, (text, is a warning).
 pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
-    if matches!(inst.loader, LoaderType::Vanilla | LoaderType::Horizon) {
+    if inst.loader == LoaderType::Horizon || (inst.loader == LoaderType::Vanilla && !vanilla_vr_possible(inst)) {
         return Vec::new();
     }
     let running = tokio::task::spawn_blocking(runtime_running).await.ok().flatten();
@@ -259,10 +263,13 @@ pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
         VrStep::Install => {
             let runtime = running.unwrap_or("VR");
             // Resin VR first; Vivecraft where Resin VR has no build for this version and loader.
-            let resin = crate::content::github::install(&inst.id, RESIN_VR_GITHUB, ContentKind::Mod, None).await;
-            let added = match resin {
-                Ok(()) => Ok("Resin VR"),
-                Err(_) => crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await.map(|()| "Vivecraft"),
+            let added = if inst.loader == LoaderType::Vanilla {
+                install_vanilla(&inst.id).await
+            } else {
+                match crate::content::github::install(&inst.id, RESIN_VR_GITHUB, ContentKind::Mod, None).await {
+                    Ok(()) => Ok("Resin VR"),
+                    Err(_) => crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await.map(|()| "Vivecraft"),
+                }
             };
             match added {
                 Ok(name) => lines.push((format!("VR mode: {runtime} is running, so {name} is added to this instance"), false)),
@@ -271,6 +278,65 @@ pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
         }
     }
     lines
+}
+
+// ---------- VR on vanilla instances ----------
+
+/// Whether a vanilla instance can play in VR: its game then starts with the Fabric loader and the VR mod alone, while the
+/// instance itself stays vanilla. Not with OptiFine on vanilla, which starts through launchwrapper.
+pub fn vanilla_vr_possible(inst: &Instance) -> bool {
+    inst.loader == LoaderType::Vanilla && inst.optifine.is_none()
+}
+
+/// Whether the instance's mods folder has a VR mod turned on.
+pub fn has_vr_on(inst: &Instance) -> bool {
+    std::fs::read_dir(crate::content::index::folder_of(inst, ContentKind::Mod))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| vr_mod_on(&e.file_name().to_string_lossy()))
+}
+
+fn vr_mod_on(file: &str) -> bool {
+    is_vr_mod(file) && !file.to_lowercase().ends_with(".disabled")
+}
+
+/// The vanilla instance as its VR game starts: Fabric's newest stable loader for its version, and no live mods (they'd
+/// add Fabric API and an agent to a game that should only get VR).
+pub async fn with_fabric(inst: &Instance) -> Result<Instance> {
+    let mut game = inst.clone();
+    game.loader_version = Some(crate::game::loaders::latest_loader(LoaderType::Fabric, &inst.mc_version).await?);
+    game.loader = LoaderType::Fabric;
+    game.live_mods = Some(false);
+    game.live_mixins = Some(false);
+    Ok(game)
+}
+
+/// Adds the VR mod's Fabric build to a vanilla instance: Resin VR, else Vivecraft. Returns which one was added.
+pub async fn install_vanilla(id: &str) -> Result<&'static str> {
+    let inst = crate::core::instances::get(id).await?;
+    if !vanilla_vr_possible(&inst) {
+        bail!("VR on {} needs a vanilla or modded instance without OptiFine", inst.name);
+    }
+    let mut fabric = inst.clone();
+    fabric.loader = LoaderType::Fabric;
+    crate::core::events::Task::run(crate::tr!("vr.installing", "Adding Resin VR made for this version…"), Some(inst.id.clone()), move |task| async move {
+        use crate::content::index::{load_index, save_index};
+        let mut idx = load_index(&fabric.id).await;
+        let name = match crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_GITHUB, ContentKind::Mod, None).await {
+            Ok(()) => "Resin VR",
+            Err(_) => {
+                let mut guard = crate::content::dupes::Guard::open(&fabric, ContentKind::Mod, &idx).await;
+                let res = crate::content::modrinth::install_into(&fabric, &task, &mut idx, &mut guard, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await;
+                guard.save().await;
+                res?;
+                "Vivecraft"
+            }
+        };
+        save_index(&fabric.id, &idx).await?;
+        Ok(name)
+    })
+    .await
 }
 
 /// `-Dresinvr.start=true|false` for Resin VR, with VR mode on: the game opens in the headset when a VR runtime is
@@ -393,6 +459,7 @@ mod tests {
         assert_eq!(plan(&files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"]), false), VrStep::Disable(files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"])));
         assert_eq!(plan(&files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"]), true), VrStep::Nothing);
         assert_eq!(start_flag(true), "-Dresinvr.start=true");
+        assert!(vr_mod_on("ResinVR-1.0.0-fabric-1.21-1.21.1.jar") && !vr_mod_on("vivecraft-1.21.1.jar.disabled") && !vr_mod_on("sodium.jar"));
         // Not mods: a config file named after it.
         assert_eq!(plan(&files(&["vivecraft-config.properties"]), true), VrStep::Install);
     }

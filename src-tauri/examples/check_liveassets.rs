@@ -109,6 +109,9 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     let loader = match wanted.as_str() {
         "neoforge" => LoaderType::Neoforge,
         "forge" => LoaderType::Forge,
+        // With RESIN_TEST_NO_AGENT=1: a vanilla instance gets VR the way its Play in VR switch adds it, and must start
+        // with Fabric and the VR mod.
+        "vanilla" => LoaderType::Vanilla,
         _ => LoaderType::Fabric,
     };
     let inst = instances::create(
@@ -127,9 +130,23 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     let mut ok = true;
 
     println!("1. start to the title screen");
+    if no_agent && loader == LoaderType::Vanilla {
+        println!("  VR mod added: {}", game::vr::install_vanilla(&inst.id).await?);
+    }
     game::launch_as(&inst.id, Some(&account.id), None).await?;
     if no_agent {
-        return Ok(wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await);
+        let mut ok = wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
+        if loader == LoaderType::Vanilla {
+            ok &= wait(seen, "the vanilla game started with Fabric for VR", 1, |s| s.lines.iter().any(|l| l.contains("starts with Fabric"))).await;
+            ok &= wait(seen, "Fabric loaded the VR mod", 1, |s| {
+                s.lines.iter().any(|l| l.contains("Loading") && l.contains("mods")) && s.lines.iter().any(|l| {
+                    let l = l.to_lowercase();
+                    l.contains("- vivecraft") || l.contains("- resinvr")
+                })
+            })
+            .await;
+        }
+        return Ok(ok);
     }
     ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
     ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;

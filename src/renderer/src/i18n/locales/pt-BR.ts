@@ -4634,6 +4634,8 @@ const dict: Dict = {
   "vr.ready": "Pronto",
   "vr.none": "Nenhum mod de RV suporta {what} ainda. O Resin VR funciona no Minecraft 1.18.2 e posteriores.",
   "vr.needsLoader": "A RV precisa de um carregador de mods (Fabric, NeoForge, Forge ou Quilt). Esta instância não tem.",
+  "vr.vanilla": "Esta instância continua vanilla: em RV o jogo abre só com o Fabric e o mod de RV, e sem eles quando a RV está desligada.",
+  "vr.optifine": "A RV não funciona com OptiFine em uma instância vanilla. Remova o OptiFine aqui ou jogue em RV numa instância Fabric, NeoForge, Forge ou Quilt.",
   "vr.runtime.found": "Runtime de RV encontrado: {names}",
   "vr.runtime.none": "Nenhum runtime de RV encontrado neste PC. Instale o SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest pelo Steam Link) ou o app Meta Quest Link (Rift, Quest pelo Link ou Air Link) e conecte o headset.",
   "controller.title": "Suporte a controle",

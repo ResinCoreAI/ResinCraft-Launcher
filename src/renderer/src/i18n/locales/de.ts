@@ -4622,6 +4622,8 @@ const dict: Dict = {
   "vr.ready": "Bereit",
   "vr.none": "Noch keine VR-Mod unterstützt {what}. Resin VR läuft ab Minecraft 1.18.2.",
   "vr.needsLoader": "VR braucht einen Mod-Loader (Fabric, NeoForge, Forge oder Quilt). Diese Instanz hat keinen.",
+  "vr.vanilla": "Diese Instanz bleibt Vanilla: In VR startet das Spiel nur mit Fabric und der VR-Mod, ohne VR ohne beides.",
+  "vr.optifine": "VR läuft nicht mit OptiFine auf einer Vanilla-Instanz. Entferne OptiFine hier oder spiele VR in einer Fabric-, NeoForge-, Forge- oder Quilt-Instanz.",
   "vr.runtime.found": "VR-Laufzeit gefunden: {names}",
   "vr.runtime.none": "Keine VR-Laufzeit auf diesem PC gefunden. Installiere SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest über Steam Link) oder die Meta-Quest-Link-App (Rift, Quest über Link oder Air Link) und verbinde dann dein Headset.",
   "controller.title": "Controller-Unterstützung",

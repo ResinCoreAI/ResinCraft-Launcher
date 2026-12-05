@@ -4582,6 +4582,8 @@ const dict: Dict = {
   "vr.ready": "พร้อม",
   "vr.none": "ยังไม่มีม็อด VR ที่รองรับ {what} Resin VR ใช้ได้กับ Minecraft 1.18.2 ขึ้นไป",
   "vr.needsLoader": "VR ต้องใช้ตัวโหลดม็อด (Fabric, NeoForge, Forge หรือ Quilt) อินสแตนซ์นี้ไม่มี",
+  "vr.vanilla": "อินสแตนซ์นี้ยังเป็นวานิลลา: ตอนเล่น VR เกมจะเริ่มพร้อม Fabric และม็อด VR เท่านั้น และเมื่อปิด VR จะเริ่มโดยไม่มีทั้งสองอย่าง",
+  "vr.optifine": "VR ใช้กับ OptiFine บนอินสแตนซ์วานิลลาไม่ได้ เอา OptiFine ออกที่นี่ หรือเล่น VR ในอินสแตนซ์ Fabric, NeoForge, Forge หรือ Quilt",
   "vr.runtime.found": "พบรันไทม์ VR: {names}",
   "vr.runtime.none": "ไม่พบรันไทม์ VR ในพีซีเครื่องนี้ ติดตั้ง SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest ผ่าน Steam Link) หรือแอป Meta Quest Link (Rift, Quest ผ่าน Link หรือ Air Link) แล้วต่อแว่น",
   "controller.title": "รองรับจอย",

@@ -4652,6 +4652,8 @@ const dict: Dict = {
   "vr.ready": "Prêt",
   "vr.none": "Aucun mod VR ne prend encore en charge {what}. Resin VR fonctionne à partir de Minecraft 1.18.2.",
   "vr.needsLoader": "La VR nécessite un chargeur de mods (Fabric, NeoForge, Forge ou Quilt). Cette instance n’en a pas.",
+  "vr.vanilla": "Cette instance reste vanilla : en VR, le jeu démarre avec Fabric et le mod VR seulement, et sans eux quand la VR est désactivée.",
+  "vr.optifine": "La VR ne fonctionne pas avec OptiFine sur une instance vanilla. Retire OptiFine ici, ou joue en VR dans une instance Fabric, NeoForge, Forge ou Quilt.",
   "vr.runtime.found": "Runtime VR trouvé : {names}",
   "vr.runtime.none": "Aucun runtime VR trouvé sur ce PC. Installez SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest via Steam Link) ou l’application Meta Quest Link (Rift, Quest via Link ou Air Link), puis branchez votre casque.",
   "controller.title": "Prise en charge des manettes",

@@ -4652,6 +4652,8 @@ const dict: Dict = {
   "vr.ready": "Готово",
   "vr.none": "Пока ни один VR-мод не поддерживает {what}. Resin VR работает на Minecraft 1.18.2 и новее.",
   "vr.needsLoader": "Для VR нужен загрузчик модов (Fabric, NeoForge, Forge или Quilt). У этой сборки его нет.",
+  "vr.vanilla": "Сборка остаётся ванильной: в VR игра запускается только с Fabric и VR-модом, а без VR — без них.",
+  "vr.optifine": "VR не работает с OptiFine в ванильной сборке. Уберите здесь OptiFine или играйте в VR в сборке Fabric, NeoForge, Forge или Quilt.",
   "vr.runtime.found": "Найдена VR-среда: {names}",
   "vr.runtime.none": "VR-среда на этом ПК не найдена. Установите SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest через Steam Link) или приложение Meta Quest Link (Rift, Quest через Link или Air Link), затем подключите шлем.",
   "controller.title": "Поддержка геймпада",

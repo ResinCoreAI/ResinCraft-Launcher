@@ -980,7 +980,28 @@ pub async fn launch_instance(id: &str, settings: &Settings, auth: LaunchAuth, ho
 /// Like `launch_instance`, going to `target` (a server or a world) once the game is up.
 /// The instance can already be running with other accounts; each run gets its own log and state (see `Run`).
 pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth, hooks: LaunchHooks, target: Option<&Target>) -> Result<()> {
-    let inst = instances::get(id).await?;
+    let mut inst = instances::get(id).await?;
+    // VR on a vanilla instance: VR mode decides first (it may add the VR mod, or turn it off without a headset), then a
+    // game whose VR mod is on starts with Fabric and that mod alone. The instance itself stays vanilla.
+    let vanilla_vr = super::vr::vanilla_vr_possible(&inst);
+    let mut vr_lines: Vec<(String, bool)> = Vec::new();
+    if vanilla_vr {
+        if settings.vr_mode {
+            vr_lines = super::vr::before_launch(&inst).await;
+        }
+        if super::vr::has_vr_on(&inst) {
+            match super::vr::with_fabric(&inst).await {
+                Ok(game) => {
+                    vr_lines.push((
+                        format!("VR: {} is vanilla, so this game starts with Fabric {} for its VR mod; nothing else is added", inst.name, game.loader_version.clone().unwrap_or_default()),
+                        false,
+                    ));
+                    inst = game;
+                }
+                Err(e) => vr_lines.push((format!("VR: Fabric couldn't be set up for Minecraft {} ({e}), so the game starts without VR", inst.mc_version), true)),
+            }
+        }
+    }
     let horizon = inst.loader == LoaderType::Horizon;
     if horizon {
         super::horizon::check_owner(&auth)?;
@@ -1163,10 +1184,11 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         }
     }
     // VR mode (Settings → Game): VR follows the headset, added or turned on while a VR runtime runs, off without one.
-    if settings.vr_mode {
-        for (text, warn) in super::vr::before_launch(&inst).await {
-            push(LogLine { text, level: if warn { "warn" } else { "info" } });
-        }
+    if settings.vr_mode && !vanilla_vr {
+        vr_lines = super::vr::before_launch(&inst).await;
+    }
+    for (text, warn) in vr_lines {
+        push(LogLine { text, level: if warn { "warn" } else { "info" } });
     }
     let pre_launch = own.pre_launch.trim().to_string();
     if !pre_launch.is_empty() {

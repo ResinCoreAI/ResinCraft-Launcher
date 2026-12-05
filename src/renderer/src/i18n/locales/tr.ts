@@ -4603,6 +4603,8 @@ const dict: Dict = {
   "vr.ready": "Hazır",
   "vr.none": "Henüz hiçbir VR modu {what} desteklemiyor. Resin VR Minecraft 1.18.2 ve sonrasında çalışır.",
   "vr.needsLoader": "VR için bir mod yükleyici (Fabric, NeoForge, Forge veya Quilt) gerekir. Bu kurulumda yok.",
+  "vr.vanilla": "Bu kurulum vanilla kalır: VR'da oyun yalnızca Fabric ve VR moduyla başlar, VR kapalıyken onlar olmadan başlar.",
+  "vr.optifine": "VR, vanilla kurulumda OptiFine ile çalışmaz. OptiFine'ı buradan kaldır ya da VR'ı bir Fabric, NeoForge, Forge veya Quilt kurulumunda oyna.",
   "vr.runtime.found": "VR çalışma ortamı bulundu: {names}",
   "vr.runtime.none": "Bu bilgisayarda VR çalışma ortamı bulunamadı. SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Steam Link ile Quest) veya Meta Quest Link uygulamasını (Rift, Link ya da Air Link ile Quest) kurup başlığını bağla.",
   "controller.title": "Kontrolcü desteği",

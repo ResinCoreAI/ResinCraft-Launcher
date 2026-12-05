@@ -4593,6 +4593,8 @@ const dict: Dict = {
   "vr.ready": "Siap",
   "vr.none": "Belum ada mod VR yang mendukung {what}. Resin VR berjalan di Minecraft 1.18.2 dan yang lebih baru.",
   "vr.needsLoader": "VR butuh mod loader (Fabric, NeoForge, Forge, atau Quilt). Instance ini tidak punya.",
+  "vr.vanilla": "Instance ini tetap vanilla: dalam VR, game dimulai hanya dengan Fabric dan mod VR, dan tanpa keduanya saat VR mati.",
+  "vr.optifine": "VR tidak bisa berjalan dengan OptiFine di instance vanilla. Hapus OptiFine di sini, atau main VR di instance Fabric, NeoForge, Forge, atau Quilt.",
   "vr.runtime.found": "Runtime VR ditemukan: {names}",
   "vr.runtime.none": "Tidak ada runtime VR di PC ini. Pasang SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest lewat Steam Link) atau aplikasi Meta Quest Link (Rift, Quest lewat Link atau Air Link), lalu sambungkan headset.",
   "controller.title": "Dukungan controller",

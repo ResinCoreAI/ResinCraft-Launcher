@@ -4590,6 +4590,8 @@ const dict: Dict = {
   "vr.ready": "Sẵn sàng",
   "vr.none": "Chưa có mod VR nào hỗ trợ {what}. Resin VR chạy trên Minecraft 1.18.2 trở lên.",
   "vr.needsLoader": "VR cần trình tải mod (Fabric, NeoForge, Forge hoặc Quilt). Instance này không có.",
+  "vr.vanilla": "Instance này vẫn là vanilla: khi chơi VR, game chỉ khởi động cùng Fabric và mod VR, còn khi tắt VR thì không có chúng.",
+  "vr.optifine": "VR không chạy cùng OptiFine trên instance vanilla. Gỡ OptiFine ở đây, hoặc chơi VR trong instance Fabric, NeoForge, Forge hay Quilt.",
   "vr.runtime.found": "Đã tìm thấy runtime VR: {names}",
   "vr.runtime.none": "Không tìm thấy runtime VR trên máy này. Hãy cài SteamVR (HTC Vive, Valve Index, Windows Mixed Reality, Quest qua Steam Link) hoặc ứng dụng Meta Quest Link (Rift, Quest qua Link hoặc Air Link), rồi kết nối kính.",
   "controller.title": "Hỗ trợ tay cầm",

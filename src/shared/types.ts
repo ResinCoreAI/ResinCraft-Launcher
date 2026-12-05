@@ -3727,6 +3727,8 @@ export interface ResinApi {
   }
   vr: {
     runtimes(): Promise<VrRuntimes>
+    /** Adds the VR mod's Fabric build to a vanilla instance (its VR game starts with Fabric); which mod was added. */
+    install(instanceId: string): Promise<string>
   }
   /** Discover → My projects: posting to ResinCraft Relay for Discover's ResinCraft source. */
   community: {
