@@ -3732,6 +3732,10 @@ export interface ResinApi {
     /** Adds the VR mod's Fabric build to a vanilla instance (its VR game starts with Fabric); which mod was added. */
     install(instanceId: string): Promise<string>
   }
+  /** Whether a controller is plugged in, asked of the system (game/gamepad.rs); null where it can't be asked. */
+  gamepad: {
+    connected(): Promise<boolean | null>
+  }
   /** Discover → My projects: posting to ResinCraft Relay for Discover's ResinCraft source. */
   community: {
     mine(): Promise<CommunityMine>

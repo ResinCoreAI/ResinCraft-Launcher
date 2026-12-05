@@ -615,6 +615,7 @@ export function mockApi(): ResinApi {
         ]),
       browse: async () => null
     },
+    gamepad: { connected: async () => false },
     vr: {
       runtimes: () => wait({ steamvr: true, openxr: 'SteamVR', oculus: false }),
       install: async (id) => {

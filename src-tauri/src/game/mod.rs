@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod crashfix;
 pub mod forge;
+pub mod gamepad;
 pub mod horizon;
 pub mod horizon_native;
 pub mod jarmods;

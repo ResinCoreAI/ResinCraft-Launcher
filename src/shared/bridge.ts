@@ -202,6 +202,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
     },
     java: { list: fn('java:list'), browse: fn('java:browse') },
     vr: { runtimes: fn('vr:runtimes'), install: fn('vr:install') },
+    gamepad: { connected: fn('gamepad:connected') },
     community: {
       mine: fn('community:mine'),
       save: fn('community:save'),

@@ -3,6 +3,8 @@
 // (components/ControllerSupport.tsx). The instances this turned on are remembered, and their mod is turned off again
 // once no controller is connected: when the last one disconnects, or at a start without one. While that game runs,
 // the engine turns the file off as the game closes. An instance whose switch the player set by hand is left alone.
+// "Connected" asks the system too (game/gamepad.rs): the window only sees a controller after one of its buttons was
+// pressed while the launcher had focus, so a pad plugged in and never touched would be missed.
 import type { Instance } from '@shared/types'
 import { api } from './api'
 import { isBigScreen } from './bigScreen'
@@ -34,10 +36,20 @@ export function forgetAutoController(id: string) {
   if (ids.delete(id)) saveIds(ids)
 }
 
-/** Whether a controller is connected now. */
+/** Whether the window sees a connected controller now (only after one of its buttons was pressed). */
 export function padConnected(): boolean {
   if (typeof navigator.getGamepads !== 'function') return false
   return [...navigator.getGamepads()].some((p) => p?.connected)
+}
+
+/** Whether a controller is plugged in: the window's list, else the system's (pads never touched count too). */
+export async function padPluggedIn(): Promise<boolean> {
+  if (padConnected()) return true
+  try {
+    return (await api.gamepad.connected()) === true
+  } catch {
+    return false
+  }
 }
 
 /** Turns off the controller mod this turned on for the instance; what to tell the player, if anything. */
@@ -60,7 +72,7 @@ async function turnOffAuto(id: string): Promise<string | undefined> {
  */
 export async function controllerBeforeLaunch(id: string): Promise<{ text: string; error?: boolean } | undefined> {
   try {
-    if (!padConnected()) {
+    if (!(await padPluggedIn())) {
       const text = await turnOffAuto(id)
       return text ? { text } : undefined
     }
@@ -106,8 +118,10 @@ export function markControllerChosen(id: string) {
 
 /** When the last controller disconnects, every controller mod this turned on is turned off; `tell` shows each. */
 export function watchControllerDisconnect(tell: (text: string) => void): () => void {
-  const gone = () => {
-    if (padConnected()) return
+  const gone = async () => {
+    // Windows can list the unplugged pad for a moment after the window hears it's gone.
+    await new Promise((r) => setTimeout(r, 1000))
+    if (await padPluggedIn()) return
     for (const id of autoIds()) void turnOffAuto(id).then((text) => text && tell(text)).catch(() => {})
   }
   window.addEventListener('gamepaddisconnected', gone)

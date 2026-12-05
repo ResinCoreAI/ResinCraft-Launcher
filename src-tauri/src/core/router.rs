@@ -40,6 +40,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("versions" | "java", _) => crate::game::handle(channel, args).await,
         // Instance → Settings → Play in VR: which VR runtimes this PC has (game/vr.rs).
         ("vr", _) => crate::game::vr::handle(channel, args).await,
+        // Whether a controller is plugged in, asked of the system (game/gamepad.rs).
+        ("gamepad", _) => crate::game::gamepad::handle(channel, args).await,
         ("optifine", _) => crate::game::optifine::handle(channel, args).await,
         ("content", _) => crate::content::handle(channel, args).await,
         ("server", _) => crate::server::handle(channel, args).await,
