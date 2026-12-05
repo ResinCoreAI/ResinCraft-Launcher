@@ -513,7 +513,8 @@ fn unpack_natives(natives: &std::path::Path, extract: &[(PathBuf, Vec<String>)])
             Some((jar.to_string_lossy().into_owned(), meta.len(), stamp_of(&meta)?, exclude.clone()))
         })
         .collect();
-    if jars.as_ref().is_some_and(|j| still_unpacked(natives, j)) {
+    // A folder unpacked before the LWJGL 3.2.2 fix (game/lwjglfix.rs) is unpacked again, so it gets it.
+    if jars.as_ref().is_some_and(|j| still_unpacked(natives, j)) && !super::lwjglfix::needs_fix(natives) {
         return Ok(());
     }
     let _ = std::fs::remove_dir_all(natives);
@@ -538,6 +539,9 @@ fn unpack_natives(natives: &std::path::Path, extract: &[(PathBuf, Vec<String>)])
             }
         }
     }
+    // LWJGL 3.2.2's lwjgl.dll can crash the game while it starts (game/lwjglfix.rs). Before the note, so the note
+    // records the fixed file. Best effort: unfixed, the game still starts as it always did.
+    let _ = super::lwjglfix::fix(natives);
     // Best effort: without the note, the next start unpacks again.
     let files: Option<Vec<(String, u64, u128)>> = names
         .into_iter()
