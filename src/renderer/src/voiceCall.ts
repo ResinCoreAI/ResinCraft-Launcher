@@ -8,6 +8,7 @@ import type { Room, RemoteTrack } from 'livekit-client'
 import type { ChatVoicePass } from '@shared/types'
 import { api } from './api'
 import { chat, chatNow } from './chatState'
+import { playRingtone } from './ringtone'
 
 export interface CallPerson {
   uuid: string
@@ -123,8 +124,8 @@ function tones(notes: [number, number][], gain = 0.06) {
 // Each action has its own short sound, like Discord's: up for on, down for off.
 export const playJoin = () => tones([[523, 0.12], [784, 0.18]])
 export const playLeave = () => tones([[659, 0.12], [440, 0.2]])
-/** A friend calling me (again every 2.5 seconds while it rings). */
-export const playRing = () => tones([[880, 0.22], [988, 0.22], [880, 0.22], [988, 0.3]], 0.05)
+/** A friend calling me: the next bar of the ResinCraft ringtone (again every 2.5 seconds while it rings). */
+export const playRing = () => playRingtone()
 /** My call ringing on the other side (every 3 seconds until someone joins). */
 export const playRingback = () => tones([[440, 0.45], [494, 0.6]], 0.03)
 const playMute = () => tones([[620, 0.07], [420, 0.1]], 0.05)

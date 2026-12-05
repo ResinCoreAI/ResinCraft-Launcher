@@ -7,6 +7,7 @@ import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, C
 import { api } from './api'
 import { setChatBadge } from './inboxState'
 import { t } from './i18n'
+import { playChime } from './ringtone'
 
 export interface ChatView {
   /** off: no chat for this account (no relay, an offline account, a relay without chat). */
@@ -182,25 +183,8 @@ export function setSound(on: boolean) {
     localStorage.setItem(SOUND_KEY, on ? '1' : '0')
   } catch {}
 }
-let audio: AudioContext | null = null
 function ping() {
-  if (!soundOn()) return
-  try {
-    audio ??= new AudioContext()
-    const t0 = audio.currentTime
-    for (const [i, f] of [880, 1320].entries()) {
-      const o = audio.createOscillator()
-      const g = audio.createGain()
-      o.type = 'sine'
-      o.frequency.value = f
-      g.gain.setValueAtTime(0.0001, t0 + i * 0.09)
-      g.gain.exponentialRampToValueAtTime(0.08, t0 + i * 0.09 + 0.01)
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.09 + 0.18)
-      o.connect(g).connect(audio.destination)
-      o.start(t0 + i * 0.09)
-      o.stop(t0 + i * 0.09 + 0.2)
-    }
-  } catch {}
+  if (soundOn()) playChime()
 }
 
 // ----- Idle: after 10 minutes without a key or the mouse, Online shows as Idle until the player is back -----
