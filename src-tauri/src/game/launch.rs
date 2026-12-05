@@ -401,11 +401,12 @@ async fn prepare(inst: &Instance, settings: &Settings, natives: PathBuf, task: &
 
     task.update(tr!("launch.unpackingNatives", "Unpacking natives…"), None);
     let extract: Vec<(PathBuf, Vec<String>)> = libraries.iter().filter(|l| l.extract).map(|l| (l.item.dest.clone(), l.exclude.clone())).collect();
-    // The jar LWJGL 3.3 would take lwjgl.dll from again, undoing its fix (game/lwjglfix.rs): kept off the classpath.
-    let shadowing = {
+    // What the classpath needs for the fixed lwjgl.dll (game/lwjglfix.rs).
+    let lwjgl = {
         let natives = natives.clone();
-        let jars: Vec<PathBuf> = libraries.iter().filter(|l| l.extract && l.classpath).map(|l| l.item.dest.clone()).collect();
-        tokio::task::spawn_blocking(move || unpack_natives(&natives, &extract).map(|()| super::lwjglfix::shadowing_jar(&natives, &jars))).await??
+        let jars: Vec<PathBuf> = libraries.iter().filter(|l| l.classpath).map(|l| l.item.dest.clone()).collect();
+        let cache = paths::cache().join("lwjglfix");
+        tokio::task::spawn_blocking(move || unpack_natives(&natives, &extract).map(|()| super::lwjglfix::classpath(&natives, &jars, &cache))).await??
     };
 
     task.update(tr!("launch.checkingJava", "Checking Java…"), None);
@@ -417,7 +418,10 @@ async fn prepare(inst: &Instance, settings: &Settings, natives: PathBuf, task: &
         task.update(tr!("launch.settingUpOptifine", "Setting up OptiFine…"), None);
         classpath = super::optifine::apply_vanilla(inst, &mut version, &client.dest, &java, settings.concurrency).await?;
     }
-    classpath.extend(libraries.iter().filter(|l| l.classpath && Some(&l.item.dest) != shadowing.as_ref()).map(|l| l.item.dest.clone()));
+    classpath.extend(libraries.iter().filter(|l| l.classpath && Some(&l.item.dest) != lwjgl.without.as_ref()).map(|l| match &lwjgl.instead {
+        Some((jar, copy)) if *jar == l.item.dest => copy.clone(),
+        _ => l.item.dest.clone(),
+    }));
     classpath.push(super::jarmods::client_jar_for(inst, &version, &client.dest, task).await?);
     Ok(Prepared {
         java,
