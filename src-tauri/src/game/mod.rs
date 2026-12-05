@@ -11,6 +11,7 @@ pub mod launch;
 pub mod liteloader;
 pub mod livemods;
 pub mod loaders;
+pub mod lwjglfix;
 pub mod mojang;
 pub mod optifine;
 pub mod priority;

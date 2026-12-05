@@ -109,8 +109,8 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     let loader = match wanted.as_str() {
         "neoforge" => LoaderType::Neoforge,
         "forge" => LoaderType::Forge,
-        // With RESIN_TEST_NO_AGENT=1: a vanilla instance gets VR the way its Play in VR switch adds it, and must start
-        // with Fabric and the VR mod.
+        // Plain Minecraft: only with RESIN_TEST_NO_AGENT (does the game itself start?). With RESIN_TEST_VR=1 too, it
+        // gets VR the way its Play in VR switch adds it, and must start with Fabric and the VR mod.
         "vanilla" => LoaderType::Vanilla,
         _ => LoaderType::Fabric,
     };
@@ -130,13 +130,17 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     let mut ok = true;
 
     println!("1. start to the title screen");
-    if no_agent && loader == LoaderType::Vanilla {
+    let vr_test = no_agent && loader == LoaderType::Vanilla && std::env::var_os("RESIN_TEST_VR").is_some();
+    if vr_test {
         println!("  VR mod added: {}", game::vr::install_vanilla(&inst.id).await?);
     }
     game::launch_as(&inst.id, Some(&account.id), None).await?;
     if no_agent {
-        let mut ok = wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
-        if loader == LoaderType::Vanilla {
+        // A game that exits first (a crash) ends the wait at once.
+        let up = |s: &Seen| s.lines.iter().any(|l| l.contains("Sound engine started"));
+        wait(seen, "the game started or exited", 600, move |s| up(s) || s.lines.iter().any(|l| l.contains("Game exited with code"))).await;
+        let mut ok = wait(seen, "the game reached the title screen", 1, up).await;
+        if vr_test {
             ok &= wait(seen, "the vanilla game started with Fabric for VR", 1, |s| s.lines.iter().any(|l| l.contains("starts with Fabric"))).await;
             ok &= wait(seen, "Fabric loaded the VR mod", 1, |s| {
                 s.lines.iter().any(|l| l.contains("Loading") && l.contains("mods")) && s.lines.iter().any(|l| {
