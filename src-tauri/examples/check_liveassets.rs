@@ -54,13 +54,15 @@ async fn main() {
     let seen: Shared = Arc::default();
     {
         let seen = seen.clone();
+        // RESIN_TEST_ALL=1: every line the game prints.
+        let all_lines = std::env::var_os("RESIN_TEST_ALL").is_some();
         events::set_sink(move |channel, payload| {
             let mut s = seen.lock().unwrap();
             match channel {
                 "log" => {
                     for l in payload["lines"].as_array().into_iter().flatten() {
                         let text = l["text"].as_str().unwrap_or_default().to_string();
-                        if text.contains("live mods") || text.contains("Reloading ResourceManager") || text.contains("ERROR") || text.contains("Exception") {
+                        if all_lines || text.contains("live mods") || text.contains("Reloading ResourceManager") || text.contains("ERROR") || text.contains("Exception") {
                             println!("    [game] {}", text.chars().take(400).collect::<String>());
                         }
                         s.lines.push(text);
@@ -95,11 +97,20 @@ async fn main() {
 }
 
 async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> anyhow::Result<bool> {
-    settings::set(json!({ "liveMods": true, "liveMixins": true, "autoJava": true, "onLaunch": "keep" })).await?;
+    // RESIN_TEST_NO_JBR=1: live mods without live mixin mods (the game runs on its usual Java, not the JetBrains Runtime).
+    let mixins = std::env::var_os("RESIN_TEST_NO_JBR").is_none();
+    // RESIN_TEST_NO_AGENT=1: live mods off, only start to the title screen (is a crash the game's own?).
+    let no_agent = std::env::var_os("RESIN_TEST_NO_AGENT").is_some();
+    settings::set(json!({ "liveMods": !no_agent, "liveMixins": mixins, "autoJava": true, "onLaunch": "keep" })).await?;
     let account = accounts::add_offline_account("ResinTester").await?;
-    // RESIN_TEST_LOADER=neoforge: the same check on a NeoForge game (no Fabric API there: pass - for it).
-    let neo = std::env::var("RESIN_TEST_LOADER").is_ok_and(|l| l.eq_ignore_ascii_case("neoforge"));
-    let loader = if neo { LoaderType::Neoforge } else { LoaderType::Fabric };
+    // RESIN_TEST_LOADER=neoforge or forge: the same check on such a game (no Fabric API there: pass - for it).
+    let wanted = std::env::var("RESIN_TEST_LOADER").unwrap_or_default().to_lowercase();
+    let neo = wanted == "neoforge" || wanted == "forge";
+    let loader = match wanted.as_str() {
+        "neoforge" => LoaderType::Neoforge,
+        "forge" => LoaderType::Forge,
+        _ => LoaderType::Fabric,
+    };
     let inst = instances::create(
         NewInstance { name: "Live assets check".into(), mc_version: version.into(), loader, loader_version: None, color: None, group: None },
         |_| {},
@@ -117,6 +128,9 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
 
     println!("1. start to the title screen");
     game::launch_as(&inst.id, Some(&account.id), None).await?;
+    if no_agent {
+        return Ok(wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await);
+    }
     ok &= wait(seen, "the agent is listening", 900, |s| s.lines.iter().any(|l| l.contains("[ResinCraft] live mods on port"))).await;
     ok &= wait(seen, "the game reached the title screen", 600, |s| s.lines.iter().any(|l| l.contains("Sound engine started"))).await;
     if api == "-" && !neo {
@@ -143,9 +157,18 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
     ok &= wait(seen, "no restart card", 1, |s| s.restart.is_empty()).await;
     ok &= wait(seen, "the agent reloads the resources", 5, move |s| s.lines[before..].iter().any(|l| l.contains("live mods: resources reloading"))).await;
     let pack = id.to_string();
+    let forge_only = loader == LoaderType::Forge;
+    // The launcher shortens long log lines (Fabric API's own pack names every one of its modules): the game's own log
+    // has them whole.
+    let log = paths::game_dir(&inst.id).join("logs").join("latest.log");
     ok &= wait(seen, "the mod's pack is in the reload", 60, move |s| {
-        // NeoForge names a mod's pack "mod/<id>".
-        s.lines[before..].iter().any(|l| l.contains("Reloading ResourceManager") && l.split([':', ',']).any(|p| p.trim() == pack || p.trim().strip_prefix("mod/") == Some(pack.as_str())))
+        // NeoForge names a mod's pack "mod/<id>"; Fabric 1.20 lists the mods of its "fabric" pack in brackets.
+        // Forge 1.20.1 only names "mod_resources", which holds every mod's: there the reload itself is the check.
+        let names = |l: &str| l.split([':', ',', '(', ')']).any(|p| p.trim() == pack || p.trim().strip_prefix("mod/") == Some(pack.as_str()));
+        let reloaded = s.lines[before..].iter().any(|l| l.contains("Reloading ResourceManager") && (forge_only || names(l)));
+        reloaded
+            || (s.lines[before..].iter().any(|l| l.contains("Reloading ResourceManager"))
+                && std::fs::read_to_string(&log).is_ok_and(|text| text.lines().filter(|l| l.contains("Reloading ResourceManager")).last().is_some_and(|l| names(l))))
     })
     .await;
 

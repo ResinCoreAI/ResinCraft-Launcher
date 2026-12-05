@@ -26,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.jar.Manifest;
 
 /**
  * Live mods on NeoForge (1.21+, FancyModLoader 4 and later): adds a mod to a running game the way NeoForge adds the
@@ -54,10 +55,48 @@ final class Neo {
     private static final Set<String> ADDED = new HashSet<>();
     /** The layer of the mod added last: the next one goes on top of it. */
     private static ModuleLayer top;
+    /**
+     * Forge (1.20.1) rather than NeoForge: the same loader a few years earlier. Its classes are under
+     * net.minecraftforge, Minecraft's own methods and fields go by their SRG names there, and some steps differ.
+     */
+    private static boolean forge;
+
+    /** FML's package. */
+    private static String fml() {
+        return forge ? "net.minecraftforge.fml." : "net.neoforged.fml.";
+    }
+
+    /** The package of NeoForge's (Forge's) own classes. */
+    private static String api() {
+        return forge ? "net.minecraftforge." : "net.neoforged.neoforge.";
+    }
+
+    /** Calls the first of `names` that `target` has: Minecraft's name for a method, then its SRG name on Forge. */
+    private static Object callAny(Object target, String[] names, Object... args) throws Exception {
+        NoSuchMethodException last = null;
+        for (String n : names) {
+            try {
+                return call(target, n, args);
+            } catch (NoSuchMethodException e) {
+                last = e;
+            }
+        }
+        throw last;
+    }
+
+    /** The game's one client object. */
+    private static Object client(ClassLoader cl) throws Exception {
+        Class<?> type = cls(cl, "net.minecraft.client.Minecraft");
+        try {
+            return stat(type, "getInstance");
+        } catch (NoSuchMethodException e) {
+            return stat(type, "m_91087_");
+        }
+    }
 
     private Neo() {}
 
-    /** The game's class loader (the render thread's), when this is a NeoForge game that has started; else null. */
+    /** The game's class loader (the render thread's), when this is a NeoForge or Forge game that has started; else null. */
     static ClassLoader game() {
         for (Thread t : Thread.getAllStackTraces().keySet()) {
             if (!"Render thread".equals(t.getName())) continue;
@@ -65,35 +104,44 @@ final class Neo {
             if (cl == null) return null;
             try {
                 Class.forName("net.neoforged.fml.ModList", false, cl);
+                forge = false;
                 return cl;
             } catch (Throwable e) {
-                return null;
+                try {
+                    Class.forName("net.minecraftforge.fml.ModList", false, cl);
+                    // Forge before 1.17 has no module layers: another loader altogether.
+                    Class.forName("cpw.mods.cl.ModuleClassLoader", false, cl.getClass().getClassLoader());
+                    forge = true;
+                    return cl;
+                } catch (Throwable e2) {
+                    return null;
+                }
             }
         }
         return null;
     }
 
     static String handle(ClassLoader cl, String[] f) throws Exception {
-        Object mc = stat(cls(cl, "net.minecraft.client.Minecraft"), "getInstance");
-        if (mc == null || stat(cls(cl, "net.neoforged.fml.ModList"), "get") == null) return "fail\tnot-ready";
-        if (!"add".equals(f[1])) return "fail\tneeds-start\tNeoForge mods can only be added while the game runs";
+        // Classes this thread loads are found through its context loader by older Forge's event bus (1.19 and before):
+        // the game's, as on the game's own threads.
+        Thread.currentThread().setContextClassLoader(cl);
+        Object mc = client(cl);
+        if (mc == null || stat(cls(cl, fml() + "ModList"), "get") == null) return "fail\tnot-ready";
+        if (!"add".equals(f[1])) return "fail\tneeds-start\t" + (forge ? "Forge" : "NeoForge") + " mods can only be added while the game runs";
         return Agent.onGame(mc, () -> add(cl, mc, f[2]));
     }
 
     private static String add(ClassLoader cl, Object mc, String path) throws Exception {
         String key = Agent.norm(path);
-        Object modList = stat(cls(cl, "net.neoforged.fml.ModList"), "get");
+        Object modList = stat(cls(cl, fml() + "ModList"), "get");
         List<Object> containers = new ArrayList<>();
         String name = Paths.get(path).getFileName().toString();
         try {
             Path copy = Agent.copyOf(Paths.get(path));
-            // FML's reader: the jar's contents, then its mods.toml.
-            Object contents = stat(cls(cl, "cpw.mods.jarhandling.JarContents"), "of", copy);
-            Object attrs = get(cls(cl, "net.neoforged.neoforgespi.locating.ModFileDiscoveryAttributes"), null, "DEFAULT");
-            Object modFile = stat(cls(cl, "net.neoforged.fml.loading.moddiscovery.readers.JarModsDotTomlModFileReader"), "createModFile", contents, attrs);
-            if (modFile == null) return "fail\tneeds-start\tnot a NeoForge mod";
+            Object modFile = forge ? forgeFile(modList, copy) : neoFile(cl, copy);
+            if (modFile == null) return "fail\tneeds-start\tnot a mod for this loader";
             if (!"MOD".equals(String.valueOf(call(modFile, "getType")))) return "fail\tneeds-start\ta library, not a mod";
-            if (!Boolean.TRUE.equals(call(modFile, "identifyMods"))) return "fail\tneeds-start\tits neoforge.mods.toml can't be read";
+            if (!Boolean.TRUE.equals(call(modFile, "identifyMods"))) return "fail\tneeds-start\tits mods.toml can't be read";
             List<?> infos = (List<?>) call(modFile, "getModInfos");
             if (infos.isEmpty()) return "fail\tneeds-start\tno mod in it";
             for (Object info : infos) {
@@ -104,16 +152,29 @@ final class Neo {
             for (Object info : infos) {
                 for (Object dep : (List<?>) call(info, "getDependencies")) {
                     String on = (String) call(dep, "getModId");
-                    if ("REQUIRED".equals(String.valueOf(call(dep, "getType"))) && !Boolean.TRUE.equals(call(modList, "isLoaded", on))) {
+                    boolean needed = forge ? Boolean.TRUE.equals(call(dep, "isMandatory")) : "REQUIRED".equals(String.valueOf(call(dep, "getType")));
+                    if (needed && !Boolean.TRUE.equals(call(modList, "isLoaded", on))) {
                         return "fail\tneeds\t" + on;
                     }
                 }
             }
             if (!((Collection<?>) call(modFile, "getCoreMods")).isEmpty()) return "fail\tneeds-start\tit has core mods";
             List<String> mixins = new ArrayList<>();
-            for (Object m : (Collection<?>) call(modFile, "getMixinConfigs")) mixins.add((String) call(m, "config"));
             List<Path> transformers = new ArrayList<>();
-            for (Object t : (Collection<?>) call(modFile, "getAccessTransformers")) transformers.add((Path) t);
+            if (forge) {
+                // Forge reads these as it sets the game up: the manifest's MixinConfigs, and the one fixed file.
+                String configs;
+                try (java.util.jar.JarFile jar = new java.util.jar.JarFile(copy.toFile())) {
+                    Manifest manifest = jar.getManifest();
+                    configs = manifest == null ? null : manifest.getMainAttributes().getValue("MixinConfigs");
+                }
+                if (configs != null) for (String c : configs.split(",")) if (!c.trim().isEmpty()) mixins.add(c.trim());
+                Path at = (Path) call(modFile, "findResource", (Object) new String[] {"META-INF", "accesstransformer.cfg"});
+                if (at != null && Files.exists(at)) transformers.add(at);
+            } else {
+                for (Object m : (Collection<?>) call(modFile, "getMixinConfigs")) mixins.add((String) call(m, "config"));
+                for (Object t : (Collection<?>) call(modFile, "getAccessTransformers")) transformers.add((Path) t);
+            }
             // Changing Minecraft's own classes needs the JetBrains Runtime's redefinition: without it, nothing is touched.
             boolean changes = !mixins.isEmpty() || !transformers.isEmpty();
             if (changes && !Agent.enhanced()) return "fail\tneeds-jbr";
@@ -124,7 +185,7 @@ final class Neo {
             }
 
             call(modFile, "identifyLanguage");
-            Object scan = call(make(cls(cl, "net.neoforged.fml.loading.modscan.Scanner"), modFile), "scan");
+            Object scan = call(modFile, "compileContent");
             call(modFile, "setScanResult", scan, null);
 
             ModuleLayer layer = join(cl, call(modFile, "getSecureJar"));
@@ -134,16 +195,37 @@ final class Neo {
                 Agent.replay(cl, replays);
             }
             for (Object info : infos) {
-                containers.add(call(call(info, "getLoader"), "loadMod", info, scan, layer));
+                // Forge's scan notes which language loader makes each mod; NeoForge's mod info knows its own.
+                Object language = forge ? ((Map<?, ?>) call(scan, "getTargets")).get(call(info, "getModId")) : call(info, "getLoader");
+                if (language == null) return "fail\tneeds-start\tno mod class found in it";
+                containers.add(call(language, "loadMod", info, scan, layer));
             }
             enlist(cl, modList, modFile, infos, containers, scan);
             synchronized (ADDED) {
                 ADDED.add(key);
             }
 
-            start(cl, mc, containers);
-            System.out.println("[ResinCraft] live mods: " + name + " started on NeoForge");
-            call(mc, "reloadResourcePacks");
+            // Forge locks its network channels once the game has loaded; a mod makes its channel as it's constructed.
+            Field channels = forge ? fieldOf(cls(cl, api() + "network.NetworkRegistry"), "lock") : null;
+            // And some client setup (a block's render layer) is only allowed while its client loader says it's loading.
+            Field loading = null;
+            if (forge) {
+                try {
+                    loading = fieldOf(cls(cl, api() + "client.loading.ClientModLoader"), "loading");
+                } catch (ReflectiveOperationException old) {
+                    // A Forge without that check.
+                }
+            }
+            if (channels != null) channels.setBoolean(null, false);
+            if (loading != null) loading.setBoolean(null, true);
+            try {
+                start(cl, mc, modList, containers);
+            } finally {
+                if (channels != null) channels.setBoolean(null, true);
+                if (loading != null) loading.setBoolean(null, false);
+            }
+            System.out.println("[ResinCraft] live mods: " + name + " started on " + (forge ? "Forge" : "NeoForge"));
+            callAny(mc, new String[] {"reloadResourcePacks", "m_91391_"});
             System.out.println("[ResinCraft] live mods: resources reloading");
             return "ok";
         } catch (Throwable e) {
@@ -154,6 +236,41 @@ final class Neo {
         }
     }
 
+    /** NeoForge's reader: the jar's contents, then its neoforge.mods.toml. */
+    private static Object neoFile(ClassLoader cl, Path jar) throws Exception {
+        Object contents = stat(cls(cl, "cpw.mods.jarhandling.JarContents"), "of", jar);
+        Object attrs = get(cls(cl, "net.neoforged.neoforgespi.locating.ModFileDiscoveryAttributes"), null, "DEFAULT");
+        return stat(cls(cl, "net.neoforged.fml.loading.moddiscovery.readers.JarModsDotTomlModFileReader"), "createModFile", contents, attrs);
+    }
+
+    /** Forge's reader: the mods folder's own locator (the one that found the mods at the start) makes the mod file. */
+    private static Object forgeFile(Object modList, Path jar) throws Exception {
+        for (Object info : (List<?>) call(modList, "getModFiles")) {
+            // Its provider (its locator before Forge 1.19).
+            Object provider = callAny(call(info, "getFile"), new String[] {"getProvider", "getLocator"});
+            if (provider == null) continue;
+            Object made;
+            try {
+                made = call(provider, "createMod", (Object) new Path[] {jar});
+            } catch (NoSuchMethodException e) {
+                continue;
+            }
+            // Before Forge 1.19 it's the file itself, if any.
+            if (made instanceof java.util.Optional) {
+                Object file = ((java.util.Optional<?>) made).orElse(null);
+                if (file == null) throw new IllegalStateException("unreadable mod file");
+                return file;
+            }
+            Object file = call(made, "file");
+            if (file == null) {
+                Object why = call(made, "ex");
+                throw why instanceof Exception ? (Exception) why : new IllegalStateException("unreadable mod file");
+            }
+            return file;
+        }
+        throw new IllegalStateException("no mod locator to read it with");
+    }
+
     /**
      * A module layer for one jar on top of the game's (or of the mod added before), its module given to the game's own
      * class loader. That loader keeps which package is which module's, the modules it reads classes from, and the
@@ -161,7 +278,7 @@ final class Neo {
      * the new one (they were resolved before it existed), so Minecraft's code can call into the mod.
      */
     private static ModuleLayer join(ClassLoader cl, Object secureJar) throws Exception {
-        ModuleLayer below = top != null ? top : (ModuleLayer) stat(cls(cl, "net.neoforged.fml.loading.FMLLoader"), "getGameLayer");
+        ModuleLayer below = top != null ? top : (ModuleLayer) stat(cls(cl, fml() + "loading.FMLLoader"), "getGameLayer");
         Class<?> jarType = cls(cl, "cpw.mods.jarhandling.SecureJar");
         Object jars = Array.newInstance(jarType, 1);
         Array.set(jars, 0, secureJar);
@@ -206,7 +323,7 @@ final class Neo {
     private static String change(ClassLoader cl, Object modFile, String id, List<String> configs, List<Path> transformers) {
         try {
             Set<String> targets = new LinkedHashSet<>();
-            Class<?> fml = cls(cl, "net.neoforged.fml.loading.FMLLoader");
+            Class<?> fml = cls(cl, fml() + "loading.FMLLoader");
             for (Path t : transformers) {
                 stat(fml, "addAccessTransformer", t, modFile);
                 for (String line : Files.readAllLines(t, StandardCharsets.UTF_8)) {
@@ -283,12 +400,12 @@ final class Neo {
         if (all != null) append(listType, modList, "modFileScanData", Collections.singletonList(scan));
 
         // NeoForge found every mod's resource pack once, at the start, and its pack finder reads that map on each reload.
-        Class<?> packLoader = cls(cl, "net.neoforged.neoforge.resource.ResourcePackLoader");
+        Class<?> packLoader = cls(cl, api() + "resource.ResourcePackLoader");
         @SuppressWarnings("unchecked")
         Map<Object, Object> packs = (Map<Object, Object>) get(packLoader, null, "modResourcePacks");
         if (packs != null) packs.put(modFile, stat(packLoader, "createPackForMod", fileInfo));
 
-        Object loading = stat(cls(cl, "net.neoforged.fml.loading.FMLLoader"), "getLoadingModList");
+        Object loading = stat(cls(cl, fml() + "loading.FMLLoader"), "getLoadingModList");
         if (loading != null) {
             append(loading.getClass(), loading, "modFiles", Collections.singletonList(fileInfo));
             append(loading.getClass(), loading, "sortedList", infos);
@@ -296,81 +413,217 @@ final class Neo {
         }
     }
 
-    /** What NeoForge sends every mod while the game starts, sent to these containers alone, in its order. */
-    private static void start(ClassLoader cl, Object mc, List<Object> containers) throws Exception {
-        String life = "net.neoforged.fml.event.lifecycle.";
-        Object context = stat(cls(cl, "net.neoforged.fml.ModLoadingContext"), "get");
+    /** What the loader sends every mod while the game starts, sent to these containers alone, in its order. */
+    private static void start(ClassLoader cl, Object mc, Object modList, List<Object> containers) throws Exception {
+        String life = fml() + "event.lifecycle.";
+        Object context = stat(cls(cl, fml() + "ModLoadingContext"), "get");
+        // The registries are open from before the mods are made until the registry events are over, as at a start: a
+        // mod may make its blocks as its class loads (AE2 on Forge), and a block wants its place in the registry.
+        Class<?> gameData = cls(cl, api() + "registries.GameData");
+        stat(gameData, "unfreezeData");
+        // NeoForge refuses a registry of the mod's own once the start's new-registry event is over; it tells by this set.
+        Field pending = forge ? null : fieldOf(cls(cl, api() + "registries.RegistryManager"), "pendingModdedRegistries");
+        if (pending != null && pending.get(null) == null) pending.set(null, new HashSet<>());
+        try {
+            construct(cl, context, containers);
+            dispatch(cl, containers, "FMLConstructModEvent", "CONSTRUCT");
+            register(cl, context, modList, gameData, containers);
+        } finally {
+            if (pending != null) pending.set(null, null);
+            stat(gameData, "freezeData");
+        }
+        if (!forge) for (Object c : containers) accept(context, c, make(cls(cl, api() + "event.BlockEntityTypeAddBlocksEvent")));
+        finish(cl, mc, context, containers);
+    }
+
+    private static void construct(ClassLoader cl, Object context, List<Object> containers) throws Exception {
         for (Object c : containers) {
             call(context, "setActiveContainer", c);
             try {
-                call(c, "constructMod");
+                if (forge) {
+                    // Each kind of container keeps what it does at a stage; construction is the first.
+                    Object stage = get(cls(cl, fml() + "ModLoadingStage"), null, "CONSTRUCT");
+                    Object work = ((Map<?, ?>) get(c.getClass(), c, "activityMap")).get(stage);
+                    if (work != null) ((Runnable) work).run();
+                } else {
+                    call(c, "constructMod");
+                }
             } finally {
                 call(context, "setActiveContainer", (Object) null);
             }
         }
-        dispatch(cl, containers, life + "FMLConstructModEvent");
+    }
 
-        // Registries: opened, each registry's event in NeoForge's order, locked again.
-        Class<?> gameData = cls(cl, "net.neoforged.neoforge.registries.GameData");
-        Object root = get(cls(cl, "net.minecraft.core.registries.BuiltInRegistries"), null, "REGISTRY");
-        Class<?> keyType = cls(cl, "net.minecraft.resources.ResourceKey");
-        Class<?> registerEvent = cls(cl, "net.neoforged.neoforge.registries.RegisterEvent");
-        stat(gameData, "unfreezeData");
-        try {
+    private static void register(ClassLoader cl, Object context, Object modList, Class<?> gameData, List<Object> containers) throws Exception {
+        // Registries of the mod's own (AE2's kinds of storage) are asked for first, then made.
+        Object fresh = make(cls(cl, api() + "registries.NewRegistryEvent"));
+        for (Object c : containers) accept(context, c, fresh);
+        call(fresh, "fill");
+        if (!forge) fieldOf(cls(cl, api() + "registries.RegistryManager"), "pendingModdedRegistries").set(null, null);
+        if (forge) {
+            // Forge's own registration (it opens each registry, sends its event and locks it, fills object holders
+            // and sorts the creative tabs), with the mod list holding these mods alone while it runs.
+            Field sorted = fieldOf(modList.getClass(), "sortedContainers");
+            Object all = sorted.get(modList);
+            try {
+                sorted.set(modList, new ArrayList<>(containers));
+                // At a start no Forge registry is locked until its own event is over, and a mod may fill several in
+                // one event (AE2 adds its items with its blocks).
+                Object active = get(cls(cl, api() + "registries.RegistryManager"), null, "ACTIVE");
+                for (Object r : new ArrayList<>(((Map<?, ?>) get(active.getClass(), active, "registries")).values())) call(r, "unfreeze");
+                stat(gameData, "postRegisterEvents");
+            } finally {
+                sorted.set(modList, all);
+            }
+        } else {
+            // Each registry's event, in NeoForge's order.
+            Object root = get(cls(cl, "net.minecraft.core.registries.BuiltInRegistries"), null, "REGISTRY");
+            Class<?> keyType = cls(cl, "net.minecraft.resources.ResourceKey");
+            Class<?> registerEvent = cls(cl, api() + "registries.RegisterEvent");
             for (Object name : (Collection<?>) stat(gameData, "getRegistrationOrder")) {
                 Object registry = call(root, "get", name);
                 if (registry == null) continue;
                 Object event = make(registerEvent, stat(keyType, "createRegistryKey", name), registry);
-                for (Object c : containers) call(c, "acceptEvent", event);
+                for (Object c : containers) accept(context, c, event);
             }
-        } finally {
-            stat(gameData, "freezeData");
         }
-        for (Object c : containers) send(cl, c, "net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent");
+    }
 
+    private static void finish(ClassLoader cl, Object mc, Object context, List<Object> containers) throws Exception {
         // Its client and common configs (startup ones load as they're registered, server ones with a world).
-        Class<?> tracker = cls(cl, "net.neoforged.fml.config.ConfigTracker");
-        Object byMod = get(tracker, get(tracker, null, "INSTANCE"), "configsByMod");
-        Object configDir = call(get(cls(cl, "net.neoforged.fml.loading.FMLPaths"), null, "CONFIGDIR"), "get");
+        Class<?> tracker = cls(cl, fml() + "config.ConfigTracker");
+        Object track = get(tracker, null, "INSTANCE");
+        Object byMod = get(tracker, track, "configsByMod");
+        Object configDir = call(get(cls(cl, fml() + "loading.FMLPaths"), null, "CONFIGDIR"), "get");
         for (Object c : containers) {
-            Object list = ((Map<?, ?>) byMod).get(call(c, "getModId"));
-            if (list == null) continue;
-            for (Object config : new ArrayList<>((List<?>) list)) {
+            Object mine = ((Map<?, ?>) byMod).get(call(c, "getModId"));
+            if (mine == null) continue;
+            Collection<?> list = mine instanceof Map ? ((Map<?, ?>) mine).values() : (Collection<?>) mine;
+            for (Object config : new ArrayList<>(list)) {
                 String type = String.valueOf(call(config, "getType"));
-                if (type.equals("CLIENT") || type.equals("COMMON")) stat(tracker, "openConfig", config, configDir, null);
+                if (!type.equals("CLIENT") && !type.equals("COMMON")) continue;
+                if (forge) call(track, "openConfig", config, configDir);
+                else stat(tracker, "openConfig", config, configDir, null);
             }
         }
 
-        dispatch(cl, containers, life + "FMLCommonSetupEvent");
-        dispatch(cl, containers, life + "FMLClientSetupEvent");
+        dispatch(cl, containers, "FMLCommonSetupEvent", "COMMON_SETUP");
+        dispatch(cl, containers, "FMLClientSetupEvent", "SIDED_SETUP");
 
         // The client's registration events that only add to what's there.
-        Object options = get(mc.getClass(), mc, "options");
-        Class<?> keyEvent = cls(cl, "net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent");
-        Object keys = make(keyEvent, options);
-        Object reloads = make(cls(cl, "net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent"), call(mc, "getResourceManager"));
+        // Each is made from the client's own objects it takes (its particle engine, colour tables, options, resources);
+        // a loader version without one, or that makes it of something else, skips it. The names changed over the
+        // years: both are tried.
+        String client = api() + "client.event.";
+        List<Object> events = new ArrayList<>();
+        for (String name : CLIENT_EVENTS) {
+            Object e = fromClient(cl, mc, client + name);
+            if (e != null) events.add(e);
+        }
         for (Object c : containers) {
-            call(c, "acceptEvent", keys);
-            call(c, "acceptEvent", reloads);
-            send(cl, c, "net.neoforged.neoforge.client.event.EntityRenderersEvent$RegisterLayerDefinitions");
-            send(cl, c, "net.neoforged.neoforge.client.event.EntityRenderersEvent$RegisterRenderers");
+            for (Object e : events) accept(context, c, e);
         }
 
-        dispatch(cl, containers, life + "InterModEnqueueEvent");
-        dispatch(cl, containers, life + "InterModProcessEvent");
-        dispatch(cl, containers, life + "FMLLoadCompleteEvent");
+        dispatch(cl, containers, "InterModEnqueueEvent", "ENQUEUE_IMC");
+        dispatch(cl, containers, "InterModProcessEvent", "PROCESS_IMC");
+        dispatch(cl, containers, "FMLLoadCompleteEvent", "COMPLETE");
+        if (forge) {
+            Object done = get(cls(cl, fml() + "ModLoadingStage"), null, "DONE");
+            for (Object c : containers) fieldOf(c.getClass(), "modLoadingStage").set(c, done);
+        }
     }
 
-    /** One of the lifecycle events (made of the container and a work queue): sent, then the work it queued is run. */
-    private static void dispatch(ClassLoader cl, List<Object> containers, String event) throws Exception {
-        Object queue = make(cls(cl, "net.neoforged.fml.DeferredWorkQueue"), event.substring(event.lastIndexOf('.') + 1));
-        for (Object c : containers) call(c, "acceptEvent", make(cls(cl, event), c, queue));
-        call(queue, "runTasks");
+    /**
+     * The client registration events a mod sends nothing back from but what it adds to the client's objects, in the
+     * order the game sends them as it starts. The resource reload after the mod starts uses what they add.
+     */
+    private static final String[] CLIENT_EVENTS = {
+        "RegisterKeyMappingsEvent",
+        "RegisterParticleProvidersEvent", "ParticleFactoryRegisterEvent",
+        "RegisterColorHandlersEvent$Block", "ColorHandlerEvent$Block",
+        "RegisterColorHandlersEvent$Item", "ColorHandlerEvent$Item",
+        "RegisterClientReloadListenersEvent",
+        "EntityRenderersEvent$RegisterLayerDefinitions",
+        "EntityRenderersEvent$RegisterRenderers",
+    };
+
+    /** An event made of the client's own objects by type, or null when this loader has no such event or can't fill it. */
+    private static Object fromClient(ClassLoader cl, Object mc, String name) {
+        Class<?> type;
+        try {
+            type = cls(cl, name);
+        } catch (ClassNotFoundException missing) {
+            return null;
+        }
+        // The fullest first: Forge's event bus gives every event an empty constructor too, which leaves its fields unset.
+        Constructor<?>[] all = type.getDeclaredConstructors();
+        java.util.Arrays.sort(all, (x, y) -> y.getParameterCount() - x.getParameterCount());
+        for (Constructor<?> k : all) {
+            Class<?>[] params = k.getParameterTypes();
+            Object[] args = new Object[params.length];
+            boolean filled = true;
+            for (int i = 0; i < params.length && filled; i++) {
+                args[i] = clientPart(mc, params[i]);
+                filled = args[i] != null;
+            }
+            if (!filled) continue;
+            try {
+                return reach(k, type).newInstance(args);
+            } catch (Throwable e) {
+                System.out.println("[ResinCraft] live mods: couldn't make " + name + ": " + e);
+            }
+        }
+        System.out.println("[ResinCraft] live mods: skipped " + name);
+        return null;
     }
 
-    /** An event with no arguments, to one container. */
-    private static void send(ClassLoader cl, Object container, String event) throws Exception {
-        call(container, "acceptEvent", make(cls(cl, event)));
+    /** The client's object of this type (a field of the client), or null. Plain types (a map, a list) aren't guessed. */
+    private static Object clientPart(Object mc, Class<?> want) {
+        if (!want.getName().startsWith("net.minecraft.")) return null;
+        for (Class<?> c = mc.getClass(); c != null; c = c.getSuperclass()) {
+            for (Field f : c.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !want.isAssignableFrom(f.getType())) continue;
+                try {
+                    Object v = reach(f, c).get(mc);
+                    if (v != null) return v;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return null;
+    }
+
+    /** One event to one container, which is the active one meanwhile (Forge mods ask the loading context for their bus). */
+    private static void accept(Object context, Object container, Object event) throws Exception {
+        call(context, "setActiveContainer", container);
+        try {
+            call(container, "acceptEvent", event);
+        } finally {
+            call(context, "setActiveContainer", (Object) null);
+        }
+    }
+
+    /**
+     * One of the lifecycle events: sent, then the work it queued is run. NeoForge makes the event of the container and
+     * a work queue; Forge of the container and the loading stage, whose queue it keeps itself.
+     */
+    private static void dispatch(ClassLoader cl, List<Object> containers, String event, String stage) throws Exception {
+        Class<?> type = cls(cl, fml() + "event.lifecycle." + event);
+        Class<?> queueType = cls(cl, fml() + "DeferredWorkQueue");
+        Object context = stat(cls(cl, fml() + "ModLoadingContext"), "get");
+        Object queue;
+        if (forge) {
+            Object at = get(cls(cl, fml() + "ModLoadingStage"), null, stage);
+            for (Object c : containers) {
+                fieldOf(c.getClass(), "modLoadingStage").set(c, at);
+                accept(context, c, make(type, c, at));
+            }
+            queue = ((java.util.Optional<?>) stat(queueType, "lookup", java.util.Optional.of(at))).orElse(null);
+        } else {
+            queue = make(queueType, event);
+            for (Object c : containers) accept(context, c, make(type, c, queue));
+        }
+        if (queue != null) call(queue, "runTasks");
     }
 
     // ---------- Reaching into the game ----------

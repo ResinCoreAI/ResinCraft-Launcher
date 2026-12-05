@@ -6,6 +6,7 @@ import { useInstanceTask, useStore } from '../store'
 import { describe } from '../util'
 import { t } from '../i18n'
 import { Switch } from './ui'
+import { markControllerChosen } from '../controllerAuto'
 
 /**
  * The controller mods ResinCraft knows, best first. Resin Controller is ResinCraft's own (github.com/ResinCoreAI/
@@ -82,6 +83,31 @@ async function findControllerMod(inst: Instance): Promise<Pick | undefined> {
   return undefined
 }
 
+/** The instance's controller mod (on or off), or null when it has none. */
+export async function installedControllerMod(inst: { id: string }): Promise<ContentItem | null> {
+  const mods = await api.content.list(inst.id, 'mod')
+  return mods.find((x) => KNOWN.test(x.title ?? '') || KNOWN.test(x.filename)) ?? null
+}
+
+/**
+ * Turns this instance's controller mod on, adding one made for its version and loader first if it has none (with
+ * what Resin Controller needs). The name of the mod, whether it was added, and whether it was off before; undefined
+ * when there is no controller mod for this game.
+ */
+export async function turnControllerModOn(inst: Instance): Promise<{ name: string; added: boolean; wasOff: boolean } | undefined> {
+  const mod = await installedControllerMod(inst)
+  if (mod) {
+    const wasOff = !mod.enabled
+    if (wasOff) await api.content.toggle(inst.id, 'mod', mod.filename)
+    return { name: mod.title ?? mod.filename, added: false, wasOff }
+  }
+  const pick = await findControllerMod(inst)
+  if (!pick) return undefined
+  await api.content.install(inst.id, pick.projectId, 'mod', pick.versionId)
+  if (pick.projectId === RESIN.id) await addResinLibraries(inst)
+  return { name: pick.name, added: true, wasOff: true }
+}
+
 /** The controller mod switch's state and action (Instance → Settings, and big screen mode's instance page). */
 export function useControllerMod(inst: Instance) {
   const { toast, games } = useStore()
@@ -94,9 +120,8 @@ export function useControllerMod(inst: Instance) {
   const on = !!mod?.enabled
 
   const look = () =>
-    api.content
-      .list(inst.id, 'mod')
-      .then((mods) => setMod(mods.find((x) => KNOWN.test(x.title ?? '') || KNOWN.test(x.filename)) ?? null))
+    installedControllerMod(inst)
+      .then(setMod)
       .catch(() => setMod(null))
 
   useEffect(() => {
@@ -112,15 +137,15 @@ export function useControllerMod(inst: Instance) {
         if (mod.enabled !== want) await api.content.toggle(inst.id, 'mod', mod.filename)
         toast(want ? t('controller.turnedOn', { name: mod.title ?? mod.filename }) : t('controller.turnedOff', { name: mod.title ?? mod.filename }), 'success')
       } else if (want) {
-        const pick = await findControllerMod(inst)
-        if (!pick) {
+        const done = await turnControllerModOn(inst)
+        if (!done) {
           toast(t('controller.none', { what: describe(inst) }), 'error')
           return
         }
-        await api.content.install(inst.id, pick.projectId, 'mod', pick.versionId)
-        if (pick.projectId === RESIN.id) await addResinLibraries(inst)
-        toast(t('controller.added', { name: pick.name }), 'success')
+        toast(t('controller.added', { name: done.name }), 'success')
       }
+      // The player chose: controller mode's automatic switch leaves this instance alone from now on.
+      markControllerChosen(inst.id)
     } catch (e) {
       toast((e as Error).message, 'error')
     } finally {
