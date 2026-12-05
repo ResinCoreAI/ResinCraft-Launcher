@@ -401,10 +401,12 @@ async fn prepare(inst: &Instance, settings: &Settings, natives: PathBuf, task: &
 
     task.update(tr!("launch.unpackingNatives", "Unpacking natives…"), None);
     let extract: Vec<(PathBuf, Vec<String>)> = libraries.iter().filter(|l| l.extract).map(|l| (l.item.dest.clone(), l.exclude.clone())).collect();
-    {
+    // The jar LWJGL 3.3 would take lwjgl.dll from again, undoing its fix (game/lwjglfix.rs): kept off the classpath.
+    let shadowing = {
         let natives = natives.clone();
-        tokio::task::spawn_blocking(move || unpack_natives(&natives, &extract)).await??;
-    }
+        let jars: Vec<PathBuf> = libraries.iter().filter(|l| l.extract && l.classpath).map(|l| l.item.dest.clone()).collect();
+        tokio::task::spawn_blocking(move || unpack_natives(&natives, &extract).map(|()| super::lwjglfix::shadowing_jar(&natives, &jars))).await??
+    };
 
     task.update(tr!("launch.checkingJava", "Checking Java…"), None);
     let java = choose_java(inst, settings, version.java_major(), cpu_for(arch), task).await?;
@@ -415,7 +417,7 @@ async fn prepare(inst: &Instance, settings: &Settings, natives: PathBuf, task: &
         task.update(tr!("launch.settingUpOptifine", "Setting up OptiFine…"), None);
         classpath = super::optifine::apply_vanilla(inst, &mut version, &client.dest, &java, settings.concurrency).await?;
     }
-    classpath.extend(libraries.iter().filter(|l| l.classpath).map(|l| l.item.dest.clone()));
+    classpath.extend(libraries.iter().filter(|l| l.classpath && Some(&l.item.dest) != shadowing.as_ref()).map(|l| l.item.dest.clone()));
     classpath.push(super::jarmods::client_jar_for(inst, &version, &client.dest, task).await?);
     Ok(Prepared {
         java,
@@ -513,7 +515,7 @@ fn unpack_natives(natives: &std::path::Path, extract: &[(PathBuf, Vec<String>)])
             Some((jar.to_string_lossy().into_owned(), meta.len(), stamp_of(&meta)?, exclude.clone()))
         })
         .collect();
-    // A folder unpacked before the LWJGL 3.2.2 fix (game/lwjglfix.rs) is unpacked again, so it gets it.
+    // A folder unpacked before the lwjgl.dll fix (game/lwjglfix.rs) is unpacked again, so it gets it.
     if jars.as_ref().is_some_and(|j| still_unpacked(natives, j)) && !super::lwjglfix::needs_fix(natives) {
         return Ok(());
     }
@@ -539,8 +541,8 @@ fn unpack_natives(natives: &std::path::Path, extract: &[(PathBuf, Vec<String>)])
             }
         }
     }
-    // LWJGL 3.2.2's lwjgl.dll can crash the game while it starts (game/lwjglfix.rs). Before the note, so the note
-    // records the fixed file. Best effort: unfixed, the game still starts as it always did.
+    // LWJGL 3.2.2's and 3.3.x's lwjgl.dll can crash the game while it starts (game/lwjglfix.rs). Before the note, so
+    // the note records the fixed file. Best effort: unfixed, the game still starts as it always did.
     let _ = super::lwjglfix::fix(natives);
     // Best effort: without the note, the next start unpacks again.
     let files: Option<Vec<(String, u64, u128)>> = names
