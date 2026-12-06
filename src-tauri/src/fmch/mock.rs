@@ -3,12 +3,17 @@
 //! reserved `.invalid` domain so nothing ever connects anywhere.
 //!
 //! `RESIN_FMCH_MOCK` picks a case to try: `banned` (this IP is banned on FMCH's network), `token` (link with a
-//! pasted token instead of an authorize page), `down` (FMCH unreachable).
+//! pasted token instead of an authorize page), `down` (FMCH unreachable), `sendfail` (a mod install fails while
+//! ResinCraft Relay sends the files).
+//!
+//! It also stands in for ResinCraft Relay's mod and plugin installs (addons.rs) with a small catalog of real server
+//! mods and plugins; versions and sizes are rough.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use super::addons::*;
 use super::client::*;
 
 const START_TIME: Duration = Duration::from_secs(3);
@@ -31,7 +36,128 @@ struct State {
     accounts: HashMap<String, FmchAccount>,
     /// account id → servers
     servers: HashMap<String, Vec<Server>>,
+    /// server id → what ResinCraft installed there
+    addons: HashMap<String, Vec<Addon>>,
+    /// job id → install job
+    jobs: HashMap<String, JobRun>,
     next: u64,
+}
+
+struct JobRun {
+    job: Job,
+    plan: Plan,
+    account: String,
+    since: Instant,
+}
+
+struct Item {
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    author: &'static str,
+    downloads: u64,
+    source: &'static str,
+    version: &'static str,
+    size: u64,
+    needs: &'static [&'static str],
+    client_only: bool,
+}
+
+const fn item(id: &'static str, title: &'static str, description: &'static str, author: &'static str, downloads: u64, source: &'static str, version: &'static str, size: u64, needs: &'static [&'static str]) -> Item {
+    Item { id, title, description, author, downloads, source, version, size, needs, client_only: false }
+}
+
+const MODS: &[Item] = &[
+    item("lithium", "Lithium", "Makes the server faster without changing how the game plays.", "CaffeineMC", 48_000_000, "modrinth", "0.15.0", 720_000, &["fabric-api"]),
+    item("ferrite-core", "FerriteCore", "Uses less memory.", "malte0811", 52_000_000, "modrinth", "7.0.2", 120_000, &[]),
+    item("chunky", "Chunky", "Pre-generates the world so players load it faster.", "pop4959", 9_800_000, "modrinth", "1.4.16", 380_000, &["fabric-api"]),
+    item("spark", "spark", "Finds what is slowing the server down.", "lucko", 30_000_000, "modrinth", "1.10.109", 1_900_000, &[]),
+    item("voicechat", "Simple Voice Chat", "Proximity voice chat.", "henkelmax", 40_000_000, "curseforge", "2.5.26", 2_900_000, &["fabric-api"]),
+    item("fabric-api", "Fabric API", "The library most Fabric mods need.", "FabricMC", 120_000_000, "modrinth", "0.116.0", 2_300_000, &[]),
+    Item { client_only: true, ..item("sodium", "Sodium", "Faster rendering for players.", "CaffeineMC", 90_000_000, "modrinth", "0.6.5", 1_100_000, &[]) },
+];
+
+const PLUGINS: &[Item] = &[
+    item("essentialsx", "EssentialsX", "Homes, warps, kits and the basics.", "EssentialsX", 12_000_000, "modrinth", "2.20.1", 1_200_000, &[]),
+    item("essentialsx-chat", "EssentialsX Chat", "Chat formatting for EssentialsX.", "EssentialsX", 6_000_000, "modrinth", "2.20.1", 400_000, &["essentialsx"]),
+    item("luckperms", "LuckPerms", "Permissions and groups.", "Luck", 9_000_000, "modrinth", "5.4.141", 1_400_000, &[]),
+    item("worldedit", "WorldEdit", "Builds and edits the world in bulk.", "EngineHub", 25_000_000, "curseforge", "7.3.9", 3_100_000, &[]),
+    item("geyser", "Geyser", "Lets Bedrock players join.", "GeyserMC", 15_000_000, "geysermc", "2.6.0", 15_400_000, &[]),
+    item("floodgate", "Floodgate", "Bedrock players join without a Java account.", "GeyserMC", 8_000_000, "geysermc", "2.2.4", 3_000_000, &["geyser"]),
+];
+
+/// Time a job waits, stops the server, removes old files and starts it again; files go at about 6 MB/s.
+const JOB_QUEUE_MS: u64 = 600;
+const JOB_STOP_MS: u64 = 1500;
+const JOB_REMOVE_MS: u64 = 700;
+const JOB_START_MS: u64 = 1500;
+const SEND_BYTES_PER_MS: u64 = 6000;
+
+fn file_ms(size: u64) -> u64 {
+    (size / SEND_BYTES_PER_MS).max(350)
+}
+
+fn catalog(software: &str) -> FmchResult<&'static [Item]> {
+    match software {
+        "paper" => Ok(PLUGINS),
+        "vanilla" => Err(FmchError::Api { code: "noAddons".into(), message: "A vanilla server takes no mods or plugins.".into() }),
+        _ => Ok(MODS),
+    }
+}
+
+fn plan_file(it: &Item, required_by: Vec<String>) -> PlanFile {
+    PlanFile {
+        project_id: it.id.into(),
+        title: it.title.into(),
+        version: it.version.into(),
+        file: format!("{}-{}.jar", it.id, it.version),
+        size: it.size,
+        source: it.source.into(),
+        required_by,
+    }
+}
+
+/// What would change: chosen ones (client-only left out), what they need that isn't there yet, and on removal what
+/// was only there for the removed ones.
+fn make_plan(items: &[Item], have: &[Addon], restart: bool, add: &[String], remove: &[String]) -> Plan {
+    let installed = |id: &str| have.iter().any(|a| a.project_id == id);
+    let mut out: Vec<PlanFile> = Vec::new();
+    let mut skipped = Vec::new();
+    for pid in add {
+        let Some(it) = items.iter().find(|i| i.id == pid) else {
+            continue;
+        };
+        if it.client_only {
+            skipped.push(Skipped { title: it.title.into(), reason: "clientOnly".into() });
+            continue;
+        }
+        if !installed(it.id) && !out.iter().any(|o| o.project_id == it.id) {
+            out.push(plan_file(it, Vec::new()));
+        }
+        for dep in it.needs {
+            if installed(dep) || add.iter().any(|a| a == dep) {
+                continue;
+            }
+            if let Some(seen) = out.iter_mut().find(|o| o.project_id == *dep) {
+                seen.required_by.push(it.title.into());
+            } else if let Some(d) = items.iter().find(|i| i.id == *dep) {
+                out.push(plan_file(d, vec![it.title.into()]));
+            }
+        }
+    }
+    let mut gone: Vec<&Addon> = have.iter().filter(|a| remove.contains(&a.project_id)).collect();
+    let titles: Vec<&str> = gone.iter().map(|a| a.title.as_str()).collect();
+    for a in have {
+        if !gone.iter().any(|g| g.project_id == a.project_id) && !a.required_by.is_empty() && a.required_by.iter().all(|r| titles.contains(&r.as_str())) {
+            gone.push(a);
+        }
+    }
+    let remove = gone
+        .into_iter()
+        .map(|a| PlanFile { project_id: a.project_id.clone(), title: a.title.clone(), version: a.version.clone(), file: a.file.clone(), size: 0, source: a.source.clone(), required_by: a.required_by.clone() })
+        .collect();
+    let bytes = out.iter().map(|f| f.size).sum();
+    Plan { add: out, remove, skipped, bytes, restart }
 }
 
 pub struct MockClient {
@@ -64,6 +190,171 @@ impl MockClient {
         let acc = st.accounts.get(token).cloned().ok_or(FmchError::NotLinked)?;
         f(&mut st, &acc)
     }
+
+    // ---- Stand-in for ResinCraft Relay's mod and plugin installs (addons.rs) ----
+
+    fn server_of(st: &mut State, acc: &FmchAccount, id: &str) -> FmchResult<FmchServer> {
+        Ok(find(st, acc, id)?.info.clone())
+    }
+
+    pub fn addons(&self, token: &str, server_id: &str) -> FmchResult<Vec<Addon>> {
+        self.with(token, |st, acc| {
+            Self::server_of(st, acc, server_id)?;
+            Ok(st.addons.get(server_id).cloned().unwrap_or_default())
+        })
+    }
+
+    pub fn addon_search(&self, token: &str, server_id: &str, query: &str) -> FmchResult<Vec<AddonHit>> {
+        self.with(token, |st, acc| {
+            let s = Self::server_of(st, acc, server_id)?;
+            let q = query.trim().to_lowercase();
+            Ok(catalog(&s.software)?
+                .iter()
+                .filter(|i| q.is_empty() || i.title.to_lowercase().contains(&q) || i.description.to_lowercase().contains(&q))
+                .map(|i| AddonHit {
+                    project_id: i.id.into(),
+                    title: i.title.into(),
+                    description: i.description.into(),
+                    author: i.author.into(),
+                    downloads: i.downloads,
+                    source: i.source.into(),
+                    icon_url: None,
+                    url: format!("https://modrinth.com/project/{}", i.id),
+                })
+                .collect())
+        })
+    }
+
+    pub fn plan(&self, token: &str, server_id: &str, add: &[String], remove: &[String]) -> FmchResult<Plan> {
+        self.with(token, |st, acc| {
+            let s = Self::server_of(st, acc, server_id)?;
+            let have = st.addons.get(server_id).cloned().unwrap_or_default();
+            Ok(make_plan(catalog(&s.software)?, &have, s.status != ServerStatus::Offline, add, remove))
+        })
+    }
+
+    pub fn install(&self, token: &str, server_id: &str, add: &[String], remove: &[String]) -> FmchResult<Job> {
+        self.with(token, |st, acc| {
+            let s = Self::server_of(st, acc, server_id)?;
+            if st.jobs.values().any(|j| j.job.server_id == server_id && !j.job.stage.finished()) {
+                return Err(FmchError::Api { code: "busy".into(), message: "This server is already getting files.".into() });
+            }
+            let have = st.addons.get(server_id).cloned().unwrap_or_default();
+            let plan = make_plan(catalog(&s.software)?, &have, s.status != ServerStatus::Offline, add, remove);
+            st.next += 1;
+            let job = Job {
+                id: format!("job_mock{}", st.next),
+                server_id: server_id.into(),
+                stage: JobStage::Queued,
+                done: 0,
+                total: plan.add.len() as u32,
+                removing: plan.remove.len() as u32,
+                restart: plan.restart,
+                bytes: 0,
+                total_bytes: plan.bytes,
+                current: None,
+                error: None,
+            };
+            st.jobs.insert(job.id.clone(), JobRun { job: job.clone(), plan, account: acc.id.clone(), since: Instant::now() });
+            Ok(job)
+        })
+    }
+
+    pub fn job(&self, token: &str, job_id: &str) -> FmchResult<Job> {
+        let fail_send = self.case == "sendfail";
+        self.with(token, |st, acc| {
+            let run = st.jobs.get(job_id).filter(|j| j.account == acc.id).ok_or(FmchError::NotFound)?;
+            let (job, plan, elapsed) = (run.job.clone(), run.plan.clone(), run.since.elapsed().as_millis() as u64);
+            let next = advance(job, &plan, elapsed, fail_send);
+            // The job stops and starts the server; once done, the server has the new set.
+            if let Some(s) = st.servers.get_mut(&acc.id).and_then(|v| v.iter_mut().find(|s| s.info.id == next.server_id)) {
+                match next.stage {
+                    JobStage::Sending | JobStage::Removing if next.restart && s.info.status != ServerStatus::Offline => {
+                        s.info.status = ServerStatus::Offline;
+                        push(s, "[FMCH] Server stopped for new files.");
+                    }
+                    JobStage::Starting if s.info.status == ServerStatus::Offline => {
+                        s.info.status = ServerStatus::Starting;
+                        // Online about when the job ends.
+                        s.since = Instant::now() - START_TIME + Duration::from_millis(JOB_START_MS);
+                        push(s, "[FMCH] Starting server…");
+                    }
+                    _ => {}
+                }
+            }
+            let run = st.jobs.get_mut(job_id).expect("looked up above");
+            if next.stage == JobStage::Done && run.job.stage != JobStage::Done {
+                let removed: Vec<&str> = plan.remove.iter().map(|f| f.project_id.as_str()).collect();
+                let list = st.addons.entry(next.server_id.clone()).or_default();
+                list.retain(|a| !removed.contains(&a.project_id.as_str()));
+                list.extend(plan.add.iter().map(|f| Addon {
+                    project_id: f.project_id.clone(),
+                    title: f.title.clone(),
+                    version: f.version.clone(),
+                    source: f.source.clone(),
+                    file: f.file.clone(),
+                    icon_url: None,
+                    required_by: f.required_by.clone(),
+                }));
+            }
+            let run = st.jobs.get_mut(job_id).expect("looked up above");
+            run.job = next.clone();
+            Ok(next)
+        })
+    }
+}
+
+/// Where a job is `elapsed` ms after it started. A finished job stays as it finished.
+fn advance(mut job: Job, plan: &Plan, elapsed: u64, fail_send: bool) -> Job {
+    if job.stage.finished() {
+        return job;
+    }
+    let Some(mut t) = elapsed.checked_sub(JOB_QUEUE_MS) else {
+        job.stage = JobStage::Queued;
+        return job;
+    };
+    if job.restart {
+        if t < JOB_STOP_MS {
+            job.stage = JobStage::Stopping;
+            return job;
+        }
+        t -= JOB_STOP_MS;
+    }
+    let mut bytes = 0;
+    for (i, f) in plan.add.iter().enumerate() {
+        let ms = file_ms(f.size);
+        job.current = Some(f.file.clone());
+        job.done = i as u32;
+        if fail_send && i == 1 {
+            job.stage = JobStage::Failed;
+            job.bytes = bytes;
+            job.error = Some("relaySend".into());
+            return job;
+        }
+        if t < ms {
+            job.stage = JobStage::Sending;
+            job.bytes = bytes + f.size * t / ms;
+            return job;
+        }
+        t -= ms;
+        bytes += f.size;
+    }
+    job.done = plan.add.len() as u32;
+    job.bytes = bytes;
+    job.current = None;
+    if !plan.remove.is_empty() {
+        if t < JOB_REMOVE_MS {
+            job.stage = JobStage::Removing;
+            return job;
+        }
+        t -= JOB_REMOVE_MS;
+    }
+    if job.restart && t < JOB_START_MS {
+        job.stage = JobStage::Starting;
+        return job;
+    }
+    job.stage = JobStage::Done;
+    job
 }
 
 fn push(s: &mut Server, text: &str) {
@@ -309,6 +600,37 @@ mod tests {
         let b = c.create_account("abc123", "Steve").await.unwrap();
         assert_eq!(a.account, b.account, "made once, the same account after");
         assert!(c.earn_link(&a.token).await.unwrap().starts_with("https://fmch.invalid/"));
+    }
+
+    #[tokio::test]
+    async fn a_mod_install_picks_dependencies_and_finishes() {
+        let c = MockClient::with_case("");
+        let tok = linked(&c).await;
+        let s = c.create_server(&tok, &CreateServer { name: "F".into(), software: "fabric".into(), minecraft_version: "1.21.1".into() }).await.unwrap();
+        let add = vec!["chunky".to_string(), "sodium".to_string()];
+        let plan = c.plan(&tok, &s.id, &add, &[]).unwrap();
+        let ids: Vec<&str> = plan.add.iter().map(|f| f.project_id.as_str()).collect();
+        assert_eq!(ids, ["chunky", "fabric-api"], "Fabric API comes along for Chunky");
+        assert_eq!(plan.skipped[0].reason, "clientOnly", "Sodium is only for players' games");
+        let job = c.install(&tok, &s.id, &add, &[]).unwrap();
+        assert!(c.install(&tok, &s.id, &add, &[]).is_err(), "one job per server at a time");
+        // Let the job's time pass without sleeping.
+        c.state.lock().unwrap().jobs.get_mut(&job.id).unwrap().since -= Duration::from_secs(30);
+        assert_eq!(c.job(&tok, &job.id).unwrap().stage, JobStage::Done);
+        assert_eq!(c.addons(&tok, &s.id).unwrap().len(), 2);
+        // Removing Chunky also removes Fabric API, which was only there for it.
+        let plan = c.plan(&tok, &s.id, &[], &["chunky".to_string()]).unwrap();
+        assert_eq!(plan.remove.len(), 2);
+    }
+
+    #[test]
+    fn a_failed_send_stops_at_the_second_file() {
+        let plan = make_plan(MODS, &[], false, &["chunky".to_string()], &[]);
+        let job = Job { id: "j".into(), server_id: "s".into(), stage: JobStage::Queued, done: 0, total: 2, removing: 0, restart: false, bytes: 0, total_bytes: plan.bytes, current: None, error: None };
+        let j = advance(job, &plan, 60_000, true);
+        assert_eq!(j.stage, JobStage::Failed);
+        assert_eq!(j.done, 1);
+        assert_eq!(j.error.as_deref(), Some("relaySend"));
     }
 
     #[tokio::test]

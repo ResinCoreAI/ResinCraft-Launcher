@@ -1133,7 +1133,6 @@ export default {
   "servers.fmch.error.unreachable": "FreeMcHosting can't be reached right now.",
   "servers.fmch.error.api": "FreeMcHosting said: {message}",
   "servers.fmch.error.relaySend": "ResinCraft Relay couldn't send the files to your server. Try again in a moment.",
-  "servers.fmch.error.notReady": "Installing mods and plugins on FreeMcHosting isn't ready in the app yet.",
   "servers.fmch.addons.mods": "Mods",
   "servers.fmch.addons.plugins": "Plugins",
   "servers.fmch.addons.titleMods": "Mods on {name}",

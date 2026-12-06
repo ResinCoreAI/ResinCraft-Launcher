@@ -9,6 +9,7 @@
 //! FMCH's token is sealed like the launcher's own sign-ins (Windows encrypts it for this user; see `accounts::seal`)
 //! in `fmch-links.json`, never in settings.json and never sent anywhere but FMCH.
 
+pub mod addons;
 pub mod client;
 pub mod mock;
 
@@ -239,9 +240,34 @@ async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
-        // Mods and plugins go through ResinCraft Relay (it sends the files over SFTP); only the browser preview has
-        // them so far.
-        "fmch:addons" | "fmch:addonSearch" | "fmch:plan" | "fmch:install" | "fmch:job" => bail!("fmch:notReady"),
+        // Mods and plugins go through ResinCraft Relay (it sends the files over SFTP and deletes its copy). The relay
+        // side doesn't exist yet, so the stand-in answers.
+        "fmch:addons" | "fmch:addonSearch" | "fmch:plan" | "fmch:install" | "fmch:job" => {
+            let (owner, tok) = token().await?;
+            let id: String = args.get(0)?;
+            let r = match channel {
+                "fmch:addons" => mock().addons(&tok, &id).and_then(|v| Ok(jv!(v))),
+                "fmch:addonSearch" => {
+                    let q: Option<String> = args.get(1)?;
+                    mock().addon_search(&tok, &id, &q.unwrap_or_default()).map(|v| jv!(v))
+                }
+                "fmch:job" => mock().job(&tok, &id).map(|v| jv!(v)),
+                _ => {
+                    let add: Option<Vec<String>> = args.get(1)?;
+                    let remove: Option<Vec<String>> = args.get(2)?;
+                    let (add, remove) = (add.unwrap_or_default(), remove.unwrap_or_default());
+                    if channel == "fmch:plan" {
+                        mock().plan(&tok, &id, &add, &remove).map(|v| jv!(v))
+                    } else {
+                        mock().install(&tok, &id, &add, &remove).map(|v| jv!(v))
+                    }
+                }
+            };
+            match r {
+                Ok(v) => Ok(v),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
         _ => bail!("Unknown request: {channel}"),
     }
 }
