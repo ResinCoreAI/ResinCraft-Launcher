@@ -239,6 +239,9 @@ async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
+        // Mods and plugins go through ResinCraft Relay (it sends the files over SFTP); only the browser preview has
+        // them so far.
+        "fmch:addons" | "fmch:addonSearch" | "fmch:plan" | "fmch:install" | "fmch:job" => bail!("fmch:notReady"),
         _ => bail!("Unknown request: {channel}"),
     }
 }

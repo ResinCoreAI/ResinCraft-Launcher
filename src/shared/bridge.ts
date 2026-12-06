@@ -483,7 +483,12 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       console: fn('fmch:console'),
       command: fn('fmch:command'),
       credits: fn('fmch:credits'),
-      earn: fn('fmch:earn')
+      earn: fn('fmch:earn'),
+      addons: fn('fmch:addons'),
+      addonSearch: fn('fmch:addonSearch'),
+      plan: fn('fmch:plan'),
+      install: fn('fmch:install'),
+      job: fn('fmch:job')
     },
     sharedInst: {
       list: fn('sharedInst:list'),

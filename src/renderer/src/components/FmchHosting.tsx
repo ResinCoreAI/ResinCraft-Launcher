@@ -4,12 +4,13 @@
 // fmchPreview on. Until FMCH's API exists the engine answers from a stand-in, marked "Test data" here.
 // A banned IP (fmch:bannedIp) stops everything: a clear message, no buttons, no polling, no retries.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Coins, Copy, ExternalLink, Link2, Loader2, Plus, RefreshCw, Send, ShieldAlert, Square, Play, Terminal, Unlink, UserPlus } from 'lucide-react'
-import type { FmchConsoleLine, FmchCredits, FmchLinkStart, FmchServer, FmchStatus } from '@shared/types'
+import { Coins, Copy, ExternalLink, Link2, Loader2, Plus, Puzzle, RefreshCw, Send, ShieldAlert, Square, Play, Terminal, Unlink, UserPlus } from 'lucide-react'
+import type { FmchConsoleLine, FmchCredits, FmchJob, FmchLinkStart, FmchServer, FmchStatus } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t, type Key } from '../i18n'
 import { ConfirmModal, Modal, useCopy } from './ui'
+import FmchAddons, { fmchAddonKind, jobActive, jobLine } from './FmchAddons'
 
 /** `fmch:<code>[:detail]` from the engine, as the player's words. */
 export function fmchMessage(e: unknown): string {
@@ -40,6 +41,9 @@ export default function FmchHosting() {
   const [unlinking, setUnlinking] = useState(false)
   const [consoleFor, setConsoleFor] = useState<string>()
   const [joining, setJoining] = useState(false)
+  const [addonsFor, setAddonsFor] = useState<string>()
+  /** Each server's latest mod/plugin job, followed while it runs. */
+  const [jobs, setJobs] = useState<Record<string, FmchJob>>({})
   // FMCH allows few reward sessions per IP: one click opens one page, then the button rests a while.
   const [earning, setEarning] = useState(false)
 
@@ -82,6 +86,28 @@ export default function FmchHosting() {
     const id = window.setInterval(() => void api.fmch.servers().then(setServers, failed), 2000)
     return () => window.clearInterval(id)
   }, [anyBusy, banned, failed])
+
+  // Follow running jobs; when one ends the list is fetched again (the server restarted, its files changed).
+  const running = Object.values(jobs).filter(jobActive)
+  const runningKey = running.map((j) => j.id).join()
+  useEffect(() => {
+    if (!runningKey || banned) return
+    const ids = runningKey.split(',')
+    const seen = new Map<string, string>()
+    const id = window.setInterval(() => {
+      for (const jid of ids)
+        void api.fmch.job(jid).then((j) => {
+          setJobs((m) => ({ ...m, [j.serverId]: j }))
+          // The job stops and starts the server: show that on its row as it happens.
+          if (seen.get(jid) !== j.stage) {
+            seen.set(jid, j.stage)
+            void api.fmch.servers().then(setServers, failed)
+          }
+          if (j.stage === 'done') toast(t('servers.fmch.addons.doneToast'), 'success')
+        }, failed)
+    }, 700)
+    return () => window.clearInterval(id)
+  }, [runningKey, banned, failed, toast])
 
   if (!status?.enabled) return null
 
@@ -199,6 +225,8 @@ export default function FmchHosting() {
                   onConsole={() => setConsoleFor((c) => (c === s.id ? undefined : s.id))}
                   onStart={() => void act(() => api.fmch.start(s.id))}
                   onStop={() => void act(() => api.fmch.stop(s.id))}
+                  onAddons={() => setAddonsFor(s.id)}
+                  job={jobs[s.id]}
                   onFail={failed}
                 />
               ))}
@@ -217,6 +245,15 @@ export default function FmchHosting() {
             toast(t('servers.fmch.linkedToast'), 'success')
             await load()
           }}
+          onFail={failed}
+        />
+      )}
+      {addonsFor && servers?.find((s) => s.id === addonsFor) && (
+        <FmchAddons
+          server={servers.find((s) => s.id === addonsFor)!}
+          job={jobs[addonsFor]}
+          onClose={() => setAddonsFor(undefined)}
+          onStarted={(j) => setJobs((m) => ({ ...m, [j.serverId]: j }))}
           onFail={failed}
         />
       )}
@@ -257,6 +294,8 @@ function FmchRow({
   onConsole,
   onStart,
   onStop,
+  onAddons,
+  job,
   onFail
 }: {
   s: FmchServer
@@ -264,8 +303,12 @@ function FmchRow({
   onConsole: () => void
   onStart: () => void
   onStop: () => void
+  onAddons: () => void
+  job?: FmchJob
   onFail: (e: unknown) => void
 }) {
+  const kind = fmchAddonKind(s)
+  const sending = jobActive(job)
   const copy = useCopy()
   const up = s.status === 'online' || s.status === 'starting'
   const tierKey = `servers.fmch.tier.${s.tier}` as Key
@@ -288,21 +331,31 @@ function FmchRow({
               <span>{t('servers.fmch.noAddress')}</span>
             )}
             {s.status === 'online' && <span>{t('servers.fmch.players', { online: String(s.playersOnline), max: String(s.maxPlayers) })}</span>}
+            {sending && (
+              <span className="fmch-row-job">
+                <Loader2 className="spin" /> {jobLine(job!)}
+              </span>
+            )}
           </div>
         </div>
         <span className={`sv-state ${STATE[s.status]}`}>
           <i />
           {t(`servers.fmch.state.${s.status}` as Key)}
         </span>
+        {kind && (
+          <button className="btn" disabled={s.status === 'creating'} onClick={onAddons}>
+            <Puzzle /> {t(kind === 'plugins' ? 'servers.fmch.addons.plugins' : 'servers.fmch.addons.mods')}
+          </button>
+        )}
         <button className={`btn icon ${consoleOpen ? 'on' : ''}`} title={t('servers.fmch.console')} onClick={onConsole}>
           <Terminal />
         </button>
         {up ? (
-          <button className="btn" disabled={s.status !== 'online'} onClick={onStop}>
+          <button className="btn" disabled={s.status !== 'online' || sending} onClick={onStop}>
             <Square /> {t('servers.stop')}
           </button>
         ) : (
-          <button className="btn primary" disabled={s.status !== 'offline'} onClick={onStart}>
+          <button className="btn primary" disabled={s.status !== 'offline' || sending} onClick={onStart}>
             {busy(s) ? <Loader2 className="spin" /> : <Play />} {t('servers.start')}
           </button>
         )}

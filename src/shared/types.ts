@@ -4690,4 +4690,81 @@ export interface FmchApi {
   credits(): Promise<FmchCredits>
   /** A one-time link to FMCH's credit page that signs the player in there; credits are earned on FMCH's site. */
   earn(): Promise<string>
+
+  // Mods and plugins. ResinCraft Relay sends the files over SFTP (the player's internet isn't used) and deletes its
+  // copy once they're sent. Only what ResinCraft installed is listed or touched; the player's own files are left alone.
+  /** What ResinCraft installed on this server. */
+  addons(serverId: string): Promise<FmchAddon[]>
+  /** Mods (Fabric, Forge, NeoForge) or plugins (Paper) that fit the server's software and version. */
+  addonSearch(serverId: string, query: string): Promise<FmchAddonHit[]>
+  /** The files that would change: versions picked, dependencies added, client-only mods left out. */
+  plan(serverId: string, add: string[], remove: string[]): Promise<FmchPlan>
+  /** Hands the plan to ResinCraft Relay; follow it with job(). */
+  install(serverId: string, add: string[], remove: string[]): Promise<FmchJob>
+  job(jobId: string): Promise<FmchJob>
+}
+
+export interface FmchAddon {
+  projectId: string
+  title: string
+  version: string
+  source: AddonSource
+  file: string
+  iconUrl?: string
+  /** Installed because another one needs it. */
+  requiredBy?: string[]
+}
+
+export interface FmchAddonHit {
+  projectId: string
+  title: string
+  description: string
+  author: string
+  downloads: number
+  source: AddonSource
+  iconUrl?: string
+  url: string
+}
+
+export interface FmchPlanFile {
+  projectId: string
+  title: string
+  version: string
+  file: string
+  size: number
+  source: AddonSource
+  /** Added because one the player chose needs it. */
+  requiredBy?: string[]
+}
+
+export interface FmchPlan {
+  add: FmchPlanFile[]
+  remove: FmchPlanFile[]
+  /** Chosen but left out, with why (e.g. a mod only for players' games). */
+  skipped: { title: string; reason: 'clientOnly' | 'noVersion' }[]
+  /** Bytes ResinCraft Relay sends. */
+  bytes: number
+  /** The server stops while files change and starts again after. */
+  restart: boolean
+}
+
+export type FmchJobStage = 'queued' | 'stopping' | 'sending' | 'removing' | 'starting' | 'done' | 'failed'
+
+export interface FmchJob {
+  id: string
+  serverId: string
+  stage: FmchJobStage
+  /** Files sent so far / to send. */
+  done: number
+  total: number
+  /** Files to remove (ResinCraft's own, no longer wanted). */
+  removing: number
+  /** The server stops for the change and starts again after. */
+  restart: boolean
+  bytes: number
+  totalBytes: number
+  /** The file being sent. */
+  current?: string | null
+  /** An error code (servers.fmch.error.<code>) when stage is failed. */
+  error?: string | null
 }

@@ -1121,3 +1121,142 @@ a svg.inline {
   height: 20px;
   color: var(--danger);
 }
+
+/* FreeMcHosting mods and plugins (FmchAddons.tsx) */
+.result.fmch-picked {
+  border-color: var(--accent);
+}
+.result.fmch-going h3 {
+  text-decoration: line-through;
+  color: var(--text-dim);
+}
+.fmch-row-job {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--data);
+}
+.fmch-row-job svg {
+  width: 12px;
+  height: 12px;
+}
+.fmch-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fmch-plan h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fmch-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.fmch-plan-row:last-child {
+  border-bottom: 0;
+}
+.fmch-plan-row > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.fmch-plan-row svg.add {
+  color: var(--success);
+}
+.fmch-plan-row svg.remove {
+  color: var(--danger);
+}
+.fmch-plan-row svg.skip {
+  color: var(--warning);
+}
+.fmch-plan-row small {
+  display: block;
+  color: var(--text-dim);
+}
+.fmch-relay-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.fmch-relay-note svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--data);
+}
+.fmch-job {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fmch-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fmch-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+}
+.fmch-steps li.now {
+  color: var(--text);
+  font-weight: 600;
+}
+.fmch-steps li.done {
+  color: var(--text);
+}
+.fmch-steps li svg {
+  width: 16px;
+  height: 16px;
+}
+.fmch-steps li.done svg {
+  color: var(--success);
+}
+.fmch-steps li.now svg {
+  color: var(--data);
+}
+.fmch-steps li i {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+}
+.fmch-send {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.fmch-job-done {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.fmch-job-done > svg {
+  width: 22px;
+  height: 22px;
+  color: var(--success);
+  flex: none;
+}
+.fmch-job-done b {
+  display: block;
+  margin-bottom: 2px;
+}
+.fmch-job-done span {
+  color: var(--text-dim);
+}
