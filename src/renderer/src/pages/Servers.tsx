@@ -41,7 +41,6 @@ import {
 import type {
   AntiXray,
   ContentItem,
-  LogLine,
   PlayerListKind,
   PropEntry,
   ServerCreated,
@@ -85,7 +84,7 @@ import {
   useCopy,
   type ContextEntry
 } from '../components/ui'
-import { useInstanceTask, useStore } from '../store'
+import { numberLines, useInstanceTask, useStore, type ShownLine } from '../store'
 import { bytes, fixed, serverPath, timeAgo } from '../util'
 import { rich, t, tx, type Key } from '../i18n'
 import '../servers.css'
@@ -695,15 +694,15 @@ function ServerDetail({
 
 // ---------- Console ----------
 
-function useServerLog(id: string): [LogLine[], () => void] {
-  const [lines, setLines] = useState<LogLine[]>([])
+function useServerLog(id: string): [ShownLine[], () => void] {
+  const [lines, setLines] = useState<ShownLine[]>([])
   useEffect(() => {
     let liveSub = true
-    void api.server.log(id).then((l) => liveSub && setLines(l))
+    void api.server.log(id).then((l) => liveSub && setLines(numberLines(l)))
     const off = api.on.serverLog((e) => {
       if (e.serverId !== id) return
       setLines((l) => {
-        const next = [...l, ...e.lines]
+        const next = [...l, ...numberLines(e.lines)]
         return next.length > MAX_LOG ? next.slice(-MAX_LOG) : next
       })
     })
@@ -938,8 +937,8 @@ function ConsoleTab({ s }: { s: ServerInfo }) {
         {shown.length === 0 ? (
           <div className="empty-log">{canType ? t('servers.console.waiting') : t('servers.console.idle')}</div>
         ) : (
-          shown.map((l, i) => (
-            <div key={i} className={l.level}>
+          shown.map((l) => (
+            <div key={l.n} className={l.level}>
               {l.text}
             </div>
           ))

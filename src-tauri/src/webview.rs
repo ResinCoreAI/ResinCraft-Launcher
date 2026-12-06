@@ -139,10 +139,15 @@ pub fn started() {
             set_low_memory(false);
         }
         tauri::async_runtime::spawn(async {
+            // Not while the player is already clicking around: what's given back would have to come back at once.
             tokio::time::sleep(REST_AFTER_START).await;
-            rest().await;
+            if quiet_for() >= QUIET_BEFORE_TRIM {
+                rest().await;
+            }
             tokio::time::sleep(REST_AGAIN_AFTER).await;
-            rest().await;
+            if quiet_for() >= QUIET_BEFORE_TRIM {
+                rest().await;
+            }
         });
         watch_budget().await;
     });
@@ -152,11 +157,47 @@ pub fn started() {
 /// should use while it's open, with room to spare under the 120 MB it's held to: over it, the page gives memory back.
 const BUDGET: u64 = 110 * 1024 * 1024;
 const CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
-/// After giving memory back, WebView2 takes a moment to do it: not asked again before then. When the page is still
-/// over the budget right after (what's on screen needs more), the wait doubles each time, up to `MOST_SETTLE`, so a
-/// big page isn't redrawn over and over.
+/// After giving memory back, WebView2 takes a moment to do it: not asked again before then.
 const SETTLE_AFTER_TRIM: std::time::Duration = std::time::Duration::from_millis(1500);
+/// Where the PC can't say when it was last used: memory is given back at most this often.
+#[cfg_attr(windows, allow(dead_code))]
 const MOST_SETTLE: std::time::Duration = std::time::Duration::from_secs(30);
+/// Memory is only given back after this long without a key, click, scroll or mouse move. Given back while the player
+/// scrolled or clicked, it had to come back at once: WebView2 drew the page's tiles and decoded its pictures again,
+/// collected its garbage, and paged its processes back in, which showed as the launcher lagging for a moment, again
+/// and again on a page that needs more than the budget (a big modpack's mods, Discover, a long chat).
+const QUIET_BEFORE_TRIM: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// When the PC was last used (keyboard, mouse, pen, touch), as Windows counts it, and when this process noticed.
+static INPUT: Mutex<Option<(u32, std::time::Instant)>> = Mutex::new(None);
+
+/// How long nobody has used the PC, to about `CHECK_EVERY` (read whenever asked; the budget asks twice a second).
+/// Where Windows can't say: as if it had been a long time.
+fn quiet_for() -> std::time::Duration {
+    let Some(tick) = last_input_tick() else { return std::time::Duration::MAX };
+    let mut seen = INPUT.lock().unwrap();
+    match *seen {
+        Some((t, at)) if t == tick => at.elapsed(),
+        _ => {
+            // Seen for the first time (or new input since): counted from now.
+            *seen = Some((tick, std::time::Instant::now()));
+            std::time::Duration::ZERO
+        }
+    }
+}
+
+#[cfg(windows)]
+fn last_input_tick() -> Option<u32> {
+    use windows62::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    // Safety: a plain Win32 call filling a struct it was given the size of.
+    unsafe { GetLastInputInfo(&mut info) }.as_bool().then_some(info.dwTime)
+}
+
+#[cfg(not(windows))]
+fn last_input_tick() -> Option<u32> {
+    None
+}
 /// While it's used, over this the pages WebView2 holds but isn't using go back to Windows, at most every
 /// `RELEASE_GAP`. Measured on the UI rework (each page 10 s in use, twice each, Task Manager's memory for the whole
 /// launcher): Home 65-70 → 53-56 MB, Library 63-69 → 49-50, an instance with 224 mods 80-81 → 49-70, big screen
@@ -175,34 +216,49 @@ const RELEASE_GAP: std::time::Duration = std::time::Duration::from_secs(10);
 /// over 120 MB 60 % of the time (up to 172 MB); with it, 87 MB on average and over 120 MB 1.2 % of the time, for
 /// about a second while a heavy page opened (up to 127 MB). Pages opened as fast, pictures of the window taken every
 /// 150 ms didn't change when memory was given back, and no frame was slower than without it.
+///
+/// Only once the player has stopped for `QUIET_BEFORE_TRIM`, and once per such pause: a page that still needs more
+/// than the budget after giving memory back isn't asked again until it has been used again (it used to be asked over
+/// and over, every 1.5 s doubling up to 30 s, each time drawing and decoding again what was on screen).
 async fn watch_budget() {
-    let mut settle = SETTLE_AFTER_TRIM;
-    let mut just_trimmed = false;
     let mut released = std::time::Instant::now();
+    // Memory was given back (`trimmed`) or WebView2's pages released (`emptied`) since the PC was last used.
+    let (mut trimmed, mut emptied) = (false, false);
+    let mut trimmed_at = std::time::Instant::now();
     loop {
         tokio::time::sleep(CHECK_EVERY).await;
+        let quiet = quiet_for();
+        if quiet < QUIET_BEFORE_TRIM {
+            // In use: nothing is given back now, and the next pause may give back again.
+            trimmed = false;
+            emptied = false;
+            continue;
+        }
+        if last_input_tick().is_none() && trimmed_at.elapsed() >= MOST_SETTLE {
+            trimmed = false;
+        }
         if !lean_in_use() || unloaded() || !crate::game::running_ids().is_empty() {
             continue;
         }
         let bytes = crate::core::memory::launcher_bytes().await;
         if bytes <= BUDGET {
-            settle = SETTLE_AFTER_TRIM;
-            just_trimmed = false;
             // Under the budget but over the soft one: WebView2's unused pages go back to Windows (as at rest), which
             // redraws nothing; what's in use comes back as it's touched.
-            if bytes > SOFT_BUDGET && released.elapsed() >= RELEASE_GAP {
+            if bytes > SOFT_BUDGET && !emptied && released.elapsed() >= RELEASE_GAP {
                 crate::core::memory::release_webview_pages().await;
                 released = std::time::Instant::now();
+                emptied = true;
             }
             continue;
         }
-        if just_trimmed {
-            settle = (settle * 2).min(MOST_SETTLE);
+        if trimmed {
+            continue;
         }
         give_back_memory();
         crate::core::events::emit("memoryTrim", ());
-        just_trimmed = true;
-        tokio::time::sleep(settle).await;
+        trimmed = true;
+        trimmed_at = std::time::Instant::now();
+        tokio::time::sleep(SETTLE_AFTER_TRIM).await;
     }
 }
 
@@ -219,7 +275,7 @@ const REST_FLOOR: u64 = 60 * 1024 * 1024;
 /// way. After going through every page, 55 MB resting against 59. Pages opened again after resting as fast (11-44
 /// ms), and pictures of the window don't change.
 pub async fn rest() {
-    if !lean_in_use() || unloaded() || !crate::game::running_ids().is_empty() {
+    if quiet_for() < QUIET_BEFORE_TRIM || !lean_in_use() || unloaded() || !crate::game::running_ids().is_empty() {
         return;
     }
     if crate::core::memory::launcher_bytes().await > REST_FLOOR {

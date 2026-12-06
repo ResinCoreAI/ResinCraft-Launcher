@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Instance } from '@shared/types'
 import { useInstanceMenu } from '../pages/Library'
-import { useInstanceTask, useStore } from '../store'
+import { useInstanceTask, useStore, useTasks } from '../store'
 import { t } from '../i18n'
 import { InstanceTile } from './ui'
 
@@ -75,7 +75,8 @@ function useRoom(): number {
  * the window's foot that brings it back.
  */
 export default function InstanceDock() {
-  const { instances, games, tasks, route, setNewInstanceOpen } = useStore()
+  const { instances, games, route, setNewInstanceOpen } = useStore()
+  const tasks = useTasks()
   const [away, setAway] = useState(false)
   const [stowed, setStowed] = useState(wasStowed)
   const stow = (next: boolean) => {

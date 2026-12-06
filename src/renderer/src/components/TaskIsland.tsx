@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronUp, Download, Loader2 } from 'lucide-react'
 import type { Instance, TaskInfo } from '@shared/types'
-import { useStore } from '../store'
+import { useStore, useTasks } from '../store'
 import { t, tx } from '../i18n'
 import { CancelTask, TaskBar } from './ui'
 
@@ -37,7 +37,8 @@ const lineOf = (task: TaskInfo) =>
  * are all done, and a task that fails brings the island back by itself.
  */
 export default function TaskIsland() {
-  const { tasks, instances } = useStore()
+  const { instances } = useStore()
+  const tasks = useTasks()
   const [open, setOpen] = useState(false)
   const [tucked, setTucked] = useState(false)
   const box = useRef<HTMLDivElement>(null)

@@ -99,10 +99,6 @@ interface Store {
   stop: (id: string, runId?: string) => Promise<void>
   /** Closes a run's game (it saves) and starts it again where the player was, so changed mods count. False on error. */
   restart: (id: string, runId: string) => Promise<boolean>
-  /** Per run id (the first run's id is the instance id). */
-  logs: Record<string, LogLine[]>
-  clearLogs: (runId: string) => void
-  tasks: TaskInfo[]
   toasts: Toast[]
   toast: (text: string, kind?: Toast['kind'], action?: ToastAction) => void
   dismiss: (id: number) => void
@@ -112,6 +108,24 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null)
 const MAX_LOG = 5000
+
+/** A console line with a number of its own, so a long log that drops its oldest lines keeps the others' keys (with
+ * index keys every shown line changed on each batch once the log was full). */
+export type ShownLine = LogLine & { n: number }
+let lineSeq = 0
+/** Numbers lines as they arrive, for `ShownLine`. */
+export const numberLines = (lines: LogLine[]): ShownLine[] => lines.map((l) => ({ ...l, n: ++lineSeq }))
+
+interface Logs {
+  /** Per run id (the first run's id is the instance id). */
+  logs: Record<string, ShownLine[]>
+  clearLogs: (runId: string) => void
+}
+
+// Tasks (up to 10 updates a second each while downloading) and game logs (a batch every 120 ms while a game runs)
+// have contexts of their own: in the store's they made every component that reads the store draw again with each one.
+const TasksCtx = createContext<TaskInfo[]>([])
+const LogsCtx = createContext<Logs | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState<Route>({ page: 'home' })
@@ -126,7 +140,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [runs, setRuns] = useState<Record<string, Run[]>>({})
   // Play pressed, no "preparing" from the engine yet (it may be refreshing the account's token first).
   const [starting, setStarting] = useState<Record<string, number>>({})
-  const [logs, setLogs] = useState<Record<string, LogLine[]>>({})
+  const [logs, setLogs] = useState<Record<string, ShownLine[]>>({})
   const [tasks, setTasks] = useState<TaskInfo[]>([])
   const [toasts, setToasts] = useState<Toast[]>([])
   const [newInstanceOpen, setNewInstanceOpen] = useState(false)
@@ -244,7 +258,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       api.on.log((e) =>
         setLogs((l) => {
           const id = e.runId ?? e.instanceId
-          const next = [...(l[id] ?? []), ...e.lines]
+          const next = [...(l[id] ?? []), ...numberLines(e.lines)]
           return { ...l, [id]: next.length > MAX_LOG ? next.slice(-MAX_LOG) : next }
         })
       )
@@ -417,9 +431,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       joinFriend,
       stop,
       restart,
-      logs,
-      clearLogs,
-      tasks,
       toasts,
       toast,
       dismiss,
@@ -448,9 +459,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       joinFriend,
       stop,
       restart,
-      logs,
-      clearLogs,
-      tasks,
       toasts,
       toast,
       dismiss,
@@ -458,7 +466,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ]
   )
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  const logsValue = useMemo<Logs>(() => ({ logs, clearLogs }), [logs, clearLogs])
+
+  return (
+    <Ctx.Provider value={value}>
+      <TasksCtx.Provider value={tasks}>
+        <LogsCtx.Provider value={logsValue}>{children}</LogsCtx.Provider>
+      </TasksCtx.Provider>
+    </Ctx.Provider>
+  )
 }
 
 /** Run 1 is the instance id; later runs end in `~2`, `~3`… */
@@ -473,8 +489,20 @@ export function useStore(): Store {
   return s
 }
 
+/** The tasks in the dock (running, and finished ones for a moment). */
+export function useTasks(): TaskInfo[] {
+  return useContext(TasksCtx)
+}
+
+/** Game logs per run, and clearing one. */
+export function useLogs(): Logs {
+  const l = useContext(LogsCtx)
+  if (!l) throw new Error('useLogs outside StoreProvider')
+  return l
+}
+
 /** Progress (0..1) of the preparation task for an instance, if one is running. */
 export function useInstanceTask(id: string): TaskInfo | undefined {
-  const { tasks } = useStore()
+  const tasks = useTasks()
   return tasks.find((t) => t.instanceId === id && t.state === 'running')
 }

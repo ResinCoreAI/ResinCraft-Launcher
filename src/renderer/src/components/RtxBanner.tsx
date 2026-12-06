@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Instance } from '@shared/types'
 import { api } from '../api'
-import { useStore } from '../store'
+import { useTasks } from '../store'
 
 /** The one version NVIDIA's mod runs on; the same as `RTX_MC` in RtxRemix.tsx. */
 const RTX_MC = '1.21.1'
@@ -11,7 +11,7 @@ const RTX_MC = '1.21.1'
  * runs). Only Fabric 1.21.1 instances are asked about; nothing else can have it.
  */
 export function useRtxRemix(inst: Instance | undefined): boolean {
-  const { tasks } = useStore()
+  const tasks = useTasks()
   const task = inst && tasks.find((x) => x.instanceId === inst.id && x.state === 'running')
   const settingUp = !!task && [task.titleText?.key, task.detailText?.key].some((k) => k?.startsWith('engine.rtxRemix.'))
   const [installed, setInstalled] = useState(false)

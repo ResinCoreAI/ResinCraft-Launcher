@@ -51,7 +51,7 @@ import {
   type ContextEntry
 } from '../components/ui'
 import { CommandFields, CommandsWarning, EnvEditor, NO_COMMANDS } from '../components/LaunchCommands'
-import { isLive, useStore } from '../store'
+import { isLive, useLogs, useStore } from '../store'
 import { bytes, describe, fixed, playtime, projectUrl, timeAgo } from '../util'
 import { currentLanguage, engineError, rich, t } from '../i18n'
 import ExportModal from '../components/ExportModal'
@@ -1014,7 +1014,8 @@ function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void
 // ---------- Logs ----------
 
 function LogsTab({ inst }: { inst: Instance }) {
-  const { logs, clearLogs, toast, games, runs } = useStore()
+  const { toast, games, runs } = useStore()
+  const { logs, clearLogs } = useLogs()
   // Each run (one per account playing at once) has its own log; run 1's id is the instance id.
   const mine = runs[inst.id] ?? []
   const [picked, setPicked] = useState<string>()
@@ -1094,8 +1095,8 @@ function LogsTab({ inst }: { inst: Instance }) {
         {shown.length === 0 ? (
           <div className="empty-log">{games[inst.id] ? t('instance.logs.waiting') : t('instance.logs.idle')}</div>
         ) : (
-          shown.map((l, i) => (
-            <div key={i} className={l.level}>
+          shown.map((l) => (
+            <div key={l.n} className={l.level}>
               {l.text}
             </div>
           ))

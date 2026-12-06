@@ -114,15 +114,33 @@ export function useGamepad(enabled: boolean, onConnect: (name: string) => void, 
       }
     }
 
-    const connected = (e: GamepadEvent) => (playSound('controller-connected'), cb.current.onConnect(e.gamepad.id.replace(/\s*\(.*\)\s*$/, '') || 'Controller'))
+    // Polled 60 times a second only while a pad is connected: with none (most of the time), a 16 ms timer kept the
+    // page busy for nothing. The browser says when a pad comes (its first press) and goes.
+    const anyPad = () => navigator.getGamepads().some((p) => p?.connected)
+    const poll = (on: boolean) => {
+      if (on && !timer) timer = window.setInterval(tick, 16)
+      if (!on && timer) {
+        clearInterval(timer)
+        timer = 0
+        for (const k of Object.keys(held)) delete held[k]
+      }
+    }
+    const connected = (e: GamepadEvent) => {
+      poll(true)
+      playSound('controller-connected')
+      cb.current.onConnect(e.gamepad.id.replace(/\s*\(.*\)\s*$/, '') || 'Controller')
+    }
+    const disconnected = () => poll(anyPad())
     const mouse = () => showRing(false)
     window.addEventListener('gamepadconnected', connected)
+    window.addEventListener('gamepaddisconnected', disconnected)
     window.addEventListener('mousemove', mouse)
     watchLayers()
-    timer = window.setInterval(tick, 16)
+    poll(anyPad())
     return () => {
-      clearInterval(timer)
+      poll(false)
       window.removeEventListener('gamepadconnected', connected)
+      window.removeEventListener('gamepaddisconnected', disconnected)
       window.removeEventListener('mousemove', mouse)
       showRing(false)
     }

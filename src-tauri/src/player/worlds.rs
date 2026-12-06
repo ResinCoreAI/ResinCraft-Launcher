@@ -79,8 +79,35 @@ fn describe_level(data: &Compound, folder: &str, size: u64, icon: Option<String>
     }
 }
 
+/// World sizes for Home's recent worlds, by folder, with the time level.dat had when it was measured.
+static RECENT_SIZES: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, (std::time::SystemTime, u64)>>> = std::sync::Mutex::new(None);
+
+/// A recent world's size: measured again only when its level.dat changed (the game saves it whenever it saves the
+/// world). Every visit to Home used to walk the 8 newest worlds' folders in full (every region file), on the hard disk
+/// too, and again whenever a game closed, for a size that Home doesn't show.
+async fn recent_size(dir: &Path, saved: std::time::SystemTime) -> u64 {
+    let known = RECENT_SIZES.lock().unwrap().as_ref().and_then(|m| m.get(dir).copied());
+    if let Some((_, size)) = known.filter(|(at, _)| *at == saved) {
+        return size;
+    }
+    let size = folder_size(dir).await;
+    RECENT_SIZES.lock().unwrap().get_or_insert_with(Default::default).insert(dir.to_path_buf(), (saved, size));
+    size
+}
+
 async fn read_world(dir: &Path, folder: &str) -> WorldInfo {
-    let (size, icon) = tokio::join!(folder_size(dir), async {
+    read_world_sized(dir, folder, None).await
+}
+
+/// `saved`: level.dat's time, for a recent world (its size may be the one measured before).
+async fn read_world_sized(dir: &Path, folder: &str, saved: Option<std::time::SystemTime>) -> WorldInfo {
+    let size = async {
+        match saved {
+            Some(t) => recent_size(dir, t).await,
+            None => folder_size(dir).await,
+        }
+    };
+    let (size, icon) = tokio::join!(size, async {
         tokio::fs::read(dir.join("icon.png"))
             .await
             .ok()
@@ -161,8 +188,8 @@ pub async fn recent_worlds(limit: usize) -> Result<Vec<RecentWorld>> {
     }
     found.sort_by(|a, b| b.0.cmp(&a.0));
     found.truncate(limit);
-    Ok(futures::future::join_all(found.into_iter().map(|(_, instance_id, folder, path)| async move {
-        RecentWorld { instance_id, world: read_world(&path, &folder).await }
+    Ok(futures::future::join_all(found.into_iter().map(|(saved, instance_id, folder, path)| async move {
+        RecentWorld { instance_id, world: read_world_sized(&path, &folder, Some(saved)).await }
     }))
     .await)
 }
@@ -727,6 +754,24 @@ mod tests {
         assert!(unpack_download(&saves, &not_zip, "X", |_, _| {}).await.is_err());
 
         assert_eq!(count(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn recent_world_size_is_measured_again_only_after_a_save() {
+        let dir = temp_dir("recent-size");
+        std::fs::write(dir.join("level.dat"), level_dat("W")).unwrap();
+        std::fs::create_dir_all(dir.join("region")).unwrap();
+        std::fs::write(dir.join("region/r.0.0.mca"), vec![0u8; 1000]).unwrap();
+        let saved = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1);
+        let first = recent_size(&dir, saved).await;
+        assert!(first >= 1000);
+
+        // Unchanged level.dat: the size measured before.
+        std::fs::write(dir.join("region/r.0.1.mca"), vec![0u8; 500]).unwrap();
+        assert_eq!(recent_size(&dir, saved).await, first);
+        // Saved since: measured again.
+        assert_eq!(recent_size(&dir, saved + std::time::Duration::from_secs(1)).await, first + 500);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
