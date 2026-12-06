@@ -149,12 +149,14 @@ export function CallStage({ conv }: { conv: string }) {
   const c = useCall()
   const [focus, setFocus] = useState<string | null>(null)
   const [settings, setSettings] = useState(false)
+  useDeclined()
   if (!v.voiceOn) return null
   const mine = c.conv === conv && c.state !== 'idle'
   if (!mine) {
     const others = (v.voice[conv] ?? []).filter((p) => p.uuid !== v.me)
     if (!others.length || !callsSupported()) return null
-    const ringing = !isGroup(conv)
+    // A friend's call rings here until it's declined; then it's just a call you can still join.
+    const ringing = !isGroup(conv) && !callDeclined(conv, others[0].since)
     return (
       <div className={`call-strip ${ringing ? 'ringing' : ''}`}>
         <span className="call-strip-heads">
@@ -296,8 +298,39 @@ function useAboveBanners(on: boolean): number | undefined {
   return bottom
 }
 
-/** Dismissed rings: "conv@since". */
-const declined = new Set<string>()
+/**
+ * Within this many seconds two starts of a chat's call are the same call. The relay's start for a caller can move by
+ * a few seconds, and the call can drop out of a sync for a moment and come back: it re-reads the voice server after a
+ * hiccup and takes the voice server's own join time. Keyed on the exact start, a declined ring rang again after that.
+ */
+const SAME_CALL_SECS = 30
+/** The first start seen for each chat's call, so a ring keeps one key (and one ringtone) while the start moves. */
+const callStart = new Map<string, number>()
+function startOf(conv: string, since: number): number {
+  const first = callStart.get(conv)
+  if (first !== undefined && Math.abs(since - first) <= SAME_CALL_SECS) return first
+  callStart.set(conv, since)
+  return since
+}
+/** Declined rings: chat → the declined call's start. A new call (a later start) rings again. */
+const declined = new Map<string, number>()
+const declinedListeners = new Set<() => void>()
+let declinedVer = 0
+function callDeclined(conv: string, since: number): boolean {
+  const d = declined.get(conv)
+  return d !== undefined && Math.abs(startOf(conv, since) - d) <= SAME_CALL_SECS
+}
+function declineCall(conv: string, since: number) {
+  declined.set(conv, startOf(conv, since))
+  declinedVer++
+  declinedListeners.forEach((l) => l())
+}
+/** Re-renders when a ring is declined (the chat's call strip stops saying "calling"). */
+const useDeclined = () =>
+  useSyncExternalStore(
+    (l) => (declinedListeners.add(l), () => declinedListeners.delete(l)),
+    () => declinedVer
+  )
 
 /** Anywhere in the launcher: the call you're in (while its chat isn't on screen), and a friend calling. */
 export function CallDock() {
@@ -365,7 +398,7 @@ export function CallDock() {
             aria-label={t('voice.decline')}
             title={t('voice.decline')}
             onClick={() => {
-              declined.add(ringKey)
+              declineCall(ring.conv, ring.person.since)
               playSound('call-end')
               rerender((n) => n + 1)
             }}
@@ -440,13 +473,18 @@ export function CallPanel() {
   return <DockCard v={v} c={c} inline />
 }
 
-/** A friend calling me: they're in our chat's call, I'm not (in it), it started just now, and I didn't decline. */
+/**
+ * A friend calling me: they're in our chat's call, I'm not (in it), it started just now, and I didn't decline. Its
+ * `since` is the call's first start (startOf), so the ring's key holds while the relay's start moves.
+ */
 function ringingCall(v: ChatView, c: CallView, now: number): { conv: string; person: ChatVoicePerson } | null {
   for (const [conv, people] of Object.entries(v.voice)) {
     if (isGroup(conv) || c.conv === conv || people.some((p) => p.uuid === v.me)) continue
     const peer = people.find((p) => p.uuid === peerOf(conv, v.me))
-    if (!peer || now - peer.since > RING_SECS || declined.has(`${conv}@${peer.since}`)) continue
-    return { conv, person: peer }
+    if (!peer) continue
+    const since = startOf(conv, peer.since)
+    if (now - since > RING_SECS || callDeclined(conv, since)) continue
+    return { conv, person: { ...peer, since } }
   }
   return null
 }
