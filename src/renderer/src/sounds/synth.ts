@@ -3,17 +3,34 @@
 // WAV previews and works out each sound's loudness gain): change both together.
 import type { SoundDef, Voice } from './soundData'
 
-/** Sine partials: [ratio, level, decay time constant]. */
+/** Struck voices, sine partials: [ratio, level, decay time constant]. */
 const PERC: Partial<Record<Voice, [number, number, number][]>> = {
   marimba: [[1, 1, 0.35], [3.9, 0.2, 0.05]],
   kalimba: [[1, 1, 0.5], [2, 0.08, 0.2], [5.4, 0.15, 0.06]],
   bell: [[1, 1, 1], [2, 0.3, 0.6], [3, 0.12, 0.3], [4.2, 0.06, 0.15]],
-  pluck: [[1, 1, 0.4], [2, 0.35, 0.15], [3, 0.15, 0.08], [4, 0.06, 0.05]]
+  pluck: [[1, 1, 0.4], [2, 0.35, 0.15], [3, 0.15, 0.08], [4, 0.06, 0.05]],
+  epiano: [[1, 1, 1.2], [2, 0.25, 0.35], [3, 0.08, 0.12], [7, 0.05, 0.03]],
+  piano: [[1, 1, 0.9], [2, 0.45, 0.5], [3, 0.2, 0.3], [4, 0.1, 0.2], [5, 0.05, 0.12]],
+  guitar: [[1, 1, 0.6], [2, 0.5, 0.3], [3, 0.3, 0.15], [4, 0.15, 0.08], [5, 0.08, 0.05]],
+  vibes: [[1, 1, 1.5], [4, 0.15, 0.3]]
 }
-const PAD: [number, number][] = [[1, 0.5], [1.004, 0.5], [2, 0.12], [3, 0.04]]
-const BASS: [number, number][] = [[1, 1], [2, 0.2]]
-const GAIN: Record<Voice, number> = { marimba: 0.5, kalimba: 0.45, bell: 0.38, pluck: 0.42, pad: 0.1, bass: 0.38, drums: 1 }
-const DRUM_GAIN: Record<number, number> = { 36: 0.6, 37: 0.35, 70: 0.3, 42: 0.2 }
+/** Held voices: sine partials [ratio, level], rise and release time constants. */
+const SUS: Partial<Record<Voice, [[number, number][], number, number]>> = {
+  pad: [[[1, 0.5], [1.004, 0.5], [2, 0.12], [3, 0.04]], 0.06, 0.25],
+  strings: [[[1, 0.5], [1.003, 0.5], [2, 0.25], [3, 0.12], [4, 0.06], [5, 0.03]], 0.12, 0.3],
+  organ: [[[1, 0.6], [2, 0.4], [3, 0.2], [4, 0.15], [6, 0.08]], 0.01, 0.06],
+  flute: [[[1, 1], [2, 0.12], [3, 0.05]], 0.04, 0.1],
+  horn: [[[1, 1], [2, 0.5], [3, 0.3], [4, 0.18], [5, 0.1], [6, 0.05]], 0.05, 0.12]
+}
+const BASS: Partial<Record<Voice, [number, number][]>> = {
+  bass: [[1, 1], [2, 0.2]],
+  ebass: [[1, 1], [2, 0.45], [3, 0.2], [4, 0.08]]
+}
+const GAIN: Record<Voice, number> = {
+  marimba: 0.5, kalimba: 0.45, bell: 0.38, pluck: 0.42, pad: 0.1, bass: 0.38, epiano: 0.42, piano: 0.36, guitar: 0.3,
+  drums: 1, vibes: 0.4, strings: 0.09, organ: 0.07, flute: 0.2, horn: 0.13, ebass: 0.3
+}
+const DRUM_GAIN: Record<number, number> = { 36: 0.7, 37: 0.35, 38: 0.4, 39: 0.35, 42: 0.2, 45: 0.45, 46: 0.15, 47: 0.45, 49: 0.12, 70: 0.3 }
 const MAX_HZ = 12000
 
 let ctx: AudioContext | null = null
@@ -25,7 +42,7 @@ export function audioContext(): AudioContext {
 let noise: AudioBuffer | null = null
 function noiseBuffer(c: AudioContext): AudioBuffer {
   if (noise) return noise
-  noise = c.createBuffer(1, c.sampleRate, c.sampleRate)
+  noise = c.createBuffer(1, 2 * c.sampleRate, c.sampleRate)
   const d = noise.getChannelData(0)
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   return noise
@@ -60,60 +77,91 @@ function note(c: AudioContext, voice: Voice, pitch: number, t: number, dur: numb
       pg.gain.linearRampToValueAtTime(a * g, t + 0.003)
       pg.gain.setTargetAtTime(0, t + 0.003, tc)
     }
-  } else if (voice === 'pad') {
+  } else if (SUS[voice]) {
+    const [partials, rise, rel] = SUS[voice]!
     const env = c.createGain()
     env.gain.setValueAtTime(0, t)
-    env.gain.setTargetAtTime(g, t, 0.06)
-    env.gain.setTargetAtTime(0, t + dur, 0.25)
+    env.gain.setTargetAtTime(g, t, rise)
+    env.gain.setTargetAtTime(0, t + dur, rel)
     env.connect(wet)
-    for (const [r, a] of PAD) osc(c, f * r, env, t, t + dur + 1, a)
+    const end = t + dur + Math.max(0.4, 4 * rel)
+    for (const [r, a] of partials) if (f * r < MAX_HZ) osc(c, f * r, env, t, end, a)
   } else {
-    // bass
+    // bass, ebass
     const env = c.createGain()
     env.gain.setValueAtTime(0, t)
     env.gain.linearRampToValueAtTime(g, t + 0.005)
     env.gain.setTargetAtTime(0.7 * g, t + 0.005, 0.3)
     env.gain.setTargetAtTime(0, t + dur, 0.08)
     env.connect(dry)
-    for (const [r, a] of BASS) osc(c, f * r, env, t, t + dur + 0.4, a)
+    for (const [r, a] of BASS[voice] ?? BASS.bass!) osc(c, f * r, env, t, t + dur + 0.4, a)
   }
+}
+
+/** A sine falling from f0 to f1, 1 ms attack, decaying with atc. */
+function sweep(c: AudioContext, env: GainNode, t: number, g: number, f0: number, f1: number, ftc: number, atc: number, secs: number) {
+  const o = c.createOscillator()
+  o.frequency.setValueAtTime(f0, t)
+  o.frequency.setTargetAtTime(f1, t, ftc)
+  env.gain.setValueAtTime(0, t)
+  env.gain.linearRampToValueAtTime(g, t + 0.001)
+  env.gain.setTargetAtTime(0, t + 0.001, atc)
+  o.connect(env)
+  o.start(t)
+  o.stop(t + secs)
+}
+
+/** Highpassed noise into `env`, which the caller shapes. */
+function noiseInto(c: AudioContext, env: GainNode, t: number, cut: number, secs: number) {
+  const src = c.createBufferSource()
+  src.buffer = noiseBuffer(c)
+  const hp = c.createBiquadFilter()
+  hp.type = 'highpass'
+  hp.frequency.value = cut
+  src.connect(hp).connect(env)
+  src.start(t, Math.random() * Math.max(0, 2 - secs))
+  src.stop(t + secs)
+}
+
+function hit(c: AudioContext, env: GainNode, t: number, g: number, cut: number, tc: number, secs: number, rise = 0.001) {
+  env.gain.setValueAtTime(0, t)
+  env.gain.linearRampToValueAtTime(g, t + rise)
+  env.gain.setTargetAtTime(0, t + rise, tc)
+  noiseInto(c, env, t, cut, secs)
 }
 
 function drum(c: AudioContext, pitch: number, t: number, g: number, out: AudioNode) {
   const env = c.createGain()
   env.connect(out)
-  if (pitch === 36) {
-    // felt kick: a sine sweeping from 120 Hz down to 50
-    const o = c.createOscillator()
-    o.frequency.setValueAtTime(120, t)
-    o.frequency.setTargetAtTime(50, t, 0.03)
-    env.gain.setValueAtTime(0, t)
-    env.gain.linearRampToValueAtTime(g, t + 0.001)
-    env.gain.setTargetAtTime(0, t + 0.001, 0.12)
-    o.connect(env)
-    o.start(t)
-    o.stop(t + 0.5)
-  } else if (pitch === 37) {
-    // wood click
+  if (pitch === 36) sweep(c, env, t, g, 150, 50, 0.035, 0.16, 0.6) // round kick
+  else if (pitch === 45) sweep(c, env, t, g, 140, 90, 0.05, 0.15, 0.5) // low tom
+  else if (pitch === 47) sweep(c, env, t, g, 180, 120, 0.05, 0.15, 0.5) // high tom
+  else if (pitch === 37) {
+    // rim / wood click
     env.gain.setValueAtTime(g, t)
     env.gain.setTargetAtTime(0, t, 0.015)
     osc(c, 1000, env, t, t + 0.08)
     osc(c, 1580, env, t, t + 0.08, 0.6)
-  } else {
-    // shaker (70) or hat (42): highpassed noise
-    const src = c.createBufferSource()
-    src.buffer = noiseBuffer(c)
-    const hp = c.createBiquadFilter()
-    hp.type = 'highpass'
-    hp.frequency.value = pitch === 70 ? 5000 : 7000
-    const rise = pitch === 70 ? 0.02 : 0.001
+  } else if (pitch === 38) {
+    // soft snare: noise and a 190 Hz body
+    hit(c, env, t, g, 1200, 0.06, 0.3)
+    const body = c.createGain()
+    body.connect(out)
+    body.gain.setValueAtTime(0.6 * g, t)
+    body.gain.setTargetAtTime(0, t, 0.05)
+    osc(c, 190, body, t, t + 0.3)
+  } else if (pitch === 39) {
+    // clap: three quick bursts
     env.gain.setValueAtTime(0, t)
-    env.gain.linearRampToValueAtTime(g, t + rise)
-    env.gain.setTargetAtTime(0, t + rise, pitch === 70 ? 0.015 : 0.02)
-    src.connect(hp).connect(env)
-    src.start(t, Math.random() * 0.8)
-    src.stop(t + 0.12)
-  }
+    for (const k of [0, 0.01, 0.02]) {
+      env.gain.setValueAtTime(g, t + k)
+      env.gain.setTargetAtTime(0, t + k, k < 0.02 ? 0.004 : 0.05)
+    }
+    noiseInto(c, env, t, 900, 0.3)
+  } else if (pitch === 42) hit(c, env, t, g, 7000, 0.02, 0.12) // closed hat
+  else if (pitch === 46) hit(c, env, t, g, 7000, 0.12, 0.45) // open hat
+  else if (pitch === 49) hit(c, env, t, g, 5000, 0.45, 1.6) // quiet crash
+  else hit(c, env, t, g, 5000, 0.015, 0.12, 0.02) // shaker (70)
 }
 
 export interface Playing {
