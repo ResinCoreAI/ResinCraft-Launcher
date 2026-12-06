@@ -352,7 +352,7 @@ export default {
   'engine.horizon.badFile': "Horizon's registry lists a file for {name} {version} that ResinCraft won't download ({file})",
   'engine.horizon.badNative': "That native mod can't be installed: {why}",
   'engine.horizon.badPack': "That Horizon modpack can't be installed: {why}",
-  'engine.horizon.buildGone': "Horizon build {build} isn't on GitHub any more (Horizon deletes builds after a week). Pick another build in the instance's settings.",
+  'engine.horizon.buildGone': "Horizon build {build} isn't on playhorizon.dev any more (Horizon deletes builds after a week). Pick another build in the instance's settings.",
   'engine.horizon.horizonOnly': "Horizon's registry is for Horizon instances; {name} isn't one",
   'engine.horizon.installing': "Installing from Horizon's registry",
   'engine.horizon.launchApi': "This Horizon build can't be started from ResinCraft ({why}). Try again after Horizon's next nightly build, or update ResinCraft.",

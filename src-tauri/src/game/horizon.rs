@@ -1,8 +1,9 @@
 //! Horizon (playhorizon.dev), a Rust rewrite of the Java Edition client, as an instance. Horizon's Launch API
 //! (docs/api/launch.md in its repository) says how another launcher starts it: ask the build what it takes
 //! (`--launch-api`), then run `horizon-client` with a folder per instance and the account's session on its standard
-//! input. Horizon ships only its rolling `nightly` release and deletes dated builds after a week, so this follows
-//! `nightly` and keeps the copy it has when GitHub can't be reached or an update fails. Each build is prepared once,
+//! input. Horizon ships only its rolling `nightly` build and deletes dated builds after a week, so this follows
+//! `nightly` and keeps the copy it has when Horizon's site can't be reached or an update fails. Builds come from
+//! Horizon's own download site (dl.playhorizon.dev): its GitHub account (horizon-rust) was gone on 2026-12-03. Each build is prepared once,
 //! by its own `horizon-prepare`, from Mojang's files in the launcher's folders (they're laid out like the official
 //! launcher's), and shared by every Horizon instance. Hosted Horizon servers keep their own copy (installers.rs).
 
@@ -14,7 +15,6 @@ use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::content::github;
 use crate::core::events::Task;
 use crate::core::net::{download_all, fetch_text, DownloadItem, Hash};
 use crate::core::paths;
@@ -27,12 +27,16 @@ use super::java::hidden_command;
 use super::launch::Target;
 use super::mojang::{asset_items, client_jar, get_vanilla_version, plain, resolve_libraries};
 
-const REPO: &str = "horizon-rust/horizon";
+/// Horizon's download site: `nightly/` holds the newest build's archives, `SHA256SUMS` and `sdk.json`, which names the
+/// build. A dated folder (`nightly-2026-11-22/`) keeps only its `sdk.json` and `SHA256SUMS`, not the archives.
+const DL: &str = "https://dl.playhorizon.dev";
 /// The one channel Horizon ships.
 pub const NIGHTLY: &str = "nightly";
 /// Written last, once a build is prepared: only such a build is used.
 const CURRENT_FILE: &str = "current.txt";
 const LOCK_FILE: &str = "research-lock.json";
+const SDK_FILE: &str = "sdk.json";
+const SUMS_FILE: &str = "SHA256SUMS";
 /// The options ResinCraft can't start the game without.
 const REQUIRED_OPTIONS: [&str; 4] = ["--resources", "--game-dir", "--home", "--session-stdin"];
 
@@ -84,13 +88,53 @@ pub fn client_archive(os: &str, arch: &str) -> Option<&'static str> {
     }
 }
 
-/// "Nightly 2026-10-31 · 9d979ca" is nightly-2026-10-31-9d979ca, as Horizon's own tools name it. The `nightly` tag
-/// moves, so the title is what tells two builds apart.
-pub fn build_id(title: &str) -> Option<String> {
-    let rest = title.strip_prefix("Nightly ")?;
-    let (date, commit) = rest.split_once('·')?;
-    let (date, commit) = (date.trim(), commit.trim());
-    (!date.is_empty() && !commit.is_empty() && date.chars().all(|c| c.is_ascii_digit() || c == '-') && commit.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("nightly-{date}-{commit}"))
+/// The newest build on Horizon's download site, with the checksums of its archives.
+#[derive(Debug, Clone)]
+pub struct Release {
+    folder: String,
+    /// The Minecraft version the build is pinned to.
+    pub mc: String,
+    sums: Vec<(String, String)>,
+}
+
+impl Release {
+    fn url(&self, name: &str) -> String {
+        format!("{DL}/{}/{name}", self.folder)
+    }
+    fn sha256(&self, name: &str) -> Option<String> {
+        self.sums.iter().find(|(n, _)| n == name).map(|(_, h)| h.clone())
+    }
+}
+
+/// `SHA256SUMS` lines: "<hash>  <file>".
+pub fn parse_sums(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|l| {
+            let (hash, name) = l.trim().split_once(char::is_whitespace)?;
+            let name = name.trim().trim_start_matches('*');
+            (hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit()) && !name.is_empty()).then(|| (name.to_string(), hash.to_lowercase()))
+        })
+        .collect()
+}
+
+/// A build's id and Minecraft version from its sdk.json: date 2026-11-22 and commit f1bb66f… are
+/// nightly-2026-11-22-f1bb66f, as Horizon's own tools name it.
+pub fn read_sdk(sdk: &str) -> Option<(String, String)> {
+    let v: Value = serde_json::from_str(sdk).ok()?;
+    let date = v.pointer("/build/date")?.as_str()?.trim();
+    let commit = v.pointer("/build/commit")?.as_str()?.trim();
+    let mc = v.pointer("/build/game")?.as_str()?.trim();
+    let commit = commit.get(..7).unwrap_or(commit);
+    let ok = date.len() == 10 && date.chars().all(|c| c.is_ascii_digit() || c == '-') && !commit.is_empty() && commit.chars().all(|c| c.is_ascii_hexdigit()) && !mc.is_empty();
+    ok.then(|| (format!("nightly-{date}-{}", commit.to_lowercase()), mc.to_string()))
+}
+
+/// The build in one folder of the download site, and its id.
+async fn release_in(folder: &str) -> Result<(Release, String)> {
+    let sdk = fetch_text(&format!("{DL}/{folder}/{SDK_FILE}")).await?;
+    let (id, mc) = read_sdk(&sdk).ok_or_else(|| anyhow!("Couldn't read which Horizon build is in {folder}"))?;
+    let sums = parse_sums(&fetch_text(&format!("{DL}/{folder}/{SUMS_FILE}")).await?);
+    Ok((Release { folder: folder.to_string(), mc, sums }, id))
 }
 
 /// The Minecraft version a build is pinned to, from its research-lock.json.
@@ -98,11 +142,13 @@ pub fn mc_in_lock(lock: &str) -> Option<String> {
     serde_json::from_str::<Value>(lock).ok()?.pointer("/minecraft/version")?.as_str().map(str::to_string)
 }
 
-/// The rolling release and its build id.
-pub async fn latest() -> Result<(github::Release, String)> {
-    let release = github::release_of(REPO, NIGHTLY).await?;
-    let id = build_id(&release.title()).ok_or_else(|| anyhow!("Couldn't read which Horizon build {} is", release.title()))?;
-    Ok((release, id))
+/// The newest build and its id. If `nightly` moves on during a download, the checksum stops it.
+pub async fn latest() -> Result<(Release, String)> {
+    release_in(NIGHTLY).await.map_err(|_| unreachable())
+}
+
+fn unreachable() -> anyhow::Error {
+    anyhow!("Horizon's download site (dl.playhorizon.dev) can't be reached")
 }
 
 /// The newest build installed: the one `current.txt` names, else the newest prepared one in the folder.
@@ -158,7 +204,7 @@ pub struct BuildInfo {
     pub date: String,
     pub commit: String,
     pub installed: bool,
-    /// Still on GitHub: Horizon deletes dated builds after a week, and an installed one keeps working.
+    /// Still on Horizon's download site: Horizon deletes dated builds after a week, and an installed one keeps working.
     pub available: bool,
 }
 
@@ -168,7 +214,8 @@ fn info(id: &str, installed: bool, available: bool) -> Option<BuildInfo> {
     Some(BuildInfo { id: id.to_string(), date: date.to_string(), commit: commit.to_string(), installed, available })
 }
 
-/// The dated nightly builds on GitHub and the ones installed here, newest first.
+/// The newest build on Horizon's download site and the ones installed here, newest first. The site doesn't list its
+/// dated builds, so older ones show only once installed.
 pub async fn builds() -> Result<Vec<BuildInfo>> {
     let mut have = Vec::new();
     if let Ok(mut dir) = tokio::fs::read_dir(builds_dir()).await {
@@ -179,8 +226,8 @@ pub async fn builds() -> Result<Vec<BuildInfo>> {
             }
         }
     }
-    let online: Vec<String> = match github::all_releases(REPO).await {
-        Ok(list) => list.into_iter().filter(|r| r.tag_name.starts_with("nightly-")).filter_map(|r| build_id(&r.title())).collect(),
+    let online: Vec<String> = match latest().await {
+        Ok((_, id)) => vec![id],
         Err(e) if have.is_empty() => return Err(e),
         Err(_) => Vec::new(),
     };
@@ -196,11 +243,10 @@ pub async fn minecraft() -> Result<String> {
     if let Some(b) = installed().await {
         return Ok(b.mc);
     }
-    // Horizon's GitHub account (horizon-rust) was gone when checked on 2026-12-03: with no build here there's nothing to read.
-    let lock = fetch_text(&format!("https://raw.githubusercontent.com/{REPO}/{NIGHTLY}/{LOCK_FILE}"))
+    let sdk = fetch_text(&format!("{DL}/{NIGHTLY}/{SDK_FILE}"))
         .await
-        .map_err(|_| anyhow!("No Horizon build is installed, and Horizon's downloads on GitHub can't be reached"))?;
-    mc_in_lock(&lock).ok_or_else(|| anyhow!("Couldn't read which Minecraft version Horizon needs"))
+        .map_err(|_| anyhow!("No Horizon build is installed, and Horizon's download site (dl.playhorizon.dev) can't be reached"))?;
+    read_sdk(&sdk).map(|(_, mc)| mc).ok_or_else(|| anyhow!("Couldn't read which Minecraft version Horizon needs"))
 }
 
 async fn find_root(dir: &Path) -> Option<PathBuf> {
@@ -215,12 +261,12 @@ async fn find_root(dir: &Path) -> Option<PathBuf> {
     .flatten()
 }
 
-/// Downloads a release's archive into `dir` and unpacks it there.
-pub async fn fetch(release: &github::Release, name: &str, dir: &Path, task: &Arc<Task>) -> Result<()> {
+/// Downloads a build's archive into `dir` and unpacks it there.
+pub async fn fetch(release: &Release, name: &str, dir: &Path, task: &Arc<Task>) -> Result<()> {
     tokio::fs::create_dir_all(dir).await?;
-    let asset = release.assets.iter().find(|a| a.name == name).ok_or_else(|| anyhow!("Horizon's newest build has no {name}"))?;
+    let sha = release.sha256(name).ok_or_else(|| anyhow!("Horizon's newest build has no {name}"))?;
     let file = dir.join(name);
-    let item = DownloadItem::new(&asset.url, &file).hash(asset.sha256().map(Hash::sha256)).size(Some(asset.size));
+    let item = DownloadItem::new(release.url(name), &file).hash(Some(Hash::sha256(sha)));
     download_all(vec![item], 1, task.counter("Downloading Horizon")).await?;
     task.update("Unpacking Horizon…", None);
     if name.ends_with(".zip") {
@@ -261,7 +307,7 @@ pub async fn prepare(dir: &Path, owner: Option<String>, task: &Arc<Task>) -> Res
 }
 
 /// Downloads and prepares a build. `newest` marks it as the one instances that follow nightly use.
-async fn install(release: &github::Release, id: &str, newest: bool, owner: Option<String>, task: &Arc<Task>) -> Result<Build> {
+async fn install(release: &Release, id: &str, newest: bool, owner: Option<String>, task: &Arc<Task>) -> Result<Build> {
     let name = client_archive(std::env::consts::OS, std::env::consts::ARCH).ok_or_else(|| anyhow!("Horizon has no build for this computer"))?;
     let dir = builds_dir().join(id);
     let _ = tokio::fs::remove_dir_all(&dir).await;
@@ -326,10 +372,10 @@ pub async fn ensure_pinned(id: &str, owner: Option<String>, task: &Arc<Task>) ->
     if let Some(b) = installed_build(id).await {
         return Ok(b);
     }
-    let gone = || err_tr!("horizon.buildGone", "Horizon build {build} isn't on GitHub any more (Horizon deletes builds after a week). Pick another build in the instance's settings.", build = id);
-    let tag = tag_of(id).ok_or_else(gone)?;
-    let release = github::release_of(REPO, &tag).await.map_err(|_| gone())?;
-    if build_id(&release.title()).as_deref() != Some(id) {
+    // Only the newest build can be downloaded: dated folders keep no archives.
+    let gone = || err_tr!("horizon.buildGone", "Horizon build {build} isn't on playhorizon.dev any more (Horizon deletes builds after a week). Pick another build in the instance's settings.", build = id);
+    let (release, found) = latest().await.map_err(|_| gone())?;
+    if found != id {
         return Err(gone());
     }
     install(&release, id, false, owner, task).await
@@ -447,10 +493,21 @@ mod tests {
     }
 
     #[test]
-    fn nightly_titles_name_a_build() {
-        assert_eq!(build_id("Nightly 2026-10-31 · 9d979ca").as_deref(), Some("nightly-2026-10-31-9d979ca"));
-        assert_eq!(build_id("nightly"), None);
-        assert_eq!(build_id("Nightly ../evil · 9d979ca"), None);
+    fn sdk_json_names_a_build() {
+        let sdk = r#"{"schema":1,"build":{"commit":"f1bb66f353cf67f2aa4665293fc75c8d91186fc7","game":"26.3","date":"2026-11-22"}}"#;
+        assert_eq!(read_sdk(sdk), Some(("nightly-2026-11-22-f1bb66f".to_string(), "26.3".to_string())));
+        assert_eq!(read_sdk(r#"{"build":{"commit":"f1bb66f","game":"26.3","date":"../evil/.."}}"#), None);
+        assert_eq!(read_sdk(r#"{"build":{"commit":"zzzz","game":"26.3","date":"2026-11-22"}}"#), None);
+        assert_eq!(read_sdk("not json"), None);
+    }
+
+    #[test]
+    fn checksums_name_each_archive() {
+        let sums = parse_sums("479c3b70c2a7f2b83b86489d6686d6ce5a9dad7334ac3349eb383c6d637adfe5  horizon-windows-x64.zip
+bad line
+
+");
+        assert_eq!(sums, vec![("horizon-windows-x64.zip".to_string(), "479c3b70c2a7f2b83b86489d6686d6ce5a9dad7334ac3349eb383c6d637adfe5".to_string())]);
     }
 
     #[test]

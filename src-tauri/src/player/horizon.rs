@@ -1,6 +1,7 @@
 //! Horizon (playhorizon.dev), a Rust rewrite of the Minecraft: Java Edition client. Its own launcher picks a Horizon
 //! version, prepares it from the player's Minecraft files and starts it, so this only downloads that launcher from
-//! Horizon's GitHub releases into the data folder and opens it. It isn't an instance: the game runs outside ResinCraft.
+//! Horizon's download site into the data folder and opens it. Its GitHub account (horizon-rust) was gone on
+//! 2026-12-03; playhorizon.dev links each launcher build on dl.playhorizon.dev, with a SHA256SUMS beside it. It isn't an instance: the game runs outside ResinCraft.
 
 use std::path::{Path, PathBuf};
 
@@ -8,15 +9,16 @@ use anyhow::{anyhow, bail, Result};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::content::github;
 use crate::core::events::Task;
-use crate::core::net::{download_all, DownloadItem, Hash};
+use crate::core::net::{download_all, fetch_text, DownloadItem, Hash};
 use crate::core::paths;
 use crate::core::router::{done, json};
 use crate::core::Args;
 use crate::server::installers::{make_executable, unpack_tar, unpack_zip};
 
-const REPO: &str = "horizon-rust/horizon";
+/// The page that links the launcher downloads, and where they are.
+const SITE: &str = "https://playhorizon.dev/releases";
+const DL: &str = "https://dl.playhorizon.dev";
 const TAG_PREFIX: &str = "launcher@";
 const VERSION_FILE: &str = "version.txt";
 
@@ -49,19 +51,47 @@ fn this_computer() -> Option<&'static str> {
     asset(std::env::consts::OS, std::env::consts::ARCH)
 }
 
-/// "launcher@0.2.30" → "0.2.30"; the game's own releases ("v0.2.97") aren't the launcher's.
-fn launcher_version(tag: &str) -> Option<&str> {
-    tag.strip_prefix(TAG_PREFIX)
+/// The launcher versions a page links, each with the files linked for it: "launcher%400.2.109-mirror.3/x.exe".
+fn linked_launchers(page: &str) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    let page = page.replace("%40", "@");
+    for part in page.split("dl.playhorizon.dev/").skip(1) {
+        let Some(rest) = part.strip_prefix(TAG_PREFIX) else { continue };
+        let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || "./-_".contains(c))).unwrap_or(rest.len());
+        let Some((version, file)) = rest[..end].split_once('/') else { continue };
+        let ok = !version.is_empty() && version.chars().next().is_some_and(|c| c.is_ascii_digit()) && !version.contains("..") && !file.is_empty() && !file.contains('/');
+        if !ok {
+            continue;
+        }
+        match found.iter_mut().find(|(v, _)| v == version) {
+            Some((_, files)) if !files.iter().any(|f| f == file) => files.push(file.to_string()),
+            Some(_) => {}
+            None => found.push((version.to_string(), vec![file.to_string()])),
+        }
+    }
+    found
 }
 
-async fn latest() -> Result<github::Release> {
-    let list = github::all_releases(REPO).await?;
-    list.into_iter().find(|r| !r.prerelease && launcher_version(&r.tag_name).is_some()).ok_or_else(|| anyhow!("Horizon has no launcher release"))
+/// "0.2.109-mirror.3" sorts as [0, 2, 109, 3]: a mirror build after the build it mirrors.
+fn version_key(v: &str) -> Vec<u64> {
+    v.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).filter_map(|p| p.parse().ok()).collect()
+}
+
+/// The newest launcher with a download for this computer, and its version.
+fn newest_for(page: &str, name: &str) -> Option<String> {
+    linked_launchers(page).into_iter().filter(|(_, files)| files.iter().any(|f| f == name)).map(|(v, _)| v).max_by_key(|v| version_key(v))
+}
+
+/// The newest launcher version for this computer.
+async fn latest() -> Result<String> {
+    let name = this_computer().ok_or_else(|| anyhow!("Horizon has no launcher for this computer"))?;
+    let page = fetch_text(SITE).await.map_err(|_| anyhow!("Horizon's site (playhorizon.dev) can't be reached"))?;
+    newest_for(&page, name).ok_or_else(|| anyhow!("Horizon's site links no launcher for this computer"))
 }
 
 async fn status() -> Status {
     let installed = tokio::fs::read_to_string(folder().join(VERSION_FILE)).await.ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-    let latest = latest().await.ok().and_then(|r| launcher_version(&r.tag_name).map(str::to_string));
+    let latest = latest().await.ok();
     Status { supported: this_computer().is_some(), minecraft: crate::game::horizon::minecraft().await.ok(), installed, latest }
 }
 
@@ -70,11 +100,12 @@ async fn install() -> Result<String> {
     let name = this_computer().ok_or_else(|| anyhow!("Horizon has no launcher for this computer"))?;
     Task::run("Installing Horizon", Some("horizon".to_string()), |task| async move {
         task.update("Finding the Horizon launcher…", None);
-        let release = latest().await?;
-        let version = launcher_version(&release.tag_name).unwrap_or_default().to_string();
-        let file = release.assets.iter().find(|a| a.name == name).ok_or_else(|| anyhow!("Horizon {version} has no {name}"))?;
+        let version = latest().await?;
+        let base = format!("{DL}/{TAG_PREFIX}{version}").replace('@', "%40");
+        let sums = crate::game::horizon::parse_sums(&fetch_text(&format!("{base}/SHA256SUMS")).await?);
+        let sha = sums.into_iter().find(|(n, _)| n == name).map(|(_, h)| h).ok_or_else(|| anyhow!("Horizon {version} has no checksum for {name}"))?;
         let archive = paths::cache().join(name);
-        let item = DownloadItem::new(&file.url, &archive).hash(file.sha256().map(Hash::sha256)).size(Some(file.size));
+        let item = DownloadItem::new(format!("{base}/{name}"), &archive).hash(Some(Hash::sha256(sha)));
         download_all(vec![item], 1, task.counter("Downloading Horizon")).await?;
         task.update("Unpacking Horizon…", None);
         let dir = folder();
@@ -165,10 +196,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn launcher_tags_are_told_from_game_releases() {
-        assert_eq!(launcher_version("launcher@0.2.30"), Some("0.2.30"));
-        assert_eq!(launcher_version("v0.2.97"), None);
-        assert_eq!(launcher_version("nightly"), None);
+    fn newest_linked_launcher_for_this_computer() {
+        let page = r#"<a href="https://dl.playhorizon.dev/launcher%400.2.108/horizon-launcher-macos-arm64.zip">
+            <a href="https://dl.playhorizon.dev/launcher%400.2.108/horizon-launcher-windows-x64.zip">
+            <a href="https://dl.playhorizon.dev/launcher%400.2.109-mirror.3/horizon-launcher-windows-x64.zip">
+            <a href="https://dl.playhorizon.dev/launcher%400.2.109-mirror.1/horizon-launcher-windows-x64.zip">
+            <a href="https://dl.playhorizon.dev/nightly/horizon-windows-x64.zip">
+            <a href="https://dl.playhorizon.dev/launcher%40../evil/horizon-launcher-windows-x64.zip">"#;
+        assert_eq!(newest_for(page, "horizon-launcher-windows-x64.zip").as_deref(), Some("0.2.109-mirror.3"));
+        assert_eq!(newest_for(page, "horizon-launcher-macos-arm64.zip").as_deref(), Some("0.2.108"));
+        assert_eq!(newest_for(page, "horizon-launcher-linux-x86_64.tar.gz"), None);
     }
 
     #[test]

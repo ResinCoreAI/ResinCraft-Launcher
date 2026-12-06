@@ -1049,7 +1049,7 @@ fn horizon_here() -> Result<(&'static str, &'static str)> {
 
 /// Horizon's newest build for a hosted server, in the server folder: it's unpacked and prepared on the side, so a
 /// failed update leaves the server as it was. Returns the program, what it's started with, and the build.
-async fn horizon_install(release: &github::Release, build: &str, meta: &ServerMeta, dir: &Path, task: &Arc<Task>) -> Result<(String, Vec<String>, String)> {
+async fn horizon_install(release: &horizon::Release, build: &str, meta: &ServerMeta, dir: &Path, task: &Arc<Task>) -> Result<(String, Vec<String>, String)> {
     let (archive, program) = horizon_here()?;
     let staging = dir.join(".horizon-new");
     let _ = tokio::fs::remove_dir_all(&staging).await;
