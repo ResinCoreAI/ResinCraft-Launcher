@@ -10,7 +10,7 @@ const tokens = (s: string) => ({
 const forms = (m: Msg): string[] => (typeof m === 'string' ? [m] : Object.values(m).filter((v): v is string => typeof v === 'string'))
 
 /** Key prefixes that fall back to English when a translation lacks them (see NewKey in i18n/index.tsx). */
-const FALLBACK = ['servers.']
+const FALLBACK = ['servers.', 'sounds.']
 
 async function check(code: string): Promise<number> {
   const dict = (await import(`../src/renderer/src/i18n/locales/${code}.ts`)).default as Record<string, Msg>
