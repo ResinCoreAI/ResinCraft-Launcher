@@ -602,6 +602,8 @@ export interface Settings {
   /** 'stable', 'beta' (pre-releases too), 'dev' (the relay's Dev build, for developers) or 'test' (the relay's Test
    *  build, for invited testers). */
   updateChannel?: 'stable' | 'beta' | 'dev' | 'test'
+  /** FreeMcHosting on the Servers page, a preview until FMCH's API exists (Settings → About, Dev builds only). */
+  fmchPreview?: boolean
   /** Closing the window keeps ResinCraft running in the system tray. */
   tray?: boolean
   /** Hidden for 30 s (in the tray, or while a game runs), the window closes completely to free WebView2's memory and
@@ -4355,6 +4357,8 @@ export interface ResinApi {
   migrate: MigrateApi
   /** Shared instances kept the same between friends, with roles (src-tauri/src/sharing). */
   sharedInst: SharedInstApi
+  /** FreeMcHosting servers (fmch/), behind Settings' fmchPreview. Errors are `fmch:<code>` (see FmchErrorCode). */
+  fmch: FmchApi
   /** The in-game mod store: a launcher window over the running game, opened with Settings' hotkey (overlay.rs). */
   overlay: {
     /** The game the store is open for; null when it's closed. */
@@ -4609,4 +4613,81 @@ export interface SharedInstApi {
   onRelay(revs: Record<string, number>): Promise<string[]>
   /** A shared copy changed (updated, published, its share changed). */
   changed(cb: (e: { instanceId: string }) => void): () => void
+}
+
+// ---------- FreeMcHosting (fmch/) ----------
+
+/** Codes in an `fmch:<code>[:detail]` error. `bannedIp` is never retried. */
+export type FmchErrorCode = 'disabled' | 'signIn' | 'notLinked' | 'bannedIp' | 'notFound' | 'notEnoughCredits' | 'rateLimited' | 'unreachable' | 'api'
+
+export interface FmchAccount {
+  id: string
+  name: string
+}
+
+export interface FmchStatus {
+  /** The fmchPreview setting. Nothing else is filled while it's off. */
+  enabled: boolean
+  /** Calls go to the stand-in, not FMCH (true until FMCH's API exists). */
+  mock?: boolean
+  /** An account is in use (the link belongs to it). */
+  signedIn?: boolean
+  /** It's a Microsoft account, so FMCH can make an account for it (createAccount); others link their own. */
+  canCreate?: boolean
+  linked?: FmchAccount | null
+}
+
+/** FMCH decides: an authorize page the player approves, or a token copied from FMCH's site. */
+export interface FmchLinkStart {
+  method: 'authorize' | 'token'
+  url: string
+  /** Passed to linkFinish for 'authorize'; empty for 'token'. */
+  state: string
+}
+
+export type FmchServerStatus = 'creating' | 'offline' | 'starting' | 'online' | 'stopping' | 'unknown'
+
+export interface FmchServer {
+  id: string
+  name: string
+  status: FmchServerStatus
+  /** From FMCH per server (free and donation tiers use different IPs). */
+  address?: string | null
+  port?: number | null
+  /** What to type in Multiplayer; null until FMCH gives an address. */
+  joinAddress?: string | null
+  minecraftVersion: string
+  software: string
+  tier: string
+  playersOnline: number
+  maxPlayers: number
+}
+
+export interface FmchConsoleLine {
+  seq: number
+  text: string
+}
+
+export interface FmchCredits {
+  balance: number
+}
+
+export interface FmchApi {
+  status(): Promise<FmchStatus>
+  /** Makes an FMCH account for the Microsoft account in use and links it. */
+  createAccount(): Promise<FmchAccount>
+  linkStart(): Promise<FmchLinkStart>
+  /** With the authorize `state`, or the token the player pasted. */
+  linkFinish(stateOrToken: string): Promise<FmchAccount>
+  unlink(): Promise<void>
+  servers(): Promise<FmchServer[]>
+  create(req: { name: string; software: string; minecraftVersion: string }): Promise<FmchServer>
+  start(id: string): Promise<void>
+  stop(id: string): Promise<void>
+  /** Lines after `after` (0 = recent ones). */
+  console(id: string, after?: number): Promise<FmchConsoleLine[]>
+  command(id: string, command: string): Promise<void>
+  credits(): Promise<FmchCredits>
+  /** A one-time link to FMCH's credit page that signs the player in there; credits are earned on FMCH's site. */
+  earn(): Promise<string>
 }

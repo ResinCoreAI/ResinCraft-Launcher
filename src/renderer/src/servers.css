@@ -1052,3 +1052,72 @@ a svg.inline {
   flex: none;
   min-width: 0;
 }
+
+/* FreeMcHosting, under the server list (FmchHosting.tsx). */
+.fmch {
+  margin-top: 24px;
+}
+.fmch-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--text-dim);
+}
+.fmch-badge.test {
+  color: var(--warning);
+}
+.fmch-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0 12px;
+}
+.fmch-credits {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fmch-credits svg,
+.fmch-address svg {
+  width: 14px;
+  height: 14px;
+}
+.fmch-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.fmch-address:hover {
+  color: var(--text);
+}
+.fmch-console {
+  margin: -4px 0 8px;
+}
+.fmch-console .sv-console {
+  height: 220px;
+}
+.fmch-banned {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.fmch-banned svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--danger);
+}

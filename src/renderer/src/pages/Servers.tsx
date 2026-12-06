@@ -67,6 +67,7 @@ import { RestoreModal } from '../components/BackupRestore'
 import { ServerOriginChips, ServerPackSettings } from '../components/ServerPacks'
 import { PackUpdateBadge } from '../components/PackUpdates'
 import RelayNames from '../components/RelayNames'
+import FmchHosting from '../components/FmchHosting'
 import { StoreLink } from '../components/StoreLink'
 import { ServerPriority } from '../components/RelayPlan'
 import { RelayNotes, RelayOutOfData, RelaySessionBanner, RelaySettings, useRelayInfo } from '../components/ServerRelay'
@@ -514,6 +515,7 @@ function ServerList({
         </div>
       )}
       {!pc && !isConsole && <RelayNames reload={reload} />}
+      {!pc && !isConsole && <FmchHosting />}
       {!pc && !isConsole && <ServerPriority />}
       {!pc && !isConsole && <StoreLink />}
       {deleting && (

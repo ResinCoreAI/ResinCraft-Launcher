@@ -88,6 +88,9 @@ pub struct Settings {
     pub silent_update: bool,
     /// "stable", "beta" (pre-releases too) or "dev" (the relay's Dev builds, for invited accounts; Settings → Updates).
     pub update_channel: String,
+    /// FreeMcHosting on the Servers page (fmch/), a preview until FMCH's API exists: off by default, switched on in
+    /// Settings → About on Dev builds.
+    pub fmch_preview: bool,
     /// Closing the window keeps ResinCraft running in the system tray (hosted servers, the Discord bot and
     /// downloads go on); Quit is in the tray icon's menu (Settings → Appearance).
     pub tray: bool,
@@ -193,6 +196,7 @@ impl Default for Settings {
             auto_update: false,
             silent_update: false,
             update_channel: "stable".into(),
+            fmch_preview: false,
             tray: false,
             free_memory_hidden: true,
             preferred_mod_source: "ask".into(),

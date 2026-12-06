@@ -66,6 +66,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("sharedInst", _) => crate::sharing::handle(channel, args).await,
         // The in-game mod store over a running game (overlay.rs).
         ("overlay", _) => crate::overlay::handle(channel, args).await,
+        // FreeMcHosting servers, behind the fmchPreview setting (fmch/).
+        ("fmch", _) => crate::fmch::handle(channel, args).await,
         _ => bail!("Unknown request: {channel}"),
     }
 }

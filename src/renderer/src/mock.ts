@@ -25,6 +25,7 @@ import { mockCommunity } from './mock-community'
 import { mockChat } from './mock-chat'
 import { mockScan } from './mock-scan'
 import { mockOverlay } from './mock-overlay'
+import { mockFmch } from './mock-fmch'
 import { mockShare } from './mock-send'
 import { mockSharedInst } from './mock-sharedinst'
 import { engineError } from './i18n'
@@ -931,6 +932,7 @@ export function mockApi(): ResinApi {
     ...mockFiles(),
     ...migrate,
     ...mockOverlay(),
+    ...mockFmch(),
     sharedInst: mockSharedInst(
       () => instances,
       (inst) => {

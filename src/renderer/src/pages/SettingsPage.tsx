@@ -25,7 +25,7 @@ import { setZoom, stepZoom, useZoom, ZOOM_STEPS } from '../uiZoom'
 import { SETTING_SECTIONS } from '../settingsIndex'
 import { setLaunchScreen, useLaunchScreen } from '../launchScreenState'
 import { setClassicLayout, useClassicLayout } from '../classicLayoutState'
-import { versionName } from '../versionName'
+import { buildKind, versionName } from '../versionName'
 import { StoreHistorySection } from '../components/StoreHistory'
 import { OverlayKeySetting } from '../components/OverlayKey'
 import { platform } from '../platform'
@@ -822,6 +822,16 @@ export default function SettingsPage() {
                 </button>
               </div>
             </div>
+            {/* FreeMcHosting with test data until FMCH's API exists: Dev builds only (fmch/). */}
+            {(info?.dev || buildKind(info?.version ?? '') === 'dev') && (
+              <div className="setting" style={{ marginTop: 12 }}>
+                <div className="text">
+                  <b>{t('servers.fmch.settingTitle')}</b>
+                  <span>{t('servers.fmch.settingHint')}</span>
+                </div>
+                <Switch on={!!s.fmchPreview} onChange={(v) => set({ fmchPreview: v })} label={t('servers.fmch.settingTitle')} />
+              </div>
+            )}
           </section>
         </div>
       </div>

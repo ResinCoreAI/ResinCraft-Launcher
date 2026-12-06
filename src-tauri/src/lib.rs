@@ -19,6 +19,7 @@ pub mod core;
 pub mod discord;
 pub mod activity;
 pub mod files;
+pub mod fmch;
 pub mod friends;
 pub mod game;
 pub mod mail;

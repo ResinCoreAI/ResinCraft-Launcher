@@ -470,6 +470,21 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       reveal: fn('files:reveal')
     },
     overlay: { state: fn('overlay:state'), close: fn('overlay:close'), opened: on('overlay') },
+    fmch: {
+      status: fn('fmch:status'),
+      createAccount: fn('fmch:createAccount'),
+      linkStart: fn('fmch:linkStart'),
+      linkFinish: fn('fmch:linkFinish'),
+      unlink: fn('fmch:unlink'),
+      servers: fn('fmch:servers'),
+      create: fn('fmch:create'),
+      start: fn('fmch:start'),
+      stop: fn('fmch:stop'),
+      console: fn('fmch:console'),
+      command: fn('fmch:command'),
+      credits: fn('fmch:credits'),
+      earn: fn('fmch:earn')
+    },
     sharedInst: {
       list: fn('sharedInst:list'),
       links: fn('sharedInst:links'),
