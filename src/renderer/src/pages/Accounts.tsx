@@ -9,6 +9,7 @@ import EmailAddress from '../components/EmailAddress'
 import { useInboxBadge } from '../inboxState'
 import '../inbox.css'
 import { rich, t, tx } from '../i18n'
+import { playSound } from '../sounds'
 
 export default function Accounts() {
   const { accounts, refreshAccounts, toast, go, settings, info } = useStore()
@@ -190,6 +191,7 @@ export function MicrosoftLogin({ onClose }: { onClose: () => void }) {
     const off = api.on.login(async (e) => {
       if (e.state === 'success') {
         await refreshAccounts()
+        playSound('signed-in')
         toast(t('accounts.login.welcome', { name: e.account?.username ?? '' }))
         onClose()
       } else setError(tx(e.errorText, e.error))

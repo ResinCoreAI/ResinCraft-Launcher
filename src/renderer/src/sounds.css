@@ -1,0 +1,24 @@
+/* Settings → Sounds (components/SoundSettings.tsx). */
+.sound-settings .sound-group {
+  margin-top: 12px;
+}
+.sound-settings .sound-group-head .text {
+  cursor: pointer;
+}
+.sound-settings .sound-row {
+  gap: 12px;
+  padding: 9px 16px;
+}
+.sound-settings .sound-row .text b {
+  font-weight: 500;
+}
+.sound-settings .sound-group.off .sound-row,
+.sound-settings .sound-row.off .text {
+  opacity: 0.55;
+}
+.sound-settings .sound-volume {
+  min-width: 40px;
+  text-align: right;
+  font: 400 12px var(--mono);
+  color: var(--text-dim);
+}

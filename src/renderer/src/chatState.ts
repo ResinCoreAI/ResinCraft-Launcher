@@ -8,7 +8,7 @@ import { api } from './api'
 import { setChatBadge } from './inboxState'
 import { onRelaySync } from './sharedState'
 import { t } from './i18n'
-import { playChime } from './ringtone'
+import { playSound } from './sounds'
 
 export interface ChatView {
   /** off: no chat for this account (no relay, an offline account, a relay without chat). */
@@ -184,8 +184,28 @@ export function setSound(on: boolean) {
     localStorage.setItem(SOUND_KEY, on ? '1' : '0')
   } catch {}
 }
-function ping() {
-  if (soundOn()) playChime()
+/** The sound for new messages: a mention of me, items sent to me, or a plain message (sounds/). */
+function ping(shown: ChatMessage[]) {
+  if (!soundOn()) return
+  const name = view.profile?.name.toLowerCase()
+  if (shown.some((m) => m.kind === 'gift')) playSound('items-received')
+  else if (name && shown.some((m) => m.body.toLowerCase().includes(`@${name}`))) playSound('mention')
+  else playSound('message')
+}
+/** Sounds for what changed since the last sync: friends, groups, who's playing. */
+function syncSounds(r: ChatSync) {
+  const ids = (list: { uuid: string }[] | undefined) => new Set((list ?? []).map((p) => p.uuid))
+  const before = view.friends
+  const incoming = ids(before?.incoming)
+  const outgoing = ids(before?.outgoing)
+  const friends = new Map((before?.friends ?? []).map((p) => [p.uuid, p]))
+  if (r.friends.incoming.some((p) => !incoming.has(p.uuid))) playSound('friend-request')
+  if (r.friends.friends.some((p) => outgoing.has(p.uuid))) playSound('friend-accepted')
+  if (r.friends.friends.some((p) => p.online && friends.has(p.uuid) && !friends.get(p.uuid)!.online)) playSound('friend-online')
+  const groups = new Set(view.groups.map((g) => g.conv))
+  if ((r.groups ?? []).some((g) => !groups.has(g.conv))) playSound('group-invite')
+  const playing = new Set(view.activity.filter((a) => a.ended === null).map((a) => a.uuid))
+  if ((r.activity ?? []).some((a) => a.ended === null && !playing.has(a.uuid))) playSound('friend-ingame')
 }
 
 // ----- Idle: after 10 minutes without a key or the mouse, Online shows as Idle until the player is back -----
@@ -301,6 +321,7 @@ export function useChatWatch(accountId: string | undefined, onNew: (m: ChatMessa
             if (gen !== generation) return
           }
           const fresh = r.messages.filter((m) => m.sender !== me && !m.deleted && !m.edited && !(view.convs[m.conv] ?? []).some((x) => x.id === m.id))
+          if (!first && view.profile?.status !== 'dnd') syncSounds(r)
           set({
             status: 'ready',
             error: '',
@@ -337,7 +358,7 @@ export function useChatWatch(accountId: string | undefined, onNew: (m: ChatMessa
                 // A Windows pop-up for each (the newest three), unless turned off.
                 if (popupsOn()) for (const m of shown.slice(-3)) void api.chat.notify(popupTitle(m), popupText(m), m.conv).catch(() => {})
               }
-              ping()
+              ping(shown)
             }
           }
           // The open conversation is read as messages arrive.
@@ -392,12 +413,14 @@ export const chat = {
   async send(conv: string, body: string, reply?: number | null) {
     const target = isGroup(conv) ? { conv } : { to: peerOf(conv, view.me) }
     const r = await call<{ message: ChatMessage }>('POST', '/api/chat/send', { ...target, body, reply: reply ?? undefined })
+    playSound('message-sent')
     return took(r.message)
   },
   /** A message with files already uploaded (and text, or none). */
   async sendFiles(conv: string, body: string, files: ChatFile[], reply?: number | null) {
     const target = isGroup(conv) ? { conv } : { to: peerOf(conv, view.me) }
     const r = await call<{ message: ChatMessage }>('POST', '/api/chat/send', { ...target, body, files: files.map((f) => f.id), reply: reply ?? undefined })
+    playSound('message-sent')
     return took(r.message)
   },
   /** Uploads a file on this PC, or bytes from the page, into a chat (or as a profile picture / group emoji). */

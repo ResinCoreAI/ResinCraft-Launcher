@@ -7,8 +7,8 @@ import { useSyncExternalStore } from 'react'
 import type { Room, RemoteTrack } from 'livekit-client'
 import type { ChatVoicePass } from '@shared/types'
 import { api } from './api'
-import { chat, chatNow } from './chatState'
-import { playRingtone } from './ringtone'
+import { chat, chatNow, isGroup } from './chatState'
+import { playSound } from './sounds'
 
 export interface CallPerson {
   uuid: string
@@ -100,42 +100,19 @@ function saveSettings(next: Partial<VoiceSettings>) {
   settingsListeners.forEach((l) => l())
 }
 
-// ----- Sounds: joining, leaving, a ring -----
-let audio: AudioContext | null = null
-function tones(notes: [number, number][], gain = 0.06) {
-  try {
-    audio ??= new AudioContext()
-    let t = audio.currentTime + 0.01
-    for (const [freq, secs] of notes) {
-      const o = audio.createOscillator()
-      const g = audio.createGain()
-      o.type = 'sine'
-      o.frequency.value = freq
-      g.gain.setValueAtTime(0, t)
-      g.gain.linearRampToValueAtTime(gain, t + 0.015)
-      g.gain.exponentialRampToValueAtTime(0.0001, t + secs)
-      o.connect(g).connect(audio.destination)
-      o.start(t)
-      o.stop(t + secs + 0.02)
-      t += secs * 0.8
-    }
-  } catch {}
-}
-// Each action has its own short sound, like Discord's: up for on, down for off.
-export const playJoin = () => tones([[523, 0.12], [784, 0.18]])
-export const playLeave = () => tones([[659, 0.12], [440, 0.2]])
-/** A friend calling me: the next bar of the ResinCraft ringtone (again every 2.5 seconds while it rings). */
-export const playRing = () => playRingtone()
-/** My call ringing on the other side (every 3 seconds until someone joins). */
-export const playRingback = () => tones([[440, 0.45], [494, 0.6]], 0.03)
-const playMute = () => tones([[620, 0.07], [420, 0.1]], 0.05)
-const playUnmute = () => tones([[420, 0.07], [620, 0.1]], 0.05)
-const playDeafen = () => tones([[520, 0.08], [330, 0.08], [260, 0.12]], 0.05)
-const playUndeafen = () => tones([[260, 0.08], [330, 0.08], [520, 0.12]], 0.05)
-const playCamOn = () => tones([[698, 0.08], [1047, 0.14]], 0.045)
-const playCamOff = () => tones([[1047, 0.08], [698, 0.14]], 0.045)
-const playShareOn = () => tones([[523, 0.09], [659, 0.09], [784, 0.09], [1047, 0.16]], 0.045)
-const playShareOff = () => tones([[1047, 0.09], [784, 0.09], [659, 0.09], [523, 0.16]], 0.045)
+// ----- Sounds (sounds/: Settings → Sounds turns each on or off, or swaps in the player's own file) -----
+/** A one-on-one call (a friend's chat), not a group's voice channel. */
+const oneOnOne = () => !!view.conv && !isGroup(view.conv)
+const playJoin = () => playSound('voice-join')
+const playLeave = () => playSound(oneOnOne() ? 'call-end' : 'voice-leave')
+const playMute = () => playSound('mic-off')
+const playUnmute = () => playSound('mic-on')
+const playDeafen = () => playSound('deafen')
+const playUndeafen = () => playSound('undeafen')
+const playCamOn = () => playSound('video-on')
+const playCamOff = () => playSound('video-off')
+const playShareOn = () => playSound('share-start')
+const playShareOff = () => playSound('share-stop')
 
 // ----- The call -----
 let room: Room | null = null
@@ -221,7 +198,8 @@ export async function joinCall(conv: string): Promise<void> {
         refresh()
       })
       .on(RoomEvent.ParticipantConnected, () => {
-        playJoin()
+        // My friend picked up my call, or someone came into the voice channel.
+        playSound(oneOnOne() ? 'call-connect' : 'voice-join')
         refresh()
       })
       .on(RoomEvent.ParticipantDisconnected, () => {
@@ -246,15 +224,22 @@ export async function joinCall(conv: string): Promise<void> {
         refresh()
       })
       .on(RoomEvent.AudioPlaybackStatusChanged, refresh)
-      .on(RoomEvent.Reconnecting, () => set({ state: 'reconnecting' }))
-      .on(RoomEvent.Reconnected, () => set({ state: 'connected' }))
+      .on(RoomEvent.Reconnecting, () => {
+        playSound('voice-lost')
+        set({ state: 'reconnecting' })
+      })
+      .on(RoomEvent.Reconnected, () => {
+        playSound('voice-back')
+        set({ state: 'connected' })
+      })
       .on(RoomEvent.Disconnected, (reason) => {
         if (room !== r) return
         stopNative()
         room = null
         clearSounds()
-        playLeave()
         const removed = reason === DisconnectReason.PARTICIPANT_REMOVED || reason === DisconnectReason.ROOM_DELETED
+        if (removed && !oneOnOne()) playSound('voice-moved')
+        else if (reason !== DisconnectReason.CLIENT_INITIATED) playSound(oneOnOne() ? 'call-end' : 'voice-lost')
         set({ ...IDLE, error: removed ? 'removed' : reason === DisconnectReason.CLIENT_INITIATED ? '' : 'lost', screensV: view.screensV + 1 })
       })
     await r.connect(pass.url, pass.token)

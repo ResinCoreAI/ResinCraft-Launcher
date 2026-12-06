@@ -9,6 +9,7 @@ import { useStore } from '../store'
 import { bytes, fixed } from '../util'
 import { t, tx } from '../i18n'
 import '../server-relay.css'
+import { playSound } from '../sounds'
 
 /** The relay's rule for names: `^[a-z0-9-]{3,24}$`, not starting or ending with a dash, no "--". */
 export const relayNameOk = (n: string) => /^[a-z0-9-]{3,24}$/.test(n) && !n.startsWith('-') && !n.endsWith('-') && !n.includes('--')
@@ -426,6 +427,19 @@ export function RelayWatcher() {
   const seenSession = useRef(new Map<string, string>())
   const seenData = useRef(new Map<string, string>())
   const seenAdded = useRef(new Map<string, number>())
+  // Sounds (sounds/): a hosted server up, stopped or crashed, and a player joining it.
+  useEffect(() => {
+    const last = new Map<string, ServerEvent>()
+    return api.on.server((e: ServerEvent) => {
+      const was = last.get(e.serverId)
+      last.set(e.serverId, e)
+      if (was && was.state !== e.state) {
+        if (e.state === 'running') playSound('server-started')
+        else if (e.state === 'crashed') playSound('server-crash')
+        else if (e.state === 'stopped') playSound('server-stopped')
+      } else if (was && e.state === 'running' && e.players.some((p) => !was.players.includes(p))) playSound('server-player-join')
+    })
+  }, [])
   useEffect(
     () =>
       api.on.server(async (e: ServerEvent) => {

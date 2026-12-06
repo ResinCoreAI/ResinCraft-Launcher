@@ -69,6 +69,7 @@ import { NativeInstallNotice } from '../components/HorizonNative'
 import { Pin, Send } from 'lucide-react'
 import { sendProject } from '../components/chat/SendToChat'
 import { CommunityProjects } from '../components/CommunityProjects'
+import { playSound } from '../sounds'
 
 /** Which half of Discover was open last (this session). */
 
@@ -668,6 +669,7 @@ export default function Discover({
         if (error) toast(t('discover.toast.installFailed', { title: h.title, error }), 'error')
       }
       const ok = r.installed.length
+      if (ok) playSound('mod-added')
       if (plan.picks.length === 1) {
         if (ok) toast(t('discover.toast.installed', { title: plan.picks[0].title, instance: inst.name }))
       } else if (plan.picks.length > 1) {

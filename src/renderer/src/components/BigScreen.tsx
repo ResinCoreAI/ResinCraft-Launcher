@@ -20,6 +20,7 @@ import BsJoin from './bigscreen/BsJoin'
 import BsDiscover from './bigscreen/BsDiscover'
 import BsSettings from './bigscreen/BsSettings'
 import '../bigscreen.css'
+import { playSound } from '../sounds'
 
 /** Big screen's own pages; 'instance' is one instance; 'page' is any other launcher page, shown in the frame. */
 type Tab = 'home' | 'library' | 'join' | 'discover' | 'settings' | 'instance' | 'page'
@@ -225,7 +226,7 @@ export default function BigScreen({ pages }: { /** The launcher's other pages, i
         <Square /> {games[inst.id] === 'preparing' ? t('bigscreen.starting') : t('bigscreen.stop')}
       </button>
     ) : (
-      <button className="bs-big play" data-first={first || undefined} onClick={() => void play(inst.id)}>
+      <button className="bs-big play" data-first={first || undefined} onClick={() => (playSound('nav-play'), void play(inst.id))}>
         <Play /> {t('bigscreen.play')}
       </button>
     )
@@ -627,6 +628,7 @@ export default function BigScreen({ pages }: { /** The launcher's other pages, i
 function SheetFocus({ open }: { open?: Sheet }) {
   const back = useRef<HTMLElement | null>(null)
   useEffect(() => {
+    if (open || back.current) playSound(open ? 'panel-open' : 'panel-close')
     if (open) {
       back.current = document.activeElement as HTMLElement | null
       const id = window.setTimeout(() => document.querySelector<HTMLElement>('.bs-sheet [data-autofocus]')?.focus(), 30)

@@ -15,8 +15,6 @@ import {
   leaveCall,
   inWebView2,
   nativeShareSupported,
-  playRing,
-  playRingback,
   setNoiseSuppression,
   setPersonVolume,
   setVoiceDevice,
@@ -34,6 +32,7 @@ import {
   type VoiceDevices
 } from '../../voiceCall'
 import { useStore } from '../../store'
+import { playSound, startSound } from '../../sounds'
 import { t } from '../../i18n'
 import { Modal, Switch } from '../ui'
 import { ChatAvatar } from './ChatMedia'
@@ -321,27 +320,29 @@ export function CallDock() {
   const ring = ringing && !(v.open === ringing.conv && !document.hidden) ? ringing : null
   const ringKey = ringing ? `${ringing.conv}@${ringing.person.since}` : ''
   const dnd = v.profile?.status === 'dnd'
-  // Ring every 2.5 seconds while it rings (not on Do Not Disturb), and stop after RING_SECS. A Windows notification
-  // when the launcher isn't in front; clicking it opens the chat.
+  // The ringtone plays while it rings (not on Do Not Disturb), and stops after RING_SECS with the missed-call
+  // sound. A Windows notification when the launcher isn't in front; clicking it opens the chat.
   useEffect(() => {
     if (!ringing || dnd) return
-    playRing()
-    const id = window.setInterval(playRing, 2500)
-    const stop = window.setTimeout(() => rerender((n) => n + 1), Math.max(0, (ringing.person.since + RING_SECS - Date.now() / 1000) * 1000))
+    const tone = startSound('call-ring')
+    const stop = window.setTimeout(() => {
+      tone.stop()
+      playSound('call-missed')
+      rerender((n) => n + 1)
+    }, Math.max(0, (ringing.person.since + RING_SECS - Date.now() / 1000) * 1000))
     if (document.hidden || !document.hasFocus()) {
       void api.chat.notify(t('voice.calling', { name: displayName(ringing.conv, ringing.person.uuid) }), t('voice.notifyHint'), ringing.conv).catch(() => {})
       void api.chat.attention().catch(() => {})
     }
-    return () => (clearInterval(id), clearTimeout(stop))
+    return () => (tone.stop(), clearTimeout(stop))
   }, [ringKey, dnd])
   // My call to a friend rings on my side too until they join (RING_SECS at most).
   const alone = c.state === 'connected' && !!c.conv && !isGroup(c.conv) && c.people.length <= 1 && Date.now() - c.since < RING_SECS * 1000
   useEffect(() => {
     if (!alone) return
-    playRingback()
-    const id = window.setInterval(playRingback, 3000)
+    const tone = startSound('call-ringback')
     const stop = window.setTimeout(() => rerender((n) => n + 1), Math.max(0, c.since + RING_SECS * 1000 - Date.now()))
-    return () => (clearInterval(id), clearTimeout(stop))
+    return () => (tone.stop(), clearTimeout(stop))
   }, [alone, c.since])
   const showCall = c.state !== 'idle' && !!c.conv && v.open !== c.conv
   // The Inbox has the call at the bottom of its list (CallPanel): no floating card over it.
@@ -365,6 +366,7 @@ export function CallDock() {
             title={t('voice.decline')}
             onClick={() => {
               declined.add(ringKey)
+              playSound('call-end')
               rerender((n) => n + 1)
             }}
           >

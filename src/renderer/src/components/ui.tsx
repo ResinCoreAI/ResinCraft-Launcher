@@ -9,6 +9,7 @@ import { t, tx, type Key } from '../i18n'
 import TaskIsland from './TaskIsland'
 import RestartCards from './RestartCards'
 import ModDepsToasts from './ModDepsToasts'
+import { playSound } from '../sounds'
 
 /** The ResinCraft mark: a resin drop holding a block, with a pixel "R" on its side. Same art as resources/logo.svg. */
 export function Logo({ className }: { className?: string }) {
@@ -831,6 +832,7 @@ export function useCopy(): (text: string, message?: string) => Promise<void> {
     async (text: string, message?: string) => {
       try {
         await navigator.clipboard.writeText(text)
+        playSound('copied')
         toast(message ?? t('menu.copied'), 'info')
       } catch (e) {
         toast((e as Error).message, 'error')
@@ -868,6 +870,7 @@ const BURST = ['var(--accent)', 'var(--data)', 'var(--play)', 'var(--warning)']
  * or above the toasts. Skipped when the system asks for reduced motion.
  */
 export function celebrate(from?: Element | { x: number; y: number } | null): void {
+  playSound('install-done')
   if (reducedMotion()) return
   let x = window.innerWidth - 190
   let y = window.innerHeight - 64
@@ -910,7 +913,7 @@ export function celebrate(from?: Element | { x: number; y: number } | null): voi
 
 export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
   // type="button": inside a form, Enter would otherwise "click" the switch (the form's first submit button).
-  return <button type="button" className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} />
+  return <button type="button" className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => (playSound(on ? 'toggle-off' : 'toggle-on'), onChange(!on))} />
 }
 
 export function Segmented<T extends string>({

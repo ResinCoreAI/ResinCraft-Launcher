@@ -112,6 +112,7 @@ export function mockApi(): ResinApi {
   // Files the mock browser has "downloaded" from CurseForge, waiting to be picked up.
   let mockBrowserDownloads = 0
   const mockThemeImages = new Map<string, string>()
+  const mockSounds = new Map<string, string>()
   let accounts: AccountView[] = [
     { id: 'a1', type: 'msa', username: 'Puirkle', uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5', active: true },
     // A Microsoft account without Java Edition.
@@ -382,6 +383,8 @@ export function mockApi(): ResinApi {
       cancelTask: async (id) => mockEngine.cancelTask(id),
       saveThemeImage: async (id, url) => void (url ? mockThemeImages.set(id, url) : mockThemeImages.delete(id)),
       themeImage: async (id) => mockThemeImages.get(id) ?? null,
+      saveSound: async (name, url) => void (url ? mockSounds.set(name, url) : mockSounds.delete(name)),
+      sound: async (name) => mockSounds.get(name) ?? null,
       gameTexture: async () => null,
       pendingOpen: async () => null,
       pendingLink: async () => null,

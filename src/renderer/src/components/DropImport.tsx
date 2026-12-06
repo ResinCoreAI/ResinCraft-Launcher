@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { t } from '../i18n'
 import { celebrate } from './ui'
 import { packDupesNote } from './DuplicatesDialog'
+import { playSound } from '../sounds'
 
 const PACK = /\.(mrpack|zip)$/i
 
@@ -69,6 +70,7 @@ export default function DropImport() {
           else if (p.type === 'leave') setOver(false)
           else if (p.type === 'drop') {
             setOver(false)
+            playSound('drop')
             if (target) target.onDrop(p.paths)
             else if (p.paths[0]) void importPath(p.paths[0])
           }

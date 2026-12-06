@@ -83,6 +83,7 @@ import { GameMemoryChip } from '../components/Memory'
 import { InstanceSettingsSync } from '../components/SettingsSync'
 import { Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
+import { playSound } from '../sounds'
 
 // Loaded with the Files tab, so the editor and file browser stay out of the startup bundle.
 const FileManager = lazy(() => import('../components/FileManager'))
@@ -826,6 +827,7 @@ function ContentTab({ inst }: { inst: Instance }) {
           onConfirm={async () => {
             try {
               for (const m of removing) await api.content.remove(inst.id, kind, m.filename)
+              playSound('mod-removed')
               if (removing.length > 1) toast(t('menu.content.removed', { count: removing.length }))
             } catch (e) {
               toast((e as Error).message, 'error')

@@ -54,6 +54,13 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             done()
         }
         "app:themeImage" => json(theme_image(&args.get::<String>(0)?).await),
+        // The player's own file for one of the launcher's sounds: [sound name, data URL | null (back to the
+        // built-in one)], and reading it back.
+        "app:saveSound" => {
+            save_sound(&args.get::<String>(0)?, args.get::<Option<String>>(1)?).await?;
+            done()
+        }
+        "app:sound" => json(sound_file(&args.get::<String>(0)?).await),
         // A file Windows asked ResinCraft to open at start (once), and a theme file's text (openfile.rs).
         // Settings → Uninstall ResinCraft: "uninstaller" (it started; ResinCraft quits) or "settings" (Windows' Installed
         // apps page, for MSI and Store installs).
@@ -281,6 +288,82 @@ async fn save_theme_image(id: &str, data_url: Option<String>) -> Result<()> {
 async fn theme_image(id: &str) -> Option<String> {
     let stem = theme_image_stem(id).ok()?;
     for (ext, mime) in THEME_IMAGE_TYPES {
+        if let Ok(bytes) = tokio::fs::read(stem.with_extension(ext)).await {
+            use base64::Engine;
+            return Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)));
+        }
+    }
+    None
+}
+
+/// Biggest sound file a player may use instead of a built-in sound (a 5-minute ringtone as MP3 or OGG fits).
+const SOUND_MAX: usize = 20 * 1024 * 1024;
+
+/// `<data>/sounds/<name>.<ext>`: names come from the UI (`call-ring`, `nav-move`, ...), so only lowercase letters,
+/// digits and `-` make it into a file name.
+fn sound_stem(name: &str) -> Result<std::path::PathBuf> {
+    if name.is_empty() || name.len() > 40 || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+        bail!("That isn't one of the launcher's sounds.");
+    }
+    Ok(paths::root().join("sounds").join(name))
+}
+
+/// The sound files a player may use: extension and MIME type.
+const SOUND_TYPES: [(&str, &str); 6] = [
+    ("ogg", "audio/ogg"),
+    ("mp3", "audio/mpeg"),
+    ("wav", "audio/wav"),
+    ("flac", "audio/flac"),
+    ("m4a", "audio/mp4"),
+    ("webm", "audio/webm"),
+];
+
+/// Which of SOUND_TYPES a file is, from its first bytes (Windows names the same file's type in several ways, or not
+/// at all).
+fn sound_ext(b: &[u8]) -> Option<&'static str> {
+    let at = |i: usize, m: &[u8]| b.get(i..i + m.len()) == Some(m);
+    if at(0, b"OggS") {
+        Some("ogg")
+    } else if at(0, b"RIFF") && at(8, b"WAVE") {
+        Some("wav")
+    } else if at(0, b"fLaC") {
+        Some("flac")
+    } else if at(4, b"ftyp") {
+        Some("m4a")
+    } else if at(0, &[0x1a, 0x45, 0xdf, 0xa3]) {
+        Some("webm")
+    } else if at(0, b"ID3") || (b.len() > 1 && b[0] == 0xff && b[1] & 0xe0 == 0xe0) {
+        Some("mp3")
+    } else {
+        None
+    }
+}
+
+async fn save_sound(name: &str, data_url: Option<String>) -> Result<()> {
+    let stem = sound_stem(name)?;
+    for (ext, _) in SOUND_TYPES {
+        let _ = tokio::fs::remove_file(stem.with_extension(ext)).await;
+    }
+    let Some(url) = data_url.filter(|u| !u.trim().is_empty()) else { return Ok(()) };
+    let (_, b64) = url.split_once(";base64,").ok_or_else(|| anyhow::anyhow!("That sound file couldn't be read"))?;
+    let bytes = {
+        use base64::Engine;
+        base64::engine::general_purpose::STANDARD.decode(b64.trim())?
+    };
+    if bytes.len() > SOUND_MAX {
+        bail!("That sound file is over 20 MB.");
+    }
+    let Some(ext) = sound_ext(&bytes) else {
+        bail!("Use an OGG, MP3, WAV, FLAC, M4A or WebM sound file.");
+    };
+    tokio::fs::create_dir_all(stem.parent().unwrap()).await?;
+    tokio::fs::write(stem.with_extension(ext), bytes).await?;
+    Ok(())
+}
+
+async fn sound_file(name: &str) -> Option<String> {
+    let stem = sound_stem(name).ok()?;
+    for (ext, mime) in SOUND_TYPES {
         if let Ok(bytes) = tokio::fs::read(stem.with_extension(ext)).await {
             use base64::Engine;
             return Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)));

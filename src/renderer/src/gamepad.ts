@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { isBigScreen, toggleBigScreen, type PadSignal } from './bigScreen'
 import { back, bigScreenOwns, button, move, page, press, scrollFrom, tabs, watchLayers } from './padNav'
+import { playSound } from './sounds'
 
 /**
  * Controller support (Xbox, PlayStation and other pads through the browser's Gamepad API, "standard" mapping):
@@ -113,7 +114,7 @@ export function useGamepad(enabled: boolean, onConnect: (name: string) => void, 
       }
     }
 
-    const connected = (e: GamepadEvent) => cb.current.onConnect(e.gamepad.id.replace(/\s*\(.*\)\s*$/, '') || 'Controller')
+    const connected = (e: GamepadEvent) => (playSound('controller-connected'), cb.current.onConnect(e.gamepad.id.replace(/\s*\(.*\)\s*$/, '') || 'Controller'))
     const mouse = () => showRing(false)
     window.addEventListener('gamepadconnected', connected)
     window.addEventListener('mousemove', mouse)

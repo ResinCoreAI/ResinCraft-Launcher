@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, Archive, ArrowLeftRight, Bot, Bug, Coffee, Download, FolderPlus, FolderSearch, FolderSync, Gamepad2, Globe, Hammer, HardDrive, Info, Mic, Minus, Monitor, Moon, Palette, Plus, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Sun, Terminal, Trash2, Tv } from 'lucide-react'
+import { Activity, Archive, ArrowLeftRight, Bot, Bug, Coffee, Download, FolderPlus, FolderSearch, FolderSync, Gamepad2, Globe, Hammer, HardDrive, Info, Mic, Minus, Monitor, Moon, Palette, Plus, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Sun, Terminal, Trash2, Tv, Volume2 } from 'lucide-react'
 import type { JavaInstall, ModSourcePreference, Settings } from '@shared/types'
 import { api } from '../api'
 import { showWelcome } from '../welcomeState'
@@ -12,6 +12,7 @@ import { McpSection } from '../components/McpSection'
 import { BackupSection } from '../components/Backup'
 import { SettingsSyncSection } from '../components/SettingsSync'
 import { VoiceChatSection } from '../components/VoiceChatSettings'
+import { SoundSection } from '../components/SoundSettings'
 import { ProtectionSection } from '../components/Protection'
 import { UpdatesSection } from '../components/Updates'
 import { PackUpdatesSetting } from '../components/PackUpdates'
@@ -194,6 +195,7 @@ const SECTION_ICONS: Record<string, React.ReactNode> = {
   game: <Gamepad2 size={16} />,
   sync: <FolderSync size={16} />,
   'voice-chat': <Mic size={16} />,
+  sounds: <Volume2 size={16} />,
   protection: <ShieldCheck size={16} />,
   java: <Coffee size={16} />,
   commands: <Terminal size={16} />,
@@ -578,6 +580,8 @@ export default function SettingsPage() {
           <SettingsSyncSection />
 
           <VoiceChatSection />
+
+          <SoundSection />
 
           <ProtectionSection />
 

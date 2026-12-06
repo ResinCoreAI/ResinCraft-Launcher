@@ -26,6 +26,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       cancelTask: fn('app:cancelTask'),
       saveThemeImage: fn('app:saveThemeImage'),
       themeImage: fn('app:themeImage'),
+      saveSound: fn('app:saveSound'),
+      sound: fn('app:sound'),
       gameTexture: fn('app:gameTexture'),
       exportTheme: fn('app:exportTheme'),
       qrSvg: fn('app:qrSvg'),

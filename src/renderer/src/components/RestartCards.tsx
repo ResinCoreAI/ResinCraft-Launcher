@@ -7,6 +7,7 @@ import type { RestartState } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t } from '../i18n'
+import { playSound } from '../sounds'
 
 export default function RestartCards() {
   const { instances, restart, toast } = useStore()
@@ -29,6 +30,7 @@ export default function RestartCards() {
       if (!s.modsChanged) known.current.delete(s.runId)
       else if (!known.current.has(s.runId)) {
         known.current.add(s.runId)
+        playSound('restart-needed')
         setHidden(({ [s.runId]: _, ...rest }) => rest)
       }
     }
@@ -43,6 +45,7 @@ export default function RestartCards() {
     () =>
       api.on.liveMods((e) => {
         const name = names.current.find((i) => i.id === e.instanceId)?.name ?? e.instanceId
+        playSound('live-mod')
         toast(t('rejoin.live', { name, files: e.files.map((f) => f.replace(/\.jar(\.disabled)?$/i, '')).join(', ') }), 'success')
       }),
     [toast]
@@ -52,6 +55,7 @@ export default function RestartCards() {
     () =>
       api.on.liveModFailed((e) => {
         const name = names.current.find((i) => i.id === e.instanceId)?.name ?? e.instanceId
+        playSound('live-mod-failed')
         toast(t('rejoin.liveFailed', { name, file: e.file.replace(/\.jar$/i, ''), reason: e.reason }), 'error')
       }),
     [toast]

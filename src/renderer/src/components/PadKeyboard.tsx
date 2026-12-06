@@ -11,6 +11,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { ArrowBigUp, ChevronLeft, ChevronRight, CornerDownLeft, Delete, Keyboard, X } from 'lucide-react'
 import { t } from '../i18n'
+import { playSound } from '../sounds'
 
 type Field = HTMLInputElement | HTMLTextAreaElement
 type Layout = 'letters' | 'symbols' | 'number'
@@ -152,7 +153,7 @@ function Key({ id, label, wide, onPress, on }: { id: string; label: ReactNode; w
       data-key={id}
       onMouseDown={(e) => e.preventDefault()}
       onFocus={() => (lastKey = id)}
-      onClick={onPress}
+      onClick={() => (playSound('nav-key'), onPress())}
     >
       {label}
     </button>

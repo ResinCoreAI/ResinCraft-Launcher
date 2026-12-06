@@ -9,6 +9,7 @@ import { showTheme } from './customTheme'
 import { askNativeBuild } from './components/HorizonNative'
 import { askPackGate } from './components/PackGate'
 import { askMemoryCheck } from './components/MemoryCheck'
+import { playSound } from './sounds'
 
 export type Route =
   | { page: 'home' }
@@ -139,6 +140,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const cancelled = t('engine.task.cancelled')
       if (kind === 'error' && (text === cancelled || text.endsWith(`: ${cancelled}`) || text.endsWith(`：${cancelled}`))) return
       const id = ++toastId.current
+      // Its sound gives way to a more specific one for the same moment (sounds/index.ts).
+      playSound(kind === 'success' ? 'success' : kind === 'error' ? 'error' : 'notify')
       setToasts((t) => [...t.slice(-3), { id, kind, text, action }])
       setTimeout(() => dismiss(id), action ? 30_000 : kind === 'error' ? 9000 : 4000)
     },
@@ -161,6 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           toast((e as Error).message, 'error')
         }
       }
+      if (failed.length < ids.length) playSound('delete')
       await refreshInstances().catch(() => {})
       setRemoving((r) => new Set([...r].filter((id) => !ids.includes(id))))
       return failed
@@ -191,7 +195,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setDevBuild(i.dev || buildKind(i.version) === 'dev')
     })
     void api.settings.get().then(setSettings)
-    void Promise.allSettled([refreshInstances(), refreshAccounts()]).then(() => setReady(true))
+    void Promise.allSettled([refreshInstances(), refreshAccounts()]).then(() => {
+      setReady(true)
+      playSound('startup')
+    })
     void api.instances.runs().then((list) => {
       const next: Record<string, Run[]> = {}
       for (const { instanceId, ...r } of list) (next[instanceId] ??= []).push(r)
@@ -200,6 +207,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     // Noticing a world opened to LAN (or an invite ending) wherever the player is in the launcher.
     let lanWorlds = 0
+    // Each run's last state, so a repeated event doesn't play its sound again.
+    const runStates = new Map<string, string>()
     const offs = [
       api.on.friends((s) => {
         if (s.worlds.length > lanWorlds && !s.invite) {
@@ -210,6 +219,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }),
       api.on.task((t) => {
         setTasks((list) => [...list.filter((x) => x.id !== t.id), t])
+        if (t.state === 'error') playSound('download-failed')
         if (t.state !== 'running') setTimeout(() => setTasks((list) => list.filter((x) => x.id !== t.id)), t.state === 'error' ? 8000 : 1500)
       }),
       api.on.game((e) => {
@@ -220,6 +230,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const next = at < 0 ? [...list, run].sort((a, b) => runOrder(a.runId) - runOrder(b.runId)) : list.map((r, i) => (i === at ? run : r))
           return { ...all, [e.instanceId]: next }
         })
+        if (runStates.get(e.runId) !== e.state) {
+          runStates.set(e.runId, e.state)
+          if (e.state === 'running') playSound('game-start')
+          else if (e.state === 'stopped') playSound('game-closed')
+          else if (e.state === 'crashed') playSound('game-crash')
+        }
         // A new start of this run slot begins with an empty log.
         if (e.state === 'preparing') setLogs((l) => ({ ...l, [e.runId]: [] }))
         if (e.state === 'stopped' || e.state === 'crashed') void refreshInstances()

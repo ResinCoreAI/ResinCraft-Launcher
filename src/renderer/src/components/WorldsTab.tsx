@@ -10,6 +10,7 @@ import { RestoreModal } from './BackupRestore'
 import WorldElsewhereModal, { type ElsewhereMode } from './WorldElsewhereModal'
 import { sendToChat } from './chat/SendToChat'
 import '../instance-tabs.css'
+import { playSound } from '../sounds'
 
 const MODE_LABEL: Record<GameMode, Key> = {
   survival: 'worlds.mode.survival',
@@ -64,6 +65,7 @@ export default function WorldsTab({ inst }: { inst: Instance }) {
     setBackingUp((b) => [...b, w.folder])
     try {
       await api.worlds.backup(inst.id, w.folder)
+      playSound('backup-done')
       toast(t('worlds.backup.done', { name: w.name }))
     } catch (e) {
       toast((e as Error).message, 'error')

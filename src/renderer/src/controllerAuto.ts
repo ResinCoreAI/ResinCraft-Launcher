@@ -10,6 +10,7 @@ import { api } from './api'
 import { isBigScreen } from './bigScreen'
 import { installedControllerMod, turnControllerModOn } from './components/ControllerSupport'
 import { t } from './i18n'
+import { playSound } from './sounds'
 
 const KEY = 'resincraft.autoController'
 
@@ -119,6 +120,7 @@ export function markControllerChosen(id: string) {
 /** When the last controller disconnects, every controller mod this turned on is turned off; `tell` shows each. */
 export function watchControllerDisconnect(tell: (text: string) => void): () => void {
   const gone = async () => {
+    playSound('controller-disconnected')
     // Windows can list the unplugged pad for a moment after the window hears it's gone.
     await new Promise((r) => setTimeout(r, 1000))
     if (await padPluggedIn()) return

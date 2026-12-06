@@ -13,6 +13,7 @@ import { timeAgo } from '../util'
 import { buildKind, versionName } from '../versionName'
 import { ConfirmModal, Modal, Switch } from './ui'
 import '../updates.css'
+import { playSound } from '../sounds'
 
 const RELEASES = 'https://github.com/ResinCoreAI/ResinCraft-Launcher/releases'
 const EVERY = 6 * 3600_000
@@ -100,7 +101,14 @@ let started = false
 function startSchedule() {
   if (started) return
   started = true
-  api.on.update((s) => publish({ status: s }))
+  let was: UpdateStatus | null = null
+  api.on.update((s) => {
+    // A new version found, and later one waiting for the launcher to restart.
+    if (s.available && !was?.available) playSound('update')
+    if (s.state === 'waiting' && was?.state !== 'waiting') playSound('restart-to-update')
+    was = s
+    publish({ status: s })
+  })
   void api.update.status().then(
     (s) => publish({ status: s }),
     () => {}

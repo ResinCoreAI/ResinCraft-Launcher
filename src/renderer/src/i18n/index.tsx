@@ -20,8 +20,8 @@ export type EngineKey = Extract<Key, `engine.${string}`>
  * message never breaks the build; it shows in English until translated (tools/check-i18n.ts lists them).
  */
 export type Dict = Record<Exclude<Key, EngineKey | NewKey>, Msg> & Partial<Record<EngineKey | NewKey, Msg>>
-/** UI areas added after the last translation pass (en/servers.ts); they show in English until translated. */
-export type NewKey = Extract<Key, `servers.${string}`>
+/** UI areas added after the last translation pass (en/servers.ts, en/sounds.ts); they show in English until translated. */
+export type NewKey = Extract<Key, `servers.${string}` | `sounds.${string}`>
 export type Params = Record<string, string | number | undefined>
 
 export interface Language {

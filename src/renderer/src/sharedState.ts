@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import type { SharedLink } from '@shared/types'
 import { api } from './api'
+import { playSound } from './sounds'
 
 interface SharedView {
   links: Record<string, SharedLink>
@@ -74,7 +75,10 @@ let pulling = false
 /** From each chat sync: the shares' newest revisions and the invites waiting. */
 export async function onRelaySync(revs: Record<string, number> | undefined, invites: number | undefined) {
   start()
-  if ((invites ?? 0) !== view.invites) set({ invites: invites ?? 0 })
+  if ((invites ?? 0) !== view.invites) {
+    if ((invites ?? 0) > view.invites) playSound('invite')
+    set({ invites: invites ?? 0 })
+  }
   if (!revs || pulling) return
   if (!loaded) await refreshShared()
   const behind = Object.values(view.links).some((l) => revs[l.share] != null && (revs[l.share] > l.rev || l.pending))
@@ -82,7 +86,10 @@ export async function onRelaySync(revs: Record<string, number> | undefined, invi
   pulling = true
   try {
     const updated = await api.sharedInst.onRelay(revs)
-    if (updated.length) set({ unseen: [...new Set([...view.unseen, ...updated])] })
+    if (updated.length) {
+      playSound('shared-update')
+      set({ unseen: [...new Set([...view.unseen, ...updated])] })
+    }
   } catch {
     // Tried again with the next sync.
   } finally {

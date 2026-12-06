@@ -22,6 +22,7 @@ import { openContextMenu, type ContextEntry } from './components/ui'
 import { closeKeyboard, keyboardButton, keyboardOpen, openKeyboard } from './components/PadKeyboard'
 import { toggleHelp } from './components/PadHelp'
 import './gamepad.css'
+import { playSound } from './sounds'
 
 export type Dir = 'up' | 'down' | 'left' | 'right'
 export type PadButton = 'x' | 'y' | 'view' | 'start'
@@ -362,7 +363,7 @@ export function move(dir: Dir) {
       next = best(side(fromRegion) ? all.filter((el) => !side(el.closest(REGIONS))) : all)
     }
   }
-  if (!next) return
+  if (!next) return playSound('nav-edge')
 
   // Crossing into another part of the window (sidebar ↔ page): back to where focus was there.
   const toRegion = next.closest(REGIONS)
@@ -385,6 +386,7 @@ export function move(dir: Dir) {
       return
     }
   }
+  playSound('nav-move')
   focus(next)
   for (let k = 0; k < 3 && document.activeElement !== next; k++) {
     refused.add(next)
@@ -405,6 +407,7 @@ function firstIn(list: HTMLElement[], layer: Element | null): HTMLElement {
 }
 
 export function press() {
+  playSound('nav-select')
   const layer = topLayer()
   const el = active()
   // Focus is behind the dialog that just opened (or nowhere): A first goes into it instead of pressing that.
@@ -446,6 +449,7 @@ function pickOption(select: HTMLSelectElement) {
 }
 
 export function back() {
+  playSound('nav-back')
   if (keyboardOpen()) return closeKeyboard()
   const target = active() ?? document.body
   // Big screen mode, a dialog or a menu: Escape closes it (big screen mode handles Escape itself).
@@ -484,6 +488,7 @@ export function page(step: number) {
   if (!items.length) return
   const at = items.findIndex((el) => el.classList.contains('active'))
   const next = items[(Math.max(at, 0) + step + items.length) % items.length]
+  playSound('nav-tab')
   next.click()
   next.focus({ preventScroll: true })
 }
@@ -509,6 +514,7 @@ export function tabs(step: number) {
   for (let k = 1; k < items.length; k++) {
     const next = items[(at + step * k + items.length * k) % items.length]
     if ((next as HTMLButtonElement).disabled) continue
+    playSound('nav-tab')
     next.click()
     if (current && list.contains(current)) focus(next)
     return

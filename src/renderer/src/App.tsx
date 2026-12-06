@@ -67,6 +67,7 @@ import { decideWelcome, useWelcome } from './welcomeState'
 import { SendToChatHost } from './components/chat/SendToChat'
 import { Snow } from './components/Snow'
 import { plainEmoji } from './components/chat/chatEmoji'
+import { playSound } from './sounds'
 
 /**
  * A page whose code loads apart from the launcher's start: on its first visit, or before that with `preload`. Once
@@ -201,6 +202,7 @@ export default function App() {
   const credit = useWalletOf(activeAccount?.type === 'msa' ? activeAccount.uuid : undefined)
   // The Inbox's unread count, asked now and then; new mail says so unless the Inbox is open.
   useInboxWatch(activeAccount?.type === 'msa' ? activeAccount.id : undefined, (count) => {
+    playSound('mail')
     if (route.page !== 'inbox') toast(t('inbox.newMail', { count }), 'info')
   })
   // A chat's Windows pop-up clicked: to the Inbox, on that chat.

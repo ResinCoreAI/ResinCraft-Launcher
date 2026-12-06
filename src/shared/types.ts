@@ -3485,6 +3485,10 @@ export interface ResinApi {
     saveThemeImage(themeId: string, dataUrl: string | null): Promise<void>
     /** A custom theme's background picture as a data URL, or null. */
     themeImage(themeId: string): Promise<string | null>
+    /** The player's own file for a launcher sound (an audio data URL, up to 20 MB), or null for the built-in one. */
+    saveSound(name: string, dataUrl: string | null): Promise<void>
+    /** The player's own file for a launcher sound as a data URL, or null. */
+    sound(name: string): Promise<string | null>
     /** A texture from the player's own Minecraft (e.g. 'block/pumpkin_side') as a PNG data URL, or null. */
     gameTexture(name: string): Promise<string | null>
     /** Asks where to save a theme file (`<name>.rctheme`) and writes `contents`; the path, or null if cancelled. */

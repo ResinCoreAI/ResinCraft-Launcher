@@ -34,6 +34,7 @@ import overlay from './overlay'
 import sharedinst from './sharedinst'
 import crashfix from './crashfix'
 import moddeps from './moddeps'
+import sounds from './sounds'
 
 const en = {
   ...common,
@@ -69,6 +70,7 @@ const en = {
   ...sharedinst,
   ...crashfix,
   ...moddeps,
+  ...sounds,
   ...engine
 }
 export default en
