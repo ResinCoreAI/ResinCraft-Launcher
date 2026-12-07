@@ -197,7 +197,7 @@ impl Default for Settings {
             silent_update: false,
             update_channel: "stable".into(),
             fmch_preview: false,
-            tray: false,
+            tray: true,
             free_memory_hidden: true,
             preferred_mod_source: "ask".into(),
             watch_folders: Vec::new(),
@@ -271,7 +271,7 @@ pub fn redacted(mut s: Settings) -> Settings {
 }
 
 /// Bumped when a default changes in a way that should also reach existing settings files, once.
-const DEFAULTS_VERSION: u32 = 2;
+const DEFAULTS_VERSION: u32 = 3;
 
 /// Applies the default changes a settings file from an older version hasn't had yet. Returns whether anything changed.
 fn upgrade(s: &mut Settings) -> bool {
@@ -288,6 +288,10 @@ fn upgrade(s: &mut Settings) -> bool {
     if from < 2 && s.sync_settings {
         s.sync_legacy_until = super::fsutil::now_ms();
         s.sync_settings = false;
+    }
+    // 3: "Keep running in the system tray" became on by default (2.1.3); before, settings files saved it as off.
+    if from < 3 {
+        s.tray = true;
     }
     s.defaults_version = DEFAULTS_VERSION;
     true
@@ -366,5 +370,19 @@ mod defaults_tests {
         assert!(!again.discord_in_launcher);
         // New installs start on.
         assert!(Settings::default().discord_in_launcher);
+    }
+
+    #[test]
+    fn older_files_get_the_tray_switched_on_once() {
+        // A 2.1.2 file: the tray written as off.
+        let mut old: Settings = serde_json::from_str(r#"{"tray": false, "defaultsVersion": 2}"#).unwrap();
+        assert!(upgrade(&mut old));
+        assert!(old.tray);
+        // Turned off again afterwards: that choice stays.
+        old.tray = false;
+        let mut again: Settings = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
+        assert!(!upgrade(&mut again));
+        assert!(!again.tray);
+        assert!(Settings::default().tray);
     }
 }
