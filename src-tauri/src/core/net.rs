@@ -15,6 +15,22 @@ use sha1::Digest;
 use super::ctx::http;
 use crate::err_tr;
 
+/// TLS for every HTTPS and websocket connection. On desktop it is aws-lc-rs with X25519MLKEM768 offered first: a
+/// post-quantum key exchange (ML-KEM-768, FIPS 203, together with X25519), used with every server that supports it
+/// (Cloudflare, which serves Modrinth and CurseForge, does) and plain X25519 with the rest. Android keeps ring, which
+/// has no ML-KEM. Call before the first connection: reqwest and tokio-tungstenite take the process default.
+pub fn install_tls_provider() {
+    #[cfg(not(target_os = "android"))]
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    #[cfg(target_os = "android")]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+/// The provider `install_tls_provider` set (ring if it never ran, as in tests), for TLS configs built by hand.
+pub fn tls_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    rustls::crypto::CryptoProvider::get_default().cloned().unwrap_or_else(|| Arc::new(rustls::crypto::ring::default_provider()))
+}
+
 /// A non-2xx response. Use `status_of(&err)` to read the status from an anyhow error.
 #[derive(Debug)]
 pub struct HttpError {
@@ -932,5 +948,39 @@ mod tests {
         assert_eq!((v.get("sha1"), v.get("sha256"), v.get(FINGERPRINT)), (Some("2aae6c35c94fcfb415dbe95f408b9ce91ee846ed"), None, None));
         // Written back without the new field while there's nothing in it, so an older launcher reads it as before.
         assert_eq!(serde_json::to_string(&map).unwrap(), old);
+    }
+
+    /// The launcher's TLS offers the post-quantum key exchange first on desktop.
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn tls_offers_post_quantum_first() {
+        let p = rustls::crypto::aws_lc_rs::default_provider();
+        assert_eq!(p.kx_groups[0].name(), rustls::NamedGroup::X25519MLKEM768);
+        assert!(p.kx_groups.iter().any(|g| g.name() == rustls::NamedGroup::X25519), "servers without ML-KEM still work");
+    }
+
+    /// Live: Modrinth (behind Cloudflare) agrees on X25519MLKEM768. `cargo test --lib -- --ignored post_quantum_live`.
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    #[ignore = "network"]
+    fn post_quantum_live() {
+        use std::io::{Read, Write};
+        let mut roots = rustls::RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let host = "api.modrinth.com";
+        let mut conn = rustls::ClientConnection::new(Arc::new(cfg), host.try_into().unwrap()).unwrap();
+        let mut sock = std::net::TcpStream::connect((host, 443)).unwrap();
+        let mut tls = rustls::Stream::new(&mut conn, &mut sock);
+        tls.write_all(format!("HEAD / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
+        let mut first = [0u8; 12];
+        tls.read_exact(&mut first).unwrap();
+        let group = conn.negotiated_key_exchange_group().map(|g| g.name());
+        eprintln!("{host}: {group:?}, {}", String::from_utf8_lossy(&first));
+        assert_eq!(group, Some(rustls::NamedGroup::X25519MLKEM768));
     }
 }

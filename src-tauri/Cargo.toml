@@ -73,8 +73,15 @@ webpki-roots = "1"
 tauri-plugin-single-instance = "2"
 # Friends' invites (src/friends/): the encrypted tunnel between two launchers.
 snow = { version = "0.10.0", default-features = false, features = ["std", "default-resolver", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom"] }
+# Post-quantum half of the tunnel's key exchange (ML-KEM-768, FIPS 203), mixed into the Noise handshake.
+ml-kem = { version = "0.3", features = ["getrandom"] }
 rusty-leveldb = "4"
 tauri-plugin-deep-link = "2"
+
+# Post-quantum TLS key exchange (X25519MLKEM768, core/net.rs): aws-lc-rs has ML-KEM, ring doesn't. Its prebuilt NASM
+# objects mean no NASM or CMake on Windows. Android keeps ring only.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "aws_lc_rs", "prefer-post-quantum"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # proc_pid_rusage for the RAM display (core/memory.rs).

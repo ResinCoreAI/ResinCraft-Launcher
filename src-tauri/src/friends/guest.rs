@@ -69,25 +69,45 @@ fn target(route: &Route, relay_domain: Option<&str>) -> Option<(String, u16, Opt
     }
 }
 
-/// Connects along one route and proves this side holds the code.
+/// Connects along one route and proves this side holds the code: the post-quantum tunnel, or the older one for a host
+/// whose launcher predates it.
 async fn dial(route: Route, relay_domain: Option<&str>, secret: [u8; 12]) -> Result<(Route, TcpStream, Keys), Miss> {
     let (host, port, first) = target(&route, relay_domain).ok_or(Miss::Unreachable)?;
-    let mut io = match tokio::time::timeout(DIRECT_TIMEOUT, TcpStream::connect((host.as_str(), port))).await {
+    let (io, keys) = match handshake(&host, port, first.as_deref(), &secret, false).await {
+        // The host closed on the post-quantum hello: an older launcher (or an ended invite, which refuses this too).
+        // TODO: remove this fallback once launchers older than tunnel 2 are gone: someone on the wire can force it.
+        Err(Some(e)) if e.downcast_ref::<secure::NoPqAnswer>().is_some() => {
+            handshake(&host, port, first.as_deref(), &secret, true).await.map_err(|e| if e.is_some() { Miss::Rejected } else { Miss::Unreachable })?
+        }
+        Err(e) => return Err(if e.is_some() { Miss::Rejected } else { Miss::Unreachable }),
+        Ok(done) => done,
+    };
+    Ok((route, io, keys))
+}
+
+/// One connection and handshake. `Err(None)`: nothing there; `Err(Some(_))`: something answers, but not with this
+/// code (an ended invite, or a stranger's service on that address).
+async fn handshake(host: &str, port: u16, first: Option<&[u8]>, secret: &[u8; 12], classic: bool) -> Result<(TcpStream, Keys), Option<anyhow::Error>> {
+    let mut io = match tokio::time::timeout(DIRECT_TIMEOUT, TcpStream::connect((host, port))).await {
         Ok(Ok(io)) => io,
-        _ => return Err(Miss::Unreachable),
+        _ => return Err(None),
     };
     let _ = io.set_nodelay(true);
     let shaken = tokio::time::timeout(secure::HANDSHAKE_TIMEOUT, async {
         if let Some(first) = first {
-            io.write_all(&first).await?;
+            io.write_all(first).await?;
         }
-        secure::connect(&mut io, &secret).await
+        if classic {
+            secure::connect_classic(&mut io, secret).await
+        } else {
+            secure::connect(&mut io, secret).await
+        }
     })
     .await;
     match shaken {
-        Ok(Ok(keys)) => Ok((route, io, keys)),
-        // Something answers there, but not with this code: an ended invite, or a stranger's service on that address.
-        _ => Err(Miss::Rejected),
+        Ok(Ok(keys)) => Ok((io, keys)),
+        Ok(Err(e)) => Err(Some(e)),
+        Err(_) => Err(Some(anyhow::anyhow!("handshake timed out"))),
     }
 }
 

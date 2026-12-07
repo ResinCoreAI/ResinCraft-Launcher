@@ -83,6 +83,8 @@ pub fn run() {
     }
     #[cfg(windows)]
     claim_taskbar_identity();
+    // Before anything connects: post-quantum TLS key exchange where servers support it (core/net.rs).
+    core::net::install_tls_provider();
     tauri::Builder::default()
         // A second start (e.g. while hidden in the tray) brings the running ResinCraft back instead, with the file it was
         // asked to open (a theme, backup or modpack double-clicked in Windows).

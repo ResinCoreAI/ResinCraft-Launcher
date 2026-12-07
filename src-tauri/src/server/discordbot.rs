@@ -158,8 +158,8 @@ async fn run(token: String, servers: Vec<(String, String)>, mut stop: watch::Rec
 fn tls() -> Result<Arc<rustls::ClientConfig>> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    // An explicit provider: the launcher links crates that enable other rustls providers too.
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // An explicit provider: the launcher links more than one; this is the post-quantum one on desktop.
+    let provider = crate::core::net::tls_provider();
     Ok(Arc::new(
         rustls::ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions()?.with_root_certificates(roots).with_no_client_auth(),
     ))

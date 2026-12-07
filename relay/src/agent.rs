@@ -239,8 +239,9 @@ fn client_tls(extra_roots_pem: Option<&[u8]>) -> Result<Arc<rustls::ClientConfig
             roots.add(cert).map_err(|e| AgentError::Config(format!("bad extra root certificate: {e}")))?;
         }
     }
-    // An explicit provider: the launcher links crates that enable other rustls providers too.
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // The process's provider when one is installed (the launcher's offers a post-quantum key exchange first, which
+    // this hop uses once the relay's own TLS supports it), else ring.
+    let provider = rustls::crypto::CryptoProvider::get_default().cloned().unwrap_or_else(|| Arc::new(rustls::crypto::ring::default_provider()));
     let mut cfg = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| AgentError::Config(e.to_string()))?
