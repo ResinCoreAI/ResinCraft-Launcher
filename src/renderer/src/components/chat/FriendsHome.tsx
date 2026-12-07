@@ -9,6 +9,7 @@ import { t } from '../../i18n'
 import { ConfirmModal, openContextMenu, type ContextEntry } from '../ui'
 import { ChatAvatar } from './ChatMedia'
 import { ProfileCard, STATUS_LABEL } from './ChatProfile'
+import { PlayingLine } from './NowPlaying'
 import { closeRow, pinnedRowsFirst, toggleRowPin, usePinnedRows } from '../../inboxPins'
 
 type Tab = 'online' | 'all' | 'pending' | 'blocked' | 'add'
@@ -27,6 +28,7 @@ export default function FriendsHome({ onMessage }: { onMessage: (conv: string) =
   const [adding, setAdding] = useState(false)
 
   const statusOf = (p: ChatPerson) => p.status ?? (p.online ? 'online' : 'offline')
+  const gameOf = (uuid: string) => v.activity.find((a) => a.uuid === uuid && a.ended === null)
   const match = (p: ChatPerson) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())
   const byName = (a: ChatPerson, b: ChatPerson) => a.name.localeCompare(b.name)
   // A friend's chat pinned in the Inbox list comes first here too.
@@ -186,7 +188,7 @@ export default function FriendsHome({ onMessage }: { onMessage: (conv: string) =
                           {p.name}
                           {!!p.conv && pins.includes(p.conv) && <Pin className="fh-pin" aria-label={t('inbox.pin.pinned')} />}
                         </b>
-                        <span className="hint ellipsis">{p.statusText || t(STATUS_LABEL[statusOf(p)])}</span>
+                        {gameOf(p.uuid) ? <PlayingLine a={gameOf(p.uuid)!} className="hint" /> : <span className="hint ellipsis">{p.statusText || t(STATUS_LABEL[statusOf(p)])}</span>}
                       </span>
                       <button
                         className="fh-act"

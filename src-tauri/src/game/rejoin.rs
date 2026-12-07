@@ -285,7 +285,8 @@ pub fn states() -> Vec<RestartState> {
     watches(|m| m.iter().filter(|(_, w)| w.changed).map(|(id, w)| state_of(id, w)).collect())
 }
 
-enum Seen {
+/// What a log line says about where the player went (friends' activity reads it too, activity.rs).
+pub(crate) enum Seen {
     Server(String),
     World,
     Left,
@@ -304,7 +305,7 @@ impl Seen {
 /// What a log line says about where the player is. Every version from 1.7 on logs "Connecting to host, port" when
 /// joining a server and "Starting integrated minecraft server version …" when opening a world; leaving a world logs
 /// "Stopping server". Chat lines are skipped, so nobody can fake one.
-fn place_in(text: &str) -> Option<Seen> {
+pub(crate) fn place_in(text: &str) -> Option<Seen> {
     if text.contains("[CHAT]") {
         return None;
     }

@@ -443,7 +443,7 @@ export const chat = {
     set({ profile: await call<ChatProfile>('POST', '/api/chat/privacy', { readReceipts: on }) })
   },
   /** Friend requests by name, Store gifts by name (off: only by friend code / gift code). */
-  async setPrivacy(patch: { byName?: boolean; giftsByName?: boolean; activity?: boolean }) {
+  async setPrivacy(patch: { byName?: boolean; giftsByName?: boolean; activity?: boolean; activityServer?: boolean }) {
     set({ profile: await call<ChatProfile>('POST', '/api/chat/privacy', patch) })
   },
   /** The gift code (GIFT-XXXX-XXXX) others type in the Store to send this player a gift; `reset`: a new one. */

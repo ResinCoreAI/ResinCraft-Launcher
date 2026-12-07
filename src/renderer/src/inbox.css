@@ -1469,6 +1469,10 @@
 .fa-text b {
   font-size: 13.5px;
 }
+.fa-where {
+  font-size: 12px;
+  color: var(--text-dim);
+}
 .fa-meta {
   display: flex;
   align-items: center;

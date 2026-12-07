@@ -1,7 +1,8 @@
 // The Friends page's Activity column, like Discord's: each friend's latest game (the pack, its picture, when) with the
 // relay's tag for it: New Player, Returning or a streak. The launcher reports plays (src-tauri/src/activity.rs); the
 // relay keeps them and sends friends' with the chat sync. A click opens the pack in Discover when it's on Modrinth or
-// CurseForge.
+// CurseForge. While a friend plays, the card says where they are (a server, Singleplayer), how many mods and for how
+// long (NowPlaying.tsx has the rest); once the game closes it says when they last played.
 import { Gamepad2, RefreshCw, Settings2, Sprout, Zap } from 'lucide-react'
 import type { FriendActivity } from '@shared/types'
 import { useChat } from '../../chatState'
@@ -10,16 +11,13 @@ import { t } from '../../i18n'
 import { timeAgo } from '../../util'
 import { BlockArt } from '../ui'
 import { ChatAvatar } from './ChatMedia'
+import { activityProject, placeText, playDetails, playedFor, useMinute, versionLine } from './NowPlaying'
+
+export { activityProject }
 
 /** A pack without a picture gets block art in one of these, the same one each time. */
 const ART = ['#b26bff', '#22d3ee', '#3ddc84', '#f5c542', '#ff7a59', '#5b8cff']
 const artColor = (key: string) => ART[[...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % ART.length]
-
-/** The pack's page in Discover, when it has one. */
-export function activityProject(a: FriendActivity): string | null {
-  if (!a.project) return null
-  return a.source === 'curseforge' ? `cf:${a.project}` : a.source === 'modrinth' ? a.project : null
-}
 
 function Tag({ a }: { a: FriendActivity }) {
   if (a.tag === 'new')
@@ -47,6 +45,7 @@ export default function FriendsActivity() {
   const v = useChat()
   const { go } = useStore()
   const list = v.activity
+  useMinute(list.some((a) => a.ended === null))
   const nameOf = (uuid: string) => v.friends.friends.find((f) => f.uuid === uuid)?.name ?? uuid.slice(0, 8)
   return (
     <aside className="fa" aria-label={t('chat.activity.title', { count: list.length })}>
@@ -68,13 +67,8 @@ export default function FriendsActivity() {
           {list.map((a) => {
             const project = activityProject(a)
             const playing = a.ended === null
-            const detail = [
-              `Minecraft ${a.mc}`,
-              a.loader && a.loader !== 'vanilla' ? a.loader[0].toUpperCase() + a.loader.slice(1) : '',
-              a.server ? t('chat.activity.onServer', { server: a.server }) : ''
-            ]
-              .filter(Boolean)
-              .join(' · ')
+            const detail = playing ? playDetails(a) : [versionLine(a), placeText(a)].filter(Boolean).join(' · ')
+            const where = playing ? placeText(a) : ''
             const body = (
               <>
                 <span className="fa-text">
@@ -85,9 +79,12 @@ export default function FriendsActivity() {
                   <b className="ellipsis" title={detail}>
                     {a.name}
                   </b>
+                  {(where || (playing && !!a.mods)) && (
+                    <span className="fa-where ellipsis">{[where, playing && a.mods ? t('chat.now.mods', { count: a.mods }) : ''].filter(Boolean).join(' · ')}</span>
+                  )}
                   <span className="fa-meta">
                     <span className={playing ? 'fa-when on' : 'fa-when'}>
-                      <Gamepad2 aria-hidden /> {playing ? t('chat.activity.playing') : timeAgo((a.ended ?? a.started) * 1000, true)}
+                      <Gamepad2 aria-hidden /> {playing ? `${t('chat.activity.playing')} · ${playedFor(a.started)}` : timeAgo((a.ended ?? a.started) * 1000, true)}
                     </span>
                     <Tag a={a} />
                   </span>

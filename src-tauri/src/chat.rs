@@ -122,6 +122,16 @@ pub async fn call(method: &str, path: &str, body: Option<Value>) -> Result<Value
         if path.starts_with("/api/chat/sync") && answer.get("maxUploadMb").is_some() {
             remember_files_url(&answer, &domain);
         }
+        // The account's own switches for friends' activity ("Share what I play", "Show the server I'm on"): in every
+        // sync, and what the privacy switches and the own profile answer.
+        let route = path.split('?').next().unwrap_or("");
+        if route == "/api/chat/sync" {
+            if let Some(p) = answer.get("profile") {
+                crate::activity::remember(p);
+            }
+        } else if route == "/api/chat/privacy" || (route == "/api/chat/profile" && method == "GET" && !path.contains("uuid=")) {
+            crate::activity::remember(&answer);
+        }
         return Ok(answer);
     }
     Err(err_tr!("chat.relaySaid", "ResinCraft Relay: {error}", error = "HTTP 401"))

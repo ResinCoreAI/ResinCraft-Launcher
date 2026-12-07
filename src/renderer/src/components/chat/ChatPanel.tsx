@@ -47,6 +47,7 @@ import { GroupPanel, GroupTile, NewGroupModal, SystemNote } from './ChatGroups'
 import { ChatAvatar, MessageFiles, VoiceRecorder } from './ChatMedia'
 import { CallButton, CallNote, CallStage } from './VoiceCall'
 import { NicknameModal, ProfileCard, ProfileModal, ProfileSide, STATUS_LABEL, StatusTextModal, statusMenu } from './ChatProfile'
+import { PlayingLine } from './NowPlaying'
 import '../../chat.css'
 import { useDropTarget, type DropTarget } from '../DropImport'
 import PlayerHead from '../PlayerHead'
@@ -267,6 +268,8 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
   const group: ChatGroup | undefined = open && isGroup(open) ? v.groups.find((g) => g.conv === open) : undefined
   const peer = open && !isGroup(open) ? peerOf(open, v.me) : ''
   const friend = v.friends.friends.find((f) => f.uuid === peer)
+  // The friend's game while it runs (what, where, for how long), in place of their status.
+  const peerGame = friend ? v.activity.find((a) => a.uuid === peer && a.ended === null) : undefined
   const messages = useMemo(() => (open ? v.convs[open] ?? [] : []), [open, v.convs])
 
   // Friends, the ones with the newest messages first.
@@ -699,6 +702,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
             friends.map((p) => {
               const c = v.convs[p.conv ?? ''] ?? []
               const unread = v.unread[p.conv ?? ''] ?? 0
+              const game = v.activity.find((a) => a.uuid === p.uuid && a.ended === null)
               return (
                 <button
                   key={p.uuid}
@@ -717,7 +721,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                       <b className="ellipsis">{displayName(p.conv, p.uuid)}</b>
                       {c.length > 0 && <span className="chat-time">{time(c[c.length - 1].at)}</span>}
                     </span>
-                    <span className="chat-snippet ellipsis">{snippet(c[c.length - 1], v.me) || seen(p)}</span>
+                    {game ? <PlayingLine a={game} className="chat-snippet" /> : <span className="chat-snippet ellipsis">{snippet(c[c.length - 1], v.me) || seen(p)}</span>}
                   </span>
                   {unread > 0 && <span className="ib-badge">{unread > 99 ? '99+' : unread}</span>}
                 </button>
@@ -798,7 +802,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
               </button>
               <span className="grow">
                 <b>{displayName(open, peer)}</b>
-                <span className="hint">{friend ? seen(friend) : t('chat.notFriends')}</span>
+                {friend && peerGame ? <PlayingLine a={peerGame} time className="hint" /> : <span className="hint">{friend ? seen(friend) : t('chat.notFriends')}</span>}
               </span>
               {friend && (
                 <button className="btn sm" onClick={() => setGift(true)} disabled={!v.enabled || !!v.muted}>

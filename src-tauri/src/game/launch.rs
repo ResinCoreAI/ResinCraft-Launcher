@@ -1133,6 +1133,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             }
             crate::friends::game_line(&run_id, &instance_id, &l.text);
             super::rejoin::line(&run_id, &l.text);
+            crate::activity::line(&run_id, &l.text);
             super::livemods::line(&run_id, &l.text);
             pending.lock().unwrap().push(l)
         }
@@ -1320,8 +1321,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     game_event(&run, "running", None, None);
     crate::discord::started(&run.run_id, &inst, target).await;
     // Friends' activity on the relay (activity.rs): what's being played, and when it ends.
-    crate::activity::started(&inst, target);
-    let played = inst.clone();
+    crate::activity::started(&run.run_id, &inst, target);
     if let Some(f) = hooks.on_started {
         f();
     }
@@ -1419,7 +1419,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             }
         }
         crate::discord::stopped(&run.run_id).await;
-        crate::activity::stopped(&played);
+        crate::activity::stopped(&run.run_id);
         if slot > 1 {
             let _ = tokio::fs::remove_dir_all(natives_for(&id, slot)).await;
         }

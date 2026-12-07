@@ -10,6 +10,7 @@ import { currentLanguage, t, type Key } from '../../i18n'
 import { Modal, type ContextEntry } from '../ui'
 import { ChatAvatar, FileImage } from './ChatMedia'
 import { GroupTile } from './ChatGroups'
+import { NowPlaying, usePlaying } from './NowPlaying'
 
 export const STATUS_LABEL: Record<ChatStatus, Key> = {
   online: 'chat.status.online',
@@ -192,6 +193,7 @@ export function ProfileCard({ uuid, conv, onClose, onGift }: { uuid: string; con
   const { toast } = useStore()
   const [p, setP] = useState<ChatProfile | null>(null)
   const [nick, setNick] = useState(false)
+  const game = usePlaying(uuid)
   useEffect(() => {
     void chat.profile(uuid).then(setP, (e) => toast((e as Error).message, 'error'))
   }, [uuid, toast])
@@ -213,6 +215,7 @@ export function ProfileCard({ uuid, conv, onClose, onGift }: { uuid: string; con
           </span>
         </div>
         {p?.bio && <p className="chat-card-bio">{p.bio}</p>}
+        {game && <NowPlaying a={game} onOpen={onClose} />}
         {p && (
           <p className="hint">
             {t('chat.profile.since', { date: new Date(p.since * 1000).toLocaleDateString(currentLanguage(), { dateStyle: 'medium' }) })}
@@ -264,6 +267,7 @@ export function ProfileSide({ uuid, conv, onClose, onGift, onRemove, onBlock }: 
   const v = useChat()
   const [p, setP] = useState<ChatProfile | null>(null)
   const [nick, setNick] = useState(false)
+  const game = usePlaying(uuid)
   useEffect(() => {
     setP(null)
     void chat.profile(uuid).then(setP, (e) => toast((e as Error).message, 'error'))
@@ -286,6 +290,11 @@ export function ProfileSide({ uuid, conv, onClose, onGift, onRemove, onBlock }: 
           {p?.statusText ? ` · ${p.statusText}` : ''}
         </span>
       </div>
+      {game && (
+        <section className="chat-side-sect">
+          <NowPlaying a={game} />
+        </section>
+      )}
       {p?.bio && (
         <section className="chat-side-sect">
           <h4>{t('chat.side.about')}</h4>

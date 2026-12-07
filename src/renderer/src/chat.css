@@ -1585,3 +1585,135 @@
 .chat-receive-all {
   justify-self: start;
 }
+
+/* ---------- A friend's game while it runs (NowPlaying.tsx) ---------- */
+.np-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--play);
+}
+.np-line svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.np-line > .ellipsis {
+  min-width: 0;
+}
+.np-card {
+  display: grid;
+  gap: 8px;
+  margin: 2px 0;
+}
+.np-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.np-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--play);
+}
+.np-time {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.np-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.np-head.click {
+  cursor: pointer;
+  transition:
+    background-color 0.12s var(--ease),
+    border-color 0.12s var(--ease);
+}
+.np-head.click:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+.np-pic {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 9px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.np-pic-none {
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+}
+.np-pic-none svg {
+  width: 20px;
+  height: 20px;
+}
+.np-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.np-name .hint {
+  font-size: 12px;
+}
+.np-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.np-row svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text-faint);
+}
+.np-mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.np-mod {
+  max-width: 100%;
+  padding: 2px 7px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.np-mod.more {
+  border-style: dashed;
+  color: var(--text-faint);
+}

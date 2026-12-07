@@ -18,6 +18,7 @@ import EmailAddress from '../components/EmailAddress'
 import ChatPanel, { Requests } from '../components/chat/ChatPanel'
 import { chat, displayName, popupsOn, setPopups, setSound, soundOn, useChat } from '../chatState'
 import { ChatAvatar } from '../components/chat/ChatMedia'
+import { PlayingLine } from '../components/chat/NowPlaying'
 import { GroupTile, NewGroupModal } from '../components/chat/ChatGroups'
 import { CallPanel } from '../components/chat/VoiceCall'
 import { ProfileModal, STATUS_LABEL, StatusTextModal, statusMenu } from '../components/chat/ChatProfile'
@@ -311,6 +312,7 @@ function bucketOf(secs: number): 'today' | 'yesterday' | 'earlier' {
 export default function InboxPage() {
   const { toast, activeAccount } = useStore()
   const v = useChat()
+  const playingNow = (uuid: string) => v.activity.find((a) => a.uuid === uuid && a.ended === null)
   const [filter, setFilterState] = useState<Filter>(savedFilter)
   const setFilter = (f: Filter) => {
     setFilterState(f)
@@ -768,7 +770,12 @@ export default function InboxPage() {
               </span>
             )}
           </span>
-          <span className="ib2-l2 ellipsis">{chatLine(r.last, v.me, conv, r.kind === 'group') || (r.kind === 'dm' ? t(STATUS_LABEL[r.p.status ?? (r.p.online ? 'online' : 'offline')]) : t('chat.group.members', { count: r.g.members.length }))}</span>
+          {/* A friend in a game: what they play and where, like Discord's list (the newest message is in the chat). */}
+          {r.kind === 'dm' && playingNow(r.p.uuid) ? (
+            <PlayingLine a={playingNow(r.p.uuid)!} className="ib2-l2" />
+          ) : (
+            <span className="ib2-l2 ellipsis">{chatLine(r.last, v.me, conv, r.kind === 'group') || (r.kind === 'dm' ? t(STATUS_LABEL[r.p.status ?? (r.p.online ? 'online' : 'offline')]) : t('chat.group.members', { count: r.g.members.length }))}</span>
+          )}
         </span>
         <span className="ib2-r">
           <span className="ib2-time">

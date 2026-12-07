@@ -18,10 +18,15 @@ const friends: ChatFriends = {
   outgoing: [],
   blocked: []
 }
-/** Friends' activity in the preview: Steve plays now on a streak, Alex came back to vanilla two days ago. */
+/** Friends' activity in the preview: Steve plays now on a streak (on a listed server, with his mods), Alex came back to
+ * vanilla two days ago. */
 function activityNow(): FriendActivity[] {
   return [
-    { uuid: STEVE, key: 'mr:1kvo5zza', name: 'Fabulously Optimized', icon: '', mc: '1.21.1', loader: 'fabric', source: 'modrinth', project: '1KVo5zza', server: 'play.example.net', started: now() - 1500, ended: null, tag: 'streak', streak: 3 },
+    {
+      uuid: STEVE, key: 'mr:1kvo5zza', name: 'Fabulously Optimized', icon: '', mc: '1.21.1', loader: 'fabric', source: 'modrinth', project: '1KVo5zza', server: 'play.example.net',
+      started: now() - 4500, ended: null, tag: 'streak', streak: 3, instance: 'FO with Alex', loaderVersion: '0.16.5', mods: 87,
+      modNames: ['Sodium', 'Iris Shaders', 'Lithium', 'Entity Culling', 'Zoomify', 'Mod Menu', 'Continuity', 'Fabric API'], place: 'server', serverName: 'Example SMP'
+    },
     { uuid: ALEX, key: 'vanilla:1.21.4', name: 'Vanilla 1.21.4', icon: '', mc: '1.21.4', loader: 'vanilla', source: '', project: '', server: '', started: now() - 86400 * 2 - 5400, ended: now() - 86400 * 2, tag: 'returning', streak: 1 }
   ]
 }
@@ -348,8 +353,9 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
     case 'POST /api/chat/activity':
       return { ok: true, tag: 'streak', streak: 2 }
     case 'POST /api/chat/privacy': {
-      const p = profileOf(ME) as ReturnType<typeof profileOf> & { byName?: boolean; giftsByName?: boolean; activity?: boolean }
+      const p = profileOf(ME) as ReturnType<typeof profileOf> & { byName?: boolean; giftsByName?: boolean; activity?: boolean; activityServer?: boolean }
       if (typeof b.activity === 'boolean') p.activity = b.activity
+      if (typeof b.activityServer === 'boolean') p.activityServer = b.activityServer
       if (typeof b.readReceipts === 'boolean') p.readReceipts = b.readReceipts
       if (typeof b.byName === 'boolean') p.byName = b.byName
       if (typeof b.giftsByName === 'boolean') p.giftsByName = b.giftsByName

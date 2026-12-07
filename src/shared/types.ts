@@ -2409,6 +2409,8 @@ export interface ChatProfile {
   readReceipts?: boolean
   /** Your own profile only: friends see what you play (the Friends page's Activity). */
   activity?: boolean
+  /** Your own profile only: friends see which server you're on ("Show the server I'm on"). */
+  activityServer?: boolean
   /** Your own profile only: friend requests by name (off: by friend code only), Store gifts by name (off: gift code). */
   byName?: boolean
   giftsByName?: boolean
@@ -2484,7 +2486,7 @@ export interface FriendActivity {
   /** Where it's from, for opening it in Discover: "modrinth" | "curseforge" | "resincraft" | "". */
   source: string
   project: string
-  /** A public server's name, or "". */
+  /** A public server's name, or "" (none, a private one, or the friend hides which). */
   server: string
   /** Unix seconds. */
   started: number
@@ -2493,6 +2495,16 @@ export interface FriendActivity {
   /** The relay's word on it: a first play, a return after two weeks or more, or days in a row. */
   tag: 'new' | 'returning' | 'streak' | ''
   streak: number
+  /** The instance's own name when the play is a modpack's (named after the pack), else "". Relays from 2.1.3 on. */
+  instance?: string
+  loaderVersion?: string
+  /** How many mods are on, and a few of their names. */
+  mods?: number
+  modNames?: string[]
+  /** Where in the game: on a server, in singleplayer (never the world's name), or "" (the menus, or not known). */
+  place?: 'server' | 'singleplayer' | ''
+  /** A listed server's title on the relay's server list, or "". */
+  serverName?: string
 }
 
 export interface ChatSync {
