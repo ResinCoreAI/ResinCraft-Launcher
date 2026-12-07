@@ -14,20 +14,19 @@ fn main() {
     tauri_build::build()
 }
 
-/// Compiles the app's service keys in (Microsoft Client ID, CurseForge API key, the ResinCraft Relay address,
-/// the optional MineSkin API key for the online skin search, the optional Discord app ID for Rich Presence)
+/// Compiles the app's service settings in (Microsoft Client ID, the ResinCraft Relay address, the optional MineSkin
+/// API key for the online skin search, the optional Discord app ID for Rich Presence, BuiltByBit's OAuth client id)
 /// so players never have to set them up. They come from environment variables or the git-ignored
-/// ../keys.local.env file.
+/// ../keys.local.env file. Secrets stay out: anyone can read text in the exe, so the CurseForge API key and
+/// BuiltByBit's client secret live on ResinCraft Relay, which the launcher asks instead.
 fn embed_keys() {
-    const KEYS: [&str; 10] = [
+    const KEYS: [&str; 8] = [
         "RESINCRAFT_MS_CLIENT_ID",
-        "RESINCRAFT_CURSEFORGE_KEY",
         "RESINCRAFT_RELAY_URL",
         "RESINCRAFT_RELAY_DOMAIN",
         "RESINCRAFT_MINESKIN_KEY",
         "RESINCRAFT_DISCORD_APP_ID",
         "RESINCRAFT_BBB_CLIENT_ID",
-        "RESINCRAFT_BBB_CLIENT_SECRET",
         "RESINCRAFT_BBB_REDIRECT",
         "RESINCRAFT_BBB_SCOPES",
     ];

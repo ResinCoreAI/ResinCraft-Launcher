@@ -253,9 +253,16 @@ pub async fn ms_client_id() -> String {
     key_or_builtin(&get().await.ms_client_id, option_env!("RESINCRAFT_MS_CLIENT_ID"), "RESINCRAFT_MS_CLIENT_ID")
 }
 
-/// The CurseForge API key ("" if this build has none).
+/// A CurseForge API key of the player's own (the setting, or `RESINCRAFT_CURSEFORGE_KEY` while developing); "" for
+/// none. Builds carry no CurseForge key: without one of the player's own, CurseForge calls go through ResinCraft
+/// Relay, which holds the key (`content::curseforge::cf_raw`).
 pub async fn curseforge_key() -> String {
-    key_or_builtin(&get().await.curseforge_key, option_env!("RESINCRAFT_CURSEFORGE_KEY"), "RESINCRAFT_CURSEFORGE_KEY")
+    key_or_builtin(&get().await.curseforge_key, None, "RESINCRAFT_CURSEFORGE_KEY")
+}
+
+/// CurseForge can be used: with the player's own key, or through ResinCraft Relay.
+pub async fn curseforge_available() -> bool {
+    !curseforge_key().await.is_empty() || crate::server::relay::settings().is_some()
 }
 
 /// MineSkin API key for the online skin search ("" if this build has none; the search still works, with lower limits).

@@ -1649,6 +1649,8 @@ const dict: Dict = {
   'engine.curseforge.notModpack': '이 파일은 CurseForge 모드팩이 아니에요(manifest.json 없음)',
   'engine.curseforge.packBlocked': '{name} 제작자가 CurseForge 웹사이트에서만 다운로드를 허용해요.',
   'engine.curseforge.unavailable': '이 ResinCraft 빌드에서는 CurseForge를 사용할 수 없어요.',
+  "engine.curseforge.relayDown": "지금은 CurseForge에 연결할 수 없습니다. ResinCraft Relay가 응답을 받지 못했어요. 몇 분 뒤에 다시 시도하세요.",
+  "engine.builtbybit.unavailable": "이 ResinCraft 빌드에서는 BuiltByBit 로그인을 쓸 수 없습니다.",
   'engine.content.searchTimeout': '사이트가 제시간에 응답하지 않았습니다. 잠시 후 다시 시도하세요.',
   'engine.curseforge.vanillaInstance': '{name}은(는) 바닐라 인스턴스예요. 모드를 쓰려면 모드 로더가 필요하니 먼저 모드 인스턴스를 만드세요.',
   'engine.download.failed': '다운로드 실패: {url}',

@@ -460,7 +460,7 @@ fn cf_str(v: &Value, k: &str) -> String {
 }
 
 async fn curseforge_plan(project_id: &str, version_id: Option<String>) -> Result<Plan> {
-    if settings::curseforge_key().await.is_empty() {
+    if !settings::curseforge_available().await {
         bail!("CurseForge isn't available in this build of ResinCraft.");
     }
     let id = project_id.strip_prefix("cf:").unwrap_or(project_id);
@@ -541,7 +541,7 @@ async fn fill_curseforge(dir: &Path, archive: &Path, server_pack: Option<&Path>,
     let raw = tokio::task::spawn_blocking(move || -> Result<Option<String>> { read_zip_text(&mut open_zip(&a)?, "manifest.json") }).await??;
     let manifest: CfManifest = serde_json::from_str(&raw.unwrap_or_default())?;
     let wanted: Vec<&CfManifestFile> = manifest.files.iter().filter(|f| f.required != Some(false)).collect();
-    if !wanted.is_empty() && settings::curseforge_key().await.is_empty() {
+    if !wanted.is_empty() && !settings::curseforge_available().await {
         bail!("CurseForge isn't available in this build of ResinCraft.");
     }
     task.update("Looking up modpack files…", None);

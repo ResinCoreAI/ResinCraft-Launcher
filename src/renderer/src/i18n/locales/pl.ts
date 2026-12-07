@@ -1723,6 +1723,8 @@ const dict: Dict = {
   'engine.curseforge.notModpack': 'Ten plik nie jest modpackiem CurseForge (brak manifest.json)',
   'engine.curseforge.packBlocked': 'Autor projektu {name} pozwala pobierać pliki tylko ze strony CurseForge.',
   'engine.curseforge.unavailable': 'CurseForge jest niedostępne w tej wersji ResinCraft.',
+  "engine.curseforge.relayDown": "CurseForge jest teraz nieosiągalny: ResinCraft Relay nie dostał odpowiedzi. Spróbuj ponownie za kilka minut.",
+  "engine.builtbybit.unavailable": "Logowanie do BuiltByBit nie jest dostępne w tej wersji ResinCraft.",
   'engine.content.searchTimeout': 'Strona nie odpowiedziała na czas. Spróbuj ponownie za chwilę.',
   'engine.curseforge.vanillaInstance': '{name} to instancja vanilla. Mody wymagają loadera modów; najpierw utwórz instancję z modami.',
   'engine.download.failed': 'Pobieranie nie powiodło się: {url}',

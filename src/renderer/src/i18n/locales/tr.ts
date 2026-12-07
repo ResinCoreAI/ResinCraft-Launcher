@@ -1667,6 +1667,8 @@ const dict: Dict = {
   'engine.curseforge.notModpack': 'Bu dosya bir CurseForge mod paketi değil (manifest.json yok)',
   'engine.curseforge.packBlocked': '{name} yazarı yalnızca CurseForge web sitesinden indirmeye izin veriyor.',
   'engine.curseforge.unavailable': "ResinCraft'ın bu sürümünde CurseForge kullanılamıyor.",
+  "engine.curseforge.relayDown": "CurseForge'a şu an ulaşılamıyor: ResinCraft Relay yanıt alamadı. Birkaç dakika sonra tekrar dene.",
+  "engine.builtbybit.unavailable": "BuiltByBit ile giriş ResinCraft'ın bu sürümünde kullanılamıyor.",
   'engine.content.searchTimeout': 'Site zamanında yanıt vermedi. Birazdan tekrar dene.',
   'engine.curseforge.vanillaInstance': '{name} vanilya bir kurulum. Modlar için mod yükleyici gerekir; önce modlu bir kurulum oluştur.',
   'engine.download.failed': 'İndirme başarısız oldu: {url}',

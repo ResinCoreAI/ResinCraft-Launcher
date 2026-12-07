@@ -21,7 +21,7 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             total_mem_mb: settings::total_memory_mb(),
             dev: ctx::ctx().dev,
             microsoft: !settings::ms_client_id().await.is_empty(),
-            curseforge: !settings::curseforge_key().await.is_empty(),
+            curseforge: settings::curseforge_available().await,
             discord: crate::discord::available(),
         }),
         "app:openExternal" => {

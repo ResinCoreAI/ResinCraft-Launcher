@@ -297,6 +297,8 @@ export default {
   'engine.curseforge.notModpack': "This file isn't a CurseForge modpack (it has no manifest.json)",
   'engine.curseforge.packBlocked': "{name}'s author only allows downloads from the CurseForge website.",
   'engine.curseforge.unavailable': "CurseForge isn't available in this build of ResinCraft.",
+  "engine.curseforge.relayDown": "CurseForge isn't reachable right now: ResinCraft Relay couldn't get an answer from it. Try again in a few minutes.",
+  "engine.builtbybit.unavailable": "BuiltByBit sign-in isn't available in this build of ResinCraft.",
   'engine.content.searchTimeout': "The site didn't answer in time. Try again in a moment.",
   'engine.curseforge.vanillaInstance': '{name} is a vanilla instance. Mods need a mod loader; create a modded instance first.',
   'engine.download.failed': 'Download failed: {url}',

@@ -1647,6 +1647,8 @@ const dict: Dict = {
   'engine.curseforge.notModpack': '此檔案不是 CurseForge 模組包（沒有 manifest.json）',
   'engine.curseforge.packBlocked': '{name} 的作者只允許從 CurseForge 網站下載。',
   'engine.curseforge.unavailable': '這個版本的 ResinCraft 不支援 CurseForge。',
+  "engine.curseforge.relayDown": "目前無法連線到 CurseForge:ResinCraft Relay 沒有收到回應。請幾分鐘後再試。",
+  "engine.builtbybit.unavailable": "此版本的 ResinCraft 不支援 BuiltByBit 登入。",
   'engine.content.searchTimeout': '網站未及時回應。請稍後再試。',
   'engine.curseforge.vanillaInstance': '{name} 是原版實例。模組需要模組載入器，請先建立模組實例。',
   'engine.download.failed': '下載失敗：{url}',

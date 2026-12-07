@@ -1652,6 +1652,8 @@ const dict: Dict = {
   'engine.curseforge.notModpack': 'ไฟล์นี้ไม่ใช่ม็อดแพ็ก CurseForge (ไม่มี manifest.json)',
   'engine.curseforge.packBlocked': 'ผู้สร้าง {name} อนุญาตให้ดาวน์โหลดจากเว็บไซต์ CurseForge เท่านั้น',
   'engine.curseforge.unavailable': 'ResinCraft บิลด์นี้ใช้ CurseForge ไม่ได้',
+  "engine.curseforge.relayDown": "ตอนนี้เข้าถึง CurseForge ไม่ได้: ResinCraft Relay ไม่ได้รับคำตอบ ลองใหม่อีกครั้งในอีกไม่กี่นาที",
+  "engine.builtbybit.unavailable": "ResinCraft บิลด์นี้ใช้การเข้าสู่ระบบ BuiltByBit ไม่ได้",
   'engine.content.searchTimeout': 'เว็บไซต์ไม่ตอบกลับภายในเวลา ลองใหม่อีกครั้งในอีกสักครู่',
   'engine.curseforge.vanillaInstance': '{name} เป็นอินสแตนซ์วานิลลา ม็อดต้องใช้ตัวโหลดม็อด ให้สร้างอินสแตนซ์แบบมีม็อดก่อน',
   'engine.download.failed': 'ดาวน์โหลดไม่สำเร็จ: {url}',

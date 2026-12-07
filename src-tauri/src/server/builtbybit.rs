@@ -4,9 +4,11 @@
 //! the launcher lists the plugins they own (`licenses`, paid and free) and installs or updates them with BuiltByBit's
 //! direct download (`download/direct/initiate`, then `status` until the file's URL is ready).
 //!
-//! The app's OAuth client comes from build.rs like the other service keys: `RESINCRAFT_BBB_CLIENT_ID`,
-//! `RESINCRAFT_BBB_CLIENT_SECRET`, and `RESINCRAFT_BBB_REDIRECT` (the redirect URI registered with BuiltByBit; the
-//! window catches it, so nothing has to answer there). Without a client id the source is hidden. The player's tokens
+//! The app's OAuth client id and redirect URI come from build.rs like the other service keys: `RESINCRAFT_BBB_CLIENT_ID`
+//! and `RESINCRAFT_BBB_REDIRECT` (the redirect URI registered with BuiltByBit; the window catches it, so nothing has
+//! to answer there). The client secret isn't in the launcher, which is open source: ResinCraft Relay holds it and
+//! does the token exchange (the relay's keyproxy.rs, `POST /api/community/builtbybit/token` and `…/revoke`). Without
+//! a client id or a relay the source is hidden. The player's tokens
 //! are kept in `builtbybit.json` in the data folder, sealed like Microsoft's (DPAPI on Windows).
 //!
 //! Project ids are "bbb:<resource id>".
@@ -37,8 +39,9 @@ fn key(builtin: Option<&'static str>, env: &str) -> String {
 fn client_id() -> String {
     key(option_env!("RESINCRAFT_BBB_CLIENT_ID"), "RESINCRAFT_BBB_CLIENT_ID")
 }
-fn client_secret() -> String {
-    key(option_env!("RESINCRAFT_BBB_CLIENT_SECRET"), "RESINCRAFT_BBB_CLIENT_SECRET")
+/// ResinCraft Relay's address for BuiltByBit's token endpoint (`token` or `revoke`), when this build has a relay.
+fn relay_url(what: &str) -> Option<String> {
+    crate::server::relay::settings().map(|r| format!("https://{}/api/community/builtbybit/{what}", r.domain))
 }
 fn redirect() -> String {
     Some(key(option_env!("RESINCRAFT_BBB_REDIRECT"), "RESINCRAFT_BBB_REDIRECT")).filter(|r| !r.is_empty()).unwrap_or_else(|| DEFAULT_REDIRECT.into())
@@ -46,7 +49,7 @@ fn redirect() -> String {
 
 /// Whether this build can sign in to BuiltByBit.
 pub fn configured() -> bool {
-    !client_id().is_empty() && !client_secret().is_empty()
+    !client_id().is_empty() && relay_url("token").is_some()
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -115,9 +118,13 @@ fn data_of(v: Value, status: u16) -> Result<Value> {
     Err(anyhow!("BuiltByBit: {msg} (HTTP {status})"))
 }
 
-/// The token endpoint, with the app's client credentials (HTTP Basic).
+/// The token endpoint, through ResinCraft Relay, which adds the app's client credentials.
 async fn token(form: &[(&str, &str)]) -> Result<Value> {
-    let res = http().post(format!("{API}/oauth2/token")).basic_auth(client_id(), Some(client_secret())).form(form).send().await?;
+    let Some(url) = relay_url("token") else {
+        bail_tr!("builtbybit.unavailable", "BuiltByBit sign-in isn't available in this build of ResinCraft.");
+    };
+    let body: serde_json::Map<String, Value> = form.iter().map(|(k, v)| (k.to_string(), Value::from(*v))).collect();
+    let res = http().post(url).json(&body).send().await?;
     let status = res.status().as_u16();
     let v: Value = res.json().await.unwrap_or(Value::Null);
     if v.get("access_token").and_then(Value::as_str).is_some_and(|t| !t.is_empty()) {
@@ -272,7 +279,9 @@ pub async fn set_token(token: &str) -> Result<Status> {
 pub async fn sign_out() -> Result<Status> {
     if let Some(s) = load().await.filter(|s| s.kind != "token") {
         if let Ok(t) = unseal(Some(&s.refresh)) {
-            let _ = http().post(format!("{API}/oauth2/token/revoke")).basic_auth(client_id(), Some(client_secret())).form(&[("token", t.as_str())]).send().await;
+            if let Some(url) = relay_url("revoke") {
+                let _ = http().post(url).json(&serde_json::json!({ "token": t })).send().await;
+            }
         }
     }
     let _ = tokio::fs::remove_file(file()).await;

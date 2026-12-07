@@ -113,7 +113,7 @@ pub fn parse_link(url: &str) -> Result<Link> {
 
 /// CurseForge's numeric id for a project slug in a class.
 pub async fn cf_id_of_slug(slug: &str, class: u32) -> Result<String> {
-    if settings::curseforge_key().await.is_empty() {
+    if !settings::curseforge_available().await {
         bail_tr!("curseforge.unavailable", "CurseForge isn't available in this build of ResinCraft.");
     }
     #[derive(Deserialize)]

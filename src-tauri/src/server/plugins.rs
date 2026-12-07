@@ -934,7 +934,7 @@ fn cf_class(meta: &ServerMeta) -> u32 {
 }
 
 async fn require_cf() -> Result<()> {
-    if settings::curseforge_key().await.is_empty() {
+    if !settings::curseforge_available().await {
         bail!("CurseForge isn't available in this build of ResinCraft.");
     }
     Ok(())

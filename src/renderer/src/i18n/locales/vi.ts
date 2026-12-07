@@ -1657,6 +1657,8 @@ const dict: Dict = {
   'engine.curseforge.notModpack': 'Tệp này không phải gói mod CurseForge (không có manifest.json)',
   'engine.curseforge.packBlocked': 'Tác giả của {name} chỉ cho phép tải từ trang web CurseForge.',
   'engine.curseforge.unavailable': 'Bản dựng ResinCraft này không hỗ trợ CurseForge.',
+  "engine.curseforge.relayDown": "Hiện không kết nối được CurseForge: ResinCraft Relay không nhận được phản hồi. Hãy thử lại sau vài phút.",
+  "engine.builtbybit.unavailable": "Đăng nhập BuiltByBit không có trong bản ResinCraft này.",
   'engine.content.searchTimeout': 'Trang web không phản hồi kịp. Hãy thử lại sau giây lát.',
   'engine.curseforge.vanillaInstance': '{name} là bản cài đặt vanilla. Mod cần có trình tải mod; hãy tạo bản cài đặt có mod trước.',
   'engine.download.failed': 'Tải xuống thất bại: {url}',

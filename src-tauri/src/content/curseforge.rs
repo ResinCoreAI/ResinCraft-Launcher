@@ -217,28 +217,44 @@ impl CfFile {
 
 // ---------- Requests ----------
 
-async fn api_key() -> Result<String> {
-    let key = settings::curseforge_key().await;
-    if key.is_empty() {
-        bail_tr!("curseforge.unavailable", "CurseForge isn't available in this build of ResinCraft.");
-    }
-    Ok(key)
-}
-
 async fn has_key() -> bool {
-    !settings::curseforge_key().await.is_empty()
+    settings::curseforge_available().await
 }
 
-/// Raw response (data + pagination).
-pub(crate) async fn cf_raw<T: DeserializeOwned>(path: &str, body: Option<Value>) -> Result<T> {
-    let key = api_key().await?;
-    let url = format!("{API}{path}");
-    let req = match body {
-        Some(b) => http().post(&url).json(&b),
-        None => http().get(&url),
+/// `path` as CurseForge's API reads it (after /v1), with anything a URL can't carry as it is (spaces in a search)
+/// percent-encoded, the same way a request straight to CurseForge would be.
+fn api_path(path: &str) -> Result<String> {
+    let url = reqwest::Url::parse(&format!("{API}{path}"))?;
+    let full = match url.query() {
+        Some(q) => format!("{}?{q}", url.path()),
+        None => url.path().to_string(),
     };
-    match send_json(req.header("x-api-key", key)).await {
-        Err(e) if matches!(status_of(&e), Some(401 | 403)) => bail_tr!("curseforge.badKey", "CurseForge rejected this build's API key. Try again later, or update ResinCraft."),
+    Ok(full.strip_prefix("/v1").unwrap_or(&full).to_string())
+}
+
+/// Raw response (data + pagination). With a key of the player's own, straight to CurseForge; otherwise through
+/// ResinCraft Relay, which adds the key: the launcher is open source, so builds don't carry it (the relay's
+/// keyproxy.rs, `POST /api/community/curseforge`).
+pub(crate) async fn cf_raw<T: DeserializeOwned>(path: &str, body: Option<Value>) -> Result<T> {
+    let own = settings::curseforge_key().await;
+    if !own.is_empty() {
+        let url = format!("{API}{path}");
+        let req = match body {
+            Some(b) => http().post(&url).json(&b),
+            None => http().get(&url),
+        };
+        return match send_json(req.header("x-api-key", own)).await {
+            Err(e) if matches!(status_of(&e), Some(401 | 403)) => bail_tr!("curseforge.badKey", "CurseForge rejected this build's API key. Try again later, or update ResinCraft."),
+            r => r,
+        };
+    }
+    let Some(relay) = crate::server::relay::settings() else {
+        bail_tr!("curseforge.unavailable", "CurseForge isn't available in this build of ResinCraft.");
+    };
+    let url = format!("https://{}/api/community/curseforge", relay.domain);
+    let req = http().post(&url).json(&serde_json::json!({ "path": api_path(path)?, "body": body }));
+    match send_json(req).await {
+        Err(e) if matches!(status_of(&e), Some(502 | 503)) => bail_tr!("curseforge.relayDown", "CurseForge isn't reachable right now: ResinCraft Relay couldn't get an answer from it. Try again in a few minutes."),
         r => r,
     }
 }
@@ -1395,6 +1411,13 @@ pub async fn pack_mods(project_id: &str, version_id: &str) -> Result<Vec<crate::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_relay_gets_the_api_path_encoded() {
+        assert_eq!(api_path("/mods/search?gameId=432&searchFilter=all the mods").unwrap(), "/mods/search?gameId=432&searchFilter=all%20the%20mods");
+        assert_eq!(api_path("/mods/238222/files").unwrap(), "/mods/238222/files");
+        assert_eq!(api_path("/fingerprints/432").unwrap(), "/fingerprints/432");
+    }
 
     #[test]
     fn a_file_read_in_pieces_gets_the_same_fingerprint() {
