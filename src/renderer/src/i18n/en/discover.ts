@@ -49,6 +49,7 @@ export default {
   'discover.allSites': 'All',
   'discover.alsoOn': 'Also on {sources}',
   'discover.someFailed': "Some results are missing: {sources} didn't answer.",
+  'discover.stillLoading': 'Still loading from {sources}…',
   'discover.allFailed': 'None of the sites answered. Check the internet connection and try again.',
   'discover.result.stars': 'Stars on GitHub',
   'discover.horizon.nativeChip': 'Native code',

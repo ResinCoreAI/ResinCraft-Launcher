@@ -350,6 +350,8 @@ export default function Discover({
   /** "All": how far each site's results go, and the sites that didn't answer. */
   const cursor = useRef<Partial<Record<ContentSource, { next: number; total: number }>>>({})
   const [failed, setFailed] = useState<ContentSource[]>([])
+  /** "All": the sites still answering while the others' results already show. */
+  const [waiting, setWaiting] = useState<ContentSource[]>([])
   const [linking, setLinking] = useState(false)
   const [linkInto, setLinkInto] = useState<string>()
   const [total, setTotal] = useState(0)
@@ -503,17 +505,41 @@ export default function Discover({
     setHits(undefined)
     setError(undefined)
     setFailed([])
+    setWaiting([])
     if (needsKey || isLink(debounced)) return
     if (source === 'all') {
+      // Each site shows as soon as it answers; a slow or broken one doesn't hold back the rest.
       cursor.current = {}
-      searchAll(true)
-        .then((r) => {
-          if (!live) return
-          if (!r.hits.length && r.failed.length) setError(t('discover.allFailed'))
-          setHits(mergeHits([], r.hits))
-          setFailed(r.failed)
-        })
-        .catch((e) => live && setError((e as Error).message))
+      const from = [...allSites]
+      const lists = new Map<ContentSource, ProjectHit[]>()
+      const why: ContentSource[] = []
+      let left = from.length
+      setWaiting(from)
+      const settle = () => {
+        left--
+        const arrived = from.filter((s) => lists.has(s)).map((s) => lists.get(s)!)
+        setWaiting(from.filter((s) => !lists.has(s) && !why.includes(s)))
+        setFailed([...why])
+        if (arrived.some((l) => l.length) || left === 0) setHits(mergeHits([], interleave(arrived)))
+        if (left === 0 && !arrived.some((l) => l.length) && why.length) setError(t('discover.allFailed'))
+      }
+      for (const s of from) {
+        api.content
+          .search({ ...q, source: s, offset: 0, limit: PAGE })
+          .then((r) => {
+            if (!live) return
+            cursor.current[s] = { next: r.hits.length, total: r.total }
+            lists.set(s, r.hits)
+            settle()
+          })
+          .catch(() => {
+            if (!live) return
+            cursor.current[s] = { next: 0, total: 0 }
+            why.push(s)
+            settle()
+          })
+      }
+      if (!from.length) setHits([])
     } else {
       api.content
         .search({ ...q, source, offset: 0, limit: PAGE })
@@ -1078,6 +1104,9 @@ export default function Discover({
           )}
 
           {horizon && source === 'modrinth' && <span className="hint">{t('discover.horizon.modrinthHint')}</span>}
+          {source === 'all' && waiting.length > 0 && hits && hits.length > 0 && (
+            <span className="hint">{t('discover.stillLoading', { sources: waiting.map(siteLabel).join(', ') })}</span>
+          )}
           {source === 'all' && failed.length > 0 && hits && hits.length > 0 && (
             <span className="hint bad">{t('discover.someFailed', { sources: failed.map(siteLabel).join(', ') })}</span>
           )}

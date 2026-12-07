@@ -173,22 +173,27 @@ async fn get<T: DeserializeOwned>(path: &str) -> Result<T> {
     let value = match cached {
         Some(v) => v,
         None => {
-            let res = http().get(&url).header("Accept", "application/vnd.github+json").header("X-GitHub-Api-Version", "2022-11-28").send().await?;
-            let status = res.status().as_u16();
-            let out_of_requests = res.headers().get("x-ratelimit-remaining").and_then(|v| v.to_str().ok()) == Some("0");
-            if (status == 403 || status == 429) && out_of_requests {
-                bail!("GitHub's limit for use without an account was reached. Try again in a few minutes.");
-            }
-            if !(200..300).contains(&status) {
-                let body = res.text().await.unwrap_or_default();
-                return Err(HttpError { status, url, body }.into());
-            }
-            let v: Value = res.json().await?;
+            let v: Value = super::relaycache::json(&url, fetch(&url)).await?;
             CACHE.lock().unwrap().get_or_insert_with(HashMap::new).insert(url, (Instant::now(), v.clone()));
             v
         }
     };
     Ok(serde_json::from_value(value)?)
+}
+
+/// One GitHub API answer from GitHub itself.
+async fn fetch(url: &str) -> Result<Value> {
+    let res = http().get(url).header("Accept", "application/vnd.github+json").header("X-GitHub-Api-Version", "2022-11-28").send().await?;
+    let status = res.status().as_u16();
+    let out_of_requests = res.headers().get("x-ratelimit-remaining").and_then(|v| v.to_str().ok()) == Some("0");
+    if (status == 403 || status == 429) && out_of_requests {
+        bail!("GitHub's limit for use without an account was reached. Try again in a few minutes.");
+    }
+    if !(200..300).contains(&status) {
+        let body = res.text().await.unwrap_or_default();
+        return Err(HttpError { status, url: url.to_string(), body }.into());
+    }
+    Ok(res.json().await?)
 }
 
 fn enc(s: &str) -> String {

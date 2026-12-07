@@ -30,6 +30,7 @@ pub mod rtxremix;
 pub mod scan;
 pub mod send;
 pub mod sources;
+pub mod relaycache;
 pub mod technic;
 
 use std::path::PathBuf;
@@ -51,9 +52,16 @@ fn ready(inst: crate::core::types::Instance) -> Result<Value> {
     dupes::pack_result(inst)
 }
 
+/// How long one site gets to answer a search.
+const SEARCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
 pub async fn handle(channel: &str, args: Args) -> Result<Value> {
     match channel {
-        "content:search" => json(sources::search(&args.get::<SearchQuery>(0)?).await?),
+        // A site that hangs fails after a while, so Discover shows the others and says which one is missing.
+        "content:search" => match tokio::time::timeout(SEARCH_TIMEOUT, sources::search(&args.get::<SearchQuery>(0)?)).await {
+            Ok(r) => json(r?),
+            Err(_) => Err(crate::err_tr!("content.searchTimeout", "The site didn't answer in time. Try again in a moment.")),
+        },
         "content:versions" => {
             let instance: Option<String> = args.get(1)?;
             json(sources::versions(&args.get::<String>(0)?, instance.as_deref()).await?)

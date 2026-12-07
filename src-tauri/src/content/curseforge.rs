@@ -382,7 +382,8 @@ pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
         data: Vec<CfMod>,
         pagination: Pagination,
     }
-    let res: Res = cf_raw(&format!("/mods/search?{}", params.join("&")), None).await?;
+    let path = format!("/mods/search?{}", params.join("&"));
+    let res: Res = super::relaycache::json(&format!("{API}{path}"), cf_raw(&path, None)).await?;
     Ok(SearchResult {
         // CurseForge refuses offsets past 10,000.
         total: res.pagination.total_count.min(10_000 - page_size as u64),

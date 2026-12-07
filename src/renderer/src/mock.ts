@@ -702,6 +702,12 @@ export function mockApi(): ResinApi {
         const offset = q.offset ?? 0
         const page = all.slice(offset, offset + (q.limit ?? 20)).map((h) => ({ ...h, kind: q.kind }))
         for (const h of page) seen.set(h.id, h)
+        // ?slowsite=curseforge: that site answers late (?slowsite=curseforge,down: never), to see "All" show the others first.
+        const [slow, down] = (new URLSearchParams(location.search).get('slowsite') ?? '').split(',')
+        if (slow && slow === q.source) {
+          if (down === 'down') return new Promise((_, no) => setTimeout(() => no(new Error("The site didn't answer in time.")), 6000))
+          return wait({ hits: page, total: all.length, offset }, 6000)
+        }
         return wait({ hits: page, total: all.length, offset }, 400)
       },
       versions: (projectId) =>

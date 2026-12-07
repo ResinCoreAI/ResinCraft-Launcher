@@ -199,7 +199,7 @@ pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
         total_hits: u64,
         offset: u64,
     }
-    let res: Res = fetch_json(&url).await?;
+    let res: Res = super::relaycache::json(&url, fetch_json(&url)).await?;
     Ok(SearchResult {
         total: res.total_hits,
         offset: res.offset,
@@ -227,7 +227,8 @@ pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
 }
 
 async fn project(project_id: &str) -> Result<MrProject> {
-    fetch_json(&format!("{API}/project/{}", enc(project_id))).await
+    let url = format!("{API}/project/{}", enc(project_id));
+    super::relaycache::json(&url, fetch_json(&url)).await
 }
 
 async fn version(version_id: &str) -> Result<MrVersion> {
