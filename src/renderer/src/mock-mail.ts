@@ -264,7 +264,7 @@ const snippet = (body: string) =>
     .replace(/\*/g, '')
     .slice(0, 160)
 
-const mine = () => sent.filter((m) => m.inbox && (m.audience === 'everyone' || m.audience === 'testers' || m.toNames.includes('Puirkle_Gamer')) && !deleted.has(m.id))
+const mine = () => sent.filter((m) => m.inbox && (m.audience === 'everyone' || m.audience === 'all' || m.audience === 'testers' || m.toNames.includes('Puirkle_Gamer')) && !deleted.has(m.id))
 const asMessage = (m: Sent): InboxMessage & { giveaway?: PlayerGiveaway } => {
   const g = playerGiveaway(m.id)
   return { id: m.id, from: m.from, subject: m.subject, body: m.body, snippet: snippet(m.body), category: m.category, sentAt: m.sentAt, read: read.has(m.id), ...(m.attachments?.length ? { attachments: m.attachments, claimed: claimed.has(m.id) } : {}), ...(g ? { giveaway: g } : {}) }
@@ -380,13 +380,16 @@ export async function mockMailCall(method: string, path: string, body?: unknown)
 }
 
 const SEGMENTS = [
+  { id: 'all', label: 'Everyone, and players who join later', count: 412, emails: 57 },
+  { id: 'new', label: 'New players (joined in the last 7 days)', count: 23, emails: 2 },
   { id: 'developers', label: 'Developers (Dev builds)', count: 3, emails: 2 },
   { id: 'testers', label: 'Testers (Test builds)', count: 12, emails: 5 },
   { id: 'buyers', label: 'Buyers with an active purchase', count: 41, emails: 18 },
   { id: 'hosts', label: 'Hosts (own a relay name)', count: 96, emails: 22 },
   { id: 'admins', label: 'Launcher admins', count: 2, emails: 1 },
   { id: 'verified', label: 'Players with a confirmed email', count: 57, emails: 57 },
-  { id: 'status', label: 'Subscribed to relay status', count: 31, emails: 9 }
+  { id: 'status', label: 'Subscribed to relay status', count: 31, emails: 9 },
+  { id: 'credit', label: 'Players with Resin Credit', count: 64, emails: 15 }
 ]
 
 const adminData = () => ({

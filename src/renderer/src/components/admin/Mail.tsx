@@ -65,7 +65,10 @@ const SEGMENT: Record<string, Key> = {
   hosts: 'servers.admin.mail.seg.hosts',
   admins: 'servers.admin.mail.seg.admins',
   verified: 'servers.admin.mail.seg.verified',
-  status: 'servers.admin.mail.seg.status'
+  status: 'servers.admin.mail.seg.status',
+  all: 'servers.admin.mail.seg.all',
+  new: 'servers.admin.mail.seg.new',
+  credit: 'servers.admin.mail.seg.credit'
 }
 const segName = (s: { id: string; label: string }) => (SEGMENT[s.id] ? t(SEGMENT[s.id]) : s.label)
 
