@@ -1,6 +1,7 @@
 // The browser preview's mail: a player's inbox and email address (mail:call, relay `/api/inbox…`) and the admins'
 // Mail screen (`/api/mail…` over adminCall). `?inbox=empty` starts with no mail, `?inbox=off` as a relay without
-// email, `?inbox=none` as a build with no relay (the page says so). The confirmation code is always 123456.
+// email, `?inbox=none` as a build with no relay (the page says so). The confirmation code is always 123456. Giveaways
+// (at the end): an open one to join, one the player won, a cancelled one; the admins' list, create, end, cancel, remove.
 import type { InboxMessage, InboxReward } from '@shared/types'
 import { mockTeamAdmin, mockTeamPlayer, teamUnread } from './mock-teammail'
 
@@ -264,7 +265,10 @@ const snippet = (body: string) =>
     .slice(0, 160)
 
 const mine = () => sent.filter((m) => m.inbox && (m.audience === 'everyone' || m.audience === 'testers' || m.toNames.includes('Puirkle_Gamer')) && !deleted.has(m.id))
-const asMessage = (m: Sent): InboxMessage => ({ id: m.id, from: m.from, subject: m.subject, body: m.body, snippet: snippet(m.body), category: m.category, sentAt: m.sentAt, read: read.has(m.id), ...(m.attachments?.length ? { attachments: m.attachments, claimed: claimed.has(m.id) } : {}) })
+const asMessage = (m: Sent): InboxMessage & { giveaway?: PlayerGiveaway } => {
+  const g = playerGiveaway(m.id)
+  return { id: m.id, from: m.from, subject: m.subject, body: m.body, snippet: snippet(m.body), category: m.category, sentAt: m.sentAt, read: read.has(m.id), ...(m.attachments?.length ? { attachments: m.attachments, claimed: claimed.has(m.id) } : {}), ...(g ? { giveaway: g } : {}) }
+}
 const unclaimed = () => mine().filter((m) => m.attachments?.length && !claimed.has(m.id)).map((m) => m.id)
 const unread = () => mine().filter((m) => !read.has(m.id)).length
 const emailState = () => ({ on: mode() !== 'off', address, verifiedAt, pending: pending && pending.expiresAt > now() ? pending : null })
@@ -282,6 +286,7 @@ export async function mockMailCall(method: string, path: string, body?: unknown)
   if (path === '/api/inbox/team' || path.startsWith('/api/inbox/team/')) return mockTeamPlayer(method, path, body)
   switch (route) {
     case 'GET /api/inbox':
+      autoDraw()
       return { messages: mine().map(asMessage), unread: unread(), total: mine().length, email: emailState(), unclaimed: unclaimed().length, credit, currency: 'thb', status: statusSub, team: { on: true, unread: teamUnread() } }
     case 'GET /api/inbox/unread': {
       // ?celebrate=tester (or developer): the relay has an invitation's pop-up waiting, until it's shown.
@@ -325,6 +330,17 @@ export async function mockMailCall(method: string, path: string, body?: unknown)
       }
       if (!done.length) throw new Error('ResinCraft Relay: you’ve claimed this already')
       return { claimed: done, given, credit, unread: unread(), unclaimed: unclaimed().length }
+    }
+    case 'POST /api/inbox/giveaway/join':
+    case 'POST /api/inbox/giveaway/leave': {
+      const g = giveaways.find((x) => x.id === b.id && !x.removed)
+      if (!g || !mine().some((m) => m.id === g.mail)) throw new Error('ResinCraft Relay: there’s no such giveaway in your inbox')
+      if (g.state !== 'open' || g.endsAt <= now()) throw new Error('ResinCraft Relay: this giveaway has ended')
+      const i = g.entrantList.findIndex((e) => e.uuid === ME.uuid)
+      if (path.endsWith('/join')) {
+        if (i < 0) g.entrantList.push({ ...ME, at: now() })
+      } else if (i >= 0) g.entrantList.splice(i, 1)
+      return { giveaway: playerGiveaway(g.mail) }
     }
     case 'GET /api/inbox/status':
       return statusSub
@@ -782,6 +798,7 @@ function mockSchedules(method: string, path: string, b: Record<string, unknown>)
 export function mockMailAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
   if (path === '/api/mail/schedules' || path.startsWith('/api/mail/schedules/')) return mockSchedules(method, path, b)
   if (path === '/api/mail/box' || path.startsWith('/api/mail/box/')) return mockTeamAdmin(method, path, b)
+  if (path === '/api/mail/giveaways' || path.startsWith('/api/mail/giveaways/')) return mockGiveaways(method, path, b)
   if (method === 'GET' && path === '/api/mail') return adminData()
   if (method === 'POST' && path === '/api/mail/send') return { ...adminData(), mail: sendMail(b, 'admin puirkle (Puirkle_Gamer) via launcher') }
   if (method === 'POST' && path === '/api/mail/remove') {
@@ -903,4 +920,308 @@ export function mockWelcomeAdmin(method: string, path: string, b: Record<string,
     return welcomeData()
   }
   return undefined
+}
+
+// Giveaways (`/api/mail/giveaways…` for the admins; a mail's `giveaway` and `/api/inbox/giveaway/join|leave` for the
+// player): an open one the player hasn't joined, an ended one they won (its "You won" mail, claimed for them, and the
+// results mail), a cancelled one. Ending one draws at random from those who joined, like the relay.
+const ME = { uuid: '8667ba71b85a4004af54457a9734eed7', name: 'Puirkle_Gamer' }
+type Announce = 'entrants' | 'everyone' | 'none'
+interface MockGiveaway {
+  id: string
+  mail: string
+  title: string
+  from: string
+  body: string
+  category: string
+  prize: InboxReward[]
+  winners: number
+  endsAt: number
+  created: number
+  by: string
+  audience: string
+  /** Named players' names, for "everyone" results to a named audience. */
+  toNames: string[]
+  announce: Announce
+  state: 'open' | 'ended' | 'cancelled'
+  endedAt: number
+  entrantList: { uuid: string; name: string; at: number }[]
+  invited: number
+  won: { uuid: string; name: string; mail: string; given: boolean }[]
+  resultsMail: string
+  /** Removed by an admin: gone from the list; its invitation says `removed`. */
+  removed: boolean
+}
+interface PlayerGiveaway {
+  id: string
+  state: 'open' | 'ended' | 'cancelled' | 'removed'
+  endsAt: number
+  endedAt: number
+  winners: number
+  entrants: number
+  joined: boolean
+  prize: InboxReward[]
+  results: string[]
+  won: boolean
+}
+const GA_LIMITS = { winners: 100, open: 20, minSecs: 60, maxSecs: 7776000 }
+const NAMES = ['Alex', 'GolfZzz', 'Bea_builds', 'kimcraft', 'Redstoner42', 'MiraTH', 'Pixel_Pond', 'oakwood', 'Tanuki', 'lavaLamp', 'creeperkid', 'Juno', 'SkyIsland', 'Waffle', 'emberly', 'Mossy', 'DiamondDan', 'quartzqueen']
+const fakeEntrants = (n: number, since: number, offset = 0) =>
+  Array.from({ length: n }, (_, k) => {
+    const i = k + offset
+    return { uuid: (i + 1).toString(16).padStart(8, '0') + 'c0de'.repeat(6), name: NAMES[i % NAMES.length] + (i >= NAMES.length ? String(Math.floor(i / NAMES.length) + 1) : ''), at: since + k * 97 }
+  })
+let giveaways: MockGiveaway[] = []
+
+/** A mail in the sent list, as the relay's own sends make them. */
+function mailTo(p: { from: string; subject: string; body: string; category: InboxMessage['category']; sentAt: number; by: string; audience: string; toNames: string[]; toCount: number; attachments?: InboxReward[] }): Sent {
+  return {
+    id: 'm' + Math.random().toString(36).slice(2, 7),
+    ...p,
+    inbox: true,
+    email: false,
+    inboxCount: p.toCount,
+    readCount: 0,
+    emailTotal: 0,
+    emailSent: 0,
+    emailFailed: 0,
+    emailSkipped: 0,
+    emailDone: true,
+    emailError: '',
+    ...(p.attachments?.length ? { attachments: p.attachments, claimedCount: 0 } : {})
+  }
+}
+
+/** The draw: `winners` picked at random from those who joined; each winner's prize given at once. */
+function draw(g: MockGiveaway, at = now()) {
+  const pool = [...g.entrantList]
+  const picked: typeof pool = []
+  while (pool.length && picked.length < g.winners) picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+  g.state = 'ended'
+  g.endedAt = at
+  g.won = []
+  if (picked.length) {
+    const m = mailTo({
+      from: g.from,
+      subject: `You won: ${g.title}`,
+      body: `Congratulations! You won the giveaway **${g.title}**.\n\nYour prize is below, already added to your account.`,
+      category: 'event',
+      sentAt: at,
+      by: `Giveaway ${g.id}`,
+      audience: 'players',
+      toNames: picked.map((w) => w.name),
+      toCount: picked.length,
+      attachments: g.prize
+    })
+    m.claimedCount = picked.length
+    sent.unshift(m)
+    g.won = picked.map((w) => ({ uuid: w.uuid, name: w.name, mail: m.id, given: true }))
+    if (picked.some((w) => w.uuid === ME.uuid)) {
+      claimed.add(m.id)
+      credit += g.prize.reduce((n, a) => n + (a.kind === 'credit' ? a.amount : 0), 0)
+    }
+  }
+  // The results: to those who joined (when anybody did) or to everyone invited; none for "none".
+  if (g.announce === 'none' || (g.announce === 'entrants' && !g.entrantList.length)) return
+  const body = picked.length
+    ? `The giveaway **${g.title}** has ended: ${g.entrantList.length} joined. The winners:\n\n${picked.map((w) => `- **${w.name}**`).join('\n')}\n\nThanks to everyone who joined!`
+    : `The giveaway **${g.title}** has ended. Nobody joined, so there are no winners this time.`
+  const to = g.announce === 'entrants' ? { audience: 'players', toNames: g.entrantList.map((e) => e.name), toCount: g.entrantList.length } : { audience: g.audience, toNames: g.toNames, toCount: g.invited }
+  const r = mailTo({ from: g.from, subject: `Giveaway results: ${g.title}`, body, category: 'event', sentAt: at, by: `Giveaway ${g.id}`, ...to })
+  sent.unshift(r)
+  g.resultsMail = r.id
+}
+/** The relay draws by itself once the time is up. */
+const autoDraw = () => giveaways.forEach((g) => !g.removed && g.state === 'open' && g.endsAt <= now() && draw(g))
+
+function playerGiveaway(mailId: string): PlayerGiveaway | undefined {
+  const g = giveaways.find((x) => x.mail === mailId)
+  if (!g) return undefined
+  return {
+    id: g.id,
+    state: g.removed ? 'removed' : g.state,
+    endsAt: g.endsAt,
+    endedAt: g.endedAt,
+    winners: g.winners,
+    entrants: g.entrantList.length,
+    joined: g.entrantList.some((e) => e.uuid === ME.uuid),
+    prize: g.prize,
+    results: g.won.map((w) => w.name),
+    won: g.won.some((w) => w.uuid === ME.uuid)
+  }
+}
+
+function gaView(g: MockGiveaway) {
+  const { removed: _removed, toNames: _names, ...rest } = g
+  return { ...rest, entrants: g.entrantList.length, entrantList: g.entrantList.slice(0, 200) }
+}
+function gaData() {
+  autoDraw()
+  const list = giveaways.filter((g) => !g.removed).sort((a, b) => b.created - a.created)
+  return { giveaways: list.map(gaView), open: list.filter((g) => g.state === 'open').length, announce: ['entrants', 'everyone', 'none'], limits: GA_LIMITS }
+}
+
+function mockGiveaways(method: string, path: string, b: Record<string, unknown>): unknown {
+  if (method === 'GET' && path === '/api/mail/giveaways') return gaData()
+  if (method !== 'POST') return undefined
+  const find = () => {
+    const g = giveaways.find((x) => x.id === b.id && !x.removed)
+    if (!g) throw new Error('The relay refused: there’s no such giveaway')
+    return g
+  }
+  const done = (g: MockGiveaway) => ({ ...gaData(), giveaway: gaView(g) })
+  switch (path) {
+    case '/api/mail/giveaways/create': {
+      if (b.delivery === 'email') throw new Error('The relay refused: delivery: a giveaway’s invitation goes to the Inbox ("inbox" or "both")')
+      if (!Array.isArray(b.prize) || !b.prize.length) throw new Error('The relay refused: prize: at least one, Resin Credit and/or a Store item')
+      if ((b.prize as InboxReward[]).some((a) => (a.kind !== 'credit' && a.kind !== 'item') || (a.kind === 'credit' && !(a.amount > 0)))) throw new Error('The relay refused: prize: Resin Credit over 0 and Store items only')
+      const prize = withNames(b.prize)
+      const winners = Number(b.winners)
+      if (!Number.isInteger(winners) || winners < 1 || winners > GA_LIMITS.winners) throw new Error(`The relay refused: winners: 1 to ${GA_LIMITS.winners}`)
+      const endsAt = Number(b.endsAt)
+      if (!(endsAt >= now() + GA_LIMITS.minSecs && endsAt <= now() + GA_LIMITS.maxSecs)) throw new Error('The relay refused: endsAt: a minute to 90 days from now')
+      const announce = (b.announce ?? 'entrants') as Announce
+      if (!['entrants', 'everyone', 'none'].includes(announce)) throw new Error('The relay refused: announce: "entrants", "everyone" or "none"')
+      if (giveaways.filter((g) => !g.removed && g.state === 'open').length >= GA_LIMITS.open) throw new Error(`The relay refused: at most ${GA_LIMITS.open} giveaways open at once`)
+      const by = 'admin puirkle (Puirkle_Gamer) via launcher'
+      const m = sendMail({ ...b, attachments: [] }, by)
+      const g: MockGiveaway = {
+        id: newId('g'),
+        mail: m.id,
+        title: m.subject,
+        from: m.from,
+        body: m.body,
+        category: m.category,
+        prize,
+        winners,
+        endsAt,
+        created: now(),
+        by,
+        audience: m.audience,
+        toNames: m.toNames,
+        announce,
+        state: 'open',
+        endedAt: 0,
+        entrantList: [],
+        invited: m.toCount,
+        won: [],
+        resultsMail: '',
+        removed: false
+      }
+      giveaways.unshift(g)
+      return done(g)
+    }
+    case '/api/mail/giveaways/end': {
+      const g = find()
+      if (g.state !== 'open') throw new Error('The relay refused: this giveaway isn’t open')
+      draw(g)
+      return done(g)
+    }
+    case '/api/mail/giveaways/cancel': {
+      const g = find()
+      if (g.state !== 'open') throw new Error('The relay refused: this giveaway isn’t open')
+      g.state = 'cancelled'
+      g.endedAt = now()
+      return done(g)
+    }
+    case '/api/mail/giveaways/remove': {
+      const g = find()
+      if (g.state === 'open') throw new Error('The relay refused: end or cancel it first')
+      g.removed = true
+      return done(g)
+    }
+  }
+  return undefined
+}
+
+/** The samples, their mails put into the sent list by time. */
+function addMail(m: Sent) {
+  const i = sent.findIndex((x) => x.sentAt < m.sentAt)
+  if (i < 0) sent.push(m)
+  else sent.splice(Math.max(1, i), 0, m)
+  return m
+}
+function sampleGiveaway(p: { title: string; body: string; prize: InboxReward[]; winners: number; created: number; endsAt: number; audience: string; invited: number; entrants: MockGiveaway['entrantList']; by: string }): MockGiveaway {
+  const m = addMail(mailTo({ from: 'ResinCraft', subject: p.title, body: p.body, category: 'event', sentAt: p.created, by: p.by, audience: p.audience, toNames: [], toCount: p.invited }))
+  m.readCount = Math.round(p.invited * 0.4)
+  const g: MockGiveaway = { id: newId('g'), mail: m.id, title: p.title, from: 'ResinCraft', body: p.body, category: 'event', prize: p.prize, winners: p.winners, endsAt: p.endsAt, created: p.created, by: p.by, audience: p.audience, toNames: [], announce: 'entrants', state: 'open', endedAt: 0, entrantList: p.entrants, invited: p.invited, won: [], resultsMail: '', removed: false }
+  giveaways.push(g)
+  return g
+}
+if (mode() !== 'empty') {
+  // Open: the player hasn't joined.
+  sampleGiveaway({
+    title: 'Win a server for a month',
+    body: "We're giving away **a month of +1 server online** and **50.00 THB** of Resin Credit to 3 players!\n\nPress **Join giveaway** below before it ends. The winners are drawn at random and get the prize straight away.",
+    prize: [
+      { kind: 'credit', amount: 5000 },
+      { kind: 'item', product: 'addon-server', name: '+1 server online', days: 30 }
+    ],
+    winners: 3,
+    created: T - 3600 * 2,
+    endsAt: T + 3600 * 3,
+    audience: 'everyone',
+    invited: 412,
+    entrants: fakeEntrants(41, T - 3600 * 2 + 60),
+    by: 'Admin carol'
+  })
+  // Ended: the player joined and won (its "You won" mail claimed for them); the other winner's wallet refused.
+  const won = sampleGiveaway({
+    title: 'Holiday giveaway: Starter pack',
+    body: 'Happy holidays! Two players win the **Starter pack** and **20.00 THB** of Resin Credit.\n\nJoin below; the draw is on Sunday.',
+    prize: [
+      { kind: 'item', product: 'pack-219', name: 'Starter pack', days: 0 },
+      { kind: 'credit', amount: 2000 }
+    ],
+    winners: 2,
+    created: T - DAY * 3,
+    endsAt: T - DAY,
+    audience: 'everyone',
+    invited: 405,
+    entrants: [...fakeEntrants(9, T - DAY * 3 + 300), { ...ME, at: T - DAY * 2 }, ...fakeEntrants(8, T - DAY * 2 + 600, 9)],
+    by: 'Admin puirkle'
+  })
+  const other = won.entrantList[3]
+  won.state = 'ended'
+  won.endedAt = T - DAY + 20
+  const wonMail = addMail(
+    mailTo({ from: 'ResinCraft', subject: `You won: ${won.title}`, body: `Congratulations! You won the giveaway **${won.title}**.\n\nYour prize is below, already added to your account.`, category: 'event', sentAt: won.endedAt, by: `Giveaway ${won.id}`, audience: 'players', toNames: [ME.name, other.name], toCount: 2, attachments: won.prize })
+  )
+  wonMail.claimedCount = 1
+  claimed.add(wonMail.id)
+  won.won = [
+    { uuid: ME.uuid, name: ME.name, mail: wonMail.id, given: true },
+    { uuid: other.uuid, name: other.name, mail: wonMail.id, given: false }
+  ]
+  const results = addMail(
+    mailTo({
+      from: 'ResinCraft',
+      subject: `Giveaway results: ${won.title}`,
+      body: `The giveaway **${won.title}** has ended: ${won.entrantList.length} joined. The winners:\n\n- **${ME.name}**\n- **${other.name}**\n\nThanks to everyone who joined!`,
+      category: 'event',
+      sentAt: won.endedAt,
+      by: `Giveaway ${won.id}`,
+      audience: 'players',
+      toNames: won.entrantList.map((e) => e.name),
+      toCount: won.entrantList.length
+    })
+  )
+  won.resultsMail = results.id
+  read.add(won.mail)
+  // Cancelled: the testers' one, which the player had joined.
+  const cancelled = sampleGiveaway({
+    title: 'Speed-build contest prize draw',
+    body: 'Everyone who joins the speed-build contest on Saturday is in the draw for **100.00 THB** of Resin Credit.',
+    prize: [{ kind: 'credit', amount: 10000 }],
+    winners: 1,
+    created: T - DAY * 6,
+    endsAt: T - DAY * 4,
+    audience: 'testers',
+    invited: 12,
+    entrants: [...fakeEntrants(3, T - DAY * 6 + 900, 20), { ...ME, at: T - DAY * 5 - 3600 }],
+    by: 'Admin puirkle'
+  })
+  cancelled.state = 'cancelled'
+  cancelled.endedAt = T - DAY * 5
+  read.add(cancelled.mail)
 }

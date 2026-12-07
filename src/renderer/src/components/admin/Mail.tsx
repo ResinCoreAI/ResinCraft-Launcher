@@ -1,9 +1,9 @@
 // Admin → Mail: write to players, into their launcher's Inbox, by email to addresses they confirmed, or both; check
 // the mail server with a test email; schedule a send for later or to repeat (Schedules.tsx); see what was sent and
-// take a mail back out of the inboxes (relay-server's `/api/mail`, `/api/mail/send|remove|test`,
-// `/api/mail/schedules…`; the relay dashboard's Mail page has the same).
+// take a mail back out of the inboxes; start a giveaway (Giveaways.tsx) (relay-server's `/api/mail`,
+// `/api/mail/send|remove|test`, `/api/mail/schedules…`, `/api/mail/giveaways…`; the relay dashboard's Mail page has the same).
 import { useEffect, useState } from 'react'
-import { AlertTriangle, CalendarClock, Eye, Gift, Mail, MailCheck, Send, Trash2, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Eye, Gift, Mail, MailCheck, PartyPopper, Send, Trash2, X } from 'lucide-react'
 import { t, type Key } from '../../i18n'
 import { ConfirmModal, Segmented } from '../ui'
 import MailText from '../MailText'
@@ -12,6 +12,7 @@ import '../../inbox.css'
 import { CATEGORY, RewardsEditor, WelcomeAdmin, type Category, type Reward } from './Welcome'
 import { MailTags, SEND_TAGS } from './MailTags'
 import { fromSchedule, newTiming, ScheduleTiming, SchedulesList, timingOk, toEnds, toRepeat, type Schedule, type SchedulesData, type ScheduleSend } from './Schedules'
+import { endsAt, endsOk, GiveawayFields, GiveawaysList, newEnds, type Announce, type GiveawaysData } from './Giveaways'
 
 type Delivery = 'inbox' | 'email' | 'both'
 
@@ -77,10 +78,14 @@ const EMPTY = {
   subject: '',
   body: '',
   attachments: [] as Reward[],
-  /** Send now, or save as a schedule (`timing`); `editing` is the schedule being changed. */
-  mode: 'now' as 'now' | 'schedule',
+  /** Send now, save as a schedule (`timing`), or start a giveaway; `editing` is the schedule being changed. */
+  mode: 'now' as 'now' | 'schedule' | 'giveaway',
   timing: newTiming(),
-  editing: ''
+  editing: '',
+  /** A giveaway's winners, end (the admin's local date and time) and who hears the result; its prize is `attachments`. */
+  winners: 1,
+  ends: newEnds(),
+  announce: 'entrants' as Announce
 }
 /** "50.00 THB" for the smallest unit. */
 const money = (n: number, cur?: string) => `${(n / 100).toFixed(2)} ${(cur ?? '').toUpperCase()}`.trim()
@@ -92,9 +97,10 @@ export function MailAdmin() {
   const [fast, setFast] = useState(false)
   const { data, error, reload } = useAdmin<MailData>('/api/mail', fast ? 3_000 : 30_000)
   const { data: sched, error: schedError, reload: reloadSched } = useAdmin<SchedulesData>('/api/mail/schedules', 30_000)
-  // A schedule's run adds to the sent list, so its changes reload both.
+  const { data: gaData, error: gaError, reload: reloadGa } = useAdmin<GiveawaysData>('/api/mail/giveaways', 30_000)
+  // A schedule's run and a giveaway's invitation and results add to the sent list, so changes reload all three.
   const act = useAct(async () => {
-    await Promise.all([reload(), reloadSched()])
+    await Promise.all([reload(), reloadSched(), reloadGa()])
   })
   const [form, setFormState] = useState(draft)
   const setForm = (f: typeof draft) => setFormState((draft = f))
@@ -106,20 +112,24 @@ export function MailAdmin() {
   if (!data) return <Loading error={error} />
 
   const emailOn = data.email.on
-  const delivery: Delivery = emailOn ? form.delivery : 'inbox'
+  const giveaway = form.mode === 'giveaway'
+  // A giveaway's invitation goes to the Inbox (the Join button is there), by email too at most.
+  const delivery: Delivery = !emailOn ? 'inbox' : giveaway && form.delivery === 'email' ? 'inbox' : form.delivery
   const named = form.players.split(/[\s,;]+/).filter(Boolean).length
   const group = form.audience === 'everyone' ? data.everyone : data.segments.find((s) => s.id === form.audience)
   const count = form.audience === 'players' ? named : (group?.count ?? 0)
   const emails = form.audience === 'players' ? null : (group?.emails ?? 0)
   const rewardsNeedInbox = form.attachments.length > 0 && delivery === 'email'
   const scheduling = form.mode === 'schedule'
+  const gaFull = !!gaData && gaData.open >= gaData.limits.open
   const ready =
     !!form.subject.trim() &&
     !!form.body.trim() &&
     count > 0 &&
     !rewardsNeedInbox &&
     form.attachments.every((a) => (a.kind === 'credit' ? a.amount > 0 : !!a.product)) &&
-    (!scheduling || (timingOk(form.timing) && !!sched))
+    (!scheduling || (timingOk(form.timing) && !!sched)) &&
+    (!giveaway || (!!gaData && !gaFull && form.attachments.length > 0 && form.winners >= 1 && form.winners <= gaData.limits.winners && endsOk(form.ends, gaData.limits)))
   const products = data.products ?? []
   const maxRewards = data.limits.attachments ?? 5
   const who =
@@ -141,6 +151,18 @@ export function MailAdmin() {
   function sendBody() {
     return { audience: form.audience, players: form.players, delivery, from: form.from, category: form.category, subject: form.subject, body: form.body, attachments: form.attachments }
   }
+  const startGiveaway = async () => {
+    const { attachments, ...send } = sendBody()
+    const ok = await act(
+      '/api/mail/giveaways/create',
+      { ...send, prize: attachments, winners: form.winners, endsAt: endsAt(form.ends), announce: form.announce },
+      'servers.admin.mail.giveaway.started'
+    )
+    if (ok) setForm({ ...EMPTY, mode: 'giveaway', ends: newEnds() })
+  }
+  /** Switches the form's mode; a giveaway's end that has passed starts again a day ahead. */
+  const setMode = (mode: typeof form.mode) =>
+    setForm({ ...form, mode, ...(mode !== 'schedule' ? { editing: '' } : {}), ...(mode === 'giveaway' && !endsOk(form.ends) ? { ends: newEnds() } : {}) })
   const saveSchedule = async () => {
     const tz = form.timing.tz.trim() || sched?.defaultTz
     const ok = await act(
@@ -164,10 +186,19 @@ export function MailAdmin() {
       attachments: (s.send.attachments ?? []).map((a): Reward => (a.kind === 'item' ? { kind: 'item', product: a.product, days: a.days } : a)),
       mode: 'schedule',
       timing: fromSchedule(s),
-      editing: s.id
+      editing: s.id,
+      winners: form.winners,
+      ends: form.ends,
+      announce: form.announce
     })
     document.querySelector('.mail-compose')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  const audienceOf = (audience: string) =>
+    audience === 'everyone'
+      ? t('servers.admin.mail.schedule.toEveryone')
+      : audience === 'players'
+        ? t('servers.admin.mail.named')
+        : segName(data.segments.find((g) => g.id === audience) ?? { id: audience, label: audience })
   const scheduleAudience = (s: ScheduleSend) =>
     s.audience === 'everyone'
       ? t('servers.admin.mail.schedule.toEveryone')
@@ -231,7 +262,7 @@ export function MailAdmin() {
 
       <div className="settings-section mail-compose">
         <h3>
-          <Mail className="inline" /> {form.editing ? t('servers.admin.mail.schedule.editTitle') : t('servers.admin.mail.write')}
+          {giveaway ? <PartyPopper className="inline" /> : <Mail className="inline" />} {form.editing ? t('servers.admin.mail.schedule.editTitle') : t('servers.admin.mail.write')}
         </h3>
         <form
           className="card"
@@ -239,7 +270,7 @@ export function MailAdmin() {
             e.preventDefault()
             if (!ready) return
             if (scheduling) void saveSchedule()
-            else setConfirming(true)
+            else setConfirming(true) // Send now, or Start giveaway: both ask first.
           }}
         >
           <div className="setting stack">
@@ -247,10 +278,11 @@ export function MailAdmin() {
               <div className="row wrap">
                 <Segmented
                   value={form.mode}
-                  onChange={(mode) => setForm({ ...form, mode, ...(mode === 'now' ? { editing: '' } : {}) })}
+                  onChange={setMode}
                   options={[
                     { value: 'now', label: t('servers.admin.mail.schedule.modeNow') },
-                    { value: 'schedule', label: t('servers.admin.mail.schedule.modeSchedule') }
+                    { value: 'schedule', label: t('servers.admin.mail.schedule.modeSchedule') },
+                    { value: 'giveaway', label: t('servers.admin.mail.giveaway.mode') }
                   ]}
                 />
                 {form.editing && (
@@ -274,18 +306,27 @@ export function MailAdmin() {
                       </option>
                     ))}
                   </select>
+                  {form.audience === 'everyone' && <span className="hint">{t('servers.admin.mail.audienceHint')}</span>}
                 </label>
                 <label className="field">
                   <span>{t('servers.admin.mail.delivery')}</span>
                   <Segmented
                     value={delivery}
                     onChange={(v) => setForm({ ...form, delivery: v })}
-                    options={[
-                      { value: 'inbox', label: t('servers.admin.mail.deliveryInbox') },
-                      { value: 'email', label: t('servers.admin.mail.deliveryEmail'), disabled: !emailOn },
-                      { value: 'both', label: t('servers.admin.mail.deliveryBoth'), disabled: !emailOn }
-                    ]}
+                    options={
+                      giveaway
+                        ? [
+                            { value: 'inbox', label: t('servers.admin.mail.deliveryInbox') },
+                            { value: 'both', label: t('servers.admin.mail.schedule.delivery.both'), disabled: !emailOn }
+                          ]
+                        : [
+                            { value: 'inbox', label: t('servers.admin.mail.deliveryInbox') },
+                            { value: 'email', label: t('servers.admin.mail.deliveryEmail'), disabled: !emailOn },
+                            { value: 'both', label: t('servers.admin.mail.deliveryBoth'), disabled: !emailOn }
+                          ]
+                    }
                   />
+                  {giveaway && delivery === 'both' && <span className="hint">{t('servers.admin.mail.giveaway.deliveryHint')}</span>}
                 </label>
               </div>
               {form.audience === 'players' && (
@@ -328,7 +369,7 @@ export function MailAdmin() {
               </label>
               <MailTags group="compose" tags={SEND_TAGS} />
               <div className="field">
-                <span>{t('servers.admin.mail.rewards')}</span>
+                <span>{giveaway ? t('servers.admin.mail.giveaway.prize') : t('servers.admin.mail.rewards')}</span>
                 <RewardsEditor
                   value={form.attachments}
                   onChange={(attachments) => setForm({ ...form, attachments })}
@@ -337,8 +378,31 @@ export function MailAdmin() {
                   max={maxRewards}
                   maxDays={data.limits.days ?? 3650}
                 />
-                <span className={`hint ${rewardsNeedInbox ? 'bad' : ''}`}>{rewardsNeedInbox ? t('servers.admin.mail.rewardsNeedInbox') : t('servers.admin.mail.rewardsHint')}</span>
+                {giveaway ? (
+                  <span className={`hint ${form.attachments.length ? '' : 'bad'}`}>{form.attachments.length ? t('servers.admin.mail.giveaway.prizeHint') : t('servers.admin.mail.giveaway.prizeNeeded')}</span>
+                ) : (
+                  <span className={`hint ${rewardsNeedInbox ? 'bad' : ''}`}>{rewardsNeedInbox ? t('servers.admin.mail.rewardsNeedInbox') : t('servers.admin.mail.rewardsHint')}</span>
+                )}
               </div>
+              {giveaway && (
+                <div className="field">
+                  <span>
+                    <PartyPopper className="inline" /> {t('servers.admin.mail.giveaway.mode')}
+                  </span>
+                  {gaData ? (
+                    <GiveawayFields
+                      winners={form.winners}
+                      ends={form.ends}
+                      announce={form.announce}
+                      data={gaData}
+                      onChange={(p) => setForm({ ...form, ...p })}
+                    />
+                  ) : (
+                    <Loading error={gaError} />
+                  )}
+                  {gaFull && <span className="hint bad">{t('servers.admin.mail.giveaway.tooMany', { max: gaData.limits.open })}</span>}
+                </div>
+              )}
               {scheduling && (
                 <div className="field">
                   <span>
@@ -366,6 +430,10 @@ export function MailAdmin() {
                   <button className="btn sm primary" type="submit" disabled={!ready}>
                     <CalendarClock /> {form.editing ? t('servers.admin.mail.schedule.update') : t('servers.admin.mail.schedule.save')}
                   </button>
+                ) : giveaway ? (
+                  <button className="btn sm primary" type="submit" disabled={!ready}>
+                    <PartyPopper /> {t('servers.admin.mail.giveaway.start')}
+                  </button>
                 ) : (
                   <button className="btn sm primary" type="submit" disabled={!ready}>
                     <Send /> {t('servers.admin.mail.send')}
@@ -381,6 +449,12 @@ export function MailAdmin() {
         <SchedulesList data={sched} act={act} audienceText={scheduleAudience} currency={data.currency ?? ''} products={products} editing={form.editing} onEdit={edit} />
       ) : (
         schedError && <p className="hint bad">{schedError}</p>
+      )}
+
+      {gaData ? (
+        <GiveawaysList data={gaData} act={act} audienceText={audienceOf} currency={data.currency ?? ''} products={products} />
+      ) : (
+        gaError && <p className="hint bad">{gaError}</p>
       )}
 
       <div className="settings-section">
@@ -439,7 +513,16 @@ export function MailAdmin() {
         )}
       </div>
 
-      {confirming && (
+      {confirming && giveaway && (
+        <ConfirmModal
+          title={t('servers.admin.mail.giveaway.confirmTitle')}
+          body={t('servers.admin.mail.giveaway.confirmBody', { subject: form.subject.trim(), to: who, how: goes, count: form.winners, when: when(endsAt(form.ends)) })}
+          confirm={t('servers.admin.mail.giveaway.start')}
+          onConfirm={startGiveaway}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+      {confirming && !giveaway && (
         <ConfirmModal
           title={t('servers.admin.mail.confirmTitle')}
           body={t('servers.admin.mail.confirmBody', { subject: form.subject.trim(), to: who, how: goes })}

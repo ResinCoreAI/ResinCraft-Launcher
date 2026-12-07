@@ -3,7 +3,7 @@
 // and the open mail or chat (with the friend's profile or the group's members beside it).
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { plainEmoji } from '../components/chat/chatEmoji'
-import { ArrowLeft, BellRing, Copy, Download, Eye, EyeOff, Gift, Inbox as InboxIcon, LifeBuoy, Mail, MailOpen, MessageCircle, MoreHorizontal, PenLine, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Upload, UserPlus, Volume2, X } from 'lucide-react'
+import { ArrowLeft, Ban, BellRing, Check, Clock, Copy, Download, Eye, EyeOff, Gift, Hourglass, Inbox as InboxIcon, LifeBuoy, Mail, MailOpen, MessageCircle, MoreHorizontal, PartyPopper, PenLine, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Trophy, Upload, UserPlus, Users, Volume2, X } from 'lucide-react'
 import type { ChatGiftData, ChatGroup, ChatMessage, ChatPerson, InboxData, InboxMessage, InboxReward, TeamMailData, TeamThread } from '@shared/types'
 import { api } from '../api'
 import { inbox, setInbox, setTeamUnread } from '../inboxState'
@@ -107,6 +107,131 @@ function giftLeft(at: number): [number, Intl.RelativeTimeFormatUnit] {
   if (minutes < 120) return [minutes, 'minute']
   if (minutes < 48 * 60) return [Math.round(minutes / 60), 'hour']
   return [Math.round(minutes / 1440), 'day']
+}
+
+/** A giveaway's invitation (relay mail.rs): Join while it's open, then who won. `removed`: the admins took it away. */
+interface InboxGiveaway {
+  id: string
+  state: 'open' | 'ended' | 'cancelled' | 'removed'
+  endsAt: number
+  endedAt: number
+  winners: number
+  entrants: number
+  joined: boolean
+  prize: InboxReward[]
+  /** The winners' names. */
+  results: string[]
+  won: boolean
+}
+type GiveawayMessage = InboxMessage & { giveaway?: InboxGiveaway }
+/** The mail's giveaway, unless there is none to show. */
+const giveawayOf = (m: InboxMessage) => {
+  const g = (m as GiveawayMessage).giveaway
+  return g && g.state !== 'removed' ? g : undefined
+}
+/** "45 min", "3 h", "2 days" until `secs`. */
+function leftText(secs: number) {
+  const minutes = Math.max(1, Math.ceil((secs * 1000 - Date.now()) / 60_000))
+  if (minutes < 120) return t('inbox.giveaway.left.minutes', { count: minutes })
+  if (minutes < 48 * 60) return t('inbox.giveaway.left.hours', { count: Math.round(minutes / 60) })
+  return t('inbox.giveaway.left.days', { count: Math.round(minutes / 1440) })
+}
+const dayTime = (secs: number) => new Date(secs * 1000).toLocaleString(currentLanguage(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/**
+ * A giveaway's card under its invitation: the prize, when it ends, how many joined and will win, and Join (then
+ * "You're in" with Leave). Once the time is up it says the winners are being drawn until the Inbox refreshes; then who
+ * won, and whether it was you.
+ */
+function GiveawayCard({ g, currency, busy, onJoin, onLeave }: { g: InboxGiveaway; currency?: string; busy: boolean; onJoin: () => void; onLeave: () => void }) {
+  const [now, setNow] = useState(() => Date.now() / 1000)
+  const open = g.state === 'open'
+  useEffect(() => {
+    if (!open) return
+    const tick = () => setNow(Date.now() / 1000)
+    const h = setInterval(tick, 15_000)
+    const ms = g.endsAt * 1000 - Date.now()
+    const end = ms > 0 && ms < 2 ** 31 - 1 ? setTimeout(tick, ms + 50) : undefined
+    return () => {
+      clearInterval(h)
+      if (end) clearTimeout(end)
+    }
+  }, [open, g.endsAt])
+  const drawing = open && now >= g.endsAt
+  return (
+    <section className={`ib-rewards ib-giveaway ${g.state} ${g.won ? 'won' : ''}`} aria-label={t('inbox.giveaway.title')}>
+      <h3>
+        <PartyPopper /> {t('inbox.giveaway.title')}
+      </h3>
+      <div className="ib-reward-list">
+        {g.prize.map((r, i) => (
+          <RewardCard key={i} r={r} currency={currency} />
+        ))}
+      </div>
+      {open && !drawing && (
+        <>
+          <div className="ib-ga-facts">
+            <span title={longTime(g.endsAt)}>
+              <Clock /> {t('inbox.giveaway.endsIn', { left: leftText(g.endsAt), time: dayTime(g.endsAt) })}
+            </span>
+            <span>
+              <Users /> {t('inbox.giveaway.entrants', { count: g.entrants })}
+            </span>
+            <span>
+              <Trophy /> {t('inbox.giveaway.winners', { count: g.winners })}
+            </span>
+          </div>
+          {g.joined ? (
+            <div className="ib-ga-joined">
+              <span className="ib-claimed">
+                <Check /> {t('inbox.giveaway.in')}
+              </span>
+              <button className="link ib-ga-leave" onClick={onLeave} disabled={busy}>
+                {t('inbox.giveaway.leave')}
+              </button>
+            </div>
+          ) : (
+            <button className="btn primary" onClick={onJoin} disabled={busy}>
+              <PartyPopper /> {t('inbox.giveaway.join')}
+            </button>
+          )}
+        </>
+      )}
+      {drawing && (
+        <div className="ib-ga-result">
+          <span className="ib-ga-drawing">
+            <Hourglass /> {t('inbox.giveaway.drawing')}
+          </span>
+          <span className="hint">{t('inbox.giveaway.drawingHint')}</span>
+        </div>
+      )}
+      {g.state === 'ended' && (
+        <div className="ib-ga-result">
+          <div className="ib-ga-facts">
+            <span title={longTime(g.endedAt)}>
+              <Clock /> {t('inbox.giveaway.endedAt', { time: dayTime(g.endedAt) })}
+            </span>
+            <span>
+              <Users /> {t('inbox.giveaway.entrants', { count: g.entrants })}
+            </span>
+          </div>
+          <span className="ib-ga-winners">{g.results.length ? t('inbox.giveaway.winnersList', { names: g.results.join(', ') }) : t('inbox.giveaway.noWinners')}</span>
+          {g.won ? (
+            <span className="ib-ga-won">
+              <Trophy /> {t('inbox.giveaway.won')}
+            </span>
+          ) : (
+            <span className="ib-claimed gone">{t(g.joined ? 'inbox.giveaway.lost' : 'inbox.giveaway.notJoined')}</span>
+          )}
+        </div>
+      )}
+      {g.state === 'cancelled' && (
+        <span className="ib-claimed gone ib-ga-cancelled">
+          <Ban /> {t('inbox.giveaway.cancelled')}
+        </span>
+      )}
+    </section>
+  )
 }
 
 /** A mail of gift codes or players' gifts: its button says Receive. */
@@ -219,6 +344,7 @@ export default function InboxPage() {
   const [emailOpen, setEmailOpen] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [claiming, setClaiming] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [giftsOpen, setGiftsOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [showCode, setShowCode] = useState(false)
@@ -282,7 +408,8 @@ export default function InboxPage() {
       if (!d) return d
       const next = change ? d.messages.map((m) => (ids.includes(m.id) ? { ...m, ...change } : m)) : d.messages.filter((m) => !ids.includes(m.id))
       const unread = next.filter((m) => !m.read).length
-      setInbox({ unread })
+      // After this render: the header's badge is another component (React warns about updating it from here).
+      queueMicrotask(() => setInbox({ unread }))
       return { ...d, messages: next, unread, total: change ? d.total : d.total - (d.messages.length - next.length) }
     })
   const closeTeam = () => {
@@ -370,6 +497,22 @@ export default function InboxPage() {
       fail(e)
     } finally {
       setClaiming(false)
+    }
+  }
+  /** Joins or leaves a mail's giveaway; the relay's answer updates its card. */
+  const joinGiveaway = async (m: InboxMessage, join: boolean) => {
+    const g = giveawayOf(m)
+    if (!g) return
+    setJoining(true)
+    try {
+      const r = (await api.mail.call('POST', join ? '/api/inbox/giveaway/join' : '/api/inbox/giveaway/leave', { id: g.id })) as { giveaway: InboxGiveaway }
+      setData((d) => (d ? { ...d, messages: d.messages.map((x): GiveawayMessage => (x.id === m.id ? { ...x, giveaway: r.giveaway } : x)) } : d))
+      toast(t(join ? 'inbox.giveaway.joinedToast' : 'inbox.giveaway.leftToast'), join ? 'success' : 'info')
+    } catch (e) {
+      fail(e)
+      void load()
+    } finally {
+      setJoining(false)
     }
   }
   const unclaimed = (m: InboxMessage) => !!m.attachments?.length && !m.claimed && !wentBack(m)
@@ -571,6 +714,7 @@ export default function InboxPage() {
     }
     if (r.kind === 'mail') {
       const m = r.m
+      const g = giveawayOf(m)
       return (
         <button key={r.key} className={`ib2-row ${r.unread ? 'unread' : ''} ${openId === m.id ? 'on' : ''}`} onClick={() => openMail(m)} onContextMenu={(e) => (e.preventDefault(), openContextMenu(e, mailMenu(m), m.subject))}>
           <SenderMark name={m.from} />
@@ -580,6 +724,10 @@ export default function InboxPage() {
               {unclaimed(m) ? (
                 <span className="chip compact ib2-gift">
                   <Gift /> {m.attachments!.length}
+                </span>
+              ) : g ? (
+                <span className={`chip compact ib2-ga ${g.state === 'open' ? 'open' : ''}`}>
+                  <PartyPopper /> {t('inbox.giveaway.marker')}
                 </span>
               ) : (
                 m.category && m.category !== 'account' && <span className={`chip compact ib-cat ib-cat-${m.category}`}>{t(CATEGORY[m.category])}</span>
@@ -821,6 +969,16 @@ export default function InboxPage() {
                 </div>
               </div>
               <MailText text={open.body} />
+              {giveawayOf(open) && (
+                <GiveawayCard
+                  key={open.id}
+                  g={giveawayOf(open)!}
+                  currency={data?.currency}
+                  busy={joining}
+                  onJoin={() => void joinGiveaway(open, true)}
+                  onLeave={() => void joinGiveaway(open, false)}
+                />
+              )}
               {!!open.attachments?.length && (
                 <section className={`ib-rewards ${open.claimed ? 'claimed' : ''}`} aria-label={t('inbox.rewards')}>
                   <h3>
