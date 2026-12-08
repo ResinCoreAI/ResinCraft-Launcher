@@ -17,9 +17,14 @@ use crate::core::router::json;
 use crate::core::types::{ContentKind, Instance, LoaderType};
 use crate::core::Args;
 
-/// Resin VR, ResinCraft's own VR mod (a Vivecraft fork, LGPL-3.0): its GitHub releases name every version and loader
-/// (`ResinVR-1.0.0-fabric-1.21-1.21.1.jar`). It opens the game straight in VR when given `-Dresinvr.start=true`.
+/// Resin VR, ResinCraft's own VR mod (2.0 and later: written from scratch, AGPL-3.0-only, mod id `resinvr`; Fabric,
+/// Quilt and NeoForge, Minecraft 1.21.1 and newer): its GitHub releases name every version and loader
+/// (`ResinVR-2.0.0-fabric-1.21.1.jar`). It opens the game straight in VR when given `-Dresinvr.start=true`.
 pub const RESIN_VR_GITHUB: &str = "gh:ResinCoreAI/ResinVR";
+/// Resin VR 1.x, the earlier Vivecraft fork (LGPL-3.0, mod id `vivecraft`), now in its own repository: builds for
+/// Forge and Minecraft 1.18.2 - 1.20.x, where Resin VR has none yet, and VR players' server side (Vivecraft's), which
+/// Resin VR 2 doesn't have yet. Same file names, same `-Dresinvr.start`.
+pub const RESIN_VR_FORK_GITHUB: &str = "gh:ResinCoreAI/ResinVR-Vivecraft";
 /// Vivecraft on Modrinth (LGPL-3.0): builds for Fabric/Quilt, Forge and NeoForge, Minecraft 1.18.2 and newer. Used
 /// where Resin VR has no build.
 pub const VIVECRAFT_MODRINTH: &str = "wGoQDPN5";
@@ -262,14 +267,16 @@ pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
         }
         VrStep::Install => {
             let runtime = running.unwrap_or("VR");
-            // Resin VR first; Vivecraft where Resin VR has no build for this version and loader.
+            // Resin VR first; Resin VR 1 (the Vivecraft fork), then Vivecraft, where it has no build for this version and
+            // loader.
             let added = if inst.loader == LoaderType::Vanilla {
                 install_vanilla(&inst.id).await
+            } else if crate::content::github::install(&inst.id, RESIN_VR_GITHUB, ContentKind::Mod, None).await.is_ok()
+                || crate::content::github::install(&inst.id, RESIN_VR_FORK_GITHUB, ContentKind::Mod, None).await.is_ok()
+            {
+                Ok("Resin VR")
             } else {
-                match crate::content::github::install(&inst.id, RESIN_VR_GITHUB, ContentKind::Mod, None).await {
-                    Ok(()) => Ok("Resin VR"),
-                    Err(_) => crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await.map(|()| "Vivecraft"),
-                }
+                crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await.map(|()| "Vivecraft")
             };
             match added {
                 Ok(name) => lines.push((format!("VR mode: {runtime} is running, so {name} is added to this instance"), false)),
@@ -312,7 +319,8 @@ pub async fn with_fabric(inst: &Instance) -> Result<Instance> {
     Ok(game)
 }
 
-/// Adds the VR mod's Fabric build to a vanilla instance: Resin VR, else Vivecraft. Returns which one was added.
+/// Adds the VR mod's Fabric build to a vanilla instance: Resin VR, else Resin VR 1 (the Vivecraft fork), else
+/// Vivecraft. Returns which one was added.
 pub async fn install_vanilla(id: &str) -> Result<&'static str> {
     let inst = crate::core::instances::get(id).await?;
     if !vanilla_vr_possible(&inst) {
@@ -323,7 +331,11 @@ pub async fn install_vanilla(id: &str) -> Result<&'static str> {
     crate::core::events::Task::run(crate::tr!("vr.installing", "Adding Resin VR made for this version…"), Some(inst.id.clone()), move |task| async move {
         use crate::content::index::{load_index, save_index};
         let mut idx = load_index(&fabric.id).await;
-        let name = match crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_GITHUB, ContentKind::Mod, None).await {
+        let mut resin = crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_GITHUB, ContentKind::Mod, None).await;
+        if resin.is_err() {
+            resin = crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_FORK_GITHUB, ContentKind::Mod, None).await;
+        }
+        let name = match resin {
             Ok(()) => "Resin VR",
             Err(_) => {
                 let mut guard = crate::content::dupes::Guard::open(&fabric, ContentKind::Mod, &idx).await;

@@ -1342,7 +1342,20 @@ const VIVECRAFT_SPIGOT: &str = "o8TGTrsR";
 /// Whether a server jar is VR players' server side: Resin VR or Vivecraft (mods), or Vivecraft Spigot Extension.
 fn is_vr_jar(project_id: &str, name: &str) -> bool {
     let lower = name.to_lowercase();
-    [crate::game::vr::RESIN_VR_GITHUB, crate::game::vr::VIVECRAFT_MODRINTH, VIVECRAFT_SPIGOT].contains(&project_id) || lower.contains("vivecraft") || lower.starts_with("resinvr")
+    [crate::game::vr::RESIN_VR_GITHUB, crate::game::vr::RESIN_VR_FORK_GITHUB, crate::game::vr::VIVECRAFT_MODRINTH, VIVECRAFT_SPIGOT].contains(&project_id)
+        || lower.contains("vivecraft")
+        || lower.starts_with("resinvr")
+}
+
+/// Where a server gets a project: Resin VR's server side still comes from Resin VR 1 (the Vivecraft fork, which VR
+/// players' clients talk to), also for servers that installed it before Resin VR 2 took over the repository, so an
+/// update never swaps it for Resin VR 2's client-only build.
+fn server_project(project_id: &str) -> &str {
+    if project_id == crate::game::vr::RESIN_VR_GITHUB {
+        crate::game::vr::RESIN_VR_FORK_GITHUB
+    } else {
+        project_id
+    }
 }
 
 /// The server's VR jars (on or switched off): a hybrid's are its mods.
@@ -1391,7 +1404,7 @@ pub async fn vr_set(id: &str, on: bool) -> Result<()> {
         if !modded {
             return install(id, VIVECRAFT_SPIGOT, None, Some("mods")).await;
         }
-        return match install(id, crate::game::vr::RESIN_VR_GITHUB, None, Some("mods")).await {
+        return match install(id, crate::game::vr::RESIN_VR_FORK_GITHUB, None, Some("mods")).await {
             Ok(()) => Ok(()),
             Err(_) => install(id, crate::game::vr::VIVECRAFT_MODRINTH, None, Some("mods")).await,
         };
@@ -1710,7 +1723,7 @@ pub async fn versions(id: &str, project_id: &str, area: Option<&str>) -> Result<
     let mc = meta.mc_version.clone();
     if project_id.starts_with(github::PREFIX) {
         let loaders = mr_loaders(&meta);
-        return Ok(github::releases(project_id)
+        return Ok(github::releases(server_project(project_id))
             .await?
             .into_iter()
             .map(|r| {
@@ -1822,6 +1835,7 @@ pub async fn versions(id: &str, project_id: &str, area: Option<&str>) -> Result<
 
 /// Finds the file for `version_id` (or the newest compatible version) of a project.
 async fn resolve(meta: &ServerMeta, project_id: &str, version_id: Option<&str>) -> Result<Resolved> {
+    let project_id = server_project(project_id);
     let target = format!("{} {}", meta.kind.label(), meta.mc_version);
     if project_id.starts_with(github::PREFIX) {
         let repo = github::repo(project_id).await?;
@@ -2231,6 +2245,10 @@ mod vr_tests {
     #[test]
     fn vr_jars_are_known_by_project_or_name() {
         assert!(super::is_vr_jar("gh:ResinCoreAI/ResinVR", "anything.jar"));
+        assert!(super::is_vr_jar("gh:ResinCoreAI/ResinVR-Vivecraft", "anything.jar"));
+        // Servers keep Resin VR 1 (Vivecraft's server side), also when they installed it under the old name.
+        assert_eq!(super::server_project("gh:ResinCoreAI/ResinVR"), "gh:ResinCoreAI/ResinVR-Vivecraft");
+        assert_eq!(super::server_project("gh:someone/else"), "gh:someone/else");
         assert!(super::is_vr_jar("", "ResinVR-1.0.0-fabric-1.21-1.21.1.jar"));
         assert!(super::is_vr_jar("", "vivecraft-1.21.1-1.3.15-neoforge.jar"));
         assert!(super::is_vr_jar("o8TGTrsR", "VSE.jar"));

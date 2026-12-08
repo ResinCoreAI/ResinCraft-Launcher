@@ -590,6 +590,27 @@ mod tests {
         assert_eq!(picked("1.21.7", &["fabric"]), Some("ResinVR-1.0.0-fabric-1.21.6-1.21.7-1.21.8.jar"));
         assert_eq!(picked("26.1.2", &["fabric"]), Some("ResinVR-1.0.0-fabric-26.1.jar"));
         assert_eq!(picked("26.3", &["neoforge"]), Some("ResinVR-1.0.0-neoforge-26.3.jar"));
+    }
+
+    #[test]
+    fn resin_vr_2_files_are_picked_by_version() {
+        let names = [
+            "ResinVR-2.0.0-fabric-1.21.1.jar",
+            "ResinVR-2.0.0-fabric-1.21.6-1.21.7-1.21.8.jar",
+            "ResinVR-2.0.0-fabric-26.1.jar",
+            "ResinVR-2.0.0-neoforge-1.21.1.jar",
+            "ResinVR-2.0.0-neoforge-1.21.11.jar",
+        ];
+        let assets: Vec<Value> = names.iter().map(|n| serde_json::json!({ "name": n, "browser_download_url": format!("https://example.invalid/{n}") })).collect();
+        let release: Release = serde_json::from_value(serde_json::json!({ "tag_name": "v2.0.0", "html_url": "https://example.invalid", "assets": assets })).unwrap();
+        let picked = |mc: &str, loaders: &[&str]| pick(&release, mc, loaders).map(|a| a.name.as_str());
+        assert_eq!(picked("1.21.1", &["fabric"]), Some("ResinVR-2.0.0-fabric-1.21.1.jar"));
+        assert_eq!(picked("1.21.7", &["quilt", "fabric"]), Some("ResinVR-2.0.0-fabric-1.21.6-1.21.7-1.21.8.jar"));
+        assert_eq!(picked("26.1.2", &["fabric"]), Some("ResinVR-2.0.0-fabric-26.1.jar"));
+        assert_eq!(picked("1.21.11", &["neoforge"]), Some("ResinVR-2.0.0-neoforge-1.21.11.jar"));
+        // No build: the launcher falls back to Resin VR 1 (the Vivecraft fork), then Vivecraft.
+        assert_eq!(picked("1.21.2", &["fabric"]), None);
+        assert_eq!(picked("1.20.1", &["forge"]), None);
         // Versions a loader's build doesn't run on get nothing, not a neighbour's build listed in a range.
         assert_eq!(picked("1.21.6", &["neoforge"]), None);
         assert_eq!(picked("1.21.9", &["neoforge"]), None);

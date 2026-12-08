@@ -649,7 +649,7 @@ export function mockApi(): ResinApi {
       runtimes: () => wait({ steamvr: true, openxr: 'SteamVR', oculus: false }),
       install: async (id) => {
         if (!mods.some((m) => m.projectId === 'gh:ResinCoreAI/ResinVR'))
-          mods.push({ filename: 'ResinVR-1.0.0-fabric-1.21-1.21.1.jar', enabled: true, size: 3_100_000, kind: 'mod', title: 'Resin VR', projectId: 'gh:ResinCoreAI/ResinVR', versionNumber: '1.0.0' })
+          mods.push({ filename: 'ResinVR-2.0.0-fabric-1.21-1.21.1.jar', enabled: true, size: 2_390_000, kind: 'mod', title: 'Resin VR', projectId: 'gh:ResinCoreAI/ResinVR', versionNumber: '2.0.0' })
         await wait(undefined, 800)
         runs.modsChanged(id)
         return 'Resin VR'
