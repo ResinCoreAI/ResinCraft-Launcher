@@ -183,16 +183,21 @@ fn facets(q: &SearchQuery) -> Vec<Vec<String>> {
     facets
 }
 
-pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
-    let facets = facets(q);
-    let url = format!(
+/// The search's address. The relay loads the ones Discover opens with ahead, by these very addresses (its
+/// discover.rs `preload_lists`; `tests::discover_opens_with_what_the_relay_preloads`).
+fn search_url(q: &SearchQuery) -> Result<String> {
+    Ok(format!(
         "{API}/search?query={}&facets={}&index={}&offset={}&limit={}",
         enc(&q.query),
-        enc(&serde_json::to_string(&facets)?),
+        enc(&serde_json::to_string(&facets(q))?),
         enc(q.sort.as_deref().unwrap_or("relevance")),
         q.offset.unwrap_or(0),
         q.limit.unwrap_or(20)
-    );
+    ))
+}
+
+pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
+    let url = search_url(q)?;
     #[derive(Deserialize)]
     struct Res {
         hits: Vec<MrHit>,
@@ -1180,6 +1185,20 @@ pub async fn pack_mods(version_id: &str) -> Result<Vec<crate::core::types::PackM
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discover_opens_with_what_the_relay_preloads() {
+        let q = |kind: &str, offset: u32| -> SearchQuery {
+            serde_json::from_value(serde_json::json!({ "query": "", "kind": kind, "sort": "relevance", "categories": [], "offset": offset, "limit": 20 })).unwrap()
+        };
+        assert_eq!(search_url(&q("mod", 0)).unwrap(), "https://api.modrinth.com/v2/search?query=&facets=%5B%5B%22project_type%3Amod%22%5D%5D&index=relevance&offset=0&limit=20");
+        assert_eq!(
+            search_url(&q("modpack", 20)).unwrap(),
+            "https://api.modrinth.com/v2/search?query=&facets=%5B%5B%22project_type%3Amodpack%22%5D%2C%5B%22categories%3Afabric%22%2C%22categories%3Aquilt%22%2C%22categories%3Aforge%22%2C%22categories%3Aneoforge%22%5D%5D&index=relevance&offset=20&limit=20"
+        );
+        assert_eq!(search_url(&q("resourcepack", 0)).unwrap(), "https://api.modrinth.com/v2/search?query=&facets=%5B%5B%22project_type%3Aresourcepack%22%5D%5D&index=relevance&offset=0&limit=20");
+        assert_eq!(search_url(&q("shader", 0)).unwrap(), "https://api.modrinth.com/v2/search?query=&facets=%5B%5B%22project_type%3Ashader%22%5D%5D&index=relevance&offset=0&limit=20");
+    }
 
     fn query(kind: ContentKind) -> SearchQuery {
         SearchQuery { query: String::new(), kind, source: None, game_version: None, loader: None, sort: None, offset: None, limit: None, categories: Vec::new(), environment: None, open_source: false }

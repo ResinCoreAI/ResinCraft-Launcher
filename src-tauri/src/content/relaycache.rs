@@ -1,4 +1,5 @@
-//! ResinCraft Relay's copy of Modrinth, CurseForge and GitHub answers (the relay's discover.rs). Discover asks the
+//! ResinCraft Relay's copy of Modrinth, CurseForge, GitHub, FTB, ATLauncher and Technic answers (the relay's
+//! discover.rs), with the lists Discover opens with loaded ahead. Discover asks the
 //! relay and the site at the same time and takes the first good answer: a list the relay already has shows at once,
 //! a list it doesn't have costs nothing extra (the site's own answer comes as before), and when the site is down or
 //! slow from here the relay's copy still shows. The relay only keeps GET answers of the API paths Discover uses.

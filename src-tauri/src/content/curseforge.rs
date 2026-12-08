@@ -367,8 +367,9 @@ async fn category_ids(class: u32, wanted: &[String]) -> Vec<u64> {
     out
 }
 
-pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
-    let page_size = q.limit.unwrap_or(20).min(50);
+/// The search's parameters but categories (they need CurseForge's own ids). The relay loads the lists Discover opens
+/// with ahead, by these very addresses (its discover.rs `preload_lists`; `tests::discover_opens_with_what_the_relay_preloads`).
+fn search_params(q: &SearchQuery, page_size: u32) -> Vec<String> {
     let mut params = vec![
         format!("gameId={MINECRAFT}"),
         format!("classId={}", class_of(q.kind)),
@@ -404,6 +405,12 @@ pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
     if let (ContentKind::Mod | ContentKind::Modpack, Some(l), Some(_)) = (q.kind, loader, gv) {
         params.push(format!("modLoaderType={l}"));
     }
+    params
+}
+
+pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
+    let page_size = q.limit.unwrap_or(20).min(50);
+    let mut params = search_params(q, page_size);
     // Discover's categories are Modrinth's ids: matched to CurseForge's own by slug or name.
     if !q.categories.is_empty() {
         let ids = category_ids(class_of(q.kind), &q.categories).await;
@@ -1451,6 +1458,20 @@ pub async fn pack_mods(project_id: &str, version_id: &str) -> Result<Vec<crate::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discover_opens_with_what_the_relay_preloads() {
+        for (kind, class) in [("mod", 6), ("modpack", 4471), ("resourcepack", 12), ("shader", 6552)] {
+            for offset in [0, 20] {
+                let q: SearchQuery =
+                    serde_json::from_value(serde_json::json!({ "query": "", "kind": kind, "sort": "relevance", "categories": [], "offset": offset, "limit": 20 })).unwrap();
+                assert_eq!(
+                    format!("{API}/mods/search?{}", search_params(&q, 20).join("&")),
+                    format!("https://api.curseforge.com/v1/mods/search?gameId=432&classId={class}&index={offset}&pageSize=20&sortOrder=desc&sortField=2")
+                );
+            }
+        }
+    }
 
     #[test]
     fn the_relay_gets_the_api_path_encoded() {

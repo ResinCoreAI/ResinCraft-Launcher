@@ -146,7 +146,9 @@ async fn pack_list() -> Result<Arc<Vec<AtlPack>>> {
     struct Res {
         data: Vec<AtlPack>,
     }
-    let res: Res = fetch_json(&format!("{API}/packs/full/public")).await?;
+    // The relay loads it ahead (its discover.rs `preload_lists`).
+    let url = format!("{API}/packs/full/public");
+    let res: Res = super::relaycache::json(&url, fetch_json(&url)).await?;
     let list = Arc::new(res.data.into_iter().filter(|p| !p.versions.is_empty()).map(sorted).collect::<Vec<_>>());
     *guard = Some(list.clone());
     Ok(list)

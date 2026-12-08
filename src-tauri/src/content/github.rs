@@ -220,10 +220,15 @@ pub async fn search(query: &str, topic: &str, offset: usize, limit: usize) -> Re
         total_count: u64,
         items: Vec<Repo>,
     }
+    let found: Found = get(&search_path(query, topic, offset, limit)).await?;
+    Ok((found.items.into_iter().filter(Repo::wanted).collect(), found.total_count.min(1000)))
+}
+
+/// The search's path. The relay loads Discover's first page of mods ahead by this very address (its discover.rs).
+fn search_path(query: &str, topic: &str, offset: usize, limit: usize) -> String {
     let q = format!("{} topic:{topic} archived:false", query.trim());
     let page = offset / limit.max(1) + 1;
-    let found: Found = get(&format!("/search/repositories?q={}&sort=stars&order=desc&per_page={limit}&page={page}", enc(q.trim()))).await?;
-    Ok((found.items.into_iter().filter(Repo::wanted).collect(), found.total_count.min(1000)))
+    format!("/search/repositories?q={}&sort=stars&order=desc&per_page={limit}&page={page}", enc(q.trim()))
 }
 
 pub async fn repo(id: &str) -> Result<Repo> {
@@ -506,6 +511,14 @@ pub async fn check_updates(inst: &Instance, mods: &mut [ContentItem]) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discover_opens_with_what_the_relay_preloads() {
+        assert_eq!(
+            format!("{API}{}", search_path("", "minecraft-mod", 0, 20)),
+            "https://api.github.com/search/repositories?q=topic%3Aminecraft-mod%20archived%3Afalse&sort=stars&order=desc&per_page=20&page=1"
+        );
+    }
 
     #[test]
     fn file_names_fit_their_target() {

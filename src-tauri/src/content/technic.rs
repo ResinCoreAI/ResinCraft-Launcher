@@ -121,7 +121,8 @@ async fn pack(slug: &str) -> Result<Arc<TechnicPack>> {
     if let Some(p) = PACKS.lock().unwrap().as_ref().and_then(|m| m.get(slug).cloned()) {
         return Ok(p);
     }
-    let p: Arc<TechnicPack> = Arc::new(fetch_json(&q(&format!("/modpack/{}", enc(slug)))).await?);
+    let url = q(&format!("/modpack/{}", enc(slug)));
+    let p: Arc<TechnicPack> = Arc::new(super::relaycache::json(&url, fetch_json(&url)).await?);
     PACKS.lock().unwrap().get_or_insert_with(HashMap::new).insert(slug.to_string(), p.clone());
     Ok(p)
 }
@@ -162,7 +163,9 @@ pub async fn search(sq: &SearchQuery) -> Result<SearchResult> {
     }
     let term = sq.query.trim();
     // Search returns at most ~15 matches and trending ~20, both without details; fetch those per pack.
-    let res: Res = fetch_json(&if term.is_empty() { q("/trending") } else { q(&format!("/search?q={}", enc(term))) }).await?;
+    // The relay loads the trending list and its packs ahead (its discover.rs `TECHNIC_BUILD` is this `BUILD`).
+    let url = if term.is_empty() { q("/trending") } else { q(&format!("/search?q={}", enc(term))) };
+    let res: Res = super::relaycache::json(&url, fetch_json(&url)).await?;
     let packs: Vec<Option<Arc<TechnicPack>>> = stream::iter(res.modpacks).map(|h| async move { pack(&h.slug).await.ok() }).buffered(16).collect().await;
     let mut list: Vec<Arc<TechnicPack>> = packs.into_iter().flatten().filter(|p| p.url().is_some() || p.solder().is_some()).collect();
     if let Some(gv) = sq.game_version.as_deref().filter(|v| !v.is_empty()) {
@@ -570,4 +573,16 @@ pub async fn pack_mods(project_id: &str, version_id: &str) -> Result<Vec<crate::
             Some(PackMod { title, id: None, source: None, icon_url: None, file: Some(name.to_string()) })
         })
         .collect())
+}
+
+#[cfg(test)]
+mod preload_tests {
+    use super::*;
+
+    #[test]
+    fn discover_opens_with_what_the_relay_preloads() {
+        // The relay's discover.rs builds these with its own TECHNIC_BUILD: change both together.
+        assert_eq!(q("/trending"), "https://api.technicpack.net/trending?build=1170");
+        assert_eq!(q(&format!("/modpack/{}", enc("tekkit"))), "https://api.technicpack.net/modpack/tekkit?build=1170");
+    }
 }

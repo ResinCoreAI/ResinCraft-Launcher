@@ -24,6 +24,9 @@ use crate::core::types::{
 use crate::{err_tr, tr};
 
 const API: &str = "https://api.feed-the-beast.com/v1/modpacks/public";
+/// The most installed packs, what the FTB tab opens with. The relay loads it and its first 40 packs ahead (its
+/// discover.rs `FTB_POPULAR`).
+const POPULAR: &str = "https://api.feed-the-beast.com/v1/modpacks/public/modpack/popular/installs/100";
 
 fn ftb_id(project_id: &str) -> u64 {
     project_id.strip_prefix("ftb:").unwrap_or(project_id).parse().unwrap_or(0)
@@ -139,7 +142,8 @@ async fn pack(id: u64) -> Result<Arc<FtbPack>> {
     if let Some(p) = PACKS.lock().unwrap().as_ref().and_then(|m| m.get(&id).cloned()) {
         return Ok(p);
     }
-    let p: Arc<FtbPack> = Arc::new(fetch_json(&format!("{API}/modpack/{id}")).await?);
+    let url = format!("{API}/modpack/{id}");
+    let p: Arc<FtbPack> = Arc::new(super::relaycache::json(&url, fetch_json(&url)).await?);
     PACKS.lock().unwrap().get_or_insert_with(HashMap::new).insert(id, p.clone());
     Ok(p)
 }
@@ -178,24 +182,41 @@ pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
     }
     let term = q.query.trim();
     // FTB's search needs at least 3 characters; otherwise list the most installed packs.
-    let ids: Ids = if term.chars().count() >= 3 {
-        fetch_json(&format!("{API}/modpack/search/50?term={}", urlencoding::encode(term))).await?
-    } else {
-        fetch_json(&format!("{API}/modpack/popular/installs/100")).await?
+    let url = if term.chars().count() >= 3 { format!("{API}/modpack/search/50?term={}", urlencoding::encode(term)) } else { POPULAR.to_string() };
+    let ids: Ids = super::relaycache::json(&url, fetch_json(&url)).await?;
+    let ids = ids.packs.unwrap_or_default();
+    let offset = q.offset.unwrap_or(0) as usize;
+    let limit = q.limit.unwrap_or(20) as usize;
+    let gv = q.game_version.as_deref().filter(|v| !v.is_empty());
+    let fits = |p: &FtbPack| !p.versions.is_empty() && gv.is_none_or(|gv| p.versions.iter().any(|v| v.target("game").map(|t| t.version.as_str()) == Some(gv)));
+    let fetch = |ids: &[u64]| {
+        let ids = ids.to_vec();
+        async move {
+            let packs: Vec<Option<Arc<FtbPack>>> = stream::iter(ids).map(|id| async move { pack(id).await.ok() }).buffered(16).collect().await;
+            packs.into_iter().flatten().collect::<Vec<_>>()
+        }
     };
-    let packs: Vec<Option<Arc<FtbPack>>> = stream::iter(ids.packs.unwrap_or_default()).map(|id| async move { pack(id).await.ok() }).buffered(16).collect().await;
-    let mut list: Vec<Arc<FtbPack>> = packs.into_iter().flatten().filter(|p| !p.versions.is_empty()).collect();
-    if let Some(gv) = q.game_version.as_deref().filter(|v| !v.is_empty()) {
-        list.retain(|p| p.versions.iter().any(|v| v.target("game").map(|t| t.version.as_str()) == Some(gv)));
+    // In FTB's own order (no other sort), only the packs up to this page are needed: one page of 20 instead of all
+    // 100 (each is its own request). The ones before this page were fetched for the page before (kept for the session).
+    if matches!(q.sort.as_deref(), None | Some("relevance")) {
+        let want = offset + limit;
+        let (mut list, mut done) = (Vec::new(), 0);
+        while list.len() < want && done < ids.len() {
+            let next = (done + want - list.len()).min(ids.len());
+            list.extend(fetch(&ids[done..next]).await.into_iter().filter(|p| fits(p)));
+            done = next;
+        }
+        // Not all fetched yet: the ones left count as if they all fit (a page may come up a little short at the end).
+        let total = list.len() + (ids.len() - done);
+        return Ok(SearchResult { hits: list.iter().skip(offset).take(limit).map(|p| to_hit(p)).collect(), total: total as u64, offset: offset as u64 });
     }
+    let mut list: Vec<Arc<FtbPack>> = fetch(&ids).await.into_iter().filter(|p| fits(p)).collect();
     match q.sort.as_deref() {
         Some("updated" | "newest") => list.sort_by_key(|p| std::cmp::Reverse(p.updated)),
         Some("downloads") => list.sort_by_key(|p| std::cmp::Reverse(p.installs)),
         Some("follows") => list.sort_by_key(|p| std::cmp::Reverse(p.plays)),
         _ => {}
     }
-    let offset = q.offset.unwrap_or(0) as usize;
-    let limit = q.limit.unwrap_or(20) as usize;
     Ok(SearchResult { hits: list.iter().skip(offset).take(limit).map(|p| to_hit(p)).collect(), total: list.len() as u64, offset: offset as u64 })
 }
 
@@ -402,6 +423,12 @@ pub(crate) fn forget_cache(project_id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discover_opens_with_what_the_relay_preloads() {
+        assert_eq!(POPULAR, "https://api.feed-the-beast.com/v1/modpacks/public/modpack/popular/installs/100");
+        assert_eq!(format!("{API}/modpack/35"), "https://api.feed-the-beast.com/v1/modpacks/public/modpack/35");
+    }
 
     #[test]
     fn reads_curseforge_ids_sent_as_text() {
