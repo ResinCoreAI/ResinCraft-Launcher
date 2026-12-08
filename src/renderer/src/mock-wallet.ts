@@ -18,7 +18,9 @@ const admin = {
   fileTopups: [10000, 20000, 50000, 100000],
   pending: 1,
   refundOnCancel: true,
-  refundOnCancelFromFile: true
+  refundOnCancelFromFile: true,
+  fullRefundHours: 24,
+  fullRefundFromFile: true
 }
 
 interface Book {
@@ -191,7 +193,14 @@ export function mockWalletAdmin(method: string, path: string, b: Row, subs: Row[
   }
   let who: string | undefined = q.get('uuid') ?? (q.get('name') ? findUuid({ name: q.get('name')! }) : undefined)
   if (method === 'POST') {
-    if (p.endsWith('/refunds')) {
+    if (p.endsWith('/full-refund')) {
+      if (b.reset) Object.assign(admin, { fullRefundHours: 24, fullRefundFromFile: true })
+      else {
+        const h = Number(b.hours)
+        if (!Number.isInteger(h) || h < 0 || h > 8760) throw new Error('The relay refused: hours: a whole number from 0 (off) to 8760')
+        Object.assign(admin, { fullRefundHours: h, fullRefundFromFile: false })
+      }
+    } else if (p.endsWith('/refunds')) {
       if (b.reset) Object.assign(admin, { refundOnCancel: true, refundOnCancelFromFile: true })
       else Object.assign(admin, { refundOnCancel: !!b.on, refundOnCancelFromFile: false })
     } else if (p.endsWith('/switch')) {
@@ -239,6 +248,10 @@ export function mockWalletAdmin(method: string, path: string, b: Row, subs: Row[
     fileTopups: admin.fileTopups,
     refundOnCancel: admin.refundOnCancel,
     refundOnCancelFromFile: admin.refundOnCancelFromFile,
+    fullRefundHours: admin.fullRefundHours,
+    fullRefundFromFile: admin.fullRefundFromFile,
+    fileFullRefundHours: 24,
+    maxFullRefundHours: 8760,
     methods: methods(),
     outstanding: all.reduce((n, [, x]) => n + x.balance, 0),
     accounts: all.filter(([, x]) => x.balance > 0).length,
@@ -258,6 +271,7 @@ export function mockWalletAdmin(method: string, path: string, b: Row, subs: Row[
       uuid: who,
       name: x.name,
       balance: x.balance,
+      given: 0,
       history: x.history.map((e) => ({ ...entry(key(who!), e), uuid: undefined, name: undefined })),
       older: x.history.length > 20 ? { entries: 14, net: 12000, from: now() - 86400 * 400, until: now() - 86400 * 100 } : null,
       purchases: subs
@@ -274,7 +288,10 @@ export function mockWalletAdmin(method: string, path: string, b: Row, subs: Row[
           periodEnd: s.period_end,
           created: now() - 86400 * 10,
           unused: unused(s),
-          refunded: s.refunded ?? 0
+          refunded: s.refunded ?? 0,
+          given: 0,
+          refundValue: unused(s) || s.amount,
+          fullRefundUntil: 0
         }))
     }
   }

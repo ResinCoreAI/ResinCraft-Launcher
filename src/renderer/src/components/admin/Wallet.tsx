@@ -1,7 +1,7 @@
 // Admin → Payments → Resin Credit: the Store's wallet, as the relay dashboard's Resin Credit page has it. The switch,
 // the top-up amounts, what's outstanding, every balance and the newest ledger entries, and one account opened: its
 // ledger, giving or taking credit with a note, and refunding its purchases as credit (never money).
-// Routes: GET /api/payments/wallet[?uuid=|?name=], POST /api/payments/wallet/{switch,topups,grant,deduct,refund}.
+// Routes: GET /api/payments/wallet[?uuid=|?name=], POST /api/payments/wallet/{switch,topups,grant,deduct,refund,refunds,full-refund}.
 import { useEffect, useState } from 'react'
 import { Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react'
 import { currentLanguage, t, type Key } from '../../i18n'
@@ -22,6 +22,8 @@ interface Entry {
   /** In `recent`: whose. */
   uuid?: string
   name?: string
+  /** How much of `amount` was given credit (spent from it, or put back into it by a refund). */
+  given?: number
 }
 interface Purchase {
   id: string
@@ -37,6 +39,12 @@ interface Purchase {
   /** What its days left are worth (running ones). */
   unused?: number
   refunded?: number
+  /** Paid with given credit: a refund gives this share back as given credit. */
+  given?: number
+  /** What a refund gives back by default (all of it inside the full-refund window). Missing on older relays. */
+  refundValue?: number
+  /** Until when a refund gives back all it cost (0: no window). */
+  fullRefundUntil?: number
 }
 interface WalletData {
   enabled: boolean
@@ -50,6 +58,11 @@ interface WalletData {
   /** Cancelling a running purchase gives its unused time back as credit (refundable products only). */
   refundOnCancel?: boolean
   refundOnCancelFromFile?: boolean
+  /** A refund within this many hours of paying gives back all it cost (0: off). Missing on relays from before it. */
+  fullRefundHours?: number
+  fullRefundFromFile?: boolean
+  fileFullRefundHours?: number
+  maxFullRefundHours?: number
   /** Players may type their own top-up, from `customMin` to `customMax`; card top-ups start at `cardMin`; an unpaid
    *  top-up is cancelled after `topupExpireMinutes`. Missing on relays from before these. */
   customTopup?: boolean
@@ -68,6 +81,8 @@ interface WalletData {
     uuid: string
     name?: string
     balance: number
+    /** The part of the balance that was given (can't be sent to a friend). */
+    given?: number
     history: Entry[]
     older?: { entries: number; net: number; from: number; until: number } | null
     purchases?: Purchase[]
@@ -150,6 +165,43 @@ function TopupRules({ d, act }: { d: WalletData; act: ReturnType<typeof useAct> 
       </div>
       <div className="row end">
         <button className="btn sm primary" onClick={save}>
+          {t('common.save')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** The full-refund window: a refund within this many hours of paying gives back all it cost. */
+function FullRefund({ d, act }: { d: WalletData; act: ReturnType<typeof useAct> }) {
+  const [hours, setHours] = useState(String(d.fullRefundHours ?? 0))
+  useEffect(() => setHours(String(d.fullRefundHours ?? 0)), [d.fullRefundHours])
+  const max = d.maxFullRefundHours ?? 8760
+  const n = Number(hours)
+  const ok = hours !== '' && Number.isInteger(n) && n >= 0 && n <= max
+  return (
+    <div className="setting stack">
+      <div className="row">
+        <div className="text grow">
+          <b>{t('servers.admin.wallet.fullRefund')}</b>
+          <span>{d.fullRefundHours ? t('servers.admin.wallet.fullRefundOn', { hours: d.fullRefundHours }) : t('servers.admin.wallet.fullRefundOff')}</span>
+          <span className="hint">{t('servers.admin.wallet.givenBack')}</span>
+          {d.fullRefundFromFile && <span className="hint">{t('servers.admin.wallet.fullRefundFromFile')}</span>}
+        </div>
+        {!d.fullRefundFromFile && (
+          <button className="btn sm" onClick={() => void act('/api/payments/wallet/full-refund', { reset: true }, 'servers.admin.pay.saved')}>
+            {t('servers.admin.set.reset')}
+          </button>
+        )}
+      </div>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('servers.admin.wallet.fullRefundHours')}</span>
+          <input className="input" inputMode="numeric" value={hours} onChange={(e) => setHours(e.target.value.replace(/[^\d]/g, ''))} />
+        </label>
+      </div>
+      <div className="row end">
+        <button className="btn sm primary" disabled={!ok} onClick={() => void act('/api/payments/wallet/full-refund', { hours: n }, 'servers.admin.pay.saved')}>
           {t('common.save')}
         </button>
       </div>
@@ -242,6 +294,7 @@ export function WalletAdmin({ open }: { open?: { uuid: string; refund?: string }
               />
             </div>
           )}
+          {data.fullRefundHours !== undefined && <FullRefund d={data} act={act} />}
           <div className="setting">
             {data.switchFromFile ? (
               <span className="hint">{t('servers.admin.wallet.switchFromFile')}</span>
@@ -399,6 +452,7 @@ function Ledger({ entries, cur, onOpen }: { entries: Entry[]; cur: string; onOpe
           <div className="rc-entry-amount">
             <b className={e.amount < 0 ? 'rc-out' : 'rc-in'}>{signed(e.amount, cur)}</b>
             <span className="hint">{t('servers.wallet.after', { balance: money(e.balanceAfter, cur) })}</span>
+            {e.given ? <span className="hint">{t('servers.admin.wallet.entryGiven', { amount: money(e.given, cur) })}</span> : null}
           </div>
         </div>
       ))}
@@ -443,6 +497,7 @@ function AccountView({ d, act, refund, onClose }: { d: WalletData; act: Act; ref
         <div className="setting stack">
           <div className="stats admin-stats">
             <Stat label={t('servers.wallet.balance')} value={money(a.balance, cur)} tone={a.balance ? 'ok' : undefined} />
+            {a.given !== undefined && <Stat label={t('servers.admin.wallet.givenStat')} value={money(a.given, cur)} />}
             <Stat label={t('servers.admin.wallet.entries')} value={a.history.length + (a.older?.entries ?? 0)} />
           </div>
           <span className="hint mono">{a.uuid}</span>
@@ -517,7 +572,11 @@ function AccountView({ d, act, refund, onClose }: { d: WalletData; act: Act; ref
                 <span>
                   {t(p.yearly ? 'servers.admin.pay.yearly' : 'servers.admin.pay.monthly')} · {money(p.amount, cur)} · {p.method ? t(`servers.relayPlan.method.${p.method}` as Key) : p.source}
                   {p.active && p.unused ? ` · ${t('servers.admin.wallet.unused', { amount: money(p.unused, cur) })}` : ''}
+                  {p.given ? ` · ${t('servers.admin.wallet.paidGiven', { amount: money(p.given, cur) })}` : ''}
                 </span>
+                {!p.refunded && (p.fullRefundUntil ?? 0) * 1000 > Date.now() && (
+                  <span className="hint">{t('servers.admin.wallet.fullRefundUntil', { when: when(p.fullRefundUntil!) })}</span>
+                )}
                 <span className="hint">
                   {p.periodEnd ? t('servers.admin.pay.periodEnds', { when: when(p.periodEnd) }) : t('servers.admin.pay.neverEnds')} · <span className="mono">{p.id}</span>
                 </span>
@@ -549,7 +608,7 @@ function AccountView({ d, act, refund, onClose }: { d: WalletData; act: Act; ref
 /** Refund as credit: ends the purchase now and gives credit back (never money); the amount starts at the relay's
  * suggestion (the unused part of a running purchase, else what was paid). */
 function RefundModal({ p, cur, who, act, onClose }: { p: Purchase; cur: string; who: string; act: Act; onClose: () => void }) {
-  const suggested = p.active && p.unused ? p.unused : p.amount
+  const suggested = p.refundValue ?? (p.active && p.unused ? p.unused : p.amount)
   const [amount, setAmount] = useState((suggested / 100).toFixed(2))
   const [note, setNote] = useState(t('servers.admin.wallet.refundNote', { name: p.name }))
   const [busy, setBusy] = useState(false)
@@ -585,6 +644,8 @@ function RefundModal({ p, cur, who, act, onClose }: { p: Purchase; cur: string; 
           ? t('servers.admin.wallet.refundPaidUnused', { paid: money(p.amount, cur), unused: money(p.unused ?? 0, cur) })
           : t('servers.admin.wallet.refundPaid', { paid: money(p.amount, cur) })}
       </p>
+      {(p.fullRefundUntil ?? 0) * 1000 > Date.now() && <p className="hint">{t('servers.admin.wallet.refundFull', { when: when(p.fullRefundUntil!) })}</p>}
+      {(p.given ?? 0) > 0 && <p className="hint">{t('servers.admin.wallet.refundGiven', { amount: money(p.given!, cur) })}</p>}
       <div className="listing-fields">
         <label className="field">
           <span>{t('servers.admin.wallet.amountIn', { currency: cur.toUpperCase() })}</span>
