@@ -158,7 +158,7 @@ fn download_page(url: &str) -> (String, bool) {
     }
 }
 
-pub async fn get_in_window(url: &str, title: &str) -> Result<bool> {
+pub async fn get_in_window(url: &str, title: &str, file_name: Option<&str>) -> Result<bool> {
     use tauri::webview::DownloadEvent;
     use tauri::{WebviewUrl, WebviewWindowBuilder, WindowEvent};
     let (url, auto) = download_page(url);
@@ -172,7 +172,7 @@ pub async fn get_in_window(url: &str, title: &str) -> Result<bool> {
     let app = crate::core::ctx::app().ok_or_else(|| anyhow!("Not available without the app window"))?;
     let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
     let tx = Arc::new(Mutex::new(Some(tx)));
-    let (dl_tx, close_tx) = (tx.clone(), tx.clone());
+    let (dl_tx, close_tx, seen_tx) = (tx.clone(), tx.clone(), tx.clone());
     let dir = kept.clone();
     let builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(page));
     #[cfg(windows)]
@@ -225,9 +225,44 @@ pub async fn get_in_window(url: &str, title: &str) -> Result<bool> {
             }
         }
     });
+    // WebView2 doesn't always say a download finished (a page can start it in a pop-up of its own, which saves to
+    // Downloads), so the file turning up in one of the folders `place` looks in also counts as done.
+    if let Some(wanted) = file_name.map(str::to_string).filter(|n| !n.is_empty()) {
+        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
+        tokio::spawn(async move {
+            let mut dirs = vec![kept_dir(), shell::downloads_dir()];
+            dirs.extend(settings::get().await.watch_folders.iter().map(PathBuf::from).filter(|d| !d.as_os_str().is_empty()));
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                if seen_tx.lock().unwrap().is_none() {
+                    return;
+                }
+                if downloaded_since(&dirs, &wanted, since).await {
+                    if let Some(tx) = seen_tx.lock().unwrap().take() {
+                        let _ = tx.send(true);
+                    }
+                    return;
+                }
+            }
+        });
+    }
     let got = rx.await.unwrap_or(false);
     close_window();
     Ok(got)
+}
+
+/// Whether `wanted` (or a browser's "name (1).jar" copy of it) was saved in one of `dirs` since `since`. Browsers
+/// write to a ".crdownload"/".part" name and rename the file when it's done, so the name only shows up finished.
+async fn downloaded_since(dirs: &[PathBuf], wanted: &str, since: std::time::SystemTime) -> bool {
+    for dir in dirs {
+        for name in file_names(dir).await.iter().filter(|n| same_file_name(n, wanted)) {
+            let Ok(meta) = tokio::fs::metadata(dir.join(name)).await else { continue };
+            if meta.is_file() && meta.len() > 0 && meta.modified().is_ok_and(|m| m >= since) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Puts the pending files found in the kept copies, `extra` folders, Downloads or the watch folders into `root`
@@ -415,6 +450,23 @@ mod tests {
         assert!(is_the_file(&f, &p(Some(5), Some("aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d"))).await);
         assert!(!is_the_file(&f, &p(Some(6), None)).await);
         assert!(!is_the_file(&f, &p(Some(5), Some("0000000000000000000000000000000000000000"))).await);
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+    }
+
+    #[tokio::test]
+    async fn a_finished_download_closes_the_window_but_not_a_half_or_an_old_one() {
+        let dir = std::env::temp_dir().join(format!("resincraft-manual-seen-{}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let dirs = [dir.clone()];
+        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
+        tokio::fs::write(dir.join("species-3.5.jar.crdownload"), b"half").await.unwrap();
+        tokio::fs::write(dir.join("species-3.5 (1).jar"), b"").await.unwrap();
+        assert!(!downloaded_since(&dirs, "species-3.5.jar", since).await);
+        // Already there before the window opened: not this download.
+        tokio::fs::write(dir.join("species-3.5 (1).jar"), b"old").await.unwrap();
+        assert!(!downloaded_since(&dirs, "species-3.5.jar", std::time::SystemTime::now() + std::time::Duration::from_secs(60)).await);
+        assert!(downloaded_since(&dirs, "species-3.5.jar", since).await);
+        assert!(!downloaded_since(&dirs, "other.jar", since).await);
         let _ = tokio::fs::remove_dir_all(&dir).await;
     }
 }

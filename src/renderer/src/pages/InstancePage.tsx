@@ -866,7 +866,7 @@ function PendingDownloads({ inst, onDone }: { inst: Instance; onDone: () => void
   /** The author's page in a ResinCraft window (the browser where there's none); false: closed without a download. */
   const getFile = useCallback(async (p: PendingDownload) => {
     try {
-      const got = await api.instances.pendingInWindow(downloadPage(p.url), p.title)
+      const got = await api.instances.pendingInWindow(downloadPage(p.url), p.title, p.fileName)
       if (got) lookNow.current()
       return got
     } catch {
