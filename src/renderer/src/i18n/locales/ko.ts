@@ -1651,6 +1651,8 @@ const dict: Dict = {
   'engine.curseforge.unavailable': '이 ResinCraft 빌드에서는 CurseForge를 사용할 수 없어요.',
   "engine.curseforge.relayDown": "지금은 CurseForge에 연결할 수 없습니다. ResinCraft Relay가 응답을 받지 못했어요. 몇 분 뒤에 다시 시도하세요.",
   "engine.builtbybit.unavailable": "이 ResinCraft 빌드에서는 BuiltByBit 로그인을 쓸 수 없습니다.",
+  "engine.curseforge.relayBusy": "지금 네트워크에서 CurseForge 요청이 너무 많습니다. 몇 분 후에 다시 시도하세요.",
+  "engine.builtbybit.relayDown": "지금은 ResinCraft Relay를 통해 BuiltByBit 로그인에 연결할 수 없습니다. 몇 분 후에 다시 시도하세요.",
   'engine.content.searchTimeout': '사이트가 제시간에 응답하지 않았습니다. 잠시 후 다시 시도하세요.',
   'engine.curseforge.vanillaInstance': '{name}은(는) 바닐라 인스턴스예요. 모드를 쓰려면 모드 로더가 필요하니 먼저 모드 인스턴스를 만드세요.',
   'engine.download.failed': '다운로드 실패: {url}',

@@ -1659,6 +1659,8 @@ const dict: Dict = {
   'engine.curseforge.unavailable': 'CurseForge tidak tersedia di build ResinCraft ini.',
   "engine.curseforge.relayDown": "CurseForge sedang tidak bisa dihubungi: ResinCraft Relay tidak mendapat jawaban. Coba lagi beberapa menit lagi.",
   "engine.builtbybit.unavailable": "Masuk dengan BuiltByBit tidak tersedia di versi ResinCraft ini.",
+  "engine.curseforge.relayBusy": "Terlalu banyak permintaan CurseForge dari jaringanmu saat ini. Coba lagi dalam beberapa menit.",
+  "engine.builtbybit.relayDown": "Masuk dengan BuiltByBit tidak bisa dijangkau melalui ResinCraft Relay saat ini. Coba lagi dalam beberapa menit.",
   'engine.content.searchTimeout': 'Situs tidak menjawab tepat waktu. Coba lagi sebentar lagi.',
   'engine.curseforge.vanillaInstance': '{name} adalah instalasi vanilla. Mod memerlukan loader mod; buat instalasi bermod terlebih dahulu.',
   'engine.download.failed': 'Unduhan gagal: {url}',

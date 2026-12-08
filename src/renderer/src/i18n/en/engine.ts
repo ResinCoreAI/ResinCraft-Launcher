@@ -299,6 +299,8 @@ export default {
   'engine.curseforge.unavailable': "CurseForge isn't available in this build of ResinCraft.",
   "engine.curseforge.relayDown": "CurseForge isn't reachable right now: ResinCraft Relay couldn't get an answer from it. Try again in a few minutes.",
   "engine.builtbybit.unavailable": "BuiltByBit sign-in isn't available in this build of ResinCraft.",
+  "engine.curseforge.relayBusy": "Too many CurseForge requests from your network right now. Try again in a few minutes.",
+  "engine.builtbybit.relayDown": "BuiltByBit sign-in can't be reached through ResinCraft Relay right now. Try again in a few minutes.",
   'engine.content.searchTimeout': "The site didn't answer in time. Try again in a moment.",
   'engine.curseforge.vanillaInstance': '{name} is a vanilla instance. Mods need a mod loader; create a modded instance first.',
   'engine.download.failed': 'Download failed: {url}',

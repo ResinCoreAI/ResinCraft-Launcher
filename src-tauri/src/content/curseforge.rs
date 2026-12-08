@@ -22,7 +22,7 @@ use crate::core::ctx::http;
 use crate::core::events::Task;
 use crate::core::fsutil::safe_join;
 use crate::core::instances;
-use crate::core::net::{download_all, download_file, known_fingerprint, learn_fingerprint, save_verified, send_json, status_of, DownloadItem, Hash};
+use crate::core::net::{body_of, download_all, download_file, known_fingerprint, learn_fingerprint, save_verified, send_json, status_of, DownloadItem, Hash};
 use crate::core::paths;
 use crate::core::settings;
 use crate::core::text::Text;
@@ -253,10 +253,35 @@ pub(crate) async fn cf_raw<T: DeserializeOwned>(path: &str, body: Option<Value>)
     };
     let url = format!("https://{}/api/community/curseforge", relay.domain);
     let req = http().post(&url).json(&serde_json::json!({ "path": api_path(path)?, "body": body }));
-    match send_json(req).await {
-        Err(e) if matches!(status_of(&e), Some(502 | 503)) => bail_tr!("curseforge.relayDown", "CurseForge isn't reachable right now: ResinCraft Relay couldn't get an answer from it. Try again in a few minutes."),
-        r => r,
+    send_json(req).await.map_err(relay_error)
+}
+
+/// What a failed call through ResinCraft Relay tells the player. CurseForge's own answers (a 404 for a file that's
+/// gone, a 400) pass through as they are.
+fn relay_error(e: anyhow::Error) -> anyhow::Error {
+    let body = body_of(&e).unwrap_or_default();
+    match status_of(&e) {
+        // The relay has no CurseForge key, or is from before it asked CurseForge for launchers: CurseForge is hidden
+        // again for a while (`settings::curseforge_available`).
+        Some(503) => {
+            settings::curseforge_relay_off();
+            err_tr!("curseforge.unavailable", "CurseForge isn't available in this build of ResinCraft.")
+        }
+        Some(404) if body.contains("no such community request") => {
+            settings::curseforge_relay_off();
+            err_tr!("curseforge.unavailable", "CurseForge isn't available in this build of ResinCraft.")
+        }
+        Some(429) => err_tr!("curseforge.relayBusy", "Too many CurseForge requests from your network right now. Try again in a few minutes."),
+        Some(s) if s < 500 => e,
+        // 5xx, or the relay didn't answer at all (offline, no connection, timed out).
+        _ => err_tr!("curseforge.relayDown", "CurseForge isn't reachable right now: ResinCraft Relay couldn't get an answer from it. Try again in a few minutes."),
     }
+}
+
+/// An error that only says CurseForge can't be asked through the relay right now (`relay_error`): the lookups that
+/// skip CurseForge without a key skip it then too, instead of failing what they're part of (an export, the mods list).
+fn relay_unavailable(e: &anyhow::Error) -> bool {
+    crate::core::text::text_of(e).is_some_and(|t| matches!(t.key.as_str(), "curseforge.unavailable" | "curseforge.relayDown" | "curseforge.relayBusy"))
 }
 
 pub(crate) async fn cf<T: DeserializeOwned>(path: &str, body: Option<Value>) -> Result<T> {
@@ -940,25 +965,27 @@ fn print_answers<R>(f: impl FnOnce(&mut HashMap<u32, (Instant, Option<(u64, u64)
 
 /// Asks CurseForge which files have these fingerprints, and keeps what it said about each.
 async fn exact_matches(prints: &[u32]) -> Result<Vec<FingerprintMatch>> {
-    if prints.is_empty() {
-        return Ok(vec![]);
-    }
-    let res: FingerprintRes = cf(&format!("/fingerprints/{MINECRAFT}"), Some(json!({ "fingerprints": prints }))).await?;
-    // Which fingerprints it didn't know is only certain when every match says which one it is for.
-    if res.exact_matches.iter().all(|m| m.file.file_fingerprint.is_some()) {
-        let now = Instant::now();
-        print_answers(|answers| {
-            for p in prints {
-                answers.insert(*p, (now, None));
-            }
-            for m in &res.exact_matches {
-                if let Some(p) = m.file.file_fingerprint {
-                    answers.insert(p as u32, (now, Some((m.id, m.file.id))));
+    let mut out = Vec::new();
+    // In pieces: ResinCraft Relay takes requests of up to 64 KB, and a fingerprint is up to 11 bytes of it.
+    for chunk in prints.chunks(2000) {
+        let res: FingerprintRes = cf(&format!("/fingerprints/{MINECRAFT}"), Some(json!({ "fingerprints": chunk }))).await?;
+        // Which fingerprints it didn't know is only certain when every match says which one it is for.
+        if res.exact_matches.iter().all(|m| m.file.file_fingerprint.is_some()) {
+            let now = Instant::now();
+            print_answers(|answers| {
+                for p in chunk {
+                    answers.insert(*p, (now, None));
                 }
-            }
-        });
+                for m in &res.exact_matches {
+                    if let Some(p) = m.file.file_fingerprint {
+                        answers.insert(p as u32, (now, Some((m.id, m.file.id))));
+                    }
+                }
+            });
+        }
+        out.extend(res.exact_matches);
     }
-    Ok(res.exact_matches)
+    Ok(out)
 }
 
 #[derive(Deserialize)]
@@ -984,12 +1011,18 @@ pub async fn identify(inst: &Instance, kind: ContentKind, filenames: &[String]) 
     let prints = fingerprints(filenames.iter().map(|n| folder.join(n)).collect()).await?;
     // Not the ones it said it didn't know a moment ago.
     let ask: Vec<u32> = print_answers(|answers| prints.iter().map(|p| p.0).filter(|p| !matches!(answers.get(p), Some((_, None)))).collect());
-    let matches = exact_matches(&ask).await?;
+    let matches = match exact_matches(&ask).await {
+        Err(e) if relay_unavailable(&e) => return Ok(()),
+        r => r?,
+    };
     if matches.is_empty() {
         return Ok(());
     }
     let ids: Vec<u64> = matches.iter().map(|x| x.id).collect::<HashSet<_>>().into_iter().collect();
-    let mods: Vec<CfMod> = cf("/mods", Some(json!({ "modIds": ids }))).await?;
+    let mods: Vec<CfMod> = match cf("/mods", Some(json!({ "modIds": ids }))).await {
+        Err(e) if relay_unavailable(&e) => return Ok(()),
+        r => r?,
+    };
     let mut idx = load_index(&inst.id).await;
     let names: Vec<String> = prints.iter().map(|(_, p)| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).collect();
     for FingerprintMatch { id, file } in matches {
@@ -1033,7 +1066,10 @@ pub(crate) async fn facts(ids: &[String]) -> Result<Vec<ModFacts>> {
     }
     let mut out = Vec::new();
     for chunk in ids.chunks(500) {
-        let mods: Vec<CfMod> = cf("/mods", Some(json!({ "modIds": chunk.iter().map(|i| cf_id(i)).collect::<Vec<_>>() }))).await?;
+        let mods: Vec<CfMod> = match cf("/mods", Some(json!({ "modIds": chunk.iter().map(|i| cf_id(i)).collect::<Vec<_>>() }))).await {
+            Err(e) if relay_unavailable(&e) => return Ok(vec![]),
+            r => r?,
+        };
         out.extend(mods.iter().map(|m| m.facts(None)));
     }
     Ok(out)
@@ -1060,7 +1096,11 @@ pub async fn lookup_files(files: Vec<PathBuf>) -> Result<HashMap<PathBuf, (u64, 
             }
         }
     });
-    for FingerprintMatch { id, file } in exact_matches(&ask).await? {
+    let matches = match exact_matches(&ask).await {
+        Err(e) if relay_unavailable(&e) => return Ok(out),
+        r => r?,
+    };
+    for FingerprintMatch { id, file } in matches {
         if let Some(path) = file.file_fingerprint.and_then(|fp| by_print.get(&(fp as u32))) {
             out.insert(path.clone(), (id, file.id));
         }

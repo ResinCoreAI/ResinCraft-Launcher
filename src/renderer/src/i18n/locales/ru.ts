@@ -1718,6 +1718,8 @@ const dict: Dict = {
   'engine.curseforge.unavailable': 'CurseForge недоступен в этой версии ResinCraft.',
   "engine.curseforge.relayDown": "CurseForge сейчас недоступен: ResinCraft Relay не получил ответа. Попробуйте ещё раз через несколько минут.",
   "engine.builtbybit.unavailable": "Вход через BuiltByBit недоступен в этой сборке ResinCraft.",
+  "engine.curseforge.relayBusy": "Сейчас из вашей сети слишком много запросов к CurseForge. Попробуйте снова через несколько минут.",
+  "engine.builtbybit.relayDown": "Вход через BuiltByBit сейчас недоступен через ResinCraft Relay. Попробуйте снова через несколько минут.",
   'engine.content.searchTimeout': 'Сайт не ответил вовремя. Попробуйте ещё раз чуть позже.',
   'engine.curseforge.vanillaInstance': '{name} — ванильная сборка. Для модов нужен загрузчик модов; сначала создай сборку с модами.',
   'engine.download.failed': 'Ошибка загрузки: {url}',

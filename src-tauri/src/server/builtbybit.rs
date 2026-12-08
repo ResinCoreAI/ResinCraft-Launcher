@@ -118,17 +118,45 @@ fn data_of(v: Value, status: u16) -> Result<Value> {
     Err(anyhow!("BuiltByBit: {msg} (HTTP {status})"))
 }
 
-/// The token endpoint, through ResinCraft Relay, which adds the app's client credentials.
+fn unavailable() -> anyhow::Error {
+    err_tr!("builtbybit.unavailable", "BuiltByBit sign-in isn't available in this build of ResinCraft.")
+}
+
+fn relay_down() -> anyhow::Error {
+    err_tr!("builtbybit.relayDown", "BuiltByBit sign-in can't be reached through ResinCraft Relay right now. Try again in a few minutes.")
+}
+
+/// Before the BuiltByBit window opens: whether the relay can finish the sign-in. It answers an empty request with 400
+/// when it has BuiltByBit's client set up and 503 when it hasn't (a relay from before it could: 404).
+async fn relay_ready() -> Result<()> {
+    let url = relay_url("token").ok_or_else(unavailable)?;
+    let res = http().post(url).json(&serde_json::json!({})).send().await.map_err(|_| relay_down())?;
+    match res.status().as_u16() {
+        400 => Ok(()),
+        503 | 404 => Err(unavailable()),
+        _ => Err(relay_down()),
+    }
+}
+
+/// The token endpoint, through ResinCraft Relay, which adds the app's client credentials. `builtbybit.tokenFailed`
+/// only when BuiltByBit itself said no.
 async fn token(form: &[(&str, &str)]) -> Result<Value> {
-    let Some(url) = relay_url("token") else {
-        bail_tr!("builtbybit.unavailable", "BuiltByBit sign-in isn't available in this build of ResinCraft.");
-    };
+    let url = relay_url("token").ok_or_else(unavailable)?;
     let body: serde_json::Map<String, Value> = form.iter().map(|(k, v)| (k.to_string(), Value::from(*v))).collect();
-    let res = http().post(url).json(&body).send().await?;
+    let res = http().post(url).json(&body).send().await.map_err(|_| relay_down())?;
     let status = res.status().as_u16();
     let v: Value = res.json().await.unwrap_or(Value::Null);
     if v.get("access_token").and_then(Value::as_str).is_some_and(|t| !t.is_empty()) {
         return Ok(v);
+    }
+    match status {
+        // The relay has no BuiltByBit client set up, or is from before it could do sign-ins.
+        503 => return Err(unavailable()),
+        404 if v["error"].as_str().is_some_and(|e| e.contains("no such community request")) => return Err(unavailable()),
+        // Too many sign-ins from this address, or BuiltByBit didn't answer the relay.
+        429 => return Err(relay_down()),
+        s if s >= 500 => return Err(relay_down()),
+        _ => {}
     }
     let msg = v["error_description"].as_str().or(v["error"]["message"].as_str()).or(v["error"].as_str()).unwrap_or("no token").to_string();
     Err(err_tr!("builtbybit.tokenFailed", "BuiltByBit sign-in failed: {error}", error = format!("{msg} (HTTP {status})")))
@@ -157,8 +185,13 @@ async fn access() -> Result<String> {
         return Ok(format!("Bearer {}", unseal(Some(&s.access))?));
     }
     let refresh = unseal(Some(&s.refresh))?;
-    let tok = token(&[("grant_type", "refresh_token"), ("refresh_token", &refresh)]).await.map_err(|_| {
-        err_tr!("builtbybit.expired", "Your BuiltByBit sign-in expired. Sign in again under Plugins → BuiltByBit.")
+    // Only BuiltByBit turning the refresh token down means signing in again; the relay being away doesn't.
+    let tok = token(&[("grant_type", "refresh_token"), ("refresh_token", &refresh)]).await.map_err(|e| {
+        if crate::core::text::text_of(&e).is_some_and(|t| t.key == "builtbybit.tokenFailed") {
+            err_tr!("builtbybit.expired", "Your BuiltByBit sign-in expired. Sign in again under Plugins → BuiltByBit.")
+        } else {
+            e
+        }
     })?;
     let fresh = stored_from(&tok, s.username.clone(), s.avatar.clone());
     s = Stored { refresh: if tok["refresh_token"].is_string() { fresh.refresh.clone() } else { s.refresh }, ..fresh };
@@ -192,6 +225,8 @@ pub async fn sign_in() -> Result<Status> {
     if !configured() {
         bail_tr!("builtbybit.notSetUp", "BuiltByBit sign-in isn't set up in this build of ResinCraft.");
     }
+    // Not through BuiltByBit's page only to find the relay can't finish it.
+    relay_ready().await?;
     close_window();
     let state = uuid::Uuid::new_v4().simple().to_string();
     let redirect_uri = redirect();

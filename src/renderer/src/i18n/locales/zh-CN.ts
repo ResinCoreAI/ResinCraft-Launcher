@@ -1649,6 +1649,8 @@ const dict: Dict = {
   'engine.curseforge.unavailable': '此版本的 ResinCraft 不支持 CurseForge。',
   "engine.curseforge.relayDown": "目前无法连接 CurseForge:ResinCraft Relay 没有收到回应。请几分钟后再试。",
   "engine.builtbybit.unavailable": "此版本的 ResinCraft 不支持 BuiltByBit 登录。",
+  "engine.curseforge.relayBusy": "你的网络目前发出的 CurseForge 请求过多。请几分钟后再试。",
+  "engine.builtbybit.relayDown": "目前无法通过 ResinCraft Relay 连接 BuiltByBit 登录。请几分钟后再试。",
   'engine.content.searchTimeout': '网站未及时响应。请稍后再试。',
   'engine.curseforge.vanillaInstance': '{name} 是原版实例。模组需要模组加载器，请先创建一个模组实例。',
   'engine.download.failed': '下载失败：{url}',

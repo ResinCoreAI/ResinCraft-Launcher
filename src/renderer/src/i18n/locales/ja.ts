@@ -1655,6 +1655,8 @@ const dict: Dict = {
   'engine.curseforge.unavailable': 'このビルドのResinCraftではCurseForgeを利用できません。',
   "engine.curseforge.relayDown": "現在 CurseForge に接続できません。ResinCraft Relay が応答を受け取れませんでした。数分後にもう一度お試しください。",
   "engine.builtbybit.unavailable": "この ResinCraft ビルドでは BuiltByBit へのサインインは使えません。",
+  "engine.curseforge.relayBusy": "お使いのネットワークから CurseForge へのリクエストが多すぎます。数分後にもう一度お試しください。",
+  "engine.builtbybit.relayDown": "現在 ResinCraft Relay 経由で BuiltByBit のサインインに接続できません。数分後にもう一度お試しください。",
   'engine.content.searchTimeout': 'サイトが時間内に応答しませんでした。少し待ってからもう一度お試しください。',
   'engine.curseforge.vanillaInstance': '{name}はバニラのインスタンスです。ModにはModローダーが必要なので、先にMod対応インスタンスを作成してください。',
   'engine.download.failed': 'ダウンロードに失敗しました：{url}',

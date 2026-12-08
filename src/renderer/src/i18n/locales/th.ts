@@ -1654,6 +1654,8 @@ const dict: Dict = {
   'engine.curseforge.unavailable': 'ResinCraft บิลด์นี้ใช้ CurseForge ไม่ได้',
   "engine.curseforge.relayDown": "ตอนนี้เข้าถึง CurseForge ไม่ได้: ResinCraft Relay ไม่ได้รับคำตอบ ลองใหม่อีกครั้งในอีกไม่กี่นาที",
   "engine.builtbybit.unavailable": "ResinCraft บิลด์นี้ใช้การเข้าสู่ระบบ BuiltByBit ไม่ได้",
+  "engine.curseforge.relayBusy": "ตอนนี้มีคำขอไปยัง CurseForge จากเครือข่ายของคุณมากเกินไป ลองใหม่อีกครั้งในอีกไม่กี่นาที",
+  "engine.builtbybit.relayDown": "ตอนนี้เข้าสู่ระบบ BuiltByBit ผ่าน ResinCraft Relay ไม่ได้ ลองใหม่อีกครั้งในอีกไม่กี่นาที",
   'engine.content.searchTimeout': 'เว็บไซต์ไม่ตอบกลับภายในเวลา ลองใหม่อีกครั้งในอีกสักครู่',
   'engine.curseforge.vanillaInstance': '{name} เป็นอินสแตนซ์วานิลลา ม็อดต้องใช้ตัวโหลดม็อด ให้สร้างอินสแตนซ์แบบมีม็อดก่อน',
   'engine.download.failed': 'ดาวน์โหลดไม่สำเร็จ: {url}',

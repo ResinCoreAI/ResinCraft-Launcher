@@ -260,9 +260,19 @@ pub async fn curseforge_key() -> String {
     key_or_builtin(&get().await.curseforge_key, None, "RESINCRAFT_CURSEFORGE_KEY")
 }
 
-/// CurseForge can be used: with the player's own key, or through ResinCraft Relay.
+/// Until when (Unix seconds) the relay is known not to ask CurseForge for launchers: it has no CurseForge key, or is
+/// from before it could (`content::curseforge::cf_raw` notices).
+static CF_RELAY_OFF_UNTIL: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// The relay said it can't ask CurseForge: hide CurseForge for half an hour, then try the relay again.
+pub fn curseforge_relay_off() {
+    CF_RELAY_OFF_UNTIL.store(super::fsutil::now_ms() / 1000 + 30 * 60, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// CurseForge can be used: with the player's own key, or through ResinCraft Relay unless it said it can't.
 pub async fn curseforge_available() -> bool {
-    !curseforge_key().await.is_empty() || crate::server::relay::settings().is_some()
+    !curseforge_key().await.is_empty()
+        || (crate::server::relay::settings().is_some() && CF_RELAY_OFF_UNTIL.load(std::sync::atomic::Ordering::Relaxed) <= super::fsutil::now_ms() / 1000)
 }
 
 /// MineSkin API key for the online skin search ("" if this build has none; the search still works, with lower limits).

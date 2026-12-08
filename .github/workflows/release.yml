@@ -2,8 +2,9 @@
 # tag is pushed:
 #   git tag v0.1.0 && git push origin v0.1.0
 # Running it by hand (workflow_dispatch) builds the same files and keeps them as the run's artifacts, with no release.
-# Repository secrets RESINCRAFT_MS_CLIENT_ID and RESINCRAFT_CURSEFORGE_KEY are compiled into the app
-# (see src-tauri/build.rs); they are never stored in the code.
+# The repository secret RESINCRAFT_MS_CLIENT_ID (public, like every launcher's) is compiled into the app
+# (see src-tauri/build.rs); it is never stored in the code. Real secrets are not given to this build at all: the
+# CurseForge API key and BuiltByBit's client secret live on ResinCraft Relay, which the launcher asks instead.
 #
 # Every file is named ResinCraft.Launcher_<version>_<arch>_<os>.<ext> (arch: amd64, arm64, or universal for the
 # one macOS app that runs on both). What each platform ships:
@@ -54,13 +55,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # v0.2.0 shipped with a mangled key (a dotenv parser expanded its `$` parts); never build with a key that fails.
-      - name: Check the CurseForge key
-        shell: bash
-        env:
-          KEY: ${{ secrets.RESINCRAFT_CURSEFORGE_KEY }}
-        run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $KEY" https://api.curseforge.com/v1/games/432)
-          if [ "$code" != "200" ]; then echo "::error::CurseForge rejected RESINCRAFT_CURSEFORGE_KEY (HTTP $code). Re-set it with: printf '%s' \"<key>\" | gh secret set RESINCRAFT_CURSEFORGE_KEY"; exit 1; fi
       - name: Install the Linux build libraries
         if: runner.os == 'Linux'
         run: |
@@ -90,7 +84,6 @@ jobs:
         shell: bash
         env:
           RESINCRAFT_MS_CLIENT_ID: ${{ secrets.RESINCRAFT_MS_CLIENT_ID }}
-          RESINCRAFT_CURSEFORGE_KEY: ${{ secrets.RESINCRAFT_CURSEFORGE_KEY }}
           # Optional: without them the build still works, the relay route just isn't offered.
           RESINCRAFT_RELAY_URL: ${{ secrets.RESINCRAFT_RELAY_URL }}
           RESINCRAFT_RELAY_DOMAIN: ${{ secrets.RESINCRAFT_RELAY_DOMAIN }}
@@ -100,7 +93,6 @@ jobs:
           RESINCRAFT_DISCORD_APP_ID: ${{ secrets.RESINCRAFT_DISCORD_APP_ID }}
           # Optional: BuiltByBit OAuth app for Plugins → BuiltByBit (without it that tab is hidden).
           RESINCRAFT_BBB_CLIENT_ID: ${{ secrets.RESINCRAFT_BBB_CLIENT_ID }}
-          RESINCRAFT_BBB_CLIENT_SECRET: ${{ secrets.RESINCRAFT_BBB_CLIENT_SECRET }}
           RESINCRAFT_BBB_REDIRECT: ${{ secrets.RESINCRAFT_BBB_REDIRECT }}
           RESINCRAFT_BBB_SCOPES: ${{ secrets.RESINCRAFT_BBB_SCOPES }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

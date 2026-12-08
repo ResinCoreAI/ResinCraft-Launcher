@@ -1683,6 +1683,8 @@ const dict: Dict = {
   'engine.curseforge.unavailable': 'O CurseForge não está disponível nesta versão do ResinCraft.',
   "engine.curseforge.relayDown": "O CurseForge não está acessível agora: o ResinCraft Relay não recebeu resposta. Tente de novo em alguns minutos.",
   "engine.builtbybit.unavailable": "O login no BuiltByBit não está disponível nesta versão do ResinCraft.",
+  "engine.curseforge.relayBusy": "Muitas solicitações ao CurseForge vindas da sua rede agora. Tente novamente em alguns minutos.",
+  "engine.builtbybit.relayDown": "O login no BuiltByBit não pode ser acessado pelo ResinCraft Relay agora. Tente novamente em alguns minutos.",
   'engine.content.searchTimeout': 'O site não respondeu a tempo. Tente de novo em instantes.',
   'engine.curseforge.vanillaInstance': '{name} é uma instância vanilla. Mods precisam de um mod loader; crie uma instância com mods primeiro.',
   'engine.download.failed': 'Falha no download: {url}',
