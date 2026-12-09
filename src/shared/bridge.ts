@@ -502,6 +502,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       revision: fn('sharedInst:revision'),
       pickWorld: fn('sharedInst:pickWorld'),
       invite: fn('sharedInst:invite'),
+      shareCode: fn('sharedInst:shareCode'),
+      joinCode: fn('sharedInst:joinCode'),
       uninvite: fn('sharedInst:uninvite'),
       kick: fn('sharedInst:kick'),
       setRole: fn('sharedInst:setRole'),

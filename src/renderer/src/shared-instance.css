@@ -144,6 +144,25 @@
 .si-role.editor {
   color: var(--text);
 }
+.si-role.moderator {
+  color: var(--data);
+}
+.si-code {
+  gap: 10px;
+}
+.si-code > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-faint);
+  flex: none;
+}
+.si-code .select {
+  width: auto;
+}
+.si-code-value {
+  gap: 8px;
+  letter-spacing: 0.04em;
+}
 .si-note {
   display: flex;
   align-items: center;

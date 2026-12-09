@@ -8,6 +8,9 @@ const ME = '8667ba71b85a4004af54457a9734eed7'
 const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
 const ALEX = '2a3b4c5d6e7f40818293a4b5c6d7e8f9'
 const NAMES: Record<string, string> = { [ME]: 'Puirkle', [STEVE]: 'SteveMines', [ALEX]: 'Alex_Builds' }
+/** Friend codes in the preview: Alex's, typed as ALEX-CODE would be ABCD-EF23. */
+const FRIEND_CODES: Record<string, string> = { ABCDEF23: ALEX }
+const cleanCode = (typed: string) => typed.replace(/^[sS]-/, '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles']
 const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
 
@@ -18,6 +21,7 @@ const fail = (msg: string) => Promise.reject(new Error(`ResinCraft Relay: ${msg}
 function permsOf(role: string, custom: SharedCustomRole[]): SharedPerm[] | null {
   if (role === 'owner') return PERMS
   if (role === 'editor') return EDITOR
+  if (role === 'moderator') return ['invite', 'kick']
   if (role === 'viewer') return []
   return custom.find((r) => r.id === role)?.perms ?? null
 }
@@ -288,13 +292,45 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       const me = myRole(s)
       if (!can(s, 'invite')) return fail("your role can't invite players")
       if (!within(me, role, s.roles)) return fail("you can't give a role with more than yours")
-      const uuid = Object.keys(NAMES).find((u) => u === who || NAMES[u].toLowerCase() === who.toLowerCase())
-      if (!uuid) return fail('you can only invite your friends')
+      const uuid = Object.keys(NAMES).find((u) => u === who || NAMES[u].toLowerCase() === who.toLowerCase()) ?? FRIEND_CODES[cleanCode(who)]
+      if (!uuid) return fail("there's no player by that name or friend code here")
+      if (uuid === ME) return fail("that's you")
       if (s.members.some((m) => m.uuid === uuid)) return fail("they're already in it")
       s.invites.push({ uuid, name: NAMES[uuid], role, roleName: roleName(role, s.roles), by: ME, at: now() })
       log(s, 'invited', uuid, roleName(role, s.roles))
       changed(id)
       return wait({ ok: true })
+    },
+    async shareCode(id, on, role = 'viewer', reset = false) {
+      const s = shareOf(id)
+      if (!can(s, 'invite')) return fail("your role can't invite players")
+      if (!on) {
+        s.code = null
+        log(s, 'code', '', 'off')
+        changed(id)
+        return wait({ code: null })
+      }
+      if (!within(myRole(s), role, s.roles)) return fail("you can't give a role with more than yours")
+      if (!s.code || reset) {
+        const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+        const pick = () => Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join('')
+        s.code = `S-${pick()}-${pick()}`
+      }
+      s.codeRole = role
+      s.codeRoleName = roleName(role, s.roles)
+      log(s, 'code', '', roleName(role, s.roles))
+      changed(id)
+      return wait({ code: s.code, role, roleName: s.codeRoleName })
+    },
+    async joinCode(code) {
+      const typed = cleanCode(code)
+      if (typed.length !== 8) return fail('a share code looks like S-ABCD-EF23')
+      const s = Object.values(shares).find((x) => x.code && cleanCode(x.code) === typed)
+      if (!s) return fail('no shared instance has that code (it may have been changed)')
+      const here = Object.values(copies).find((c) => c.link.share === s.id)
+      const inst = here && getInstances().find((i) => i.id === here.link.instanceId)
+      if (inst) return wait(inst)
+      return fail('in the preview, a share code only finds shares this PC already has')
     },
     async uninvite(id, uuid) {
       const s = shareOf(id)

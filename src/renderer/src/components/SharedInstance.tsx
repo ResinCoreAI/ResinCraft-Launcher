@@ -1,7 +1,7 @@
 // Shared instances (src-tauri/src/sharing): the instance page's Share tab (members, roles, invites, this copy's own
 // changes and publishing them, history), the library's badge, and invites waiting on the Library page.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Crown, Earth, FolderOpen, History, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Crown, Earth, FolderOpen, History, KeyRound, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
 import type { Instance, SharedCategory, SharedCustomRole, SharedDiff, SharedInfo, SharedInvite, SharedMember, SharedPerm, SharedRole } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -9,7 +9,7 @@ import { t, type Key } from '../i18n'
 import { timeAgo } from '../util'
 import { useChat } from '../chatState'
 import { markSeen, refreshShared, useShared } from '../sharedState'
-import { ConfirmModal, Modal } from './ui'
+import { ConfirmModal, Modal, useCopy } from './ui'
 import PlayerHead from './PlayerHead'
 import '../shared-instance.css'
 
@@ -19,10 +19,14 @@ export const ShareTabIcon = Users
 
 export const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles']
 const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
+const MODERATOR: SharedPerm[] = ['invite', 'kick']
+/** The roles every share has, before the ones its owner makes. */
+const BUILT_IN = ['owner', 'editor', 'moderator', 'viewer'] as const
 
 export function permsOf(role: SharedRole, custom: SharedCustomRole[]): SharedPerm[] | null {
   if (role === 'owner') return PERMS
   if (role === 'editor') return EDITOR
+  if (role === 'moderator') return MODERATOR
   if (role === 'viewer') return []
   return custom.find((r) => r.id === role)?.perms ?? null
 }
@@ -38,7 +42,7 @@ export function within(actor: SharedRole, role: SharedRole, custom: SharedCustom
 const PERM_OF: Record<SharedCategory, SharedPerm> = { mods: 'mods', resourcepacks: 'packs', shaders: 'packs', configs: 'configs', worlds: 'worlds' }
 
 function roleLabel(role: SharedRole, roleName: string | undefined): string {
-  if (role === 'owner' || role === 'editor' || role === 'viewer') return t(`sharedInst.role.${role}`)
+  if ((BUILT_IN as readonly string[]).includes(role)) return t(`sharedInst.role.${role as (typeof BUILT_IN)[number]}`)
   return roleName || role
 }
 
@@ -543,7 +547,7 @@ function Members({ inst, info, run, busy }: { inst: Instance; info: SharedInfo; 
   const [who, setWho] = useState('')
   const [inviteRole, setInviteRole] = useState<SharedRole>('viewer')
   const [transfer, setTransfer] = useState<SharedMember | null>(null)
-  const roleChoices = (actor: SharedRole) => ['editor', 'viewer', ...custom.map((r) => r.id)].filter((r) => within(actor, r, custom))
+  const roleChoices = (actor: SharedRole) => ['editor', 'moderator', 'viewer', ...custom.map((r) => r.id)].filter((r) => within(actor, r, custom))
   const inside = new Set([...share.members.map((m) => m.uuid), ...share.invites.map((i) => i.uuid)].map((u) => u.replace(/-/g, '')))
   const friends = chat.friends.friends.filter((f) => !inside.has(f.uuid.replace(/-/g, '')))
   const mayInvite = can(me, 'invite', custom)
@@ -637,6 +641,7 @@ function Members({ inst, info, run, busy }: { inst: Instance; info: SharedInfo; 
           </button>
         </div>
       )}
+      {mayInvite && <ShareCode inst={inst} info={info} run={run} busy={busy} choices={roleChoices(me)} />}
       {transfer && (
         <ConfirmModal
           title={t('sharedInst.transfer.button')}
@@ -647,6 +652,110 @@ function Members({ inst, info, run, busy }: { inst: Instance; info: SharedInfo; 
         />
       )}
     </div>
+  )
+}
+
+/** The share code: anyone who has it joins (as the role it gives) from Library → Join with a code. */
+function ShareCode({ inst, info, run, busy, choices }: { inst: Instance; info: SharedInfo; run: Run; busy: string | null; choices: SharedRole[] }) {
+  const share = info.share!
+  const custom = share.roles
+  const copy = useCopy()
+  const code = share.code
+  const role = share.codeRole ?? 'viewer'
+  const make = (r: SharedRole, reset: boolean) => run('code', () => api.sharedInst.shareCode(inst.id, true, r, reset), reset && code ? t('sharedInst.code.renewed') : undefined)
+  return (
+    <div className="setting si-code">
+      <KeyRound />
+      <div className="text">
+        <b>{t('sharedInst.code.title')}</b>
+        <span>{code ? t('sharedInst.code.on', { role: roleLabel(role, share.codeRoleName ?? undefined) }) : t('sharedInst.code.hint')}</span>
+      </div>
+      {code ? (
+        <>
+          <button className="btn ghost si-code-value" title={t('sharedInst.code.copy')} onClick={() => void copy(code, t('sharedInst.code.copied'))}>
+            <span className="mono">{code}</span> <Copy />
+          </button>
+          <select className="select" value={role} aria-label={t('sharedInst.code.role')} disabled={!!busy} onChange={(e) => void make(e.target.value, false)}>
+            {choices.map((r) => (
+              <option key={r} value={r}>
+                {roleLabel(r, custom.find((c) => c.id === r)?.name)}
+              </option>
+            ))}
+          </select>
+          <button className="btn ghost" disabled={!!busy} title={t('sharedInst.code.renewHint')} onClick={() => void make(role, true)}>
+            {busy === 'code' ? <Loader2 className="spin" /> : <RefreshCw />} {t('sharedInst.code.renew')}
+          </button>
+          <button className="btn ghost" disabled={!!busy} onClick={() => void run('code', () => api.sharedInst.shareCode(inst.id, false), t('sharedInst.code.offDone'))}>
+            {t('sharedInst.code.off')}
+          </button>
+        </>
+      ) : (
+        <button className="btn" disabled={!!busy} onClick={() => void make('viewer', false)}>
+          {busy === 'code' ? <Loader2 className="spin" /> : <KeyRound />} {t('sharedInst.code.make')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Library → "Join with a code": joins a share by the share code someone gave, as a new instance. */
+export function JoinByCode() {
+  const { toast, go, refreshInstances } = useStore()
+  const [open, setOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const join = async () => {
+    setBusy(true)
+    try {
+      const inst = await api.sharedInst.joinCode(code.trim())
+      await refreshInstances()
+      void refreshShared()
+      setOpen(false)
+      setCode('')
+      toast(t('sharedInst.joined', { name: inst.name }), 'success')
+      go({ page: 'instance', id: inst.id })
+    } catch (e) {
+      toast(bad(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <button className="btn" onClick={() => setOpen(true)}>
+        <KeyRound /> {t('sharedInst.join.button')}
+      </button>
+      {open && (
+        <Modal
+          title={t('sharedInst.join.title')}
+          subtitle={t('sharedInst.join.hint')}
+          onClose={() => !busy && setOpen(false)}
+          footer={
+            <>
+              <button className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>
+                {t('common.cancel')}
+              </button>
+              <button className="btn primary" disabled={busy || code.replace(/[^A-Za-z0-9]/g, '').length < 8} onClick={() => void join()}>
+                {busy ? <Loader2 className="spin" /> : <Check />} {t('sharedInst.join.go')}
+              </button>
+            </>
+          }
+        >
+          <input
+            className="input mono"
+            autoFocus
+            value={code}
+            maxLength={16}
+            placeholder="S-ABCD-EF23"
+            aria-label={t('sharedInst.join.title')}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !busy && code.replace(/[^A-Za-z0-9]/g, '').length >= 8) void join()
+            }}
+          />
+        </Modal>
+      )}
+    </>
   )
 }
 
@@ -666,7 +775,7 @@ function Roles({ inst, role, custom, run }: { inst: Instance; role: SharedRole; 
         </button>
       </div>
       <div className="si-role-table">
-        {(['owner', 'editor', 'viewer'] as const).map((r) => (
+        {BUILT_IN.map((r) => (
           <div key={r} className="si-role-row">
             <span className={`si-role ${r}`}>{roleLabel(r, '')}</span>
             <span className="faint">{(permsOf(r, []) ?? []).map((p) => t(`sharedInst.perm.${p}`)).join(', ') || t('sharedInst.perm.none')}</span>
@@ -801,7 +910,11 @@ function HistoryList({ inst, info }: { inst: Instance; info: SharedInfo }) {
           <div key={`e${it.event.at}${it.event.kind}${it.event.target}`} className="si-hist si-hist-row event">
             <Users />
             <span className="grow ellipsis">
-              {t(`sharedInst.event.${it.event.kind}`, { name: it.event.byName || '?', target: it.event.targetName || '?', detail: it.event.detail })}
+              {it.event.kind === 'code' && it.event.detail === 'off'
+                ? t('sharedInst.event.codeOff', { name: it.event.byName || '?' })
+                : it.event.kind === 'joined' && it.event.detail === 'code'
+                  ? t('sharedInst.event.joinedCode', { name: it.event.byName || '?' })
+                  : t(`sharedInst.event.${it.event.kind}`, { name: it.event.byName || '?', target: it.event.targetName || '?', detail: it.event.detail })}
             </span>
             <span className="faint">{timeAgo(it.event.at * 1000)}</span>
           </div>

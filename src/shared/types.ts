@@ -4498,7 +4498,7 @@ export interface SharedEvent {
   at: number
   by: string
   byName: string
-  kind: 'created' | 'invited' | 'joined' | 'declined' | 'kicked' | 'left' | 'role' | 'roles' | 'transferred' | 'renamed'
+  kind: 'created' | 'invited' | 'joined' | 'declined' | 'kicked' | 'left' | 'role' | 'roles' | 'transferred' | 'renamed' | 'code'
   target: string
   targetName: string
   detail: string
@@ -4517,6 +4517,10 @@ export interface SharedDetails {
   invites: SharedPendingInvite[]
   revisions: SharedRevision[]
   events: SharedEvent[]
+  /** The share code (`S-ABCD-EF23`), for those who may invite; anyone who has it joins as `codeRole`. */
+  code?: string | null
+  codeRole?: SharedRole | null
+  codeRoleName?: string | null
 }
 export type SharedCategory = 'mods' | 'resourcepacks' | 'shaders' | 'configs' | 'worlds'
 export interface SharedFileChange {
@@ -4614,8 +4618,12 @@ export interface SharedInstApi {
   revision(instanceId: string, rev: number): Promise<SharedDiff>
   /** Picks a world to share with the next publish (or takes back the pick). */
   pickWorld(instanceId: string, world: string, on: boolean): Promise<void>
-  /** `who`: a friend's UUID or name. */
+  /** `who`: a friend's UUID or name, or anyone's friend code. */
   invite(instanceId: string, who: string, role: SharedRole): Promise<unknown>
+  /** Turns the share code on (a new one with `reset`; `role` for who joins with it) or off. */
+  shareCode(instanceId: string, on: boolean, role?: SharedRole, reset?: boolean): Promise<{ code: string | null; role?: SharedRole; roleName?: string }>
+  /** Joins a share by its share code: the new copy (or the one this PC already has). */
+  joinCode(code: string): Promise<Instance>
   uninvite(instanceId: string, uuid: string): Promise<unknown>
   kick(instanceId: string, uuid: string): Promise<unknown>
   setRole(instanceId: string, uuid: string, role: SharedRole): Promise<unknown>

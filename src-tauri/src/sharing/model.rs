@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub const PERMS: [&str; 8] = ["mods", "packs", "configs", "version", "worlds", "invite", "kick", "roles"];
 /// What an editor has: the content and the version, not the members.
 pub const EDITOR: [&str; 5] = ["mods", "packs", "configs", "version", "worlds"];
+/// What a moderator has: the members, not the content.
+pub const MODERATOR: [&str; 2] = ["invite", "kick"];
 /// An empty file's SHA-1: made on the spot, never uploaded.
 pub const EMPTY_SHA1: &str = "da39a3ee5e6b4b0d3255bfef95601890afd80709";
 
@@ -36,6 +38,7 @@ pub fn perms_of(role: &str, custom: &[CustomRole]) -> Option<BTreeSet<String>> {
     match role {
         "owner" => Some(PERMS.iter().map(|p| p.to_string()).collect()),
         "editor" => Some(EDITOR.iter().map(|p| p.to_string()).collect()),
+        "moderator" => Some(MODERATOR.iter().map(|p| p.to_string()).collect()),
         "viewer" => Some(BTreeSet::new()),
         id => custom.iter().find(|r| r.id == id).map(|r| r.perms.clone()),
     }
@@ -441,6 +444,9 @@ mod tests {
         assert!(PERMS.iter().all(|p| can("owner", p, &c)));
         assert!(EDITOR.iter().all(|p| can("editor", p, &c)));
         assert!(!can("editor", "invite", &c) && !can("editor", "kick", &c) && !can("editor", "roles", &c));
+        assert!(can("moderator", "invite", &c) && can("moderator", "kick", &c) && !can_edit("moderator", &c));
+        assert_eq!(may_invite("moderator", "viewer", &c), Ok(()));
+        assert_eq!(may_invite("moderator", "editor", &c), Err("moreThanYours"));
         assert!(PERMS.iter().all(|p| !can("viewer", p, &c)));
         assert!(!can_edit("viewer", &c) && can_edit("c-1", &c) && !can_edit("c-2x", &c));
     }

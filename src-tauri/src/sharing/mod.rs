@@ -661,17 +661,46 @@ pub async fn respond(share: &str, accept: bool) -> Result<Option<Instance>> {
     if !accept {
         return Ok(None);
     }
+    copy_of(share, answer["name"].as_str().unwrap_or("Shared instance")).await.map(Some)
+}
+
+/// Joins a share by its share code (`S-ABCD-EF23`, from whoever may invite): a new instance with the shared copy, or
+/// the copy this PC already has when this account is in it already.
+pub async fn join_code(code: &str) -> Result<Instance> {
+    let answer = relay("POST", "/api/chat/shares/join", Some(json!({ "code": code.trim() }))).await?;
+    let share = answer["id"].as_str().unwrap_or("").to_string();
+    if share.is_empty() {
+        bail!("ResinCraft Relay didn't say which shared instance that code is for");
+    }
+    if let Some(id) = copy_here(&share).await {
+        return instances::get(&id).await;
+    }
+    copy_of(&share, answer["name"].as_str().unwrap_or("Shared instance")).await
+}
+
+/// The instance on this PC that is a copy of `share`, if there is one.
+async fn copy_here(share: &str) -> Option<String> {
+    for inst in instances::list().await.unwrap_or_default() {
+        if link_of(&inst.id).await.is_some_and(|l| l.share == share && !l.removed) {
+            return Some(inst.id);
+        }
+    }
+    None
+}
+
+/// A new instance holding this account's copy of `share`, downloaded to its newest revision.
+async fn copy_of(share: &str, name: &str) -> Result<Instance> {
     let me = relay("GET", "/api/chat/shares", None).await?["me"].as_str().unwrap_or("").to_string();
     let (_, remote) = remote_manifest(share, 0).await?;
     let loader = index::parse_loader(&remote.loader).unwrap_or(LoaderType::Vanilla);
-    let name = answer["name"].as_str().unwrap_or("Shared instance").to_string();
+    let name = name.to_string();
     let inst = instances::create(NewInstance { name: name.clone(), mc_version: remote.mc.clone(), loader, loader_version: remote.loader_version.clone(), color: None, group: None }, |_| {}).await?;
     let link = Link { share: share.to_string(), name, account: me, role: String::new(), rev: 0, base: remote.header(), ..Default::default() };
     save_link(&inst.id, &link).await?;
     events::list_changed("instances");
     pull(&inst.id).await?;
     refresh_role(&inst.id).await;
-    Ok(Some(instances::get(&inst.id).await?))
+    instances::get(&inst.id).await
 }
 
 async fn refresh_role(id: &str) {
@@ -817,9 +846,15 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         }
         "sharedInst:invite" => {
             let (id, who, role) = (args.get::<String>(0)?, args.get::<String>(1)?, args.get::<String>(2)?);
-            let body = if who.len() >= 32 && who.chars().all(|c| c.is_ascii_hexdigit() || c == '-') { json!({ "uuid": who, "role": role }) } else { json!({ "name": who, "role": role }) };
+            // A name or a friend code: the relay tries a friend's name first, then a friend code (`name` for relays from before).
+            let body = if who.len() >= 32 && who.chars().all(|c| c.is_ascii_hexdigit() || c == '-') { json!({ "uuid": who, "role": role }) } else { json!({ "who": who, "name": who, "role": role }) };
             act(&id, "invite", body).await
         }
+        "sharedInst:shareCode" => {
+            let (id, on, role, reset) = (args.get::<String>(0)?, args.get::<bool>(1)?, args.get::<Option<String>>(2)?, args.get::<Option<bool>>(3)?.unwrap_or(false));
+            act(&id, "code", json!({ "on": on, "role": role.unwrap_or_else(|| "viewer".into()), "reset": reset })).await
+        }
+        "sharedInst:joinCode" => json(join_code(&args.get::<String>(0)?).await?),
         "sharedInst:uninvite" => act(&args.get::<String>(0)?, "uninvite", json!({ "uuid": args.get::<String>(1)? })).await,
         "sharedInst:kick" => act(&args.get::<String>(0)?, "kick", json!({ "uuid": args.get::<String>(1)? })).await,
         "sharedInst:setRole" => act(&args.get::<String>(0)?, "role", json!({ "uuid": args.get::<String>(1)?, "role": args.get::<String>(2)? })).await,
