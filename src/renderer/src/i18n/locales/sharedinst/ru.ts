@@ -73,6 +73,10 @@ const dict: SharedInstStrings = {
     many: '{count} изменений на этом ПК',
     other: '{count} изменения на этом ПК'
   },
+  'sharedInst.local.hide': 'Скрыть список',
+  'sharedInst.local.show': 'Показать список',
+  'sharedInst.local.pickGroup': 'Выбрать все файлы в разделе {what}',
+  'sharedInst.local.picked': 'Выбрано: {count}',
   'sharedInst.local.hintEditor': 'Выбери, что опубликовать. Всё без галочки останется только на этом ПК.',
   'sharedInst.local.hintViewer': 'Твоя роль не позволяет менять общую сборку, поэтому эти изменения остаются на этом ПК и никуда не отправляются. Обновление может вернуть поверх них общие файлы.',
   'sharedInst.local.notAllowed': 'Твоя роль не позволяет менять: {what}',

@@ -56,6 +56,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'Bu kopya paylaşılan kurulumla aynı.',
   'sharedInst.local.title': { one: 'Bu bilgisayarda {count} değişiklik', other: 'Bu bilgisayarda {count} değişiklik' },
+  'sharedInst.local.hide': 'Listeyi gizle',
+  'sharedInst.local.show': 'Listeyi göster',
+  'sharedInst.local.pickGroup': '{what} içindeki tüm dosyaları seç',
+  'sharedInst.local.picked': '{count} seçili',
   'sharedInst.local.hintEditor': 'Neyi yayımlayacağını seç. İşaretlemediklerin yalnızca bu bilgisayarda kalır.',
   'sharedInst.local.hintViewer': 'Rolün paylaşılan kurulumu değiştiremez; bu yüzden bunlar bu bilgisayarda kalır ve hiç gönderilmez. Bir güncelleme paylaşılan dosyaları bunların üzerine geri koyabilir.',
   'sharedInst.local.notAllowed': 'Rolün şunu değiştiremez: {what}',

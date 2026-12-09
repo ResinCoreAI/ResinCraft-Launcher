@@ -55,6 +55,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': '此副本与共享实例一致。',
   'sharedInst.local.title': { other: '这台电脑上有 {count} 项更改' },
+  'sharedInst.local.hide': '隐藏列表',
+  'sharedInst.local.show': '显示列表',
+  'sharedInst.local.pickGroup': '选择{what}中的所有文件',
+  'sharedInst.local.picked': '已选 {count}',
   'sharedInst.local.hintEditor': '选择要发布的内容。未勾选的只保留在这台电脑上。',
   'sharedInst.local.hintViewer': '你的角色无法更改共享实例，因此这些更改只保留在这台电脑上，不会被发送。更新时共享文件可能会覆盖它们。',
   'sharedInst.local.notAllowed': '你的角色无法更改{what}',

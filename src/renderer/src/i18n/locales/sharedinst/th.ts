@@ -55,6 +55,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'สำเนานี้ตรงกับอินสแตนซ์ที่แชร์',
   'sharedInst.local.title': { other: 'การเปลี่ยนแปลง {count} รายการบนพีซีเครื่องนี้' },
+  'sharedInst.local.hide': 'ซ่อนรายการ',
+  'sharedInst.local.show': 'แสดงรายการ',
+  'sharedInst.local.pickGroup': 'เลือกทุกไฟล์ใน {what}',
+  'sharedInst.local.picked': 'เลือกแล้ว {count}',
   'sharedInst.local.hintEditor': 'เลือกสิ่งที่จะเผยแพร่ สิ่งที่ไม่ได้ติ๊กไว้จะอยู่บนพีซีเครื่องนี้เท่านั้น',
   'sharedInst.local.hintViewer': 'บทบาทของคุณเปลี่ยนอินสแตนซ์ที่แชร์ไม่ได้ รายการเหล่านี้จึงอยู่บนพีซีเครื่องนี้และจะไม่ถูกส่งไป การอัปเดตอาจนำไฟล์ที่แชร์กลับมาทับ',
   'sharedInst.local.notAllowed': 'บทบาทของคุณเปลี่ยน{what}ไม่ได้',

@@ -56,6 +56,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'Esta cópia é igual à instância compartilhada.',
   'sharedInst.local.title': { one: '{count} mudança neste PC', other: '{count} mudanças neste PC' },
+  'sharedInst.local.hide': 'Ocultar lista',
+  'sharedInst.local.show': 'Mostrar lista',
+  'sharedInst.local.pickGroup': 'Escolher todos os arquivos de {what}',
+  'sharedInst.local.picked': '{count} escolhidos',
   'sharedInst.local.hintEditor': 'Escolha o que publicar. O que ficar desmarcado fica só neste PC.',
   'sharedInst.local.hintViewer': 'Sua função não pode mudar a instância compartilhada, então essas mudanças ficam neste PC e nunca são enviadas. Uma atualização pode colocar os arquivos compartilhados de volta por cima delas.',
   'sharedInst.local.notAllowed': 'Sua função não pode mudar {what}',

@@ -197,7 +197,38 @@
   letter-spacing: 0.04em;
   color: var(--text-faint);
   display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.si-group-toggle {
+  display: flex;
+  align-items: center;
   gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.si-group-toggle:hover {
+  color: var(--text);
+}
+.si-group-toggle svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.si-group-picked {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
 }
 .si-change {
   display: flex;

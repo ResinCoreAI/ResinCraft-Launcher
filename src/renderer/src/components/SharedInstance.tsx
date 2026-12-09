@@ -238,12 +238,36 @@ const CATEGORY_KEY: Record<SharedCategory, Key> = {
   worlds: 'sharedInst.cat.worlds'
 }
 
-function DiffList({ diff, picked, onPick, allowed }: { diff: SharedDiff; picked?: Set<string>; onPick?: (path: string, on: boolean) => void; allowed?: (c: SharedCategory) => boolean }) {
+/** A group with more files than this starts folded; its head opens it. */
+const FOLD_OVER = 40
+
+function DiffList({
+  diff,
+  picked,
+  onPick,
+  onPickAll,
+  allowed
+}: {
+  diff: SharedDiff
+  picked?: Set<string>
+  onPick?: (path: string, on: boolean) => void
+  onPickAll?: (paths: string[], on: boolean) => void
+  allowed?: (c: SharedCategory) => boolean
+}) {
   const groups = useMemo(() => {
     const out = new Map<SharedCategory, SharedDiff['files']>()
     for (const f of diff.files) out.set(f.category, [...(out.get(f.category) ?? []), f])
     return [...out.entries()]
   }, [diff])
+  // Groups the player folded or opened by hand; the rest follow FOLD_OVER.
+  const [flipped, setFlipped] = useState<Set<SharedCategory>>(new Set())
+  const flip = (c: SharedCategory) =>
+    setFlipped((s) => {
+      const n = new Set(s)
+      if (n.has(c)) n.delete(c)
+      else n.add(c)
+      return n
+    })
   return (
     <div className="si-diff">
       {diff.base && (
@@ -254,13 +278,32 @@ function DiffList({ diff, picked, onPick, allowed }: { diff: SharedDiff; picked?
           </span>
         </div>
       )}
-      {groups.map(([cat, files]) => (
+      {groups.map(([cat, files]) => {
+        const open = files.length > FOLD_OVER === flipped.has(cat)
+        const ok = allowed ? allowed(cat) : true
+        const on = picked ? files.filter((f) => picked.has(f.path)).length : 0
+        return (
         <div key={cat} className="si-group">
           <div className="si-group-head">
-            {t(CATEGORY_KEY[cat])} <span className="faint">{files.length}</span>
+            {picked && onPickAll && (
+              <input
+                type="checkbox"
+                disabled={!ok}
+                checked={ok && on === files.length}
+                ref={(el) => {
+                  if (el) el.indeterminate = ok && on > 0 && on < files.length
+                }}
+                aria-label={t('sharedInst.local.pickGroup', { what: t(CATEGORY_KEY[cat]) })}
+                onChange={(e) => onPickAll(files.map((f) => f.path), e.target.checked)}
+              />
+            )}
+            <button className="si-group-toggle" aria-expanded={open} onClick={() => flip(cat)}>
+              {open ? <ChevronDown /> : <ChevronRight />}
+              {t(CATEGORY_KEY[cat])} <span className="faint">{files.length}</span>
+              {picked && on !== files.length && ok && <span className="faint si-group-picked">{t('sharedInst.local.picked', { count: on })}</span>}
+            </button>
           </div>
-          {files.map((f) => {
-            const ok = allowed ? allowed(cat) : true
+          {open && files.map((f) => {
             return (
               <label key={f.path} className={`si-change ${ok ? '' : 'locked'}`} title={ok ? f.path : t('sharedInst.local.notAllowed', { what: t(CATEGORY_KEY[cat]) })}>
                 {picked && onPick && <input type="checkbox" disabled={!ok} checked={ok && picked.has(f.path)} onChange={(e) => onPick(f.path, e.target.checked)} />}
@@ -273,7 +316,8 @@ function DiffList({ diff, picked, onPick, allowed }: { diff: SharedDiff; picked?
             )
           })}
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -438,6 +482,11 @@ function LocalChanges({ inst, info, role, custom, busy, run, onReset }: { inst: 
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [withVersion, setWithVersion] = useState(true)
   const [note, setNote] = useState('')
+  const [hidden, setHidden] = useState(() => localStorage.getItem('resin.sharedInst.hideChanges') === '1')
+  const hide = (h: boolean) => {
+    setHidden(h)
+    localStorage.setItem('resin.sharedInst.hideChanges', h ? '1' : '0')
+  }
   useEffect(() => setPicked(new Set(files.filter((f) => allowed(f.category)).map((f) => f.path))), [info, allowed]) // eslint-disable-line react-hooks/exhaustive-deps
   const count = files.length + (info.local.base ? 1 : 0)
   if (!count) {
@@ -455,10 +504,14 @@ function LocalChanges({ inst, info, role, custom, busy, run, onReset }: { inst: 
           <b>{t('sharedInst.local.title', { count })}</b>
           <span>{editor ? t('sharedInst.local.hintEditor') : t('sharedInst.local.hintViewer')}</span>
         </div>
+        <button className="btn ghost" aria-expanded={!hidden} onClick={() => hide(!hidden)}>
+          {hidden ? <ChevronRight /> : <ChevronDown />} {hidden ? t('sharedInst.local.show') : t('sharedInst.local.hide')}
+        </button>
         <button className="btn" disabled={!!busy || info.running} onClick={onReset} title={t('sharedInst.reset.title')}>
           <Undo2 /> {t('sharedInst.reset.button')}
         </button>
       </div>
+      {!hidden && (
       <DiffList
         diff={{ files, base: undefined }}
         picked={editor ? picked : undefined}
@@ -470,9 +523,20 @@ function LocalChanges({ inst, info, role, custom, busy, run, onReset }: { inst: 
             return n
           })
         }
+        onPickAll={(paths, on) =>
+          setPicked((s) => {
+            const n = new Set(s)
+            for (const p of paths) {
+              if (on) n.add(p)
+              else n.delete(p)
+            }
+            return n
+          })
+        }
         allowed={allowed}
       />
-      {info.local.base && (
+      )}
+      {!hidden && info.local.base && (
         <label className={`si-change ${canVersion ? '' : 'locked'}`}>
           {editor && <input type="checkbox" disabled={!canVersion} checked={canVersion && withVersion} onChange={(e) => setWithVersion(e.target.checked)} />}
           <span className="si-kind changed">{t('sharedInst.kind.version')}</span>

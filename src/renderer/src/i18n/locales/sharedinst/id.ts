@@ -55,6 +55,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'Salinan ini sama dengan instalasi bersama.',
   'sharedInst.local.title': { other: '{count} perubahan di PC ini' },
+  'sharedInst.local.hide': 'Sembunyikan daftar',
+  'sharedInst.local.show': 'Tampilkan daftar',
+  'sharedInst.local.pickGroup': 'Pilih semua file di {what}',
+  'sharedInst.local.picked': '{count} dipilih',
   'sharedInst.local.hintEditor': 'Pilih apa yang mau diterbitkan. Yang tidak Anda centang hanya tetap di PC ini.',
   'sharedInst.local.hintViewer': 'Peran Anda tidak bisa mengubah instalasi bersama, jadi perubahan ini tetap di PC ini dan tidak pernah dikirim. Pembaruan bisa menimpanya kembali dengan file bersama.',
   'sharedInst.local.notAllowed': 'Peran Anda tidak bisa mengubah {what}',

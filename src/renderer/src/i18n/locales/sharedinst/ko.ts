@@ -55,6 +55,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': '이 사본은 공유 인스턴스와 같아요.',
   'sharedInst.local.title': { other: '이 PC의 변경 {count}개' },
+  'sharedInst.local.hide': '목록 숨기기',
+  'sharedInst.local.show': '목록 보기',
+  'sharedInst.local.pickGroup': '{what}의 모든 파일 선택',
+  'sharedInst.local.picked': '{count}개 선택됨',
   'sharedInst.local.hintEditor': '게시할 항목을 고르세요. 체크하지 않은 항목은 이 PC에만 남아요.',
   'sharedInst.local.hintViewer': '내 역할로는 공유 인스턴스를 바꿀 수 없어서, 이 변경은 이 PC에만 남고 전송되지 않아요. 업데이트하면 공유 파일이 다시 덮어쓸 수 있어요.',
   'sharedInst.local.notAllowed': '내 역할로는 {what}을(를) 바꿀 수 없어요',

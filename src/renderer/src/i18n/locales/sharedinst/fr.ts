@@ -56,6 +56,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'Cette copie correspond à l’instance partagée.',
   'sharedInst.local.title': { one: '{count} modification sur ce PC', other: '{count} modifications sur ce PC' },
+  'sharedInst.local.hide': 'Masquer la liste',
+  'sharedInst.local.show': 'Afficher la liste',
+  'sharedInst.local.pickGroup': 'Choisir tous les fichiers de {what}',
+  'sharedInst.local.picked': '{count} choisis',
   'sharedInst.local.hintEditor': 'Choisissez quoi publier. Ce que vous ne cochez pas reste uniquement sur ce PC.',
   'sharedInst.local.hintViewer': 'Votre rôle ne peut pas modifier l’instance partagée, donc ces changements restent sur ce PC et ne sont jamais envoyés. Une mise à jour peut remettre les fichiers partagés par-dessus.',
   'sharedInst.local.notAllowed': 'Votre rôle ne peut pas modifier {what}',

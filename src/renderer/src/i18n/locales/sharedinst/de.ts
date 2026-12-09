@@ -56,6 +56,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'Diese Kopie entspricht der geteilten Instanz.',
   'sharedInst.local.title': { one: '{count} Änderung auf diesem PC', other: '{count} Änderungen auf diesem PC' },
+  'sharedInst.local.hide': 'Liste ausblenden',
+  'sharedInst.local.show': 'Liste zeigen',
+  'sharedInst.local.pickGroup': 'Alle Dateien in {what} auswählen',
+  'sharedInst.local.picked': '{count} ausgewählt',
   'sharedInst.local.hintEditor': 'Wähle aus, was du veröffentlichst. Was du nicht anhakst, bleibt nur auf diesem PC.',
   'sharedInst.local.hintViewer': 'Deine Rolle kann die geteilte Instanz nicht ändern, deshalb bleiben diese Änderungen auf diesem PC und werden nie gesendet. Ein Update kann die geteilten Dateien wieder darüberlegen.',
   'sharedInst.local.notAllowed': 'Deine Rolle darf {what} nicht ändern',

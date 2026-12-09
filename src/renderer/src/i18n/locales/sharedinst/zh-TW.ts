@@ -55,6 +55,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': '此副本與共用實例一致。',
   'sharedInst.local.title': { other: '這台電腦上有 {count} 項變更' },
+  'sharedInst.local.hide': '隱藏清單',
+  'sharedInst.local.show': '顯示清單',
+  'sharedInst.local.pickGroup': '選擇{what}中的所有檔案',
+  'sharedInst.local.picked': '已選 {count}',
   'sharedInst.local.hintEditor': '選擇要發布的內容。未勾選的只會留在這台電腦上。',
   'sharedInst.local.hintViewer': '你的角色無法變更共用實例，因此這些變更只會留在這台電腦上，不會傳送出去。更新時共用檔案可能會覆蓋它們。',
   'sharedInst.local.notAllowed': '你的角色無法變更{what}',

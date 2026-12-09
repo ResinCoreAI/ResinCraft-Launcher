@@ -55,6 +55,10 @@ export default {
 
   'sharedInst.local.none': 'This copy matches the shared instance.',
   'sharedInst.local.title': { one: '{count} change on this PC', other: '{count} changes on this PC' },
+  'sharedInst.local.hide': 'Hide list',
+  'sharedInst.local.show': 'Show list',
+  'sharedInst.local.pickGroup': 'Pick every file in {what}',
+  'sharedInst.local.picked': '{count} picked',
   'sharedInst.local.hintEditor': 'Pick what to publish. What you leave unticked stays only on this PC.',
   'sharedInst.local.hintViewer': 'Your role can’t change the shared instance, so these stay on this PC and are never sent. An update may put the shared files back over them.',
   'sharedInst.local.notAllowed': 'Your role can’t change {what}',

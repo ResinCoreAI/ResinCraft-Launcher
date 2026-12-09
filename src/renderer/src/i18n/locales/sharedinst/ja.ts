@@ -55,6 +55,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'このコピーは共有インスタンスと一致しています。',
   'sharedInst.local.title': { other: 'このPCでの変更 {count} 件' },
+  'sharedInst.local.hide': 'リストを隠す',
+  'sharedInst.local.show': 'リストを表示',
+  'sharedInst.local.pickGroup': '{what} のファイルをすべて選ぶ',
+  'sharedInst.local.picked': '{count} 件選択',
   'sharedInst.local.hintEditor': '公開するものを選んでください。チェックしなかったものはこのPCにだけ残ります。',
   'sharedInst.local.hintViewer': 'あなたのロールでは共有インスタンスを変更できないため、これらはこのPCにだけ残り、送信されません。更新すると共有ファイルで上書きされることがあります。',
   'sharedInst.local.notAllowed': 'あなたのロールでは{what}を変更できません',

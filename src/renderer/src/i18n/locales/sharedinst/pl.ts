@@ -73,6 +73,10 @@ const dict: SharedInstStrings = {
     many: '{count} zmian na tym komputerze',
     other: '{count} zmiany na tym komputerze'
   },
+  'sharedInst.local.hide': 'Ukryj listę',
+  'sharedInst.local.show': 'Pokaż listę',
+  'sharedInst.local.pickGroup': 'Wybierz wszystkie pliki w {what}',
+  'sharedInst.local.picked': 'Wybrano: {count}',
   'sharedInst.local.hintEditor': 'Wybierz, co opublikować. To, czego nie zaznaczysz, zostaje tylko na tym komputerze.',
   'sharedInst.local.hintViewer': 'Twoja rola nie pozwala zmieniać udostępnionej instancji, więc te zmiany zostają na tym komputerze i nigdy nie są wysyłane. Aktualizacja może je nadpisać udostępnionymi plikami.',
   'sharedInst.local.notAllowed': 'Twoja rola nie pozwala zmieniać: {what}',

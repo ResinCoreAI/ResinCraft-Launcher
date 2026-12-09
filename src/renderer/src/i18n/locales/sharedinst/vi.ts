@@ -55,6 +55,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'Bản sao này giống với bản cài chia sẻ.',
   'sharedInst.local.title': { other: '{count} thay đổi trên máy này' },
+  'sharedInst.local.hide': 'Ẩn danh sách',
+  'sharedInst.local.show': 'Hiện danh sách',
+  'sharedInst.local.pickGroup': 'Chọn mọi tệp trong {what}',
+  'sharedInst.local.picked': 'Đã chọn {count}',
   'sharedInst.local.hintEditor': 'Chọn những gì cần đăng. Những gì bạn không đánh dấu chỉ nằm trên máy này.',
   'sharedInst.local.hintViewer': 'Vai trò của bạn không thể thay đổi bản cài chia sẻ, nên những thay đổi này chỉ nằm trên máy này và không bao giờ được gửi đi. Một lần cập nhật có thể ghi đè các tệp chia sẻ lên chúng.',
   'sharedInst.local.notAllowed': 'Vai trò của bạn không thể thay đổi {what}',

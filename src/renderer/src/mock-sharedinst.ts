@@ -107,7 +107,9 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
         files: [
           { path: 'config/sodium-options.json', kind: 'changed', category: 'configs', title: 'sodium-options.json', from: '19be0c2a', to: 'a41f3b9d' },
           { path: 'mods/jei-1.20.1-15.20.0.106.jar', kind: 'changed', category: 'mods', title: 'Just Enough Items', from: '15.20.0.104', to: '15.20.0.106' },
-          { path: 'shaderpacks/ComplementaryReimagined_r5.3.zip', kind: 'added', category: 'shaders', title: 'Complementary Reimagined', to: 'r5.3' }
+          { path: 'shaderpacks/ComplementaryReimagined_r5.3.zip', kind: 'added', category: 'shaders', title: 'Complementary Reimagined', to: 'r5.3' },
+          // A big modpack's configs, so the preview shows a group that starts folded.
+          ...Array.from({ length: 64 }, (_, i) => ({ path: `config/pack/option-${i}.toml`, kind: 'added' as const, category: 'configs' as const, title: `option-${i}.toml`, to: (0x1f00a3c + i * 7919).toString(16) }))
         ]
       },
       worlds: [

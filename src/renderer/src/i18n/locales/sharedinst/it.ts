@@ -56,6 +56,10 @@ const dict: SharedInstStrings = {
 
   'sharedInst.local.none': 'Questa copia corrisponde all’istanza condivisa.',
   'sharedInst.local.title': { one: '{count} modifica su questo PC', other: '{count} modifiche su questo PC' },
+  'sharedInst.local.hide': 'Nascondi elenco',
+  'sharedInst.local.show': 'Mostra elenco',
+  'sharedInst.local.pickGroup': 'Scegli tutti i file in {what}',
+  'sharedInst.local.picked': '{count} scelti',
   'sharedInst.local.hintEditor': 'Scegli cosa pubblicare. Quello che non spunti resta solo su questo PC.',
   'sharedInst.local.hintViewer': 'Il tuo ruolo non può modificare l’istanza condivisa, quindi queste modifiche restano su questo PC e non vengono mai inviate. Un aggiornamento può rimettere sopra i file condivisi.',
   'sharedInst.local.notAllowed': 'Il tuo ruolo non può modificare {what}',
