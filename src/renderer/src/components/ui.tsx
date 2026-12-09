@@ -116,7 +116,7 @@ export function Avatar({ account, size = 32 }: { account?: AccountView; size?: n
   if (!account?.skinUrl)
     return (
       <div className="avatar" style={{ width: size, height: size }} title={account?.username}>
-        <BlockArt seed={account?.username ?? '?'} color={account?.type === 'offline' ? '#a8a3bd' : account?.type === 'bedrock' ? '#39ff88' : '#b26bff'} />
+        <BlockArt seed={account?.username ?? '?'} color={account?.type === 'offline' ? '#a8a3bd' : account?.type === 'bedrock' ? '#39ff88' : account?.type === 'resin' ? '#e8a25a' : '#b26bff'} />
       </div>
     )
   const layer = (x: number) => `${-x * size}px ${-size}px`
@@ -136,16 +136,16 @@ export function Avatar({ account, size = 32 }: { account?: AccountView; size?: n
 }
 
 /** What kind of account it is, in account pickers. */
-export const ACCOUNT_KIND_SHORT: Record<AccountView['type'], Key> = { msa: 'account.kind.java', bedrock: 'account.kind.bedrock', offline: 'account.kind.offline' }
+export const ACCOUNT_KIND_SHORT: Record<AccountView['type'], Key> = { msa: 'account.kind.java', bedrock: 'account.kind.bedrock', offline: 'account.kind.offline', resin: 'account.kind.resin' }
 
 /**
  * "Play as" rows for an instance: every account, playing it this time only (the active account stays as it is).
- * Bedrock profiles and accounts already playing this instance are greyed out with the reason.
+ * Bedrock profiles, Resin Accounts and accounts already playing this instance are greyed out with the reason.
  */
 export function playAsEntries(inst: Instance, accounts: AccountView[], runs: Run[], play: (id: string, accountId?: string) => void): ContextEntry[] {
   return accounts.map((a): ContextItem => {
     const playing = runs.some((r) => isLive(r) && r.accountId === a.id)
-    const reason = a.type === 'bedrock' ? t('play.bedrockCantPlay') : playing ? t('play.playingNow') : undefined
+    const reason = a.type === 'bedrock' ? t('play.bedrockCantPlay') : a.type === 'resin' ? t('resinAcc.cantPlayShort') : playing ? t('play.playingNow') : undefined
     const kind = t(ACCOUNT_KIND_SHORT[a.type])
     return {
       label: a.username,

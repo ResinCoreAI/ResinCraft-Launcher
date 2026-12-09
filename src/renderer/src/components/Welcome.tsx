@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, ChevronDown, Compass, Languages, LogIn, Monitor, Plus, UserPlus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, ChevronDown, Compass, IdCard, Languages, LogIn, Monitor, Plus, UserPlus } from 'lucide-react'
 import type { Settings } from '@shared/types'
 import { Avatar, Logo, openContextMenu } from './ui'
 import MigrateModal from './MigrateModal'
 import { MicrosoftLogin, OfflineModal } from '../pages/Accounts'
+import { ResinAccountModal, useResinInfo } from './ResinAccounts'
 import { useStore } from '../store'
 import { LANGUAGES, matchLanguage, t } from '../i18n'
 import { activeSeason, effectiveTheme, themesNow } from '../themes'
@@ -19,7 +20,8 @@ const STEPS = 3
 export default function Welcome() {
   const { step } = useWelcome()
   const { settings, updateSettings, accounts, activeAccount, refreshInstances, setNewInstanceOpen, go, toast } = useStore()
-  const [dialog, setDialog] = useState<'microsoft' | 'offline' | 'migrate'>()
+  const [dialog, setDialog] = useState<'microsoft' | 'offline' | 'resin' | 'migrate'>()
+  const resin = useResinInfo()
 
   // Escape leaves the welcome, unless a dialog is open (its own or any other: that one closes first).
   useEffect(() => {
@@ -61,6 +63,7 @@ export default function Welcome() {
               <div className="welcome-choices">
                 <Choice primary icon={<LogIn />} title={t('accounts.signIn')} text={t('home.step.signIn.text')} onClick={() => setDialog('microsoft')} />
                 <Choice icon={<UserPlus />} title={t('accounts.offlineProfile')} text={t('welcome.account.offlineHint')} onClick={() => setDialog('offline')} />
+                {resin?.available && <Choice icon={<IdCard />} title={t('resinAcc.create.button')} text={t('resinAcc.welcomeHint')} onClick={() => setDialog('resin')} />}
               </div>
             )}
           </>
@@ -103,6 +106,7 @@ export default function Welcome() {
 
       {dialog === 'microsoft' && <MicrosoftLogin onClose={() => setDialog(undefined)} />}
       {dialog === 'offline' && <OfflineModal onClose={() => setDialog(undefined)} />}
+      {dialog === 'resin' && <ResinAccountModal onClose={() => setDialog(undefined)} />}
       {dialog === 'migrate' && (
         <MigrateModal
           onClose={() => setDialog(undefined)}

@@ -3,6 +3,7 @@ import type { Dict } from '..'
 import sharedinst from './sharedinst/zh-CN'
 import crashfix from './crashfix/zh-CN'
 import moddeps from './moddeps/zh-CN'
+import resinacc from './resinacc/zh-CN'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -11,6 +12,8 @@ const dict: Dict = {
   ...crashfix,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Resin Accounts (./resinacc).
+  ...resinacc,
   // common
   'common.cancel': '取消',
   'common.save': '保存',

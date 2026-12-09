@@ -1,4 +1,5 @@
-//! Microsoft and offline accounts.
+//! Microsoft, offline and Resin accounts (a Resin Account is the relay's own account for players without Minecraft:
+//! online features only, see `player::resin`).
 //! Microsoft sign-in: device-code flow → Xbox Live → XSTS → Minecraft services.
 //! Interface used by `game::launch`: keep `LaunchAuth`, `get_launch_auth` and `launch_auth_for` signatures stable.
 
@@ -43,7 +44,8 @@ pub struct LaunchAuth {
 struct StoredAccount {
     #[serde(default)]
     id: String,
-    /// "msa" | "bedrock" (a Microsoft account without Java Edition, named after its gamertag) | "offline"
+    /// "msa" | "bedrock" (a Microsoft account without Java Edition, named after its gamertag) | "offline" | "resin" (a
+    /// Resin Account: the relay's own account, for its online features; it can't start Minecraft)
     #[serde(rename = "type", default)]
     kind: String,
     #[serde(default)]
@@ -67,6 +69,9 @@ struct StoredAccount {
     /// not asked yet (accounts added before ResinCraft asked), or the service didn't answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     owns_bedrock: Option<bool>,
+    /// A Resin Account: the Minecraft accounts (UUIDs) the player chose to keep apart from it when asked to link them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    kept_apart: Vec<String>,
     /// Anything else in the file is kept as is.
     #[serde(flatten)]
     extra: Map<String, Value>,
@@ -181,7 +186,15 @@ async fn save(list: &[StoredAccount]) -> Result<()> {
 }
 
 fn view(a: &StoredAccount) -> AccountView {
-    AccountView { id: a.id.clone(), kind: a.kind.clone(), username: a.username.clone(), uuid: a.uuid.clone(), skin_url: a.skin_url.clone(), active: a.active }
+    AccountView {
+        id: a.id.clone(),
+        kind: a.kind.clone(),
+        username: a.username.clone(),
+        uuid: a.uuid.clone(),
+        skin_url: a.skin_url.clone(),
+        active: a.active,
+        kept_apart: a.kept_apart.clone(),
+    }
 }
 
 /// A Microsoft account in ResinCraft as Bedrock's account check sees it: its Xbox user ID when known.
@@ -567,6 +580,7 @@ async fn finish_login(tok: &Value, abort: &AtomicBool) -> Result<Option<StoredAc
         mc_token_expires: Some(mc.mc_token_expires),
         xuid: mc.xuid,
         owns_bedrock: mc.owns_bedrock,
+        kept_apart: Vec::new(),
         extra: Map::new(),
     })
     .await?;
@@ -823,6 +837,13 @@ pub async fn launch_auth_for(id: Option<&str>) -> Result<LaunchAuth> {
         }
         bail_tr!("accounts.signInFirst", "Sign in with your Microsoft account before playing.");
     };
+    if acc.kind == "resin" {
+        bail_tr!(
+            "resinAcc.cantPlay",
+            "{name} is a Resin Account: it has ResinCraft's online features (friends, chat, shared instances, servers) but can't start Minecraft. Sign in with a Microsoft account that owns Minecraft: Java Edition to play.",
+            name = acc.username
+        );
+    }
     if acc.kind == "offline" {
         return Ok(LaunchAuth { account_id: acc.id, username: acc.username, uuid: acc.uuid, access_token: "0".into(), user_type: "legacy", xuid: None });
     }
@@ -904,36 +925,46 @@ pub struct MicrosoftAccount {
     pub id: String,
     pub uuid: String,
     pub username: String,
+    /// A Resin Account (the relay's own account, no Minecraft): it has a relay session but no Minecraft token, so the
+    /// relay can't be signed in to again without its password (`player::resin`).
+    pub resin: bool,
 }
 
-/// The Microsoft account the relay uses: `preferred` (a UUID, the account a server's name belongs to) while
-/// it's still signed in, else the active account if it's a Microsoft one, else the first Microsoft account.
+/// A Microsoft account with a readable sign-in, or a Resin Account: the accounts that can use the relay.
+fn relay_capable(a: &StoredAccount) -> bool {
+    (a.kind == "msa" && !is_unreadable(a.refresh_token.as_deref())) || a.kind == "resin"
+}
+
+fn relay_view(a: &StoredAccount) -> MicrosoftAccount {
+    MicrosoftAccount { id: a.id.clone(), uuid: a.uuid.clone(), username: a.username.clone(), resin: a.kind == "resin" }
+}
+
+/// The account the relay uses: `preferred` (a UUID, the account a server's name belongs to) while it's still signed
+/// in, else the active account if it's a Microsoft account or a Resin Account, else the first Microsoft account (a
+/// Resin Account that isn't in use is never picked for someone else).
 pub async fn microsoft_account(preferred: Option<&str>) -> Option<MicrosoftAccount> {
-    let list: Vec<StoredAccount> = load().await.into_iter().filter(|a| a.kind == "msa" && !is_unreadable(a.refresh_token.as_deref())).collect();
+    let list: Vec<StoredAccount> = load().await.into_iter().filter(relay_capable).collect();
     let same = |a: &&StoredAccount, uuid: &str| a.uuid.replace('-', "").eq_ignore_ascii_case(&uuid.replace('-', ""));
     let acc = preferred
         .and_then(|p| list.iter().find(|a| same(a, p)))
         .or_else(|| list.iter().find(|a| a.active))
-        .or_else(|| list.first())?;
-    Some(MicrosoftAccount { id: acc.id.clone(), uuid: acc.uuid.clone(), username: acc.username.clone() })
+        .or_else(|| list.iter().find(|a| a.kind == "msa"))?;
+    Some(relay_view(acc))
 }
 
 /// The account the player is using now, only when it's a Microsoft account. Unlike `microsoft_account`, an offline
 /// or Bedrock account being used doesn't fall back to another Microsoft account on this PC: for things that belong to
 /// the player in front of the launcher (the relay Admin page), not to the PC.
+/// A Resin Account in use counts too (`resin`): friends, chat and the rest are its own.
 pub async fn active_microsoft_account() -> Option<MicrosoftAccount> {
     let list = load().await;
     let acc = list.iter().find(|a| a.active).or_else(|| list.first())?;
-    if acc.kind != "msa" || is_unreadable(acc.refresh_token.as_deref()) {
-        return None;
-    }
-    Some(MicrosoftAccount { id: acc.id.clone(), uuid: acc.uuid.clone(), username: acc.username.clone() })
+    relay_capable(acc).then(|| relay_view(acc))
 }
 
-/// Every signed-in Microsoft account.
+/// Every signed-in Microsoft account, and the Resin Accounts on this PC (`resin`).
 pub async fn microsoft_accounts() -> Vec<MicrosoftAccount> {
-    let list = load().await.into_iter().filter(|a| a.kind == "msa" && !is_unreadable(a.refresh_token.as_deref()));
-    list.map(|a| MicrosoftAccount { id: a.id, uuid: a.uuid, username: a.username }).collect()
+    load().await.iter().filter(|a| relay_capable(a)).map(relay_view).collect()
 }
 
 /// A fresh Minecraft services token for a Microsoft account (`force`: refresh even if it looks valid).
@@ -951,6 +982,9 @@ pub(super) async fn minecraft_token(id: &str, force: bool) -> Result<String> {
     };
     if acc.kind == "bedrock" {
         bail_tr!("accounts.bedrockNoProfile", "Bedrock profiles have no Java Edition skin, cape or name to change. Change your Bedrock look in the game.");
+    }
+    if acc.kind == "resin" {
+        bail_tr!("resinAcc.noProfile", "Resin Accounts have no Minecraft skin, cape or name. Sign in with a Microsoft account that owns Minecraft to change those.");
     }
     if acc.kind != "msa" {
         bail_tr!("accounts.offlineNoProfile", "Offline profiles can't change skins, capes or names. Sign in with Microsoft to do that.");
@@ -1029,4 +1063,43 @@ mod tests {
         assert_eq!(err.to_string(), "Try again!");
         assert!(redirect_result(&format!("{base}?error=access_denied&state=s1"), "s1").is_err());
     }
+}
+
+// ---------- Resin Accounts (see `player::resin`) ----------
+
+/// Saves a Resin Account the relay made or signed in to, as the active account (replacing an older entry for it).
+pub(super) async fn save_resin(uuid: &str, name: &str) -> Result<AccountView> {
+    let kept_apart = load().await.into_iter().find(|a| a.kind == "resin" && a.uuid == uuid).map(|a| a.kept_apart).unwrap_or_default();
+    let acc = upsert(StoredAccount { id: uuid::Uuid::new_v4().to_string(), kind: "resin".into(), username: name.to_string(), uuid: uuid.to_string(), active: true, kept_apart, ..Default::default() }).await?;
+    Ok(view(&acc))
+}
+
+/// A stored account by its id: (kind, uuid, name).
+pub(super) async fn account_by_id(id: &str) -> Option<(String, String, String)> {
+    load().await.into_iter().find(|a| a.id == id).map(|a| (a.kind, a.uuid, a.username))
+}
+
+/// The player chose to keep a Resin Account apart from a Minecraft account (`mc_uuid`): don't ask again.
+pub(super) async fn keep_apart(resin_id: &str, mc_uuid: &str) -> Result<()> {
+    let mut list = load().await;
+    let key = mc_uuid.replace('-', "").to_ascii_lowercase();
+    let Some(acc) = list.iter_mut().find(|a| a.id == resin_id && a.kind == "resin") else {
+        bail_tr!("accounts.gone", "This account isn't signed in any more. It may have been removed.");
+    };
+    if !acc.kept_apart.contains(&key) {
+        acc.kept_apart.push(key);
+    }
+    save(&list).await
+}
+
+/// After a merge: the Resin Account is gone (its things are the target's now); the target becomes the active account.
+pub(super) async fn merged_away(resin_id: &str, target_id: &str) -> Result<()> {
+    let mut list: Vec<StoredAccount> = load().await.into_iter().filter(|a| a.id != resin_id).collect();
+    for a in &mut list {
+        a.active = a.id == target_id;
+    }
+    if !list.is_empty() && !list.iter().any(|a| a.active) {
+        list[0].active = true;
+    }
+    save(&list).await
 }

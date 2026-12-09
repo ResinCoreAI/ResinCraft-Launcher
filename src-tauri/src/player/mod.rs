@@ -14,6 +14,7 @@ pub mod nbt;
 pub mod notes;
 pub mod profile;
 pub mod quickjoin;
+pub mod resin;
 pub mod screenshots;
 pub mod servers;
 pub mod settingsync;
@@ -40,6 +41,19 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             done()
         }
         "accounts:addOffline" => json(accounts::add_offline_account(&args.get::<String>(0)?).await?),
+        "accounts:resinInfo" => json(resin::info().await),
+        "accounts:createResin" => json(resin::create(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
+        "accounts:signInResin" => json(resin::sign_in(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
+        "accounts:resinPassword" => {
+            resin::change_password(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?;
+            done()
+        }
+        "accounts:mergeResin" => json(resin::merge(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
+        "accounts:mergeResinLogin" => json(resin::merge_by_password(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?),
+        "accounts:keepResinApart" => {
+            resin::keep_apart(&args.get::<String>(0)?, &args.get::<String>(1)?).await?;
+            done()
+        }
         "accounts:setActive" => {
             accounts::set_active_account(&args.get::<String>(0)?).await?;
             done()

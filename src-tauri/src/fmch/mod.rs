@@ -62,7 +62,7 @@ struct Owner {
 async fn owner() -> Result<Owner> {
     let list = accounts::list_accounts().await?;
     let acc = list.iter().find(|a| a.active).or_else(|| list.first()).ok_or_else(|| anyhow!("fmch:signIn"))?;
-    if let Some(ms) = accounts::active_microsoft_account().await {
+    if let Some(ms) = accounts::active_microsoft_account().await.filter(|a| !a.resin) {
         let uuid = ms.uuid.replace('-', "").to_ascii_lowercase();
         return Ok(Owner { key: uuid.clone(), microsoft: true, uuid, name: ms.username });
     }

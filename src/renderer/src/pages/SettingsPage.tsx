@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, Archive, ArrowLeftRight, Bot, Bug, Coffee, Download, FolderPlus, FolderSearch, FolderSync, Gamepad2, Globe, Hammer, HardDrive, Info, Mic, Minus, Monitor, Moon, Palette, Plus, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Sun, Terminal, Trash2, Tv, Volume2 } from 'lucide-react'
+import { Activity, Archive, ArrowLeftRight, Bot, Bug, Coffee, Download, FolderPlus, FolderSearch, FolderSync, Gamepad2, Globe, Hammer, HardDrive, Info, IdCard, Mic, Minus, Monitor, Moon, Palette, Plus, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Sun, Terminal, Trash2, Tv, Volume2 } from 'lucide-react'
 import type { JavaInstall, ModSourcePreference, Settings } from '@shared/types'
 import { api } from '../api'
 import { showWelcome } from '../welcomeState'
@@ -27,6 +27,7 @@ import { setLaunchScreen, useLaunchScreen } from '../launchScreenState'
 import { setClassicLayout, useClassicLayout } from '../classicLayoutState'
 import { buildKind, versionName } from '../versionName'
 import { StoreHistorySection } from '../components/StoreHistory'
+import { ResinAccountsSection } from '../components/ResinAccounts'
 import { OverlayKeySetting } from '../components/OverlayKey'
 import { platform } from '../platform'
 import { setGuideOn, startGuide, useGuide } from '../guideState'
@@ -207,6 +208,7 @@ const SECTION_ICONS: Record<string, React.ReactNode> = {
   remote: <Globe size={16} />,
   mcp: <Bot size={16} />,
   updates: <RefreshCw size={16} />,
+  'resin-accounts': <IdCard size={16} />,
   'store-history': <Receipt size={16} />,
   about: <Info size={16} />
 }
@@ -791,6 +793,8 @@ export default function SettingsPage() {
               <PackUpdatesSetting />
             </div>
           </section>
+
+          <ResinAccountsSection />
 
           <StoreHistorySection />
 

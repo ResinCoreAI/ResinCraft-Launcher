@@ -28,6 +28,7 @@ import { mockOverlay } from './mock-overlay'
 import { mockFmch } from './mock-fmch'
 import { mockShare } from './mock-send'
 import { mockSharedInst } from './mock-sharedinst'
+import { mockMsLogin, mockResinAccounts } from './mock-resin'
 import { engineError } from './i18n'
 
 export function mockApi(): ResinApi {
@@ -119,7 +120,9 @@ export function mockApi(): ResinApi {
     // A Microsoft account without Java Edition.
     { id: 'a2', type: 'bedrock', username: 'PuirkleBE', uuid: '2535412345678901', active: false },
     // A second player on the same PC.
-    { id: 'a3', type: 'offline', username: 'Sprout', uuid: '7c1e2a40-3d1b-3f5e-9a3c-5b8d2e7f4a10', active: false }
+    { id: 'a3', type: 'offline', username: 'Sprout', uuid: '7c1e2a40-3d1b-3f5e-9a3c-5b8d2e7f4a10', active: false },
+    // A Resin Account: a player without Minecraft, on the relay's online features only.
+    { id: 'a4', type: 'resin', username: 'Sprout_R', uuid: '1f0c3a2b-9d4e-8a11-b2c3-0123456789ab', active: false }
   ]
   const friends = mockFriends()
   const scan = mockScan(() => instances)
@@ -134,6 +137,14 @@ export function mockApi(): ResinApi {
     else startedGames.delete(e.runId)
   })
   const profileMock = mockProfile(
+    () => accounts,
+    (list) => (accounts = list)
+  )
+  const resinMock = mockResinAccounts(
+    () => accounts,
+    (list) => (accounts = list)
+  )
+  const msLogin = mockMsLogin(
     () => accounts,
     (list) => (accounts = list)
   )
@@ -623,8 +634,8 @@ export function mockApi(): ResinApi {
     accounts: {
       list: () => wait(accounts, 0),
       beginMicrosoft: () => wait({ userCode: 'RC7-4KQ2', verificationUri: 'https://microsoft.com/link', expiresIn: 900 }),
-      // The preview can't open Microsoft's window; it shows the waiting state.
-      beginMicrosoftWindow: () => wait(true, 300),
+      // The preview can't open Microsoft's window; it shows the waiting state (with ?mslogin=1 a sign-in "succeeds").
+      beginMicrosoftWindow: msLogin.window,
       cancelMicrosoft: async () => {},
       addOffline: async (username) => {
         const a: AccountView = { id: username, type: 'offline', username, uuid: '0', active: false }
@@ -633,6 +644,7 @@ export function mockApi(): ResinApi {
       },
       setActive: async (id) => void (accounts = accounts.map((a) => ({ ...a, active: a.id === id }))),
       remove: async (id) => void (accounts = accounts.filter((a) => a.id !== id)),
+      ...resinMock,
       ...profileMock.accounts
     },
     skins: profileMock.skins,
@@ -945,7 +957,7 @@ export function mockApi(): ResinApi {
         instances = [inst, ...instances]
       }
     ),
-    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: noop, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: () => () => {}, threats: scan.onThreats, gameWindow: (cb) => {
+    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: () => () => {}, threats: scan.onThreats, gameWindow: (cb) => {
         // The game's window "appears" 4 s after its process starts, or 4 s from now for one already running.
         const at = (e: { instanceId: string; runId: string }) => window.setTimeout(() => cb(e), 4000)
         const timers = [...startedGames.values()].map(at)

@@ -391,6 +391,9 @@ pub struct AccountView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skin_url: Option<String>,
     pub active: bool,
+    /// A Resin Account: the Minecraft accounts (plain lowercase UUIDs) the player chose to keep apart from it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept_apart: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -43,6 +43,12 @@ export function mockRuns(getInstances: () => Instance[], getAccounts: () => Acco
           message: `${acc.username} is a Bedrock profile: this Microsoft account doesn't own Minecraft: Java Edition. Play Bedrock from the Bedrock page, or switch to another account in Accounts.`,
           params: { name: acc.username }
         })
+      if (acc.type === 'resin')
+        throw engineError({
+          key: 'resinAcc.cantPlay',
+          message: `${acc.username} is a Resin Account: it has ResinCraft's online features (friends, chat, shared instances, servers) but can't start Minecraft. Sign in with a Microsoft account that owns Minecraft: Java Edition to play.`,
+          params: { name: acc.username }
+        })
       const mine = runs.filter((r) => r.instanceId === id)
       const same = mine.find((r) => r.accountId === acc.id)
       if (same)

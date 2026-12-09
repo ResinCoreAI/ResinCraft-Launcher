@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, ExternalLink, Fingerprint, Info, Loader2, LogIn, Mail, Shirt, ShieldCheck, Trash2, UserCheck, UserPlus, Users } from 'lucide-react'
+import { Check, Copy, ExternalLink, Fingerprint, IdCard, Info, Link2, Loader2, LogIn, Mail, Shirt, ShieldCheck, Trash2, UserCheck, UserPlus, Users } from 'lucide-react'
 import type { AccountView, DeviceCode } from '@shared/types'
 import { api } from '../api'
 import { Avatar, ConfirmModal, Empty, Modal, openContextMenu, useCopy } from '../components/ui'
 import { useStore } from '../store'
 import ProfileManager from '../components/ProfileManager'
 import EmailAddress from '../components/EmailAddress'
+import { ResinAccountModal, useResinInfo } from '../components/ResinAccounts'
 import { useInboxBadge } from '../inboxState'
 import '../inbox.css'
 import { rich, t, tx } from '../i18n'
@@ -15,11 +16,14 @@ export default function Accounts() {
   const { accounts, refreshAccounts, toast, go, settings, info } = useStore()
   const [signingIn, setSigningIn] = useState(false)
   const [offline, setOffline] = useState(false)
+  const [resin, setResin] = useState(false)
+  const resinInfo = useResinInfo()
   const [removing, setRemoving] = useState<string>()
   const [managing, setManaging] = useState<AccountView>()
   const copy = useCopy()
   const mail = useInboxBadge()
-  const activeMicrosoft = accounts.find((a) => a.active && a.type === 'msa')
+  // The inbox's email belongs to the account in use: a Microsoft account or a Resin Account.
+  const activeMicrosoft = accounts.find((a) => a.active && (a.type === 'msa' || a.type === 'resin'))
   return (
     <div className="page" style={{ maxWidth: 860 }}>
       <div className="page-head">
@@ -31,6 +35,11 @@ export default function Accounts() {
         <button className="btn" onClick={() => setOffline(true)}>
           <UserPlus /> {t('accounts.offlineProfile')}
         </button>
+        {resinInfo?.available && (
+          <button className="btn" title={t('resinAcc.create.subtitle')} onClick={() => setResin(true)}>
+            <IdCard /> {t('resinAcc.create.button')}
+          </button>
+        )}
         <button className="btn primary" onClick={() => setSigningIn(true)}>
           <LogIn /> {t('accounts.signIn')}
         </button>
@@ -79,6 +88,7 @@ export default function Accounts() {
                     }
                   },
                   a.type === 'msa' && { label: t('menu.account.manage'), icon: <Shirt />, onSelect: () => setManaging(a) },
+                  a.type === 'resin' && { label: t('resinAcc.linkTo'), icon: <Link2 />, onSelect: () => go({ page: 'settings', section: 'resin-accounts' }) },
                   '-',
                   { label: t('menu.account.copyName'), icon: <Copy />, onSelect: () => void copy(a.username) },
                   { label: t('menu.account.copyUuid'), icon: <Fingerprint />, onSelect: () => void copy(a.uuid) },
@@ -138,6 +148,7 @@ export default function Accounts() {
 
       {signingIn && <MicrosoftLogin onClose={() => setSigningIn(false)} />}
       {offline && <OfflineModal onClose={() => setOffline(false)} />}
+      {resin && <ResinAccountModal onClose={() => setResin(false)} />}
       {managing && <ProfileManager account={managing} onClose={() => setManaging(undefined)} />}
       {removing && (
         <ConfirmModal

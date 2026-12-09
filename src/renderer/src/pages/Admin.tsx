@@ -19,6 +19,7 @@ import {
   PackageCheck,
   MessageCircle,
   HardDrive,
+  IdCard,
   Pencil,
   Pin,
   PinOff,
@@ -58,6 +59,7 @@ import { StatusAdmin } from '../components/admin/Status'
 import { MailAdmin } from '../components/admin/Mail'
 import { MailboxAdmin } from '../components/admin/Mailbox'
 import { ChatAdmin } from '../components/admin/Chat'
+import { ResinAccountsAdmin } from '../components/admin/ResinAccounts'
 import { DriveAdmin } from '../components/admin/Drive'
 import '../serverlist.css'
 
@@ -124,13 +126,14 @@ type Tab = 'pending' | 'listings' | 'reports' | 'bans' | 'settings' | 'add'
 const when = (secs?: number | null) => (secs ? new Date(secs * 1000).toLocaleString() : '')
 
 /** The relay's screens, in the dashboard's order. */
-type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'chat' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
+type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'chat' | 'resin' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
 const SECTIONS: { id: Section; label: Key; icon: ReactNode }[] = [
   { id: 'status', label: 'servers.admin.nav.status', icon: <Activity size={16} /> },
   { id: 'mail', label: 'servers.admin.nav.mail', icon: <Mail size={16} /> },
   { id: 'mailbox', label: 'servers.admin.nav.mailbox', icon: <MailOpen size={16} /> },
   { id: 'community', label: 'servers.admin.nav.community', icon: <PackageCheck size={16} /> },
   { id: 'chat', label: 'servers.admin.nav.chat', icon: <MessageCircle size={16} /> },
+  { id: 'resin', label: 'servers.admin.nav.resin', icon: <IdCard size={16} /> },
   { id: 'drive', label: 'servers.admin.nav.drive', icon: <HardDrive size={16} /> },
   { id: 'live', label: 'servers.admin.nav.live', icon: <Radio size={16} /> },
   { id: 'names', label: 'servers.admin.nav.names', icon: <Tag size={16} /> },
@@ -371,6 +374,8 @@ export default function Admin() {
             <CommunityAdmin />
           ) : section === 'chat' ? (
             <ChatAdmin />
+          ) : section === 'resin' ? (
+            <ResinAccountsAdmin />
           ) : section === 'drive' ? (
             <DriveAdmin />
           ) : section === 'live' ? (

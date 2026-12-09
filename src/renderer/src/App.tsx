@@ -64,6 +64,7 @@ import './classic.css'
 import { money, useStoreOpen, useWalletOf } from './storeStatus'
 import './resin-credit.css'
 import { decideWelcome, useWelcome } from './welcomeState'
+import { ResinLinkWatch } from './components/ResinAccounts'
 import { SendToChatHost } from './components/chat/SendToChat'
 import { Snow } from './components/Snow'
 import { plainEmoji } from './components/chat/chatEmoji'
@@ -201,14 +202,14 @@ export default function App() {
   // Resin Credit of the active account, under its name in the header (while its relay has it on).
   const credit = useWalletOf(activeAccount?.type === 'msa' ? activeAccount.uuid : undefined)
   // The Inbox's unread count, asked now and then; new mail says so unless the Inbox is open.
-  useInboxWatch(activeAccount?.type === 'msa' ? activeAccount.id : undefined, (count) => {
+  useInboxWatch(activeAccount?.type === 'msa' || activeAccount?.type === 'resin' ? activeAccount.id : undefined, (count) => {
     playSound('mail')
     if (route.page !== 'inbox') toast(t('inbox.newMail', { count }), 'info')
   })
   // A chat's Windows pop-up clicked: to the Inbox, on that chat.
   useEffect(() => onPopupOpen(() => go({ page: 'inbox' })), [go])
   // Friends and chat: messages arrive live; one from someone says so unless that chat is on screen.
-  useChatWatch(activeAccount?.type === 'msa' ? activeAccount.id : undefined, (m, name) => {
+  useChatWatch(activeAccount?.type === 'msa' || activeAccount?.type === 'resin' ? activeAccount.id : undefined, (m, name) => {
     const body = plainEmoji(m.body)
     const text = m.kind === 'gift' ? t('chat.giftToast', { name }) : t('chat.newMessage', { name, text: body.length > 80 ? `${body.slice(0, 80)}…` : body })
     toast(text, 'info', {
@@ -406,6 +407,8 @@ export default function App() {
       <PackUpdatesBanner />
       <JoinAnswersNotice />
       <RelayWatcher />
+      {/* A Microsoft account signed in while a Resin Account is on this PC: link them? */}
+      <ResinLinkWatch />
       <ContextMenuHost />
       {/* A chat call going on, and a friend calling (components/chat/VoiceCall.tsx). */}
       <CallDock />

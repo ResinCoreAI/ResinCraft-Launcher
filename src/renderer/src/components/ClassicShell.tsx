@@ -16,7 +16,7 @@ import { SidebarPumpkin } from './ThemeDecor'
 export type ClassicNavItem = { page: Route['page']; label: Key; icon: ReactNode }
 
 /** The line under the account's name. */
-const ACCOUNT_KIND: Record<AccountView['type'], Key> = { msa: 'app.microsoftAccount', bedrock: 'app.bedrockProfile', offline: 'app.offlineProfile' }
+const ACCOUNT_KIND: Record<AccountView['type'], Key> = { msa: 'app.microsoftAccount', bedrock: 'app.bedrockProfile', offline: 'app.offlineProfile', resin: 'account.kind.resin' }
 
 /** An instance under "Jump back in"; right-click for the same menu as its Library card. */
 function RecentItem({ inst, active, running }: { inst: Instance; active: boolean; running: boolean }) {

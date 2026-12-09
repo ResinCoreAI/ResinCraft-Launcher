@@ -24,6 +24,7 @@ export const SETTING_SECTIONS: { id: string; label: Key }[] = [
   { id: 'remote', label: 'settings.remote' },
   { id: 'mcp', label: 'settings.mcp' },
   { id: 'updates', label: 'updates.nav' },
+  { id: 'resin-accounts', label: 'resinAcc.section' },
   { id: 'store-history', label: 'storeHistory.title' },
   { id: 'about', label: 'settings.nav.about' }
 ]
@@ -109,6 +110,9 @@ export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'updates.auto', hint: 'updates.auto.hint', section: 'updates' },
   { label: 'updates.silent', hint: 'updates.silent.hint', section: 'updates' },
   { label: 'updates.channel', hint: 'updates.channel.hint', section: 'updates' },
+
+  { label: 'resinAcc.mergeOther.title', hint: 'resinAcc.mergeOther.hint', section: 'resin-accounts' },
+  { label: 'resinAcc.add', hint: 'resinAcc.add.hint', section: 'resin-accounts' },
 
   { label: 'settings.reset', hint: 'settings.reset.hint', section: 'reset' },
   { label: 'settings.uninstall', hint: 'settings.uninstall.hint', section: 'reset' }

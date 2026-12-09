@@ -393,12 +393,32 @@ export interface LoaderVersion {
 
 export interface AccountView {
   id: string
-  /** bedrock: a Microsoft account without Java Edition (named after its gamertag; can't start Java). */
-  type: 'msa' | 'bedrock' | 'offline'
+  /**
+   * bedrock: a Microsoft account without Java Edition (named after its gamertag; can't start Java). resin: a Resin
+   * Account, ResinCraft Relay's own account for players without Minecraft (online features only; can't start the game).
+   */
+  type: 'msa' | 'bedrock' | 'offline' | 'resin'
   username: string
   uuid: string
   skinUrl?: string
   active: boolean
+  /** A Resin Account: the Minecraft accounts (plain lowercase UUIDs) the player chose to keep apart from it. */
+  keptApart?: string[]
+}
+
+/** Whether the relay makes Resin Accounts (accounts.resinInfo). */
+export interface ResinInfo {
+  /** This build has a relay. */
+  available: boolean
+  /** New Resin Accounts can be made (signing in still works when it's closed). */
+  enabled: boolean
+  minPassword: number
+}
+
+/** A Resin Account merged into another account: everything is under `name` now; `moved` is the relay's count. */
+export interface ResinMerged {
+  name: string
+  moved?: Record<string, number> | null
 }
 
 export interface DeviceCode {
@@ -3858,6 +3878,17 @@ export interface ResinApi {
     beginMicrosoftWindow(): Promise<boolean>
     cancelMicrosoft(): Promise<void>
     addOffline(username: string): Promise<AccountView>
+    /** Resin Accounts: whether the relay makes them, making one, and signing in to one (each becomes the active account). */
+    resinInfo(): Promise<ResinInfo>
+    createResin(name: string, password: string): Promise<AccountView>
+    signInResin(name: string, password: string): Promise<AccountView>
+    resinPassword(id: string, oldPassword: string, newPassword: string): Promise<void>
+    /** Links (merges) the Resin Account `resinId` into the account `targetId`; the Resin Account leaves this PC. */
+    mergeResin(resinId: string, targetId: string): Promise<ResinMerged>
+    /** Merges a Resin Account by its name and password (one not signed in here) into `targetId`. */
+    mergeResinLogin(name: string, password: string, targetId: string): Promise<ResinMerged>
+    /** Keeps the Resin Account apart from this Minecraft account: the launcher doesn't ask to link them again. */
+    keepResinApart(resinId: string, minecraftAccountId: string): Promise<void>
     setActive(id: string): Promise<void>
     remove(id: string): Promise<void>
     /** Fetches the Minecraft profile (skin, capes, name) and syncs the stored username and skin. */

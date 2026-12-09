@@ -3,6 +3,7 @@ import type { Dict } from '..'
 import sharedinst from './sharedinst/de'
 import crashfix from './crashfix/de'
 import moddeps from './moddeps/de'
+import resinacc from './resinacc/de'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -11,6 +12,8 @@ const dict: Dict = {
   ...crashfix,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Resin Accounts (./resinacc).
+  ...resinacc,
   // common
   'common.cancel': 'Abbrechen',
   'common.save': 'Speichern',

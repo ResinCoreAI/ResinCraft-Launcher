@@ -19,6 +19,7 @@ import type {
 import { mockMailAdmin, mockWelcomeAdmin } from './mock-mail'
 import { mockCommunityAdmin } from './mock-community'
 import { mockChatAdmin, mockDriveAdmin } from './mock-chat'
+import { mockResinAdmin } from './mock-resin'
 import { mockWalletAdmin, walletAdminOn } from './mock-wallet'
 import { mockEngine } from './mock-engine'
 
@@ -209,6 +210,7 @@ function relayMock(method: string, path: string, b: Record<string, any>): unknow
   if (p === '/api/mail' || p.startsWith('/api/mail/')) return mockMailAdmin(method, p, b)
   if (p === '/api/welcome' || p.startsWith('/api/welcome/')) return mockWelcomeAdmin(method, p, b)
   if (p === '/api/chat-admin' || p.startsWith('/api/chat-admin/')) return mockChatAdmin(method, p, b)
+  if (p === '/api/resin-admin' || p.startsWith('/api/resin-admin/')) return mockResinAdmin(method, path, b)
   if (p === '/api/community-admin' || p.startsWith('/api/community-admin/')) return mockCommunityAdmin(method, p === '/api/community-admin' ? '/api/community-admin/queue' : p, b)
   if (p === '/api/storage' || p.startsWith('/api/storage/')) return mockDriveAdmin(method, p, b, new URLSearchParams(path.split('?')[1] ?? '').get('folder'))
   if (method === 'POST' && p === '/api/users/2fa/setup')

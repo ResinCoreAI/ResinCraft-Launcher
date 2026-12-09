@@ -307,6 +307,10 @@ async fn connect(s: &Settings, account: &MicrosoftAccount) -> Result<Connection,
             Err(e) => return Err(Failure::Relay(e)),
         }
     }
+    // A Resin Account has no Minecraft token: without a session, its player signs in again with its password.
+    if account.resin {
+        return Err(Failure::Account(crate::player::resin::signed_out(&account.username)));
+    }
     let mut token = accounts::microsoft_token(&account.id, false).await.map_err(Failure::Account)?;
     for attempt in 0..2 {
         match conn.auth(Credentials::Minecraft(token.clone())).await {
@@ -344,6 +348,13 @@ pub(crate) async fn session_token(account: &MicrosoftAccount) -> Result<(String,
     drop(connect(&s, account).await.map_err(|f| f.into_error(""))?);
     let t = saved_session(&s, &account.uuid).await.ok_or_else(|| anyhow::anyhow!("ResinCraft Relay didn't give this account a session"))?;
     Ok((t, s.domain.clone()))
+}
+
+/// Keeps a relay session the relay handed out over HTTPS (a Resin Account's sign-in), or forgets it (`None`).
+pub(crate) async fn keep_session(uuid: &str, token: Option<&str>) {
+    if let Some(s) = settings() {
+        save_session(&s, uuid, token).await;
+    }
 }
 
 /// Forgets `account`'s saved relay session (the relay answered 401 to it), so the next [`session_token`] signs in again.
