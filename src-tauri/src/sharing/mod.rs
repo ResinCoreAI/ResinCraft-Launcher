@@ -618,7 +618,11 @@ pub async fn reset(id: &str, paths_only: Option<Vec<String>>) -> Result<Pulled> 
 
 /// Turns an instance into a shared one, owned by this account, and publishes all of it.
 pub async fn create(id: &str, name: Option<String>) -> Result<LinkInfo> {
-    if link_of(id).await.is_some_and(|l| !l.removed) {
+    if let Some(old) = link_of(id).await.filter(|l| !l.removed) {
+        // Made here, but its first publish didn't finish (an upload failed): Share again finishes it.
+        if first_publish_unfinished(&old) {
+            return first_publish(id).await;
+        }
         bail_tr!("sharedInst.already", "This instance is already shared.");
     }
     let inst = instances::get(id).await?;
@@ -631,11 +635,23 @@ pub async fn create(id: &str, name: Option<String>) -> Result<LinkInfo> {
     let made = relay("POST", "/api/chat/shares/create", Some(json!({ "name": name, "manifest": header }))).await?;
     let link = Link { share: made["id"].as_str().unwrap_or("").to_string(), name, account: me, role: "owner".into(), rev: made["rev"].as_i64().unwrap_or(1), base: header, ..Default::default() };
     save_link(id, &link).await?;
-    // Everything this copy has goes in the first real revision.
+    first_publish(id).await
+}
+
+/// A share this account owns that is still at the empty revision `create` makes: its first publish never got through.
+fn first_publish_unfinished(link: &Link) -> bool {
+    link.role == "owner" && link.rev <= 1 && link.base.files.is_empty()
+}
+
+/// Everything this copy has goes in the first real revision. The instance shows as shared even when that fails, so
+/// the Share tab can publish the rest (or Share is pressed again).
+async fn first_publish(id: &str) -> Result<LinkInfo> {
+    let link = need_link(id).await?;
     let local = local_manifest(id, &link).await?;
     let all: Vec<String> = model::diff(&link.base, &local).files.into_iter().map(|f| f.path).collect();
-    publish(id, all, false, String::new()).await?;
+    let done = publish(id, all, false, String::new()).await;
     events::list_changed("instances");
+    done?;
     Ok(info_of(id, &need_link(id).await?))
 }
 
@@ -840,6 +856,19 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn share_again_finishes_a_first_publish_that_failed() {
+        let made = Link { share: "abc".into(), role: "owner".into(), rev: 1, ..Default::default() };
+        assert!(first_publish_unfinished(&made));
+        // Published once: really shared.
+        assert!(!first_publish_unfinished(&Link { rev: 2, ..made.clone() }));
+        let mut files = made.clone();
+        files.base.files.insert("mods/a.jar".into(), model::FileEntry::default());
+        assert!(!first_publish_unfinished(&files));
+        // Someone else's share at revision 1 isn't this copy's to publish.
+        assert!(!first_publish_unfinished(&Link { role: "editor".into(), ..made }));
+    }
 
     #[test]
     fn worlds_hash_by_content_and_round_trip_through_a_zip() {

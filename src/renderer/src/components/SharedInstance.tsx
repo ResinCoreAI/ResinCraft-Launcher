@@ -210,6 +210,8 @@ function StartSharing({ inst }: { inst: Instance }) {
                 toast(t('sharedInst.start.done', { name }), 'success')
               } catch (e) {
                 toast(bad(e), 'error')
+                // The share may be made with its files not all up yet: the tab then shows it, to publish the rest.
+                await refreshShared().catch(() => {})
               } finally {
                 setBusy(false)
               }
