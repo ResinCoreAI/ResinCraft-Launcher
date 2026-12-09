@@ -148,12 +148,13 @@ mod win {
     use windows62::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows62::Win32::Graphics::Gdi::{GetMonitorInfoW, IntersectRect, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
     use windows62::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows62::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows62::Win32::System::Threading::{AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId};
     use windows62::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
     use windows62::Win32::UI::WindowsAndMessaging::{
-        BringWindowToTop, CallNextHookEx, DispatchMessageW, GetAncestor, GetForegroundWindow, GetMessageW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindow,
-        PostThreadMessageW, SetForegroundWindow, SetWindowPos, SetWindowsHookExW, ShowWindow, UnhookWindowsHookEx, GA_ROOT, HC_ACTION, HWND_TOPMOST,
-        KBDLLHOOKSTRUCT, MSG, SWP_SHOWWINDOW, SW_RESTORE, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_SYSKEYDOWN,
+        BringWindowToTop, CallNextHookEx, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowLongW, GetWindowRect,
+        GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, PostThreadMessageW, SetForegroundWindow, SetWindowPos, SetWindowsHookExW, ShowWindow,
+        UnhookWindowsHookEx, GA_ROOT, GWL_EXSTYLE, HC_ACTION, HWND_TOPMOST, KBDLLHOOKSTRUCT, MSG, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, WH_KEYBOARD_LL, WM_APP,
+        WM_KEYDOWN, WM_SYSKEYDOWN, WS_EX_TOPMOST,
     };
 
     use super::{parse, Hotkey, Target, DEFAULT_KEY, LABEL};
@@ -177,6 +178,10 @@ mod win {
     static PRESSED: Mutex<Option<(isize, String, String)>> = Mutex::new(None);
     /// The store window, while it is shown.
     static SHOWN: Mutex<Option<isize>> = Mutex::new(None);
+    /// A store is being opened. Building its window takes a moment with the game still in front, so a second press of
+    /// the hotkey then would build a second window: only one is the launcher's "overlay", and the other stays on top
+    /// of the game for good. Presses while one opens are ignored.
+    static OPENING: AtomicBool = AtomicBool::new(false);
     /// Counts openings, so a store hidden a while ago is let go only if it wasn't opened since.
     static OPENINGS: AtomicU64 = AtomicU64::new(0);
     /// A closed store's window stays this long for a quick reopen, then goes (its memory back to the game).
@@ -366,6 +371,14 @@ mod win {
     }
 
     fn open(game: isize, instance_id: String, run_id: String) {
+        if OPENING.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        show_store(game, instance_id, run_id);
+        OPENING.store(false, Ordering::SeqCst);
+    }
+
+    fn show_store(game: isize, instance_id: String, run_id: String) {
         let Some(app) = crate::core::ctx::app() else { return };
         let Some((rect, fullscreen)) = place(game) else { return };
         let target = Target { instance_id, run_id, fullscreen, live: live(game) };
@@ -405,6 +418,7 @@ mod win {
         if let Ok(h) = window.hwnd() {
             let h = h.0 as isize;
             *SHOWN.lock().unwrap() = Some(h);
+            hide_strays(Some(h));
             // Tauri shows the window later, on its own thread; a hidden window can't take the focus, so it is shown
             // (on top, in place) right here first.
             // Safety: a plain Win32 call on the store's own window.
@@ -433,6 +447,7 @@ mod win {
     pub fn close(give_back: bool) {
         let open = OPEN.lock().unwrap().take();
         SHOWN.lock().unwrap().take();
+        hide_strays(None);
         let Some(app) = crate::core::ctx::app() else { return };
         if let Some(w) = app.get_webview_window(LABEL) {
             let _ = w.hide();
@@ -457,6 +472,43 @@ mod win {
                 let _ = ShowWindow(game, SW_RESTORE);
             }
             let _ = SetForegroundWindow(game);
+        }
+    }
+
+    /// Hides every store window of this launcher but `keep`: one left over from an older build that could open two
+    /// at once stays on top of the game otherwise, and closing it (Alt+F4 included) only reached the other. The
+    /// store is the launcher's only always-on-top window, so it's every visible topmost "Tauri Window" of this process.
+    fn hide_strays(keep: Option<isize>) {
+        struct Find {
+            me: u32,
+            keep: isize,
+            found: Vec<isize>,
+        }
+        unsafe extern "system" fn each(h: HWND, l: LPARAM) -> windows62::core::BOOL {
+            // Safety: l is the &mut Find passed below, alive for the whole EnumWindows call.
+            let find = unsafe { &mut *(l.0 as *mut Find) };
+            let mut pid = 0u32;
+            // Safety: plain Win32 queries about a window EnumWindows handed over.
+            unsafe {
+                GetWindowThreadProcessId(h, Some(&mut pid));
+                if pid == find.me && h.0 as isize != find.keep && IsWindowVisible(h).as_bool() && GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 {
+                    let mut class = [0u16; 32];
+                    let n = GetClassNameW(h, &mut class).max(0) as usize;
+                    if String::from_utf16_lossy(&class[..n]) == "Tauri Window" {
+                        find.found.push(h.0 as isize);
+                    }
+                }
+            }
+            true.into()
+        }
+        // Safety: a plain Win32 query.
+        let me = unsafe { GetCurrentProcessId() };
+        let mut find = Find { me, keep: keep.unwrap_or(0), found: Vec::new() };
+        // Safety: the callback only reads windows and writes into `find`, which outlives the call.
+        let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut find as *mut Find as isize)) };
+        for h in find.found {
+            // Safety: a plain Win32 call on one of this process's own windows.
+            let _ = unsafe { ShowWindow(hwnd(h), SW_HIDE) };
         }
     }
 
