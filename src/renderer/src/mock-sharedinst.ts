@@ -80,6 +80,28 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       ]
     }
   }
+  // Mine, with no copy on this PC (deleted here): the Share manager downloads it again, still owned, or deletes it.
+  shares['3f9c2a17d04b6e81'] = {
+    id: '3f9c2a17d04b6e81',
+    name: 'Cozy Farming',
+    owner: ME,
+    ownerName: 'Puirkle',
+    rev: 4,
+    role: 'owner',
+    roleName: 'owner',
+    perms: PERMS,
+    roles: [],
+    members: [
+      { uuid: ME, name: 'Puirkle', role: 'owner', roleName: 'owner', joined: t0 - 86400 * 20, online: true },
+      { uuid: ALEX, name: 'Alex_Builds', role: 'viewer', roleName: 'viewer', joined: t0 - 86400 * 18, online: false }
+    ],
+    invites: [],
+    revisions: [
+      { rev: 4, by: ME, byName: 'Puirkle', at: t0 - 86400 * 2, note: 'Farmer’s Delight 1.2.6', added: 0, removed: 0, changed: 1, base: false },
+      { rev: 1, by: ME, byName: 'Puirkle', at: t0 - 86400 * 20, note: 'created', added: 0, removed: 0, changed: 0, base: true }
+    ],
+    events: []
+  }
   const diffs: Record<string, Record<number, SharedDiff>> = {
     tech: {
       6: { files: [{ path: 'mods/create-1.20.1-0.5.1.j.jar', kind: 'changed', category: 'mods', title: 'Create', from: '0.5.1.f', to: '0.5.1.j' }] },
@@ -171,7 +193,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
   }
 
   return {
-    list: () => wait({ me: ME, shares: Object.values(shares).map((s) => ({ id: s.id, name: s.name, owner: s.owner, ownerName: s.ownerName, rev: s.rev, mc: '1.20.1', loader: 'quilt', role: myRole(s), roleName: roleName(myRole(s), s.roles), perms: permsOf(myRole(s), s.roles) ?? [], members: s.members.length })), invites: structuredClone(invites), links: Object.values(copies).map((c) => ({ ...c.link })) }),
+    list: () => wait({ me: ME, shares: Object.values(shares).map((s) => ({ id: s.id, name: s.name, owner: s.owner, ownerName: s.ownerName, rev: s.rev, mc: '1.20.1', loader: s.id === 'tech' ? 'quilt' : 'fabric', role: myRole(s), roleName: roleName(myRole(s), s.roles), perms: permsOf(myRole(s), s.roles) ?? [], members: s.members.length, created: s.revisions.at(-1)?.at, updated: s.revisions[0]?.at })), invites: structuredClone(invites), links: Object.values(copies).map((c) => ({ ...c.link })) }),
     links: () => wait(Object.values(copies).map((c) => ({ ...c.link })), 50),
     async info(id) {
       await copyOf(id)
@@ -408,6 +430,54 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       delete copies[id]
       changed(id)
       return wait(undefined)
+    },
+    async download(shareId) {
+      const s = shares[shareId]
+      if (!s) return fail("there's no such shared instance")
+      const here = Object.values(copies).find((c) => c.link.share === shareId && !c.link.removed)
+      const had = here && getInstances().find((i) => i.id === here.link.instanceId)
+      if (had) return wait(had)
+      const inst: Instance = { id: `${shareId.slice(0, 6)}-${Date.now().toString(36)}`, name: s.name, mcVersion: '1.20.1', loader: 'fabric', loaderVersion: '0.16.10', color: '#86efac', createdAt: Date.now(), playtime: 0 } as Instance
+      addInstance(inst)
+      const role = myRole(s)
+      copies[inst.id] = { link: { instanceId: inst.id, share: shareId, name: s.name, role, rev: s.rev, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [], base: '1.20.1 fabric 0.16.10', files: 52 }
+      changed(inst.id)
+      return wait(inst, 1500)
+    },
+    async relink(id, shareId) {
+      const s = shares[shareId]
+      if (!s) return fail("there's no such shared instance")
+      if (copies[id] && !copies[id].link.removed) return fail('This instance is already shared.')
+      if (Object.values(copies).some((c) => c.link.share === shareId && c.link.instanceId !== id)) return fail('This shared instance is already on this PC as another instance.')
+      copies[id] = { link: { instanceId: id, share: shareId, name: s.name, role: myRole(s), rev: s.rev, pending: false, removed: false, conflicts: ['config/farmersdelight-client.toml'] }, local: { files: [] }, worlds: [], base: '1.20.1 fabric 0.16.10', files: 52 }
+      changed(id)
+      return wait({ ...copies[id].link }, 1200)
+    },
+    async deleteShare(shareId) {
+      const s = shares[shareId]
+      if (!s) return fail("there's no such shared instance")
+      if (s.owner !== ME) return fail('only the owner deletes the share')
+      delete shares[shareId]
+      for (const [id, c] of Object.entries(copies)) {
+        if (c.link.share === shareId) {
+          delete copies[id]
+          changed(id)
+        }
+      }
+      return wait(undefined, 600)
+    },
+    async leaveShare(shareId) {
+      const s = shares[shareId]
+      if (!s) return fail("there's no such shared instance")
+      if (myRole(s) === 'owner') return fail('hand the share over or delete it first')
+      delete shares[shareId]
+      for (const [id, c] of Object.entries(copies)) {
+        if (c.link.share === shareId) {
+          delete copies[id]
+          changed(id)
+        }
+      }
+      return wait(undefined, 600)
     },
     openConflicts: () => wait(undefined),
     onRelay: () => wait([]),

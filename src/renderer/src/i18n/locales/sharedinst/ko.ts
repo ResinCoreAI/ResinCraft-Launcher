@@ -183,7 +183,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': '{name} 게시 중',
   'engine.sharedInst.updateFirst': '마지막 업데이트 이후 누군가 공유 인스턴스를 바꿨어요. 먼저 업데이트한 다음 게시하세요.',
   'engine.sharedInst.updating': '{name} 업데이트 중',
-  'engine.sharedInst.uploading': '파일 업로드 중'
+  'engine.sharedInst.uploading': '파일 업로드 중',
+
+  'sharedInst.relink.title': '다른 사본에서 이미 공유했나요?',
+  'sharedInst.relink.lead': '이 공유 인스턴스들은 내 것이지만 이 PC에는 없어요. 새로 공유하는 대신 이 인스턴스를 그중 하나에 연결해서 계속 공유할 수 있어요.',
+  'sharedInst.relink.button': '연결',
+  'sharedInst.relink.confirm': '{name}을(를) {share}에 연결할까요? 공유 파일로 업데이트돼요. 여기서 다른 파일은 shared-conflicts에 저장되고, 여기에만 있는 파일은 내 것으로 남아 게시할 수 있어요.',
+  'sharedInst.relink.done': '{name}에 연결했어요. 여전히 내가 소유자예요.',
+  'sharedInst.manager.button': '공유',
+  'sharedInst.manager.title': '공유 관리자',
+  'sharedInst.manager.hint': '내가 속한 모든 공유 인스턴스예요. 각각 소유자 아래 고유 ID가 있어서, 삭제한 사본을 다시 받아도 공유에 연결된 채로 돌아와요.',
+  'sharedInst.manager.rev': '리비전 {rev}',
+  'sharedInst.manager.by': '{name} 소유',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'ID 복사',
+  'sharedInst.manager.idCopied': '공유 ID를 복사했어요',
+  'sharedInst.manager.onPc': '이 PC에 있음',
+  'sharedInst.manager.notOnPc': '이 PC에 없음',
+  'sharedInst.manager.update': '업데이트',
+  'sharedInst.manager.open': '열기',
+  'sharedInst.manager.download': '다운로드',
+  'sharedInst.manager.downloaded': '{name}이(가) 공유에 연결된 채로 이 PC에 다시 있어요.',
+  'sharedInst.manager.delete': '공유 삭제',
+  'sharedInst.manager.deleteConfirm': '모두에게서 {name}(ID {id})을(를) 삭제할까요? 아무도 다시 다운로드할 수 없고, 파일은 릴레이에서 삭제돼요. 이미 PC에 있는 사본은 일반 인스턴스로 남아요.',
+  'sharedInst.manager.deleted': '{name}을(를) 삭제했어요.',
+  'sharedInst.manager.mine': '내가 공유함 ({count})',
+  'sharedInst.manager.joined': '나와 공유됨 ({count})',
+  'sharedInst.manager.noneMine': '아직 공유한 인스턴스가 없어요. 인스턴스의 공유 탭을 열어 공유해 보세요.',
+  'engine.sharedInst.copyHere': '이 공유 인스턴스는 이미 다른 인스턴스로 이 PC에 있어요.'
 }
 
 export default dict

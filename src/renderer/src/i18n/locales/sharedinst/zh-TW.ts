@@ -183,7 +183,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': '正在發布 {name}',
   'engine.sharedInst.updateFirst': '自你上次更新後，有人變更了共用實例。請先更新，再發布。',
   'engine.sharedInst.updating': '正在更新 {name}',
-  'engine.sharedInst.uploading': '正在上傳檔案'
+  'engine.sharedInst.uploading': '正在上傳檔案',
+
+  'sharedInst.relink.title': '已經從另一份副本共用過？',
+  'sharedInst.relink.lead': '這些共用實例屬於你，但都不在這台電腦上。把這個實例連結到其中一個即可繼續共用，而不是再建立一個共用。',
+  'sharedInst.relink.button': '連結',
+  'sharedInst.relink.confirm': '要把 {name} 連結到 {share} 嗎？它會更新為共用檔案：這裡不同的檔案會儲存到 shared-conflicts，只在這裡的檔案仍屬於你，可以發布。',
+  'sharedInst.relink.done': '已連結到 {name}。你仍是擁有者。',
+  'sharedInst.manager.button': '共用',
+  'sharedInst.manager.title': '共用管理',
+  'sharedInst.manager.hint': '你加入的每個共用實例。每個都在擁有者名下有自己的 ID，所以刪除的副本重新下載後仍會連結到它的共用。',
+  'sharedInst.manager.rev': '修訂 {rev}',
+  'sharedInst.manager.by': '來自 {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': '複製 ID',
+  'sharedInst.manager.idCopied': '已複製共用 ID',
+  'sharedInst.manager.onPc': '在這台電腦上',
+  'sharedInst.manager.notOnPc': '不在這台電腦上',
+  'sharedInst.manager.update': '更新',
+  'sharedInst.manager.open': '開啟',
+  'sharedInst.manager.download': '下載',
+  'sharedInst.manager.downloaded': '{name} 已回到這台電腦，並連結到它的共用。',
+  'sharedInst.manager.delete': '刪除共用',
+  'sharedInst.manager.deleteConfirm': '要為所有人刪除 {name}（ID {id}）嗎？之後沒人能再下載它，它的檔案會從中繼刪除。已在電腦上的副本會保留為一般實例。',
+  'sharedInst.manager.deleted': '已刪除 {name}。',
+  'sharedInst.manager.mine': '你共用的（{count}）',
+  'sharedInst.manager.joined': '共用給你的（{count}）',
+  'sharedInst.manager.noneMine': '你還沒有共用任何實例。開啟實例的共用分頁即可共用。',
+  'engine.sharedInst.copyHere': '這個共用實例已作為另一個實例在這台電腦上。'
 }
 
 export default dict

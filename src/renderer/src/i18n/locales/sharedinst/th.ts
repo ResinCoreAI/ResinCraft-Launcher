@@ -183,7 +183,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'กำลังเผยแพร่ {name}',
   'engine.sharedInst.updateFirst': 'มีคนเปลี่ยนอินสแตนซ์ที่แชร์หลังจากที่คุณอัปเดตครั้งล่าสุด อัปเดตก่อน แล้วค่อยเผยแพร่',
   'engine.sharedInst.updating': 'กำลังอัปเดต {name}',
-  'engine.sharedInst.uploading': 'กำลังอัปโหลดไฟล์'
+  'engine.sharedInst.uploading': 'กำลังอัปโหลดไฟล์',
+
+  'sharedInst.relink.title': 'เคยแชร์จากสำเนาอื่นแล้วใช่ไหม',
+  'sharedInst.relink.lead': 'คุณเป็นเจ้าของอินสแตนซ์ที่แชร์เหล่านี้ แต่ไม่มีอันไหนอยู่ในพีซีเครื่องนี้ ลิงก์อินสแตนซ์นี้เข้ากับอันใดอันหนึ่งเพื่อแชร์ต่อ แทนที่จะสร้างการแชร์ใหม่อีกอัน',
+  'sharedInst.relink.button': 'ลิงก์',
+  'sharedInst.relink.confirm': 'ลิงก์ {name} เข้ากับ {share} ไหม อินสแตนซ์จะอัปเดตเป็นไฟล์ที่แชร์ ไฟล์ที่ต่างกันจะถูกเก็บไว้ใน shared-conflicts ส่วนไฟล์ที่มีแค่ที่นี่ยังเป็นของคุณและเผยแพร่ได้',
+  'sharedInst.relink.done': 'ลิงก์กับ {name} แล้ว คุณยังเป็นเจ้าของเหมือนเดิม',
+  'sharedInst.manager.button': 'การแชร์',
+  'sharedInst.manager.title': 'จัดการการแชร์',
+  'sharedInst.manager.hint': 'อินสแตนซ์ที่แชร์ทุกอันที่คุณอยู่ แต่ละอันมี ID ของตัวเองภายใต้เจ้าของ สำเนาที่ลบไปแล้วจึงดาวน์โหลดกลับมาโดยยังลิงก์กับการแชร์เดิม',
+  'sharedInst.manager.rev': 'รีวิชัน {rev}',
+  'sharedInst.manager.by': 'โดย {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'คัดลอก ID',
+  'sharedInst.manager.idCopied': 'คัดลอก ID การแชร์แล้ว',
+  'sharedInst.manager.onPc': 'อยู่ในพีซีนี้',
+  'sharedInst.manager.notOnPc': 'ไม่อยู่ในพีซีนี้',
+  'sharedInst.manager.update': 'อัปเดต',
+  'sharedInst.manager.open': 'เปิด',
+  'sharedInst.manager.download': 'ดาวน์โหลด',
+  'sharedInst.manager.downloaded': '{name} กลับมาอยู่ในพีซีนี้แล้ว และลิงก์กับการแชร์เดิม',
+  'sharedInst.manager.delete': 'ลบการแชร์',
+  'sharedInst.manager.deleteConfirm': 'ลบ {name} (ID {id}) สำหรับทุกคนไหม จะไม่มีใครดาวน์โหลดได้อีก และไฟล์จะถูกลบออกจากรีเลย์ สำเนาที่อยู่ในพีซีแล้วจะยังเป็นอินสแตนซ์ปกติ',
+  'sharedInst.manager.deleted': 'ลบ {name} แล้ว',
+  'sharedInst.manager.mine': 'คุณแชร์ ({count})',
+  'sharedInst.manager.joined': 'แชร์กับคุณ ({count})',
+  'sharedInst.manager.noneMine': 'คุณยังไม่ได้แชร์อินสแตนซ์ เปิดแท็บแชร์ของอินสแตนซ์เพื่อแชร์',
+  'engine.sharedInst.copyHere': 'อินสแตนซ์ที่แชร์นี้อยู่ในพีซีเครื่องนี้แล้วในชื่ออินสแตนซ์อื่น'
 }
 
 export default dict

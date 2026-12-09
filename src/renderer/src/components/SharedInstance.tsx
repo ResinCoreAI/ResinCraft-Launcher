@@ -1,8 +1,8 @@
 // Shared instances (src-tauri/src/sharing): the instance page's Share tab (members, roles, invites, this copy's own
 // changes and publishing them, history), the library's badge, and invites waiting on the Library page.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Crown, Earth, FolderOpen, History, KeyRound, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
-import type { Instance, SharedCategory, SharedCustomRole, SharedDiff, SharedInfo, SharedInvite, SharedMember, SharedPerm, SharedRole } from '@shared/types'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Crown, Download, Earth, ExternalLink, FolderOpen, History, KeyRound, Link2, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
+import type { Instance, SharedCategory, SharedCustomRole, SharedDiff, SharedInfo, SharedInvite, SharedListEntry, SharedMember, SharedPerm, SharedRole } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t, type Key } from '../i18n'
@@ -226,6 +226,75 @@ function StartSharing({ inst }: { inst: Instance }) {
         </div>
         {horizon && <p className="hint">{t('sharedInst.start.horizon')}</p>}
       </div>
+      {!horizon && <Relink inst={inst} />}
+    </div>
+  )
+}
+
+/** Shares this account owns with no copy on this PC (deleted here, or made on another PC): this instance can be tied
+ *  to one of them in place of making a second share. */
+function Relink({ inst }: { inst: Instance }) {
+  const { toast } = useStore()
+  const [mine, setMine] = useState<SharedListEntry[]>([])
+  const [picked, setPicked] = useState<SharedListEntry | null>(null)
+  useEffect(() => {
+    let live = true
+    api.sharedInst
+      .list()
+      .then((l) => {
+        if (!live) return
+        const here = new Set(l.links.filter((k) => !k.removed).map((k) => k.share))
+        const same = (e: SharedListEntry) => (e.name.trim().toLowerCase() === inst.name.trim().toLowerCase() ? 0 : 1)
+        setMine(l.shares.filter((e) => e.role === 'owner' && !here.has(e.id)).sort((a, b) => same(a) - same(b)))
+      })
+      .catch(() => live && setMine([]))
+    return () => {
+      live = false
+    }
+  }, [inst.id, inst.name])
+  if (!mine.length) return null
+  return (
+    <div className="card si-relink">
+      <div className="si-relink-head">
+        <Link2 />
+        <div className="text">
+          <b>{t('sharedInst.relink.title')}</b>
+          <span>{t('sharedInst.relink.lead')}</span>
+        </div>
+      </div>
+      {mine.map((e) => (
+        <div className="setting" key={e.id}>
+          <div className="text">
+            <b>{e.name}</b>
+            <span>
+              {game(`${e.mc} ${e.loader}`)} · {t('sharedInst.manager.rev', { rev: e.rev })} · <span className="mono">{e.id}</span>
+            </span>
+          </div>
+          <button className="btn" onClick={() => setPicked(e)}>
+            <Link2 /> {t('sharedInst.relink.button')}
+          </button>
+        </div>
+      ))}
+      {picked && (
+        <ConfirmModal
+          title={t('sharedInst.relink.title')}
+          body={t('sharedInst.relink.confirm', { name: inst.name, share: picked.name })}
+          confirm={t('sharedInst.relink.button')}
+          onClose={() => setPicked(null)}
+          onConfirm={async () => {
+            try {
+              await api.sharedInst.relink(inst.id, picked.id)
+              await refreshShared()
+              toast(t('sharedInst.relink.done', { name: picked.name }), 'success')
+            } catch (e) {
+              toast(bad(e), 'error')
+              await refreshShared().catch(() => {})
+            } finally {
+              setPicked(null)
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -818,6 +887,176 @@ export function JoinByCode() {
             }}
           />
         </Modal>
+      )}
+    </>
+  )
+}
+
+/** Library → "Shares": every share this account is in (its own first), each with its id. A share stays on the relay
+ *  under its owner's account when a copy is deleted, so from here it downloads again (still owned, not a second
+ *  share), updates, opens, or is deleted for everyone (left, for a member). */
+export function ShareManager() {
+  const { toast, go, refreshInstances } = useStore()
+  const { links } = useShared()
+  const copy = useCopy()
+  const [open, setOpen] = useState(false)
+  const [list, setList] = useState<SharedListEntry[] | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: 'delete' | 'leave'; share: SharedListEntry } | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const l = await api.sharedInst.list()
+      setList(l.shares)
+      setError('')
+    } catch (e) {
+      setError(bad(e))
+    }
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    void load()
+    return api.sharedInst.changed(() => void load())
+  }, [open, load])
+
+  /** The copy of each share on this PC (a removed one doesn't count). */
+  const here = useMemo(() => {
+    const out: Record<string, string> = {}
+    for (const l of Object.values(links)) if (!l.removed) out[l.share] = l.instanceId
+    return out
+  }, [links])
+  const owned = (list ?? []).filter((e) => e.role === 'owner')
+  const joined = (list ?? []).filter((e) => e.role !== 'owner')
+
+  const run = async (key: string, f: () => Promise<unknown>, done?: string) => {
+    setBusy(key)
+    try {
+      await f()
+      if (done) toast(done, 'success')
+    } catch (e) {
+      toast(bad(e), 'error')
+    } finally {
+      setBusy(null)
+      await refreshShared().catch(() => {})
+      await load()
+    }
+  }
+  const openCopy = (id: string) => {
+    setOpen(false)
+    go({ page: 'instance', id, tab: 'share' })
+  }
+  const download = (e: SharedListEntry) =>
+    run(`dl:${e.id}`, async () => {
+      const inst = await api.sharedInst.download(e.id)
+      await refreshInstances()
+      toast(t('sharedInst.manager.downloaded', { name: e.name }), 'success')
+      openCopy(inst.id)
+    })
+
+  const row = (e: SharedListEntry) => {
+    const inst = here[e.id]
+    const behind = inst ? e.rev > (links[inst]?.rev ?? e.rev) : false
+    return (
+      <div className="setting si-manager-row" key={e.id}>
+        <div className="text">
+          <b>
+            {e.name} <span className={`si-role ${e.role}`}>{roleLabel(e.role, e.roleName)}</span>
+          </b>
+          <span>
+            {game(`${e.mc} ${e.loader}`)} · {t('sharedInst.manager.rev', { rev: e.rev })} · {t('sharedInst.members.title', { count: e.members })}
+            {e.role !== 'owner' && ` · ${t('sharedInst.manager.by', { name: e.ownerName || '?' })}`}
+            {e.updated ? ` · ${timeAgo(e.updated * 1000)}` : ''}
+          </span>
+          <span className="si-manager-id">
+            {t('sharedInst.manager.id')} <span className="mono">{e.id}</span>
+            <button className="btn ghost icon sm" title={t('sharedInst.manager.copyId')} aria-label={t('sharedInst.manager.copyId')} onClick={() => void copy(e.id, t('sharedInst.manager.idCopied'))}>
+              <Copy />
+            </button>
+            <span className={`si-manager-where ${inst ? 'on' : ''}`}>{inst ? t('sharedInst.manager.onPc') : t('sharedInst.manager.notOnPc')}</span>
+          </span>
+        </div>
+        <div className="si-manager-actions">
+          {inst ? (
+            <>
+              {behind && (
+                <button className="btn sm" disabled={!!busy} onClick={() => void run(`up:${e.id}`, () => api.sharedInst.pull(inst), t('sharedInst.updated', { rev: e.rev }))}>
+                  {busy === `up:${e.id}` ? <Loader2 className="spin" /> : <RefreshCw />} {t('sharedInst.manager.update')}
+                </button>
+              )}
+              <button className="btn sm" onClick={() => openCopy(inst)}>
+                <ExternalLink /> {t('sharedInst.manager.open')}
+              </button>
+            </>
+          ) : (
+            <button className="btn sm primary" disabled={!!busy} onClick={() => void download(e)}>
+              {busy === `dl:${e.id}` ? <Loader2 className="spin" /> : <Download />} {t('sharedInst.manager.download')}
+            </button>
+          )}
+          {e.role === 'owner' ? (
+            <button className="btn ghost icon sm danger" title={t('sharedInst.manager.delete')} aria-label={t('sharedInst.manager.delete')} disabled={!!busy} onClick={() => setConfirm({ kind: 'delete', share: e })}>
+              <Trash2 />
+            </button>
+          ) : (
+            <button className="btn ghost icon sm" title={t('sharedInst.leave.button')} aria-label={t('sharedInst.leave.button')} disabled={!!busy} onClick={() => setConfirm({ kind: 'leave', share: e })}>
+              <LogOut />
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <button className="btn" onClick={() => setOpen(true)}>
+        <Users /> {t('sharedInst.manager.button')}
+      </button>
+      {/* Hidden while a confirm is up (one modal at a time), and back after it. */}
+      {open && !confirm && (
+        <Modal wide title={t('sharedInst.manager.title')} subtitle={t('sharedInst.manager.hint')} onClose={() => setOpen(false)}>
+          {list == null && !error ? (
+            <div className="si-loading">
+              <Loader2 className="spin" /> {t('sharedInst.loading')}
+            </div>
+          ) : error && list == null ? (
+            <div className="si-error">
+              <AlertTriangle /> {error}
+              <button className="btn sm" onClick={() => void load()}>
+                <RefreshCw /> {t('sharedInst.retry')}
+              </button>
+            </div>
+          ) : (
+            <div className="si-manager">
+              <h4>{t('sharedInst.manager.mine', { count: owned.length })}</h4>
+              {owned.length ? owned.map(row) : <p className="muted">{t('sharedInst.manager.noneMine')}</p>}
+              {joined.length > 0 && (
+                <>
+                  <h4>{t('sharedInst.manager.joined', { count: joined.length })}</h4>
+                  {joined.map(row)}
+                </>
+              )}
+            </div>
+          )}
+        </Modal>
+      )}
+      {confirm?.kind === 'delete' && (
+        <ConfirmModal
+          title={t('sharedInst.manager.delete')}
+          body={t('sharedInst.manager.deleteConfirm', { name: confirm.share.name, id: confirm.share.id })}
+          confirm={t('sharedInst.manager.delete')}
+          onClose={() => setConfirm(null)}
+          onConfirm={() => run(`del:${confirm.share.id}`, () => api.sharedInst.deleteShare(confirm.share.id), t('sharedInst.manager.deleted', { name: confirm.share.name })).then(() => setConfirm(null))}
+        />
+      )}
+      {confirm?.kind === 'leave' && (
+        <ConfirmModal
+          title={t('sharedInst.leave.title')}
+          body={t('sharedInst.leave.confirm', { name: confirm.share.name })}
+          confirm={t('sharedInst.leave.button')}
+          onClose={() => setConfirm(null)}
+          onConfirm={() => run(`leave:${confirm.share.id}`, () => api.sharedInst.leaveShare(confirm.share.id)).then(() => setConfirm(null))}
+        />
       )}
     </>
   )

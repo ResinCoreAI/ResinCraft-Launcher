@@ -184,7 +184,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Publication de {name}',
   'engine.sharedInst.updateFirst': 'Quelqu’un a modifié l’instance partagée depuis votre dernière mise à jour. Mettez à jour d’abord, puis publiez.',
   'engine.sharedInst.updating': 'Mise à jour de {name}',
-  'engine.sharedInst.uploading': 'Envoi des fichiers'
+  'engine.sharedInst.uploading': 'Envoi des fichiers',
+
+  'sharedInst.relink.title': 'Déjà partagée depuis une autre copie ?',
+  'sharedInst.relink.lead': 'Ces instances partagées vous appartiennent, et aucune n’est sur ce PC. Liez cette instance à l’une d’elles pour continuer à la partager, au lieu d’en créer une seconde.',
+  'sharedInst.relink.button': 'Lier',
+  'sharedInst.relink.confirm': 'Lier {name} à {share} ? Elle se met à jour avec les fichiers partagés : un fichier différent ici est gardé dans shared-conflicts, et les fichiers présents seulement ici restent à vous, à publier si vous voulez.',
+  'sharedInst.relink.done': 'Liée à {name}. Elle vous appartient toujours.',
+  'sharedInst.manager.button': 'Partages',
+  'sharedInst.manager.title': 'Gestionnaire de partages',
+  'sharedInst.manager.hint': 'Chaque instance partagée dont vous faites partie. Chacune garde son propre ID chez son propriétaire : une copie supprimée se retélécharge toujours liée à son partage.',
+  'sharedInst.manager.rev': 'révision {rev}',
+  'sharedInst.manager.by': 'par {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Copier l’ID',
+  'sharedInst.manager.idCopied': 'ID du partage copié',
+  'sharedInst.manager.onPc': 'Sur ce PC',
+  'sharedInst.manager.notOnPc': 'Pas sur ce PC',
+  'sharedInst.manager.update': 'Mettre à jour',
+  'sharedInst.manager.open': 'Ouvrir',
+  'sharedInst.manager.download': 'Télécharger',
+  'sharedInst.manager.downloaded': '{name} est de nouveau sur ce PC, liée à son partage.',
+  'sharedInst.manager.delete': 'Supprimer le partage',
+  'sharedInst.manager.deleteConfirm': 'Supprimer {name} (ID {id}) pour tout le monde ? Plus personne ne pourra la télécharger, et ses fichiers sont supprimés du relais. Les copies déjà sur des PC restent des instances normales.',
+  'sharedInst.manager.deleted': '{name} a été supprimée.',
+  'sharedInst.manager.mine': 'Partagées par vous ({count})',
+  'sharedInst.manager.joined': 'Partagées avec vous ({count})',
+  'sharedInst.manager.noneMine': 'Vous n’avez encore partagé aucune instance. Ouvrez l’onglet Partager d’une instance pour la partager.',
+  'engine.sharedInst.copyHere': 'Cette instance partagée est déjà sur ce PC sous une autre instance.'
 }
 
 export default dict

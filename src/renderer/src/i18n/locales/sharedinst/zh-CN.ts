@@ -183,7 +183,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': '正在发布 {name}',
   'engine.sharedInst.updateFirst': '自你上次更新后，有人更改了共享实例。请先更新，再发布。',
   'engine.sharedInst.updating': '正在更新 {name}',
-  'engine.sharedInst.uploading': '正在上传文件'
+  'engine.sharedInst.uploading': '正在上传文件',
+
+  'sharedInst.relink.title': '已经从另一份副本共享过？',
+  'sharedInst.relink.lead': '这些共享实例归你所有，但都不在这台电脑上。把这个实例链接到其中一个即可继续共享，而不是再建一个共享。',
+  'sharedInst.relink.button': '链接',
+  'sharedInst.relink.confirm': '把 {name} 链接到 {share}？它会更新为共享文件：这里不同的文件会保存到 shared-conflicts，只在这里的文件仍归你，可以发布。',
+  'sharedInst.relink.done': '已链接到 {name}。你仍是所有者。',
+  'sharedInst.manager.button': '共享',
+  'sharedInst.manager.title': '共享管理',
+  'sharedInst.manager.hint': '你加入的每个共享实例。每个都在所有者名下有自己的 ID，所以删除的副本重新下载后仍会链接到它的共享。',
+  'sharedInst.manager.rev': '修订 {rev}',
+  'sharedInst.manager.by': '来自 {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': '复制 ID',
+  'sharedInst.manager.idCopied': '已复制共享 ID',
+  'sharedInst.manager.onPc': '在这台电脑上',
+  'sharedInst.manager.notOnPc': '不在这台电脑上',
+  'sharedInst.manager.update': '更新',
+  'sharedInst.manager.open': '打开',
+  'sharedInst.manager.download': '下载',
+  'sharedInst.manager.downloaded': '{name} 已回到这台电脑，并链接到它的共享。',
+  'sharedInst.manager.delete': '删除共享',
+  'sharedInst.manager.deleteConfirm': '要为所有人删除 {name}（ID {id}）吗？之后没人能再下载它，它的文件会从中继删除。已在电脑上的副本会保留为普通实例。',
+  'sharedInst.manager.deleted': '已删除 {name}。',
+  'sharedInst.manager.mine': '你共享的（{count}）',
+  'sharedInst.manager.joined': '共享给你的（{count}）',
+  'sharedInst.manager.noneMine': '你还没有共享任何实例。打开实例的共享标签页即可共享。',
+  'engine.sharedInst.copyHere': '这个共享实例已作为另一个实例在这台电脑上。'
 }
 
 export default dict

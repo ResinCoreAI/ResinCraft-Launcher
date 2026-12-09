@@ -216,7 +216,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Publikowanie {name}',
   'engine.sharedInst.updateFirst': 'Ktoś zmienił udostępnioną instancję od twojej ostatniej aktualizacji. Najpierw zaktualizuj, potem opublikuj.',
   'engine.sharedInst.updating': 'Aktualizowanie {name}',
-  'engine.sharedInst.uploading': 'Wysyłanie plików'
+  'engine.sharedInst.uploading': 'Wysyłanie plików',
+
+  'sharedInst.relink.title': 'Już udostępniona z innej kopii?',
+  'sharedInst.relink.lead': 'Te udostępnione instancje należą do ciebie i żadnej z nich nie ma na tym komputerze. Połącz tę instancję z jedną z nich, aby dalej ją udostępniać, zamiast tworzyć drugie udostępnienie.',
+  'sharedInst.relink.button': 'Połącz',
+  'sharedInst.relink.confirm': 'Połączyć {name} z {share}? Zaktualizuje się do udostępnionych plików: plik, który tu się różni, trafi do shared-conflicts, a pliki tylko stąd zostaną twoje do opublikowania.',
+  'sharedInst.relink.done': 'Połączono z {name}. Nadal należy do ciebie.',
+  'sharedInst.manager.button': 'Udostępnione',
+  'sharedInst.manager.title': 'Menedżer udostępnień',
+  'sharedInst.manager.hint': 'Każda udostępniona instancja, do której należysz. Każda ma własny identyfikator u swojego właściciela, więc usunięta kopia pobierze się znowu połączona z udostępnieniem.',
+  'sharedInst.manager.rev': 'wersja {rev}',
+  'sharedInst.manager.by': 'od {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Kopiuj ID',
+  'sharedInst.manager.idCopied': 'Skopiowano ID udostępnienia',
+  'sharedInst.manager.onPc': 'Na tym komputerze',
+  'sharedInst.manager.notOnPc': 'Nie na tym komputerze',
+  'sharedInst.manager.update': 'Aktualizuj',
+  'sharedInst.manager.open': 'Otwórz',
+  'sharedInst.manager.download': 'Pobierz',
+  'sharedInst.manager.downloaded': '{name} znowu jest na tym komputerze, połączona z udostępnieniem.',
+  'sharedInst.manager.delete': 'Usuń udostępnienie',
+  'sharedInst.manager.deleteConfirm': 'Usunąć {name} (ID {id}) dla wszystkich? Nikt nie będzie mógł jej pobrać, a jej pliki zostaną usunięte z relaya. Kopie, które już są na komputerach, zostaną zwykłymi instancjami.',
+  'sharedInst.manager.deleted': 'Usunięto {name}.',
+  'sharedInst.manager.mine': 'Udostępnione przez ciebie ({count})',
+  'sharedInst.manager.joined': 'Udostępnione tobie ({count})',
+  'sharedInst.manager.noneMine': 'Nie udostępniono jeszcze żadnej instancji. Otwórz kartę Udostępnij instancji, aby ją udostępnić.',
+  'engine.sharedInst.copyHere': 'Ta udostępniona instancja jest już na tym komputerze jako inna instancja.'
 }
 
 export default dict

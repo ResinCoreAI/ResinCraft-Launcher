@@ -221,7 +221,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Публикация {name}',
   'engine.sharedInst.updateFirst': 'Кто-то изменил общую сборку после твоего последнего обновления. Сначала обнови, потом публикуй.',
   'engine.sharedInst.updating': 'Обновление {name}',
-  'engine.sharedInst.uploading': 'Отправка файлов'
+  'engine.sharedInst.uploading': 'Отправка файлов',
+
+  'sharedInst.relink.title': 'Уже в общем доступе с другой копии?',
+  'sharedInst.relink.lead': 'Эти общие сборки твои, и ни одной из них нет на этом ПК. Привяжи эту сборку к одной из них, чтобы делиться ею дальше, а не создавать второй общий доступ.',
+  'sharedInst.relink.button': 'Привязать',
+  'sharedInst.relink.confirm': 'Привязать «{name}» к «{share}»? Сборка обновится до общих файлов: файл, который здесь отличается, сохранится в shared-conflicts, а файлы, которые есть только здесь, останутся твоими и их можно опубликовать.',
+  'sharedInst.relink.done': 'Привязано к «{name}». Владелец по-прежнему ты.',
+  'sharedInst.manager.button': 'Общие',
+  'sharedInst.manager.title': 'Управление общим доступом',
+  'sharedInst.manager.hint': 'Все общие сборки, в которых ты состоишь. У каждой свой ID у владельца, поэтому удалённая копия скачивается снова уже привязанной к общей сборке.',
+  'sharedInst.manager.rev': 'ревизия {rev}',
+  'sharedInst.manager.by': 'от {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Копировать ID',
+  'sharedInst.manager.idCopied': 'ID скопирован',
+  'sharedInst.manager.onPc': 'На этом ПК',
+  'sharedInst.manager.notOnPc': 'Нет на этом ПК',
+  'sharedInst.manager.update': 'Обновить',
+  'sharedInst.manager.open': 'Открыть',
+  'sharedInst.manager.download': 'Скачать',
+  'sharedInst.manager.downloaded': '«{name}» снова на этом ПК и привязана к общей сборке.',
+  'sharedInst.manager.delete': 'Удалить общий доступ',
+  'sharedInst.manager.deleteConfirm': 'Удалить «{name}» (ID {id}) для всех? Никто больше не сможет её скачать, а её файлы удалятся с ретранслятора. Копии, которые уже на ПК, останутся обычными сборками.',
+  'sharedInst.manager.deleted': '«{name}» удалена.',
+  'sharedInst.manager.mine': 'Ты поделился ({count})',
+  'sharedInst.manager.joined': 'С тобой поделились ({count})',
+  'sharedInst.manager.noneMine': 'Ты ещё не поделился ни одной сборкой. Открой вкладку «Поделиться» у сборки, чтобы поделиться ею.',
+  'engine.sharedInst.copyHere': 'Эта общая сборка уже есть на этом ПК как другая сборка.'
 }
 
 export default dict

@@ -184,7 +184,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Yayımlanıyor: {name}',
   'engine.sharedInst.updateFirst': 'Son güncellemenden beri biri paylaşılan kurulumu değiştirdi. Önce güncelle, sonra yayımla.',
   'engine.sharedInst.updating': 'Güncelleniyor: {name}',
-  'engine.sharedInst.uploading': 'Dosyalar yükleniyor'
+  'engine.sharedInst.uploading': 'Dosyalar yükleniyor',
+
+  'sharedInst.relink.title': 'Başka bir kopyadan zaten paylaşıldı mı?',
+  'sharedInst.relink.lead': 'Bu paylaşılan kurulumlar senin ve hiçbiri bu bilgisayarda değil. İkinci bir paylaşım yapmak yerine bu kurulumu birine bağlayarak paylaşmaya devam et.',
+  'sharedInst.relink.button': 'Bağla',
+  'sharedInst.relink.confirm': '“{name}”, “{share}” paylaşımına bağlansın mı? Kurulum paylaşılan dosyalara güncellenir: burada farklı olan bir dosya shared-conflicts klasörüne kaydedilir, yalnızca burada olan dosyalar seninle kalır ve yayımlayabilirsin.',
+  'sharedInst.relink.done': '“{name}” paylaşımına bağlandı. Sahibi hâlâ sensin.',
+  'sharedInst.manager.button': 'Paylaşımlar',
+  'sharedInst.manager.title': 'Paylaşım yöneticisi',
+  'sharedInst.manager.hint': 'İçinde olduğun her paylaşılan kurulum. Her birinin sahibinde kendi kimliği vardır; silinen bir kopya yeniden indirildiğinde yine paylaşımına bağlı gelir.',
+  'sharedInst.manager.rev': 'revizyon {rev}',
+  'sharedInst.manager.by': 'sahibi {name}',
+  'sharedInst.manager.id': 'Kimlik',
+  'sharedInst.manager.copyId': 'Kimliği kopyala',
+  'sharedInst.manager.idCopied': 'Paylaşım kimliği kopyalandı',
+  'sharedInst.manager.onPc': 'Bu bilgisayarda',
+  'sharedInst.manager.notOnPc': 'Bu bilgisayarda değil',
+  'sharedInst.manager.update': 'Güncelle',
+  'sharedInst.manager.open': 'Aç',
+  'sharedInst.manager.download': 'İndir',
+  'sharedInst.manager.downloaded': '“{name}” yeniden bu bilgisayarda ve paylaşımına bağlı.',
+  'sharedInst.manager.delete': 'Paylaşımı sil',
+  'sharedInst.manager.deleteConfirm': '“{name}” (kimlik {id}) herkes için silinsin mi? Artık kimse indiremez ve dosyaları röleden silinir. Bilgisayarlarda zaten olan kopyalar normal kurulum olarak kalır.',
+  'sharedInst.manager.deleted': '“{name}” silindi.',
+  'sharedInst.manager.mine': 'Senin paylaştıkların ({count})',
+  'sharedInst.manager.joined': 'Seninle paylaşılanlar ({count})',
+  'sharedInst.manager.noneMine': 'Henüz bir kurulum paylaşmadın. Paylaşmak için bir kurulumun Paylaş sekmesini aç.',
+  'engine.sharedInst.copyHere': 'Bu paylaşılan kurulum, bu bilgisayarda zaten başka bir kurulum olarak var.'
 }
 
 export default dict

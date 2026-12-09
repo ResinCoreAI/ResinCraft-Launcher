@@ -4578,6 +4578,9 @@ export interface SharedListEntry {
   roleName: string
   perms: SharedPerm[]
   members: number
+  /** Unix seconds (older relays leave them out). */
+  created?: number
+  updated?: number
 }
 export interface SharedInvite {
   id: string
@@ -4636,6 +4639,14 @@ export interface SharedInstApi {
   delete(instanceId: string): Promise<void>
   /** Forgets the share here (after being removed from it). */
   unlink(instanceId: string): Promise<void>
+  /** The Share manager: the copy of a share this PC has, or a new one downloaded (an owner's comes back owned). */
+  download(shareId: string): Promise<Instance>
+  /** Ties an instance that isn't shared to a share this account is in, in place of making a second share. */
+  relink(instanceId: string, shareId: string): Promise<SharedLink>
+  /** The Share manager: the owner deletes a share for everyone, by its id (copies stay as ordinary instances). */
+  deleteShare(shareId: string): Promise<void>
+  /** The Share manager: leaves a share by its id. */
+  leaveShare(shareId: string): Promise<void>
   openConflicts(instanceId: string): Promise<void>
   /** The chat sync's `shares`: copies behind it update now. Returns the instances that updated. */
   onRelay(revs: Record<string, number>): Promise<string[]>

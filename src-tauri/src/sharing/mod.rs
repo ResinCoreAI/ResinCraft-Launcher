@@ -678,6 +678,73 @@ pub async fn join_code(code: &str) -> Result<Instance> {
     copy_of(&share, answer["name"].as_str().unwrap_or("Shared instance")).await
 }
 
+/// The Share manager's Download: the copy this PC has of `share` (one this account is in), or a new one. The relay
+/// keeps each share under its own id with its owner's account, so an owner who deleted their copy, or who is on
+/// another PC, gets it back still owning it: it updates and publishes as before, and no second share is made.
+pub async fn download(share: &str) -> Result<Instance> {
+    if let Some(id) = copy_here(share).await {
+        return instances::get(&id).await;
+    }
+    let v = relay("GET", &format!("/api/chat/shares/get?id={}", q(share)), None).await?;
+    copy_of(share, v["name"].as_str().unwrap_or("Shared instance")).await
+}
+
+/// Ties an instance that isn't shared (the same pack set up again by hand, say) to a share this account is in, in
+/// place of making a second share. It then updates like any copy: files only here stay as this copy's own changes,
+/// files the share has are taken, and a file that differs takes the shared one, this copy's going to
+/// `shared-conflicts/`.
+pub async fn relink(id: &str, share: &str) -> Result<LinkInfo> {
+    if link_of(id).await.is_some_and(|l| !l.removed) {
+        bail_tr!("sharedInst.already", "This instance is already shared.");
+    }
+    if copy_here(share).await.is_some_and(|other| other != id) {
+        bail_tr!("sharedInst.copyHere", "This shared instance is already on this PC as another instance.");
+    }
+    let inst = instances::get(id).await?;
+    if inst.loader == LoaderType::Horizon {
+        bail_tr!("sharedInst.horizon", "Horizon instances can't be shared.");
+    }
+    let v = relay("GET", &format!("/api/chat/shares/get?id={}", q(share)), None).await?;
+    let me = relay("GET", "/api/chat/shares", None).await?["me"].as_str().unwrap_or("").to_string();
+    let (_, remote) = remote_manifest(share, 0).await?;
+    let link = Link {
+        share: share.to_string(),
+        name: v["name"].as_str().unwrap_or(&inst.name).to_string(),
+        account: me,
+        role: v["role"].as_str().unwrap_or("").to_string(),
+        rev: 0,
+        base: remote.header(),
+        ..Default::default()
+    };
+    save_link(id, &link).await?;
+    events::list_changed("instances");
+    events::emit("sharedInst:changed", json!({ "instanceId": id }));
+    pull(id).await?;
+    Ok(info_of(id, &need_link(id).await?))
+}
+
+/// Every instance on this PC tied to `share`, the ones removed from it included.
+async fn copies_of(share: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for inst in instances::list().await.unwrap_or_default() {
+        if link_of(&inst.id).await.is_some_and(|l| l.share == share) {
+            out.push(inst.id);
+        }
+    }
+    out
+}
+
+/// The Share manager's Delete (the owner, for everyone) or Leave, by the share's id: works with no copy on this PC
+/// too. Copies here stay as ordinary instances.
+async fn drop_share(share: &str, action: &str) -> Result<()> {
+    relay("POST", &format!("/api/chat/shares/{action}"), Some(json!({ "id": share }))).await?;
+    for id in copies_of(share).await {
+        unlink(&id).await?;
+    }
+    events::list_changed("instances");
+    Ok(())
+}
+
 /// The instance on this PC that is a copy of `share`, if there is one.
 async fn copy_here(share: &str) -> Option<String> {
     for inst in instances::list().await.unwrap_or_default() {
@@ -871,6 +938,16 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             let id = args.get::<String>(0)?;
             act(&id, "delete", json!({})).await?;
             unlink(&id).await?;
+            done()
+        }
+        "sharedInst:download" => json(download(&args.get::<String>(0)?).await?),
+        "sharedInst:relink" => json(relink(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
+        "sharedInst:deleteShare" => {
+            drop_share(&args.get::<String>(0)?, "delete").await?;
+            done()
+        }
+        "sharedInst:leaveShare" => {
+            drop_share(&args.get::<String>(0)?, "leave").await?;
             done()
         }
         "sharedInst:unlink" => {

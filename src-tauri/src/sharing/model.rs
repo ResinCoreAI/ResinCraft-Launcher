@@ -549,6 +549,18 @@ mod tests {
     }
 
     #[test]
+    fn relinking_a_copy_made_again_takes_the_share_and_keeps_its_own() {
+        // The owner deleted their copy and set the pack up again by hand; relink starts from the share's header.
+        let remote = m(&[("mods/a.jar", 'a'), ("mods/b.jar", 'b'), ("config/c.toml", 'c')]);
+        let local = m(&[("mods/a.jar", 'a'), ("config/c.toml", 'x'), ("mods/mine.jar", 'm')]);
+        let p = merge(&remote.header(), &local, &remote);
+        assert!(!p.apply.contains_key("mods/a.jar"), "the same file is left alone");
+        assert_eq!(p.apply.get("mods/b.jar").and_then(|e| e.as_ref()).map(|e| e.sha1.clone()), Some(h('b')), "missing here: downloaded");
+        assert_eq!(p.conflicts, vec!["config/c.toml".to_string()], "different here: the shared one wins, this one goes aside");
+        assert_eq!(p.local_only, vec!["mods/mine.jar".to_string()], "only here: stays, to publish or not");
+    }
+
+    #[test]
     fn same_change_on_both_sides_is_no_conflict() {
         let base = m(&[("mods/a.jar", 'a')]);
         let both = m(&[("mods/a.jar", 'b')]);

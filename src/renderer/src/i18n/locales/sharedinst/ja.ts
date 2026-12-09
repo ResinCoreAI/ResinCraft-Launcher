@@ -183,7 +183,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': '{name}を公開中',
   'engine.sharedInst.updateFirst': '前回の更新以降に誰かが共有インスタンスを変更しました。先に更新してから公開してください。',
   'engine.sharedInst.updating': '{name}を更新中',
-  'engine.sharedInst.uploading': 'ファイルをアップロード中'
+  'engine.sharedInst.uploading': 'ファイルをアップロード中',
+
+  'sharedInst.relink.title': '別のコピーから共有済みですか？',
+  'sharedInst.relink.lead': 'これらの共有インスタンスはあなたが所有していますが、このPCにはありません。新しく共有する代わりに、このインスタンスをいずれかにリンクして共有を続けられます。',
+  'sharedInst.relink.button': 'リンク',
+  'sharedInst.relink.confirm': '{name}を{share}にリンクしますか？共有ファイルに更新されます。ここで内容が違うファイルは shared-conflicts に保存され、ここにだけあるファイルはあなたのものとして残り、公開できます。',
+  'sharedInst.relink.done': '{name}にリンクしました。所有者はあなたのままです。',
+  'sharedInst.manager.button': '共有',
+  'sharedInst.manager.title': '共有マネージャー',
+  'sharedInst.manager.hint': '参加しているすべての共有インスタンスです。それぞれ所有者のもとで固有のIDを持つため、削除したコピーを再ダウンロードしても共有にリンクされたままです。',
+  'sharedInst.manager.rev': 'リビジョン {rev}',
+  'sharedInst.manager.by': '{name}が所有',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'IDをコピー',
+  'sharedInst.manager.idCopied': '共有IDをコピーしました',
+  'sharedInst.manager.onPc': 'このPCにあり',
+  'sharedInst.manager.notOnPc': 'このPCにはなし',
+  'sharedInst.manager.update': '更新',
+  'sharedInst.manager.open': '開く',
+  'sharedInst.manager.download': 'ダウンロード',
+  'sharedInst.manager.downloaded': '{name}がこのPCに戻り、共有にリンクされました。',
+  'sharedInst.manager.delete': '共有を削除',
+  'sharedInst.manager.deleteConfirm': '{name}（ID {id}）を全員に対して削除しますか？誰もダウンロードできなくなり、ファイルはリレーから削除されます。すでにPCにあるコピーは通常のインスタンスとして残ります。',
+  'sharedInst.manager.deleted': '{name}を削除しました。',
+  'sharedInst.manager.mine': 'あなたが共有（{count}）',
+  'sharedInst.manager.joined': 'あなたと共有（{count}）',
+  'sharedInst.manager.noneMine': 'まだインスタンスを共有していません。インスタンスの共有タブを開いて共有しましょう。',
+  'engine.sharedInst.copyHere': 'この共有インスタンスは、別のインスタンスとしてすでにこのPCにあります。'
 }
 
 export default dict

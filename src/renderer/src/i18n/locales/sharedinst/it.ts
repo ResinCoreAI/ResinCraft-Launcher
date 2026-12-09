@@ -184,7 +184,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Pubblicazione di {name}',
   'engine.sharedInst.updateFirst': 'Qualcuno ha modificato l’istanza condivisa dopo il tuo ultimo aggiornamento. Prima aggiorna, poi pubblica.',
   'engine.sharedInst.updating': 'Aggiornamento di {name}',
-  'engine.sharedInst.uploading': 'Caricamento dei file'
+  'engine.sharedInst.uploading': 'Caricamento dei file',
+
+  'sharedInst.relink.title': 'Già condivisa da un’altra copia?',
+  'sharedInst.relink.lead': 'Queste istanze condivise sono tue, e nessuna è su questo PC. Collega questa istanza a una di esse per continuare a condividerla, invece di crearne una seconda.',
+  'sharedInst.relink.button': 'Collega',
+  'sharedInst.relink.confirm': 'Collegare {name} a {share}? Si aggiorna ai file condivisi: un file diverso qui viene salvato in shared-conflicts, e i file presenti solo qui restano tuoi da pubblicare.',
+  'sharedInst.relink.done': 'Collegata a {name}. È ancora tua.',
+  'sharedInst.manager.button': 'Condivise',
+  'sharedInst.manager.title': 'Gestione condivisioni',
+  'sharedInst.manager.hint': 'Ogni istanza condivisa di cui fai parte. Ognuna mantiene il proprio ID presso il proprietario, quindi una copia eliminata si riscarica ancora collegata alla sua condivisione.',
+  'sharedInst.manager.rev': 'revisione {rev}',
+  'sharedInst.manager.by': 'di {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Copia ID',
+  'sharedInst.manager.idCopied': 'ID copiato',
+  'sharedInst.manager.onPc': 'Su questo PC',
+  'sharedInst.manager.notOnPc': 'Non su questo PC',
+  'sharedInst.manager.update': 'Aggiorna',
+  'sharedInst.manager.open': 'Apri',
+  'sharedInst.manager.download': 'Scarica',
+  'sharedInst.manager.downloaded': '{name} è di nuovo su questo PC, collegata alla sua condivisione.',
+  'sharedInst.manager.delete': 'Elimina condivisione',
+  'sharedInst.manager.deleteConfirm': 'Eliminare {name} (ID {id}) per tutti? Nessuno potrà più scaricarla, e i suoi file vengono eliminati dal relay. Le copie già sui PC restano istanze normali.',
+  'sharedInst.manager.deleted': '{name} è stata eliminata.',
+  'sharedInst.manager.mine': 'Condivise da te ({count})',
+  'sharedInst.manager.joined': 'Condivise con te ({count})',
+  'sharedInst.manager.noneMine': 'Non hai ancora condiviso nessuna istanza. Apri la scheda Condividi di un’istanza per condividerla.',
+  'engine.sharedInst.copyHere': 'Questa istanza condivisa è già su questo PC come un’altra istanza.'
 }
 
 export default dict

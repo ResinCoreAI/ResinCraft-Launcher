@@ -678,6 +678,7 @@ export default {
   'engine.sharedInst.already': 'This instance is already shared.',
   'engine.sharedInst.badFile': "{name} didn't match the shared copy. Try updating again.",
   'engine.sharedInst.closeGame': "Close the game first: a shared instance changes only while it isn't running.",
+  'engine.sharedInst.copyHere': 'This shared instance is already on this PC as another instance.',
   'engine.sharedInst.downloading': 'Downloading files',
   'engine.sharedInst.horizon': "Horizon instances can't be shared.",
   'engine.sharedInst.notShared': "This instance isn't shared.",

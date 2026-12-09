@@ -184,7 +184,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Publicando {name}',
   'engine.sharedInst.updateFirst': 'Alguém mudou a instância compartilhada desde a sua última atualização. Atualize primeiro e depois publique.',
   'engine.sharedInst.updating': 'Atualizando {name}',
-  'engine.sharedInst.uploading': 'Enviando arquivos'
+  'engine.sharedInst.uploading': 'Enviando arquivos',
+
+  'sharedInst.relink.title': 'Já compartilhada de outra cópia?',
+  'sharedInst.relink.lead': 'Você é dono destas instâncias compartilhadas, e nenhuma está neste PC. Vincule esta instância a uma delas para continuar compartilhando, em vez de criar um segundo compartilhamento.',
+  'sharedInst.relink.button': 'Vincular',
+  'sharedInst.relink.confirm': 'Vincular {name} a {share}? Ela é atualizada para os arquivos compartilhados: um arquivo diferente aqui é salvo em shared-conflicts, e arquivos só daqui continuam seus para publicar.',
+  'sharedInst.relink.done': 'Vinculada a {name}. Você continua sendo o dono.',
+  'sharedInst.manager.button': 'Compartilhadas',
+  'sharedInst.manager.title': 'Gerenciador de compartilhamentos',
+  'sharedInst.manager.hint': 'Cada instância compartilhada da qual você participa. Cada uma mantém seu próprio ID com o dono, então uma cópia excluída é baixada de novo ainda vinculada ao compartilhamento.',
+  'sharedInst.manager.rev': 'revisão {rev}',
+  'sharedInst.manager.by': 'de {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Copiar ID',
+  'sharedInst.manager.idCopied': 'ID copiado',
+  'sharedInst.manager.onPc': 'Neste PC',
+  'sharedInst.manager.notOnPc': 'Não está neste PC',
+  'sharedInst.manager.update': 'Atualizar',
+  'sharedInst.manager.open': 'Abrir',
+  'sharedInst.manager.download': 'Baixar',
+  'sharedInst.manager.downloaded': '{name} está de novo neste PC, vinculada ao compartilhamento.',
+  'sharedInst.manager.delete': 'Excluir compartilhamento',
+  'sharedInst.manager.deleteConfirm': 'Excluir {name} (ID {id}) para todos? Ninguém mais poderá baixá-la, e os arquivos são excluídos do relay. Cópias já em PCs ficam como instâncias normais.',
+  'sharedInst.manager.deleted': '{name} foi excluída.',
+  'sharedInst.manager.mine': 'Compartilhadas por você ({count})',
+  'sharedInst.manager.joined': 'Compartilhadas com você ({count})',
+  'sharedInst.manager.noneMine': 'Você ainda não compartilhou nenhuma instância. Abra a aba Compartilhar de uma instância para compartilhá-la.',
+  'engine.sharedInst.copyHere': 'Esta instância compartilhada já está neste PC como outra instância.'
 }
 
 export default dict

@@ -14,7 +14,7 @@ import { playSound } from './sounds'
 export type Route =
   | { page: 'home' }
   | { page: 'library' }
-  | { page: 'instance'; id: string; tab?: 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'logs' | 'options' | 'settings' }
+  | { page: 'instance'; id: string; tab?: 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'logs' | 'options' | 'settings' | 'share' }
   /** `query`: what to search for as it opens (from the quick search). */
   | { page: 'discover'; kind?: ContentKind; instanceId?: string; build?: boolean; query?: string; project?: string }
   | { page: 'accounts' }

@@ -184,7 +184,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Publicando {name}',
   'engine.sharedInst.updateFirst': 'Alguien cambió la instancia compartida desde tu última actualización. Actualiza primero y luego publica.',
   'engine.sharedInst.updating': 'Actualizando {name}',
-  'engine.sharedInst.uploading': 'Subiendo archivos'
+  'engine.sharedInst.uploading': 'Subiendo archivos',
+
+  'sharedInst.relink.title': '¿Ya la compartiste desde otra copia?',
+  'sharedInst.relink.lead': 'Eres dueño de estas instancias compartidas y ninguna está en este PC. Vincula esta instancia a una para seguir compartiéndola, en lugar de crear otra.',
+  'sharedInst.relink.button': 'Vincular',
+  'sharedInst.relink.confirm': '¿Vincular {name} a {share}? Se actualiza a los archivos compartidos: un archivo distinto aquí se guarda en shared-conflicts, y los que solo están aquí siguen siendo tuyos para publicar.',
+  'sharedInst.relink.done': 'Vinculada a {name}. Sigues siendo el dueño.',
+  'sharedInst.manager.button': 'Compartidas',
+  'sharedInst.manager.title': 'Gestor de compartidas',
+  'sharedInst.manager.hint': 'Cada instancia compartida en la que estás. Cada una mantiene su propio ID con su dueño, así que una copia eliminada se descarga de nuevo vinculada a ella.',
+  'sharedInst.manager.rev': 'revisión {rev}',
+  'sharedInst.manager.by': 'de {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Copiar ID',
+  'sharedInst.manager.idCopied': 'ID copiado',
+  'sharedInst.manager.onPc': 'En este PC',
+  'sharedInst.manager.notOnPc': 'No está en este PC',
+  'sharedInst.manager.update': 'Actualizar',
+  'sharedInst.manager.open': 'Abrir',
+  'sharedInst.manager.download': 'Descargar',
+  'sharedInst.manager.downloaded': '{name} vuelve a estar en este PC, vinculada a su instancia compartida.',
+  'sharedInst.manager.delete': 'Eliminar compartida',
+  'sharedInst.manager.deleteConfirm': '¿Eliminar {name} (ID {id}) para todos? Ya nadie podrá descargarla, y sus archivos se eliminan del relay. Las copias que ya están en otros PC quedan como instancias normales.',
+  'sharedInst.manager.deleted': '{name} se eliminó.',
+  'sharedInst.manager.mine': 'Compartidas por ti ({count})',
+  'sharedInst.manager.joined': 'Compartidas contigo ({count})',
+  'sharedInst.manager.noneMine': 'Aún no has compartido ninguna instancia. Abre la pestaña Compartir de una instancia para compartirla.',
+  'engine.sharedInst.copyHere': 'Esta instancia compartida ya está en este PC como otra instancia.'
 }
 
 export default dict

@@ -184,7 +184,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': '{name} wird veröffentlicht',
   'engine.sharedInst.updateFirst': 'Jemand hat die geteilte Instanz seit deinem letzten Update geändert. Erst aktualisieren, dann veröffentlichen.',
   'engine.sharedInst.updating': '{name} wird aktualisiert',
-  'engine.sharedInst.uploading': 'Dateien werden hochgeladen'
+  'engine.sharedInst.uploading': 'Dateien werden hochgeladen',
+
+  'sharedInst.relink.title': 'Schon von einer anderen Kopie geteilt?',
+  'sharedInst.relink.lead': 'Dir gehören diese geteilten Instanzen, und keine davon ist auf diesem PC. Verknüpfe diese Instanz mit einer davon, um sie weiter zu teilen, statt ein zweites Mal zu teilen.',
+  'sharedInst.relink.button': 'Verknüpfen',
+  'sharedInst.relink.confirm': '{name} mit {share} verknüpfen? Sie wird auf die geteilten Dateien aktualisiert: Eine Datei, die hier anders ist, landet in shared-conflicts, und Dateien, die nur hier sind, bleiben deine und kannst du veröffentlichen.',
+  'sharedInst.relink.done': 'Mit {name} verknüpft. Sie gehört weiter dir.',
+  'sharedInst.manager.button': 'Geteilt',
+  'sharedInst.manager.title': 'Teilen verwalten',
+  'sharedInst.manager.hint': 'Jede geteilte Instanz, in der du bist. Jede behält ihre eigene ID bei ihrem Besitzer, also wird eine gelöschte Kopie wieder mit ihrer Freigabe verknüpft heruntergeladen.',
+  'sharedInst.manager.rev': 'Revision {rev}',
+  'sharedInst.manager.by': 'von {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'ID kopieren',
+  'sharedInst.manager.idCopied': 'Freigabe-ID kopiert',
+  'sharedInst.manager.onPc': 'Auf diesem PC',
+  'sharedInst.manager.notOnPc': 'Nicht auf diesem PC',
+  'sharedInst.manager.update': 'Aktualisieren',
+  'sharedInst.manager.open': 'Öffnen',
+  'sharedInst.manager.download': 'Herunterladen',
+  'sharedInst.manager.downloaded': '{name} ist wieder auf diesem PC, mit ihrer Freigabe verknüpft.',
+  'sharedInst.manager.delete': 'Freigabe löschen',
+  'sharedInst.manager.deleteConfirm': '{name} (ID {id}) für alle löschen? Niemand kann sie mehr herunterladen, und ihre Dateien werden vom Relay gelöscht. Kopien, die schon auf PCs sind, bleiben normale Instanzen.',
+  'sharedInst.manager.deleted': '{name} wurde gelöscht.',
+  'sharedInst.manager.mine': 'Von dir geteilt ({count})',
+  'sharedInst.manager.joined': 'Mit dir geteilt ({count})',
+  'sharedInst.manager.noneMine': 'Du hast noch keine Instanz geteilt. Öffne den Teilen-Tab einer Instanz, um sie zu teilen.',
+  'engine.sharedInst.copyHere': 'Diese geteilte Instanz ist schon als andere Instanz auf diesem PC.'
 }
 
 export default dict

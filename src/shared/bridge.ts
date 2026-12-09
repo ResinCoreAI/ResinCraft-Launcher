@@ -513,6 +513,10 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       leave: fn('sharedInst:leave'),
       delete: fn('sharedInst:delete'),
       unlink: fn('sharedInst:unlink'),
+      download: fn('sharedInst:download'),
+      relink: fn('sharedInst:relink'),
+      deleteShare: fn('sharedInst:deleteShare'),
+      leaveShare: fn('sharedInst:leaveShare'),
       openConflicts: fn('sharedInst:openConflicts'),
       onRelay: fn('sharedInst:onRelay'),
       changed: on('sharedInst:changed')

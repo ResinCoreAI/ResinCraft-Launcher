@@ -183,7 +183,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Menerbitkan {name}',
   'engine.sharedInst.updateFirst': 'Seseorang mengubah instalasi bersama sejak pembaruan terakhir Anda. Perbarui dulu, lalu terbitkan.',
   'engine.sharedInst.updating': 'Memperbarui {name}',
-  'engine.sharedInst.uploading': 'Mengunggah file'
+  'engine.sharedInst.uploading': 'Mengunggah file',
+
+  'sharedInst.relink.title': 'Sudah dibagikan dari salinan lain?',
+  'sharedInst.relink.lead': 'Anda memiliki instalasi bersama ini, dan tidak ada yang ada di PC ini. Tautkan instalasi ini ke salah satunya agar tetap dibagikan, alih-alih membuat bagikan kedua.',
+  'sharedInst.relink.button': 'Tautkan',
+  'sharedInst.relink.confirm': 'Tautkan {name} ke {share}? Instalasi akan diperbarui ke file bersama: file yang berbeda di sini disimpan di shared-conflicts, dan file yang hanya ada di sini tetap milik Anda untuk diterbitkan.',
+  'sharedInst.relink.done': 'Tertaut ke {name}. Anda tetap pemiliknya.',
+  'sharedInst.manager.button': 'Bagikan',
+  'sharedInst.manager.title': 'Pengelola bagikan',
+  'sharedInst.manager.hint': 'Setiap instalasi bersama yang Anda ikuti. Masing-masing punya ID sendiri di bawah pemiliknya, jadi salinan yang dihapus terunduh lagi tetap tertaut ke bagikannya.',
+  'sharedInst.manager.rev': 'revisi {rev}',
+  'sharedInst.manager.by': 'oleh {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Salin ID',
+  'sharedInst.manager.idCopied': 'ID bagikan disalin',
+  'sharedInst.manager.onPc': 'Di PC ini',
+  'sharedInst.manager.notOnPc': 'Tidak di PC ini',
+  'sharedInst.manager.update': 'Perbarui',
+  'sharedInst.manager.open': 'Buka',
+  'sharedInst.manager.download': 'Unduh',
+  'sharedInst.manager.downloaded': '{name} ada lagi di PC ini, tertaut ke bagikannya.',
+  'sharedInst.manager.delete': 'Hapus bagikan',
+  'sharedInst.manager.deleteConfirm': 'Hapus {name} (ID {id}) untuk semua orang? Tidak ada yang bisa mengunduhnya lagi, dan filenya dihapus dari relay. Salinan yang sudah ada di PC tetap sebagai instalasi biasa.',
+  'sharedInst.manager.deleted': '{name} telah dihapus.',
+  'sharedInst.manager.mine': 'Dibagikan oleh Anda ({count})',
+  'sharedInst.manager.joined': 'Dibagikan dengan Anda ({count})',
+  'sharedInst.manager.noneMine': 'Anda belum membagikan instalasi. Buka tab Bagikan pada sebuah instalasi untuk membagikannya.',
+  'engine.sharedInst.copyHere': 'Instalasi bersama ini sudah ada di PC ini sebagai instalasi lain.'
 }
 
 export default dict

@@ -183,7 +183,34 @@ const dict: SharedInstStrings = {
   'engine.sharedInst.publishing': 'Đang đăng {name}',
   'engine.sharedInst.updateFirst': 'Ai đó đã thay đổi bản cài chia sẻ kể từ lần cập nhật gần nhất của bạn. Hãy cập nhật trước, rồi đăng.',
   'engine.sharedInst.updating': 'Đang cập nhật {name}',
-  'engine.sharedInst.uploading': 'Đang tải tệp lên'
+  'engine.sharedInst.uploading': 'Đang tải tệp lên',
+
+  'sharedInst.relink.title': 'Đã chia sẻ từ một bản sao khác?',
+  'sharedInst.relink.lead': 'Bạn sở hữu các bản cài chia sẻ này, và không bản nào có trên máy này. Liên kết bản cài này với một bản để tiếp tục chia sẻ, thay vì tạo một chia sẻ thứ hai.',
+  'sharedInst.relink.button': 'Liên kết',
+  'sharedInst.relink.confirm': 'Liên kết {name} với {share}? Bản cài sẽ cập nhật theo các tệp chia sẻ: tệp khác nhau ở đây được lưu vào shared-conflicts, và tệp chỉ có ở đây vẫn là của bạn để đăng.',
+  'sharedInst.relink.done': 'Đã liên kết với {name}. Bạn vẫn là chủ sở hữu.',
+  'sharedInst.manager.button': 'Chia sẻ',
+  'sharedInst.manager.title': 'Quản lý chia sẻ',
+  'sharedInst.manager.hint': 'Mọi bản cài chia sẻ bạn tham gia. Mỗi bản giữ ID riêng dưới chủ sở hữu, nên bản sao đã xóa khi tải lại vẫn liên kết với chia sẻ của nó.',
+  'sharedInst.manager.rev': 'bản sửa đổi {rev}',
+  'sharedInst.manager.by': 'của {name}',
+  'sharedInst.manager.id': 'ID',
+  'sharedInst.manager.copyId': 'Sao chép ID',
+  'sharedInst.manager.idCopied': 'Đã sao chép ID chia sẻ',
+  'sharedInst.manager.onPc': 'Có trên máy này',
+  'sharedInst.manager.notOnPc': 'Không có trên máy này',
+  'sharedInst.manager.update': 'Cập nhật',
+  'sharedInst.manager.open': 'Mở',
+  'sharedInst.manager.download': 'Tải xuống',
+  'sharedInst.manager.downloaded': '{name} đã có lại trên máy này, liên kết với chia sẻ của nó.',
+  'sharedInst.manager.delete': 'Xóa chia sẻ',
+  'sharedInst.manager.deleteConfirm': 'Xóa {name} (ID {id}) với mọi người? Không ai tải được nữa, và các tệp của nó bị xóa khỏi relay. Bản sao đã có trên các máy vẫn là bản cài thường.',
+  'sharedInst.manager.deleted': 'Đã xóa {name}.',
+  'sharedInst.manager.mine': 'Bạn chia sẻ ({count})',
+  'sharedInst.manager.joined': 'Được chia sẻ với bạn ({count})',
+  'sharedInst.manager.noneMine': 'Bạn chưa chia sẻ bản cài nào. Mở thẻ Chia sẻ của một bản cài để chia sẻ.',
+  'engine.sharedInst.copyHere': 'Bản cài chia sẻ này đã có trên máy này dưới dạng một bản cài khác.'
 }
 
 export default dict
