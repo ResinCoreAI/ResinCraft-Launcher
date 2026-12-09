@@ -106,6 +106,7 @@ pub async fn create(data: NewInstance, extra: impl FnOnce(&mut Instance)) -> Res
         version_patch: None,
         sync_settings: None,
         sync_group: None,
+        vr_mod: None,
     };
     extra(&mut inst);
     tokio::fs::create_dir_all(paths::game_dir(&id)).await?;

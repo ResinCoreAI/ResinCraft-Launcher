@@ -185,6 +185,8 @@ export interface Instance {
   liveMods?: boolean
   /** Live mixin mods (beta) for this instance; unset follows Settings. */
   liveMixins?: boolean
+  /** The VR mod this instance plays with; unset is automatic (a Vivecraft the player added, else Resin VR). */
+  vrMod?: VrModChoice
   modpack?: { projectId?: string; versionId?: string; name: string }
   pendingDownloads?: PendingDownload[]
   /** Library group; none = Ungrouped. */
@@ -364,6 +366,8 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   liveMods?: boolean | null
   /** `null` follows Settings again. */
   liveMixins?: boolean | null
+  /** `null` goes back to automatic. */
+  vrMod?: VrModChoice | null
   /** `null` moves the instance back to Ungrouped. */
   group?: string | null
   /** `null` clears the instance's own environment variables. */
@@ -479,6 +483,9 @@ export interface EngineText {
   text: string
   params?: Record<string, unknown>
 }
+
+/** Which VR mod an instance plays with (game/vr.rs): Resin VR, or a Vivecraft the player prefers. */
+export type VrModChoice = 'resinvr' | 'vivecraft'
 
 /** The VR runtimes on this PC (game/vr.rs), for Instance → Settings → Play in VR. */
 export interface VrRuntimes {

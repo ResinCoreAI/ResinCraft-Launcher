@@ -996,9 +996,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     let vanilla_vr = super::vr::vanilla_vr_possible(&inst);
     let mut vr_lines: Vec<(String, bool)> = Vec::new();
     if vanilla_vr {
-        if settings.vr_mode {
-            vr_lines = super::vr::before_launch(&inst).await;
-        }
+        vr_lines = if settings.vr_mode { super::vr::before_launch(&inst).await } else { super::vr::one_vr_mod(&inst).await };
         if super::vr::has_vr_on(&inst) {
             match super::vr::with_fabric(&inst).await {
                 Ok(game) => {
@@ -1194,8 +1192,9 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         }
     }
     // VR mode (Settings → Game): VR follows the headset, added or turned on while a VR runtime runs, off without one.
-    if settings.vr_mode && !vanilla_vr {
-        vr_lines = super::vr::before_launch(&inst).await;
+    // Without it, only one VR mod stays on (a Vivecraft the player added, or the one picked in Instance → Settings).
+    if !vanilla_vr {
+        vr_lines = if settings.vr_mode { super::vr::before_launch(&inst).await } else { super::vr::one_vr_mod(&inst).await };
     }
     for (text, warn) in vr_lines {
         push(LogLine { text, level: if warn { "warn" } else { "info" } });

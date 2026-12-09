@@ -236,6 +236,10 @@ pub struct Instance {
     /// is an instance from before groups (see `sync_settings`), and a new one, which shares nothing either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync_group: Option<String>,
+    /// The VR mod this instance plays with: "resinvr" or "vivecraft". None is automatic: a Vivecraft the player added
+    /// is kept, else Resin VR (game/vr.rs `wanted`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vr_mod: Option<String>,
 }
 
 /// One environment variable the player set for the game and its commands.

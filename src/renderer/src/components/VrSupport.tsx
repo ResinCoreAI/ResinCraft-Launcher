@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Check, Glasses, Loader2 } from 'lucide-react'
-import type { ContentItem, Instance, ProjectVersion, VrRuntimes } from '@shared/types'
+import type { ContentItem, Instance, ProjectVersion, VrModChoice, VrRuntimes } from '@shared/types'
 import { api } from '../api'
 import { useInstanceTask, useStore } from '../store'
 import { describe } from '../util'
 import { t } from '../i18n'
-import { Switch } from './ui'
+import { Segmented, Switch } from './ui'
 
 /**
  * VR play through Resin VR, ResinCraft's own VR mod (github.com/ResinCoreAI/ResinVR, written from scratch,
@@ -19,7 +19,22 @@ import { Switch } from './ui'
 const RESIN = { id: 'gh:ResinCoreAI/ResinVR', name: 'Resin VR' }
 const RESIN_1 = { id: 'gh:ResinCoreAI/ResinVR-Vivecraft', name: 'Resin VR' }
 const VIVECRAFT = { id: 'wGoQDPN5', slug: 'vivecraft', name: 'Vivecraft' }
-const KNOWN = /vivecraft|resin ?vr/i
+const RESIN_FILE = /resin[ _-]?vr/i
+const VIVECRAFT_FILE = /vivecraft/i
+
+/** Which VR mod a mod is (game/vr.rs `VrMod::of_file`): Resin VR first, since a Resin VR 1 file may say Vivecraft too. */
+function vrModOf(m: ContentItem): VrModChoice | undefined {
+  const names = `${m.title ?? ''} ${m.filename}`
+  return RESIN_FILE.test(names) ? 'resinvr' : VIVECRAFT_FILE.test(names) ? 'vivecraft' : undefined
+}
+
+/**
+ * The VR mod this instance plays with (game/vr.rs `wanted`): the player's pick; automatic, a Vivecraft the player
+ * added; else Resin VR.
+ */
+function wantedVrMod(mods: ContentItem[], pick?: VrModChoice): VrModChoice {
+  return pick ?? (mods.some((m) => vrModOf(m) === 'vivecraft') ? 'vivecraft' : 'resinvr')
+}
 
 type Pick = { projectId: string; name: string; versionId: string }
 
@@ -30,12 +45,18 @@ function best(versions: ProjectVersion[], inst: Instance): ProjectVersion | unde
   return fits.find((v) => v.type === 'release') ?? fits[0]
 }
 
-async function findVrMod(inst: Instance): Promise<Pick | undefined> {
+async function findVrMod(inst: Instance, want: VrModChoice): Promise<Pick | undefined> {
+  if (want === 'vivecraft') return findVivecraft(inst)
   // A Resin VR release that has a file for this instance's version and loader (content/github.rs `pick`).
   const resin = best(await api.content.versions(RESIN.id, inst.id).catch(() => []), inst)
   if (resin) return { projectId: RESIN.id, name: RESIN.name, versionId: resin.id }
   const resin1 = best(await api.content.versions(RESIN_1.id, inst.id).catch(() => []), inst)
   if (resin1) return { projectId: RESIN_1.id, name: RESIN_1.name, versionId: resin1.id }
+  return findVivecraft(inst)
+}
+
+/** Vivecraft from Modrinth, else CurseForge (same slug). */
+async function findVivecraft(inst: Instance): Promise<Pick | undefined> {
   const v = best(await api.content.versions(VIVECRAFT.id, inst.id).catch(() => []), inst)
   if (v) return { projectId: VIVECRAFT.id, name: VIVECRAFT.name, versionId: v.id }
   const found = await api.content
@@ -56,15 +77,18 @@ function runtimeNames(r: VrRuntimes): string {
 }
 
 /**
- * Instance → Settings: "Play in VR", one switch. On: adds Vivecraft made for this instance's version and loader, or turns
- * back on the copy it already has. Off: turns Vivecraft off without deleting it, so the game starts flat and switching back
- * is instant. Under it, which VR runtime this PC has, or plainly that it has none.
+ * Instance → Settings: "Play in VR", one switch. On: adds the VR mod made for this instance's version and loader, or
+ * turns back on the copy it already has. Off: turns it off without deleting it, so the game starts flat and switching back
+ * is instant. Under it, which VR mod to play with (Resin VR or Vivecraft: only one can be on) and which VR runtime this PC
+ * has, or plainly that it has none.
  */
 export function InstanceVr({ inst }: { inst: Instance }) {
-  const { toast, games } = useStore()
+  const { toast, games, refreshInstances } = useStore()
   const task = useInstanceTask(inst.id)
   // undefined: still looking; null: none installed.
   const [mod, setMod] = useState<ContentItem | null>()
+  // Every VR mod in the mods folder, Resin VR and Vivecraft, on or off.
+  const [vrMods, setVrMods] = useState<ContentItem[]>([])
   const [busy, setBusy] = useState<'on' | 'off'>()
   const [runtimes, setRuntimes] = useState<VrRuntimes | null>()
   // A vanilla instance plays in VR too: its VR game starts with Fabric and the VR mod alone (game/vr.rs). Not with
@@ -74,31 +98,43 @@ export function InstanceVr({ inst }: { inst: Instance }) {
   const running = games[inst.id] === 'running' || games[inst.id] === 'preparing'
   const on = !!mod?.enabled
 
-  const look = () =>
+  const look = (pick = inst.vrMod) =>
     api.content
       .list(inst.id, 'mod')
-      .then((mods) => setMod(mods.find((x) => KNOWN.test(x.title ?? '') || KNOWN.test(x.filename)) ?? null))
+      .then((all) => {
+        const vr = all.filter((m) => vrModOf(m))
+        const want = wantedVrMod(vr, pick)
+        const mine = vr.filter((m) => vrModOf(m) === want)
+        setVrMods(vr)
+        setMod(mine.find((m) => m.enabled) ?? mine[0] ?? null)
+      })
       .catch(() => setMod(null))
+  const want = wantedVrMod(vrMods, inst.vrMod)
+  /** The other VR mod's copies that are on: off they go, only one VR mod can be on. */
+  const others = (w: VrModChoice) => vrMods.filter((m) => m.enabled && vrModOf(m) !== w)
 
   useEffect(() => {
     if (modded) void look()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inst.id, modded, task])
+  }, [inst.id, inst.vrMod, modded, task])
 
   useEffect(() => {
     void api.vr.runtimes().then(setRuntimes, () => setRuntimes(null))
   }, [])
 
-  const set = async (want: boolean) => {
-    setBusy(want ? 'on' : 'off')
+  const set = async (turnOn: boolean, w: VrModChoice = want, have: ContentItem | null | undefined = mod) => {
+    setBusy(turnOn ? 'on' : 'off')
     try {
-      if (mod) {
-        if (mod.enabled !== want) await api.content.toggle(inst.id, 'mod', mod.filename)
-        toast(want ? t('vr.turnedOn', { name: mod.title ?? mod.filename }) : t('vr.turnedOff', { name: mod.title ?? mod.filename }), 'success')
-      } else if (want && vanilla) {
+      // On: the other VR mod goes off. Off: every VR mod that's on goes off.
+      const off = turnOn ? others(w) : vrMods.filter((m) => m.enabled && m.filename !== have?.filename)
+      for (const o of off) await api.content.toggle(inst.id, 'mod', o.filename)
+      if (have) {
+        if (have.enabled !== turnOn) await api.content.toggle(inst.id, 'mod', have.filename)
+        toast(turnOn ? t('vr.turnedOn', { name: have.title ?? have.filename }) : t('vr.turnedOff', { name: have.title ?? have.filename }), 'success')
+      } else if (turnOn && vanilla) {
         toast(t('vr.added', { name: await api.vr.install(inst.id) }), 'success')
-      } else if (want) {
-        const pick = await findVrMod(inst)
+      } else if (turnOn) {
+        const pick = await findVrMod(inst, w)
         if (!pick) {
           toast(t('vr.none', { what: describe(inst) }), 'error')
           return
@@ -110,7 +146,23 @@ export function InstanceVr({ inst }: { inst: Instance }) {
       toast((e as Error).message, 'error')
     } finally {
       setBusy(undefined)
-      await look()
+      await look(w === want ? inst.vrMod : w)
+    }
+  }
+
+  /** Picks the VR mod; with VR on, the other one goes off and this one comes on (added when it isn't there). */
+  const choose = async (choice: 'auto' | VrModChoice) => {
+    try {
+      await api.instances.update(inst.id, { vrMod: choice === 'auto' ? null : choice })
+      await refreshInstances()
+    } catch (e) {
+      toast((e as Error).message, 'error')
+      return
+    }
+    const w = choice === 'auto' ? wantedVrMod(vrMods) : choice
+    if (on && w !== vrModOf(mod!)) {
+      const mine = vrMods.filter((m) => vrModOf(m) === w)
+      await set(true, w, mine.find((m) => m.enabled) ?? mine[0] ?? null)
     }
   }
   const usable = modded && !running && !busy && !task && mod !== undefined
@@ -139,6 +191,9 @@ export function InstanceVr({ inst }: { inst: Instance }) {
             </b>
             <span>{status}</span>
             {modded && vanilla && <div className="hint">{t('vr.vanilla')}</div>}
+            {modded && vrMods.some((m) => vrModOf(m) === 'vivecraft') && !inst.vrMod && want === 'vivecraft' && (
+              <div className="hint">{t('vr.keptVivecraft')}</div>
+            )}
             {modded && runtimes !== undefined && (
               <div className={found ? 'hint' : 'hint warn'}>
                 {found ? t('vr.runtime.found', { names: runtimeNames(runtimes!) }) : t('vr.runtime.none')}
@@ -155,6 +210,23 @@ export function InstanceVr({ inst }: { inst: Instance }) {
             <Switch on={busy ? busy === 'on' : on} disabled={!usable} onChange={(v) => void set(v)} label={t('vr.switch')} />
           </div>
         </div>
+        {modded && (
+          <div className="setting">
+            <div className="text">
+              <b>{t('vr.mod')}</b>
+              <span>{t('vr.mod.hint')}</span>
+            </div>
+            <Segmented<'auto' | VrModChoice>
+              value={inst.vrMod ?? 'auto'}
+              onChange={(v) => void choose(v)}
+              options={[
+                { value: 'auto', label: t('vr.mod.auto'), disabled: !usable },
+                { value: 'resinvr', label: 'Resin VR', disabled: !usable },
+                { value: 'vivecraft', label: 'Vivecraft', disabled: !usable }
+              ]}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

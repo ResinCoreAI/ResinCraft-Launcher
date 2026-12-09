@@ -194,51 +194,105 @@ pub fn runtime_running() -> Option<&'static str> {
     running_runtime(names.iter().map(String::as_str))
 }
 
-/// What VR mode does to an instance's mods before it starts.
-#[derive(Debug, PartialEq, Eq)]
-pub enum VrStep {
-    Nothing,
-    /// Turn these VR mod files on (`*.jar.disabled`).
-    Enable(Vec<String>),
-    /// Turn these VR mod files off (`*.jar`): no VR runtime is running.
-    Disable(Vec<String>),
-    /// A VR runtime is running and the instance has no VR mod: add one.
-    Install,
+/// The two VR mods an instance can play with. Only one may be on: both hook the same rendering, and Resin VR 1 even
+/// shares Vivecraft's mod id, so the game won't start with both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VrMod {
+    /// Resin VR 2 and Resin VR 1 (the Vivecraft fork): files named `ResinVR-…`.
+    Resin,
+    /// Vivecraft itself (Modrinth, CurseForge): files named `vivecraft-…`.
+    Vivecraft,
 }
 
-fn is_vr_mod(file: &str) -> bool {
-    let f = file.to_lowercase();
-    (f.contains("vivecraft") || f.contains("resinvr")) && (f.ends_with(".jar") || f.ends_with(".jar.disabled"))
-}
-
-/// The step for these files in the mods folder, with or without a running VR runtime.
-pub fn plan(mod_files: &[String], vr_running: bool) -> VrStep {
-    let vr: Vec<&String> = mod_files.iter().filter(|f| is_vr_mod(f)).collect();
-    let (off, on): (Vec<&String>, Vec<&String>) = vr.iter().partition(|f| f.to_lowercase().ends_with(".disabled"));
-    if vr_running {
-        if !on.is_empty() {
-            VrStep::Nothing
-        } else if let Some(newest) = off.iter().max() {
-            // Several turned-off copies (older updates): only one goes on.
-            VrStep::Enable(vec![(*newest).clone()])
-        } else {
-            VrStep::Install
+impl VrMod {
+    pub fn of_file(file: &str) -> Option<VrMod> {
+        let f = file.to_lowercase();
+        if !(f.ends_with(".jar") || f.ends_with(".jar.disabled")) {
+            return None;
         }
-    } else if on.is_empty() {
-        VrStep::Nothing
-    } else {
-        VrStep::Disable(on.into_iter().cloned().collect())
+        // Resin VR first: a Resin VR 1 file may say "vivecraft" too.
+        if f.contains("resinvr") || f.contains("resin-vr") || f.contains("resin_vr") {
+            Some(VrMod::Resin)
+        } else if f.contains("vivecraft") {
+            Some(VrMod::Vivecraft)
+        } else {
+            None
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            VrMod::Resin => "Resin VR",
+            VrMod::Vivecraft => "Vivecraft",
+        }
     }
 }
 
-/// VR mode, before a modded instance starts: with a VR runtime running, the instance gets VR (Vivecraft added from
-/// Modrinth, or turned back on); without one, its VR mod is turned off so the game starts on the monitor. Returns lines
-/// for the game log, (text, is a warning).
-pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
-    if inst.loader == LoaderType::Horizon || (inst.loader == LoaderType::Vanilla && !vanilla_vr_possible(inst)) {
-        return Vec::new();
+/// The instance's own choice (Instance → Settings → VR mod), None when it's automatic.
+pub fn chosen(inst: &Instance) -> Option<VrMod> {
+    match inst.vr_mod.as_deref() {
+        Some("resinvr") => Some(VrMod::Resin),
+        Some("vivecraft") => Some(VrMod::Vivecraft),
+        _ => None,
     }
-    let running = tokio::task::spawn_blocking(runtime_running).await.ok().flatten();
+}
+
+/// The VR mod this instance plays with: the player's choice; automatic, a Vivecraft in the mods folder (the player added
+/// it, on or off: the launcher only adds Vivecraft where Resin VR has no build, and then there's no Resin VR to keep);
+/// else Resin VR.
+pub fn wanted(mod_files: &[String], choice: Option<VrMod>) -> VrMod {
+    choice.unwrap_or_else(|| {
+        if mod_files.iter().any(|f| VrMod::of_file(f) == Some(VrMod::Vivecraft)) {
+            VrMod::Vivecraft
+        } else {
+            VrMod::Resin
+        }
+    })
+}
+
+/// What VR mode does to an instance's mods before it starts.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct VrStep {
+    /// Turn these VR mod files on (`*.jar.disabled`).
+    pub enable: Vec<String>,
+    /// Turn these VR mod files off (`*.jar`): no VR runtime is running, or they're the VR mod not played with.
+    pub disable: Vec<String>,
+    /// A VR runtime is running and the instance doesn't have this VR mod: add it.
+    pub install: Option<VrMod>,
+}
+
+/// The step for these files in the mods folder, with or without a running VR runtime, for the VR mod `want`.
+pub fn plan(mod_files: &[String], vr_running: bool, want: VrMod) -> VrStep {
+    let on = |f: &&String| !f.to_lowercase().ends_with(".disabled");
+    let mut step = VrStep::default();
+    if !vr_running {
+        step.disable = mod_files.iter().filter(|f| VrMod::of_file(f).is_some()).filter(on).cloned().collect();
+        return step;
+    }
+    step.disable = mod_files.iter().filter(|f| VrMod::of_file(f).is_some_and(|m| m != want)).filter(on).cloned().collect();
+    let mine: Vec<&String> = mod_files.iter().filter(|f| VrMod::of_file(f) == Some(want)).collect();
+    if !mine.iter().any(on) {
+        match mine.iter().max() {
+            // Several turned-off copies (older updates): only one goes on.
+            Some(newest) => step.enable.push((*newest).clone()),
+            None => step.install = Some(want),
+        }
+    }
+    step
+}
+
+/// With VR mode off or on: when both VR mods are on, the one the instance doesn't play with is turned off, so a
+/// Vivecraft the player added doesn't crash against Resin VR (or the other way round with Resin VR chosen).
+pub fn clash(mod_files: &[String], want: VrMod) -> Vec<String> {
+    let on: Vec<&String> = mod_files.iter().filter(|f| VrMod::of_file(f).is_some() && !f.to_lowercase().ends_with(".disabled")).collect();
+    if on.iter().any(|f| VrMod::of_file(f) == Some(want)) {
+        on.into_iter().filter(|f| VrMod::of_file(f) != Some(want)).cloned().collect()
+    } else {
+        Vec::new()
+    }
+}
+
+async fn mod_files(inst: &Instance) -> Vec<String> {
     let folder = crate::content::index::folder_of(inst, ContentKind::Mod);
     let mut files = Vec::new();
     if let Ok(mut dir) = tokio::fs::read_dir(&folder).await {
@@ -246,45 +300,81 @@ pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
             files.push(e.file_name().to_string_lossy().into_owned());
         }
     }
+    files
+}
+
+/// Turns off the VR mod this instance doesn't play with, when both are on (see [`clash`]). Lines for the game log.
+pub async fn one_vr_mod(inst: &Instance) -> Vec<(String, bool)> {
+    if inst.loader == LoaderType::Horizon {
+        return Vec::new();
+    }
+    let files = mod_files(inst).await;
+    let want = wanted(&files, chosen(inst));
     let mut lines = Vec::new();
-    match plan(&files, running.is_some()) {
-        VrStep::Nothing => {}
-        VrStep::Enable(names) => {
-            for n in names {
-                match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
-                    Ok(()) => lines.push((format!("VR mode: {} is running, so {n} is turned on", running.unwrap_or("VR")), false)),
-                    Err(e) => lines.push((format!("VR mode: {n} couldn't be turned on ({e})"), true)),
-                }
-            }
-        }
-        VrStep::Disable(names) => {
-            for n in names {
-                match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
-                    Ok(()) => lines.push((format!("VR mode: no VR runtime is running (SteamVR, Meta Quest Link…), so {n} is turned off and the game starts on the monitor"), false)),
-                    Err(e) => lines.push((format!("VR mode: {n} couldn't be turned off ({e})"), true)),
-                }
-            }
-        }
-        VrStep::Install => {
-            let runtime = running.unwrap_or("VR");
-            // Resin VR first; Resin VR 1 (the Vivecraft fork), then Vivecraft, where it has no build for this version and
-            // loader.
-            let added = if inst.loader == LoaderType::Vanilla {
-                install_vanilla(&inst.id).await
-            } else if crate::content::github::install(&inst.id, RESIN_VR_GITHUB, ContentKind::Mod, None).await.is_ok()
-                || crate::content::github::install(&inst.id, RESIN_VR_FORK_GITHUB, ContentKind::Mod, None).await.is_ok()
-            {
-                Ok("Resin VR")
-            } else {
-                crate::content::modrinth::install(&inst.id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await.map(|()| "Vivecraft")
-            };
-            match added {
-                Ok(name) => lines.push((format!("VR mode: {runtime} is running, so {name} is added to this instance"), false)),
-                Err(e) => lines.push((format!("VR mode: no VR mod could be added for this version, so the game starts without VR ({e})"), true)),
-            }
+    for n in clash(&files, want) {
+        match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
+            Ok(()) => lines.push((format!("VR: this instance plays with {}, so {n} is turned off (only one VR mod can be on)", want.name()), false)),
+            Err(e) => lines.push((format!("VR: {n} couldn't be turned off ({e}); the game may not start with two VR mods"), true)),
         }
     }
     lines
+}
+
+/// VR mode, before a modded instance starts: with a VR runtime running, the instance gets its VR mod (added, or turned
+/// back on) and the other one is turned off; without one, VR mods are turned off so the game starts on the monitor.
+/// Returns lines for the game log, (text, is a warning).
+pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
+    if inst.loader == LoaderType::Horizon || (inst.loader == LoaderType::Vanilla && !vanilla_vr_possible(inst)) {
+        return Vec::new();
+    }
+    let running = tokio::task::spawn_blocking(runtime_running).await.ok().flatten();
+    let files = mod_files(inst).await;
+    let want = wanted(&files, chosen(inst));
+    let step = plan(&files, running.is_some(), want);
+    let mut lines = Vec::new();
+    for n in step.disable {
+        let why = if running.is_some() {
+            format!("this instance plays with {}", want.name())
+        } else {
+            "no VR runtime is running (SteamVR, Meta Quest Link…)".to_string()
+        };
+        match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
+            Ok(()) if running.is_some() => lines.push((format!("VR mode: {why}, so {n} is turned off"), false)),
+            Ok(()) => lines.push((format!("VR mode: {why}, so {n} is turned off and the game starts on the monitor"), false)),
+            Err(e) => lines.push((format!("VR mode: {n} couldn't be turned off ({e})"), true)),
+        }
+    }
+    for n in step.enable {
+        match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
+            Ok(()) => lines.push((format!("VR mode: {} is running, so {n} is turned on", running.unwrap_or("VR")), false)),
+            Err(e) => lines.push((format!("VR mode: {n} couldn't be turned on ({e})"), true)),
+        }
+    }
+    if let Some(m) = step.install {
+        let runtime = running.unwrap_or("VR");
+        let added = if inst.loader == LoaderType::Vanilla {
+            install_vanilla(&inst.id).await
+        } else {
+            install_modded(&inst.id, m).await
+        };
+        match added {
+            Ok(name) => lines.push((format!("VR mode: {runtime} is running, so {name} is added to this instance"), false)),
+            Err(e) => lines.push((format!("VR mode: no VR mod could be added for this version, so the game starts without VR ({e})"), true)),
+        }
+    }
+    lines
+}
+
+/// Adds the VR mod to a modded instance. Resin VR: Resin VR 2, else Resin VR 1 (the Vivecraft fork), else Vivecraft
+/// where neither has a build for this version and loader. Vivecraft: from Modrinth.
+async fn install_modded(id: &str, m: VrMod) -> Result<&'static str> {
+    if m == VrMod::Resin
+        && (crate::content::github::install(id, RESIN_VR_GITHUB, ContentKind::Mod, None).await.is_ok()
+            || crate::content::github::install(id, RESIN_VR_FORK_GITHUB, ContentKind::Mod, None).await.is_ok())
+    {
+        return Ok("Resin VR");
+    }
+    crate::content::modrinth::install(id, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await.map(|()| "Vivecraft")
 }
 
 // ---------- VR on vanilla instances ----------
@@ -305,7 +395,7 @@ pub fn has_vr_on(inst: &Instance) -> bool {
 }
 
 fn vr_mod_on(file: &str) -> bool {
-    is_vr_mod(file) && !file.to_lowercase().ends_with(".disabled")
+    VrMod::of_file(file).is_some() && !file.to_lowercase().ends_with(".disabled")
 }
 
 /// The vanilla instance as its VR game starts: Fabric's newest stable loader for its version, and no live mods (they'd
@@ -320,7 +410,7 @@ pub async fn with_fabric(inst: &Instance) -> Result<Instance> {
 }
 
 /// Adds the VR mod's Fabric build to a vanilla instance: Resin VR, else Resin VR 1 (the Vivecraft fork), else
-/// Vivecraft. Returns which one was added.
+/// Vivecraft; Vivecraft straight away when the instance plays with it. Returns which one was added.
 pub async fn install_vanilla(id: &str) -> Result<&'static str> {
     let inst = crate::core::instances::get(id).await?;
     if !vanilla_vr_possible(&inst) {
@@ -328,12 +418,15 @@ pub async fn install_vanilla(id: &str) -> Result<&'static str> {
     }
     let mut fabric = inst.clone();
     fabric.loader = LoaderType::Fabric;
-    crate::core::events::Task::run(crate::tr!("vr.installing", "Adding Resin VR made for this version…"), Some(inst.id.clone()), move |task| async move {
+    crate::core::events::Task::run(crate::tr!("vr.installing", "Adding the VR mod made for this version…"), Some(inst.id.clone()), move |task| async move {
         use crate::content::index::{load_index, save_index};
         let mut idx = load_index(&fabric.id).await;
-        let mut resin = crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_GITHUB, ContentKind::Mod, None).await;
-        if resin.is_err() {
-            resin = crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_FORK_GITHUB, ContentKind::Mod, None).await;
+        let mut resin = Err(anyhow::anyhow!("Vivecraft chosen"));
+        if chosen(&fabric) != Some(VrMod::Vivecraft) {
+            resin = crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_GITHUB, ContentKind::Mod, None).await;
+            if resin.is_err() {
+                resin = crate::content::github::install_into(&fabric, &task, &mut idx, RESIN_VR_FORK_GITHUB, ContentKind::Mod, None).await;
+            }
         }
         let name = match resin {
             Ok(()) => "Resin VR",
@@ -455,25 +548,51 @@ mod tests {
     #[test]
     fn vr_mode_plans() {
         let files = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let r = VrMod::Resin;
+        let step = |enable: &[&str], disable: &[&str], install: Option<VrMod>| VrStep { enable: files(enable), disable: files(disable), install };
         // Headset on: added when missing, turned on when off, left alone when on.
-        assert_eq!(plan(&files(&["sodium.jar"]), true), VrStep::Install);
-        assert_eq!(plan(&files(&["vivecraft-1.21.1-1.3.15-fabric.jar.disabled"]), true), VrStep::Enable(files(&["vivecraft-1.21.1-1.3.15-fabric.jar.disabled"])));
+        assert_eq!(plan(&files(&["sodium.jar"]), true, r), step(&[], &[], Some(r)));
+        assert_eq!(plan(&files(&["ResinVR-2.0.0-fabric-1.21.1.jar.disabled"]), true, r), step(&["ResinVR-2.0.0-fabric-1.21.1.jar.disabled"], &[], None));
         assert_eq!(
-            plan(&files(&["vivecraft-1.21.1-1.3.14-fabric.jar.disabled", "vivecraft-1.21.1-1.3.15-fabric.jar.disabled"]), true),
-            VrStep::Enable(files(&["vivecraft-1.21.1-1.3.15-fabric.jar.disabled"]))
+            plan(&files(&["ResinVR-2.0.0-fabric-1.21.1.jar.disabled", "ResinVR-2.0.1-fabric-1.21.1.jar.disabled"]), true, r),
+            step(&["ResinVR-2.0.1-fabric-1.21.1.jar.disabled"], &[], None)
         );
-        assert_eq!(plan(&files(&["Vivecraft-1.21.1.jar"]), true), VrStep::Nothing);
-        // Headset off: turned off when on, nothing to add.
-        assert_eq!(plan(&files(&["Vivecraft-1.21.1.jar", "sodium.jar"]), false), VrStep::Disable(files(&["Vivecraft-1.21.1.jar"])));
-        assert_eq!(plan(&files(&["vivecraft.jar.disabled"]), false), VrStep::Nothing);
-        assert_eq!(plan(&files(&["sodium.jar"]), false), VrStep::Nothing);
-        // Resin VR's own files count too.
-        assert_eq!(plan(&files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"]), false), VrStep::Disable(files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"])));
-        assert_eq!(plan(&files(&["ResinVR-1.0.0-fabric-1.21-1.21.1.jar"]), true), VrStep::Nothing);
+        assert_eq!(plan(&files(&["ResinVR-2.0.0-fabric-1.21.1.jar"]), true, r), VrStep::default());
+        // Headset off: every VR mod turned off, nothing to add.
+        assert_eq!(plan(&files(&["Vivecraft-1.21.1.jar", "ResinVR-2.0.0.jar", "sodium.jar"]), false, r), step(&[], &["Vivecraft-1.21.1.jar", "ResinVR-2.0.0.jar"], None));
+        assert_eq!(plan(&files(&["vivecraft.jar.disabled"]), false, r), VrStep::default());
+        assert_eq!(plan(&files(&["sodium.jar"]), false, r), VrStep::default());
         assert_eq!(start_flag(true), "-Dresinvr.start=true");
         assert!(vr_mod_on("ResinVR-1.0.0-fabric-1.21-1.21.1.jar") && !vr_mod_on("vivecraft-1.21.1.jar.disabled") && !vr_mod_on("sodium.jar"));
         // Not mods: a config file named after it.
-        assert_eq!(plan(&files(&["vivecraft-config.properties"]), true), VrStep::Install);
+        assert_eq!(plan(&files(&["vivecraft-config.properties"]), true, r), step(&[], &[], Some(r)));
+    }
+
+    #[test]
+    fn the_player_picks_the_vr_mod() {
+        let files = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let (r, v) = (VrMod::Resin, VrMod::Vivecraft);
+        assert_eq!(VrMod::of_file("ResinVR-1.0.0-forge-1.20.1.jar"), Some(r));
+        assert_eq!(VrMod::of_file("vivecraft-1.21.1-1.3.15-fabric.jar.disabled"), Some(v));
+        assert_eq!(VrMod::of_file("vivecraft-config.properties"), None);
+        // Automatic: a Vivecraft the player added wins, on or off; else Resin VR.
+        let both = files(&["ResinVR-2.0.0-fabric-1.21.1.jar", "vivecraft-1.21.1-1.3.15-fabric.jar"]);
+        assert_eq!(wanted(&both, None), v);
+        assert_eq!(wanted(&files(&["vivecraft-1.21.1.jar.disabled", "ResinVR-2.0.0.jar"]), None), v);
+        assert_eq!(wanted(&files(&["ResinVR-2.0.0.jar"]), None), r);
+        assert_eq!(wanted(&files(&["sodium.jar"]), None), r);
+        // The player's choice wins over what's there.
+        assert_eq!(wanted(&both, Some(r)), r);
+        // Both on: the other one is turned off, with VR mode or without.
+        assert_eq!(clash(&both, v), files(&["ResinVR-2.0.0-fabric-1.21.1.jar"]));
+        assert_eq!(clash(&both, r), files(&["vivecraft-1.21.1-1.3.15-fabric.jar"]));
+        assert!(clash(&files(&["ResinVR-2.0.0.jar", "vivecraft-1.21.1.jar.disabled"]), v).is_empty(), "only one is on");
+        assert!(clash(&files(&["ResinVR-2.0.0.jar"]), v).is_empty(), "the chosen one isn't there: Resin VR stays until VR mode adds Vivecraft");
+        // Headset on, Vivecraft chosen, Resin VR on and Vivecraft off: swap them.
+        let swap = files(&["ResinVR-2.0.0.jar", "vivecraft-1.21.1.jar.disabled"]);
+        assert_eq!(plan(&swap, true, v), VrStep { enable: files(&["vivecraft-1.21.1.jar.disabled"]), disable: files(&["ResinVR-2.0.0.jar"]), install: None });
+        // Vivecraft chosen and not there: Resin VR off, Vivecraft added.
+        assert_eq!(plan(&files(&["ResinVR-2.0.0.jar"]), true, v), VrStep { enable: vec![], disable: files(&["ResinVR-2.0.0.jar"]), install: Some(v) });
     }
 
     #[test]
