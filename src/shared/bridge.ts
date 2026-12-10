@@ -221,6 +221,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
     },
     java: { list: fn('java:list'), browse: fn('java:browse') },
     vr: { runtimes: fn('vr:runtimes'), install: fn('vr:install') },
+    safety: { status: fn('safety:status'), allowLoopback: fn('safety:allowLoopback'), addFolder: fn('safety:addFolder'), allowFolder: fn('safety:allowFolder') },
     gamepad: { connected: fn('gamepad:connected') },
     community: {
       mine: fn('community:mine'),
@@ -272,6 +273,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       packUpdates: fn('content:packUpdates'),
       scanAll: fn('content:scanAll'),
       scanInstance: fn('content:scanInstance'),
+      scanFiles: fn('content:scanFiles'),
       quarantine: fn('content:quarantine'),
       allowFiles: fn('content:allowFiles'),
       quarantined: fn('content:quarantined'),
@@ -529,6 +531,6 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       changed: on('sharedInst:changed')
     },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },
-    on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameRestart: on('gameRestart'), liveMods: on('liveMods'), liveModFailed: on('liveModFailed'), modDeps: on('modDeps'), threats: on('threats'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
+    on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameRestart: on('gameRestart'), liveMods: on('liveMods'), liveModFailed: on('liveModFailed'), modDeps: on('modDeps'), threats: on('threats'), sandboxBlocked: on('sandboxBlocked'), sandboxSkipped: on('sandboxSkipped'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
   } as ResinApi
 }

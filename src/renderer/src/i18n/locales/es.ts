@@ -2,6 +2,7 @@
 import type { Dict } from '..'
 import sharedinst from './sharedinst/es'
 import crashfix from './crashfix/es'
+import safety from './safety/es'
 import moddeps from './moddeps/es'
 import resinacc from './resinacc/es'
 
@@ -10,6 +11,8 @@ const dict: Dict = {
   ...sharedinst,
   // The crash fixer's new parts (./crashfix).
   ...crashfix,
+  // Safety Mode: the sandbox and the mod scan's new parts (./safety).
+  ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
   // Resin Accounts (./resinacc).

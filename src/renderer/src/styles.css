@@ -4261,6 +4261,40 @@ body.dragging * {
 .quarantine-row .text {
   min-width: 0;
 }
+/* Safety Mode's "Show what it does" under a flagged mod (ThreatDialog.tsx). */
+.threat-evidence {
+  margin-top: 6px;
+}
+.threat-evidence-item {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft, rgba(255, 255, 255, 0.04));
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.threat-evidence-item p {
+  margin: 0 0 6px;
+}
+.threat-evidence-item ul {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+  word-break: break-all;
+}
+.threat-evidence-item li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.threat-evidence-item pre {
+  max-height: 220px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 8px;
+  font-size: 11.5px;
+  white-space: pre;
+}
 
 /* A chip that opens something (the instance's version chip). */
 button.chip-button {

@@ -64,6 +64,20 @@ pub struct Settings {
     /// (Resin VR added or turned on; a vanilla one starts with Fabric for it); without one, its VR mod is turned off so
     /// the game starts on the monitor.
     pub vr_mode: bool,
+    /// Safety Mode's sandbox (game/sandbox, off by default while it's experimental): games start in a Windows
+    /// AppContainer that can use the instance, the game's own files and the network, and not the rest of the PC.
+    /// An instance can choose its own (`Instance::sandbox`).
+    pub safety_sandbox: bool,
+    /// Safety Mode's mod scan (content/scan.rs) runs on its own after installs and before every launch (on by
+    /// default); off, jars are only scanned when the player presses Scan.
+    pub safety_auto_scan: bool,
+    /// Folders every sandboxed game may use besides its own (Settings → Safety Mode → Folders games can use).
+    pub safety_folders: Vec<String>,
+    /// Sandboxed games get a stand-in for the Minecraft sign-in token (game/sandbox/token.rs); the launcher swaps the
+    /// real one in for Mojang's sign-in servers only, so a mod can't send it anywhere (beta, off by default).
+    pub safety_hide_token: bool,
+    /// Windows was asked once (UAC) to let sandboxed games reach this PC (localhost); not asked again after a no.
+    pub safety_loopback_asked: bool,
     /// Controller detection (renderer controllerAuto.ts, on by default): a game started with a controller connected gets
     /// a controller mod, turned off again once no controller is connected. Off: only in controller mode.
     pub auto_controller: bool,
@@ -182,6 +196,11 @@ impl Default for Settings {
             live_mods: false,
             live_mixins: false,
             vr_mode: true,
+            safety_sandbox: false,
+            safety_auto_scan: true,
+            safety_folders: Vec::new(),
+            safety_hide_token: false,
+            safety_loopback_asked: false,
             auto_controller: true,
             java_path: String::new(),
             auto_java: true,

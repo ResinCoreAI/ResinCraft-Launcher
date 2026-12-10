@@ -3,7 +3,7 @@
 // the files to quarantine (they can be put back from Settings) or keeps them. A launch the scan stopped starts again
 // once they've decided. While the launcher isn't in front, a Windows notification points here.
 import { useEffect, useState } from 'react'
-import { FileWarning, Loader2, Play, ShieldAlert, ShieldX } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileWarning, Loader2, Play, ShieldAlert, ShieldX } from 'lucide-react'
 import type { Threat, ThreatReport } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -40,6 +40,56 @@ function lead(r: ThreatReport): string {
   }
 }
 
+/** Safety Mode's "Show what it does": the methods the class reader flagged, with the text they hide and their
+ *  instructions (content/classread.rs). */
+function Evidence({ x }: { x: Threat }) {
+  const [open, setOpen] = useState(false)
+  if (!x.evidence?.length) return null
+  return (
+    <div className="threat-evidence">
+      <button className="btn ghost sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {open ? <ChevronDown /> : <ChevronRight />} {open ? t('safety.evidence.hide') : t('safety.evidence.show')}
+      </button>
+      {open &&
+        x.evidence.map((e, i) => (
+          <div className="threat-evidence-item" key={i}>
+            <p>
+              <b>{reasonText(e.reason)}</b>
+              <br />
+              <span className="mono">{t('safety.evidence.in', { place: `${e.class}.${e.method}` })}</span>
+            </p>
+            {e.strings.length > 0 && (
+              <>
+                <span className="muted">{t('safety.evidence.strings')}</span>
+                <ul className="mono">
+                  {e.strings.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {e.calls.length > 0 && (
+              <>
+                <span className="muted">{t('safety.evidence.calls')}</span>
+                <ul className="mono">
+                  {e.calls.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {e.code.length > 0 && (
+              <details>
+                <summary>{t('safety.evidence.code')}</summary>
+                <pre className="mono">{e.code.join('\n')}</pre>
+              </details>
+            )}
+          </div>
+        ))}
+    </div>
+  )
+}
+
 function Row({ x }: { x: Threat }) {
   const malware = x.level === 'malware'
   const parts = x.file.split(/[\\/]/)
@@ -61,6 +111,7 @@ function Row({ x }: { x: Threat }) {
           ))}
         </ul>
         {x.inside && <p className="hint">{t('scan.inside', { file: x.inside })}</p>}
+        <Evidence x={x} />
       </div>
     </li>
   )

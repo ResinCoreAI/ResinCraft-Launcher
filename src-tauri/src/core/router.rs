@@ -43,6 +43,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         // Whether a controller is plugged in, asked of the system (game/gamepad.rs).
         ("gamepad", _) => crate::game::gamepad::handle(channel, args).await,
         ("optifine", _) => crate::game::optifine::handle(channel, args).await,
+        // Settings → Safety Mode's sandbox: whether it works here, the localhost exemption, allowed folders.
+        ("safety", _) => crate::game::sandbox::handle(channel, args).await,
         ("content", _) => crate::content::handle(channel, args).await,
         ("server", _) => crate::server::handle(channel, args).await,
         ("migrate", _) => crate::migrate::handle(channel, args).await,

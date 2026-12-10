@@ -1082,11 +1082,20 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     let clean_stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let crash_reported = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let on_closing = Arc::new(Mutex::new(hooks.on_closing));
+    // Safety Mode's sandbox: what it stopped, read from the game's log (game/sandbox), once the game runs in it.
+    let sandbox_watch: Arc<Mutex<Option<super::sandbox::Watcher>>> = Arc::new(Mutex::new(None));
     let push = {
         let (pending, console, crash_shown, ready_hook) = (pending.clone(), console.clone(), crash_shown.clone(), ready_hook.clone());
         let (clean_stop, crash_reported, on_closing) = (clean_stop.clone(), crash_reported.clone(), on_closing.clone());
         let (instance_id, run_id) = (id.to_string(), run.run_id.clone());
+        let sandbox_watch = sandbox_watch.clone();
         move |l: LogLine| {
+            let blocked = sandbox_watch.lock().unwrap().as_mut().and_then(|w| w.line(&l.text));
+            if let Some(b) = blocked {
+                let line = LogLine { text: super::sandbox::log_text(&b), level: "warn" };
+                pending.lock().unwrap().push(line);
+                super::sandbox::tell(b);
+            }
             if super::priority::says_ready(&l.text) {
                 super::priority::ready(&run_id);
             }
@@ -1235,20 +1244,135 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     if !wrapper.is_empty() {
         push(LogLine { text: format!("Wrapper: {wrapper}"), level: "info" });
     }
-    let mut cmd = hidden_command(&program);
-    super::priority::starting(&mut cmd);
-    cmd.args(&program_args)
-        .envs(vars.iter().map(|(k, v)| (k, v)))
-        .current_dir(&game_dir)
-        .stdin(if horizon { std::process::Stdio::piped() } else { std::process::Stdio::null() })
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
-    // Stop has to reach Java behind the wrapper too: give them a process group of their own.
-    #[cfg(unix)]
-    if !wrapper.is_empty() {
-        cmd.process_group(0);
+    // Safety Mode's sandbox (game/sandbox): on for this instance, except for VR (SteamVR and OpenXR can't reach the
+    // headset from it) and where it isn't built yet.
+    let sandbox_plan = if super::sandbox::wanted(&inst, settings) {
+        if super::vr::has_vr_on(&inst) {
+            push(LogLine { text: "Safety Mode: VR games start without the sandbox (SteamVR and OpenXR can't reach the headset from it); the mod scan still ran".into(), level: "warn" });
+            emit("sandboxSkipped", json!({ "instanceId": id, "runId": run.run_id, "reason": "vr" }));
+            None
+        } else if !super::sandbox::supported() {
+            push(LogLine { text: "Safety Mode: the sandbox isn't available on this system yet, so the game starts normally".into(), level: "warn" });
+            None
+        } else {
+            Some(super::sandbox::plan(&inst, settings, &game_dir, &natives, &java, &args))
+        }
+    } else {
+        None
+    };
+    let (program_args, game_vars) = match &sandbox_plan {
+        Some(plan) => {
+            // The game's own home goes in as JVM options, right before Java's other arguments (after the wrapper's).
+            let mut a = program_args;
+            let at = if wrapper.is_empty() { 0 } else { a.iter().position(|x| *x == java).map_or(a.len(), |i| i + 1) };
+            for (n, opt) in super::sandbox::jvm_args(plan).into_iter().enumerate() {
+                a.insert((at + n).min(a.len()), opt);
+            }
+            let mut v = vars.clone();
+            v.extend(super::sandbox::env(plan));
+            (a, v)
+        }
+        None => (program_args, vars.clone()),
+    };
+    // Set below once the sandbox is ready; read by the sign-in stand-in.
+    #[cfg(windows)]
+    #[allow(unused_assignments)]
+    let mut sandbox_loopback = false;
+    #[cfg(windows)]
+    if let Some(plan) = &sandbox_plan {
+        let p = plan.clone();
+        let prepared = Task::run(tr!("safety.preparing", "Preparing Safety Mode for {name}", name = inst.name), Some(id.to_string()), |_| async move {
+            tokio::task::spawn_blocking(move || {
+                let granted = super::sandbox::windows::prepare(&p)?;
+                // Without the admin prompt (that's Settings' job): it only works where Windows allows it as is.
+                let loopback = super::sandbox::windows::ensure_loopback(false).unwrap_or(false);
+                anyhow::Ok((granted, loopback))
+            })
+            .await?
+        })
+        .await;
+        match prepared {
+            Ok((granted, loopback)) => {
+                sandbox_loopback = loopback;
+                for g in granted {
+                    push(LogLine { text: format!("Safety Mode: the sandbox may now use {g}"), level: "debug" });
+                }
+            }
+            Err(e) => {
+                let e = err_tr!("safety.prepareFailed", "Safety Mode couldn't set up the sandbox, so the game didn't start: {error}", error = e.to_string());
+                push(LogLine { text: e.to_string(), level: "error" });
+                stop_early(None);
+                return Err(e);
+            }
+        }
+        push(LogLine {
+            text: format!(
+                "Safety Mode: the game runs in a sandbox ({}); it can use its instance folder, the game's files, {} other allowed folders and the network{}",
+                plan.container,
+                plan.read_write.len().saturating_sub(2),
+                if sandbox_loopback { "" } else { ", not this PC's own address (localhost)" }
+            ),
+            level: "info",
+        });
+        if !wrapper.is_empty() {
+            push(LogLine { text: "Safety Mode: the wrapper command runs inside the sandbox too; if it fails, turn the sandbox off for this instance".into(), level: "warn" });
+        }
+        *sandbox_watch.lock().unwrap() = Some(super::sandbox::Watcher::new(plan.clone(), id, &run.run_id, sandbox_loopback));
     }
-    let mut child = match cmd.spawn() {
+    // Safety Mode's sign-in stand-in (game/sandbox/token.rs): mods see a made-up token; a relay on this PC puts the
+    // real one back for Mojang's sign-in servers only. It lives as long as the game (dropped in the exit task).
+    #[cfg(windows)]
+    let (program_args, token_relay) = if sandbox_plan.is_some() && settings.safety_hide_token {
+        if !super::sandbox::token::possible(auth.user_type, &inst.mc_version) {
+            push(LogLine { text: "Safety Mode: the sign-in stand-in needs a Microsoft account and Minecraft 1.19 or newer, so this game has the real token".into(), level: "info" });
+            (program_args, None)
+        } else if !sandbox_loopback {
+            push(LogLine { text: "Safety Mode: the sign-in stand-in needs sandboxed games to reach this PC (Settings → Safety Mode), so this game has the real token".into(), level: "warn" });
+            (program_args, None)
+        } else {
+            let fake = super::sandbox::token::stand_in();
+            match super::sandbox::token::start(fake.clone(), auth.access_token.clone()).await {
+                Ok(relay) => {
+                    let mut a: Vec<String> = program_args.into_iter().map(|x| if auth.access_token.is_empty() { x } else { x.replace(&auth.access_token, &fake) }).collect();
+                    let at = a.iter().position(|x| x.starts_with("-Duser.home=")).unwrap_or(0);
+                    for (n, opt) in relay.jvm_args().into_iter().enumerate() {
+                        a.insert(at + n, opt);
+                    }
+                    push(LogLine { text: "Safety Mode: mods see a stand-in sign-in token, not yours (Realms doesn't work in this game)".into(), level: "info" });
+                    (a, Some(relay))
+                }
+                Err(e) => {
+                    push(LogLine { text: format!("Safety Mode: the sign-in stand-in couldn't start ({e}), so this game has the real token"), level: "warn" });
+                    (program_args, None)
+                }
+            }
+        }
+    } else {
+        (program_args, None)
+    };
+    #[cfg(not(windows))]
+    let token_relay: Option<super::sandbox::token::Relay> = None;
+    let spawned: std::io::Result<GameChild> = match &sandbox_plan {
+        #[cfg(windows)]
+        Some(plan) => super::sandbox::windows::spawn(plan, &program, &program_args, &game_vars, &game_dir).map(GameChild::Sandboxed).map_err(std::io::Error::other),
+        _ => {
+            let mut cmd = hidden_command(&program);
+            super::priority::starting(&mut cmd);
+            cmd.args(&program_args)
+                .envs(game_vars.iter().map(|(k, v)| (k, v)))
+                .current_dir(&game_dir)
+                .stdin(if horizon { std::process::Stdio::piped() } else { std::process::Stdio::null() })
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped());
+            // Stop has to reach Java behind the wrapper too: give them a process group of their own.
+            #[cfg(unix)]
+            if !wrapper.is_empty() {
+                cmd.process_group(0);
+            }
+            cmd.spawn().map(GameChild::Plain)
+        }
+    };
+    let mut child = match spawned {
         Ok(c) => c,
         Err(e) => {
             stop_early(Some(e.to_string()));
@@ -1259,7 +1383,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         }
     };
     // Horizon's session goes in on its standard input, so the token is never on a command line.
-    if let Some(mut stdin) = child.stdin.take() {
+    if let Some(mut stdin) = child.take_stdin() {
         use tokio::io::AsyncWriteExt;
         let session = super::horizon::session_json(&auth);
         let _ = stdin.write_all(session.as_bytes()).await;
@@ -1288,7 +1412,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
 
     // Readers: stdout as-is, stderr with "info" promoted to "warn".
     let mut readers = Vec::new();
-    if let Some(mut out) = child.stdout.take() {
+    if let Some(mut out) = child.take_stdout() {
         let push = push.clone();
         readers.push(tokio::spawn(async move {
             let mut parser = LogParser::new(push);
@@ -1302,7 +1426,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             parser.feed("\n");
         }));
     }
-    if let Some(mut err) = child.stderr.take() {
+    if let Some(mut err) = child.take_stderr() {
         let push = push.clone();
         readers.push(tokio::spawn(async move {
             let mut parser = LogParser::new(move |l: LogLine| push(LogLine { level: if l.level == "info" { "warn" } else { l.level }, ..l }));
@@ -1342,16 +1466,24 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     let post_exit = own.post_exit.trim().to_string();
     let wrapped = !wrapper.is_empty();
     tokio::spawn(async move {
+        // The sign-in relay stops with the game.
+        let _relay = token_relay;
         let mut killed = false;
         let status = loop {
             tokio::select! {
                 s = child.wait() => break s,
                 Some(()) = kill_rx.recv(), if !killed => {
                     killed = true;
-                    terminate(&mut child, wrapped);
+                    child.terminate(wrapped);
                 }
             }
         };
+        // The sandbox's last denial (its stack trace may have been the last lines).
+        let last_blocked = sandbox_watch.lock().unwrap().as_mut().and_then(|w| w.flush());
+        if let Some(b) = last_blocked {
+            push(LogLine { text: super::sandbox::log_text(&b), level: "warn" });
+            super::sandbox::tell(b);
+        }
         release(&id, slot);
         // The game let go of its files: what was held for it is done now (content/held.rs).
         crate::content::held::apply(&id).await;
@@ -1362,7 +1494,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         for r in readers {
             let _ = tokio::time::timeout(Duration::from_secs(5), r).await;
         }
-        let code = status.as_ref().ok().and_then(|s| s.code());
+        let code = status.ok().flatten();
         let signal = killed || code.is_none();
         // A non-zero code after the game said it was quitting normally (and wrote no crash report) is a mod's native
         // library failing while Java shuts down: the player quit, so it isn't shown as a crash.
@@ -1429,6 +1561,67 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         }
     });
     Ok(())
+}
+
+/// The game's process: started as usual, or in Safety Mode's sandbox (game/sandbox).
+enum GameChild {
+    Plain(tokio::process::Child),
+    #[cfg(windows)]
+    Sandboxed(super::sandbox::windows::SandboxedChild),
+}
+
+type Pipe = Box<dyn tokio::io::AsyncRead + Unpin + Send>;
+
+impl GameChild {
+    fn id(&self) -> Option<u32> {
+        match self {
+            GameChild::Plain(c) => c.id(),
+            #[cfg(windows)]
+            GameChild::Sandboxed(c) => Some(c.pid),
+        }
+    }
+
+    fn take_stdin(&mut self) -> Option<tokio::process::ChildStdin> {
+        match self {
+            GameChild::Plain(c) => c.stdin.take(),
+            #[cfg(windows)]
+            GameChild::Sandboxed(_) => None,
+        }
+    }
+
+    fn take_stdout(&mut self) -> Option<Pipe> {
+        match self {
+            GameChild::Plain(c) => c.stdout.take().map(|p| Box::new(p) as Pipe),
+            #[cfg(windows)]
+            GameChild::Sandboxed(c) => c.stdout.take().map(|f| Box::new(tokio::fs::File::from_std(f)) as Pipe),
+        }
+    }
+
+    fn take_stderr(&mut self) -> Option<Pipe> {
+        match self {
+            GameChild::Plain(c) => c.stderr.take().map(|p| Box::new(p) as Pipe),
+            #[cfg(windows)]
+            GameChild::Sandboxed(c) => c.stderr.take().map(|f| Box::new(tokio::fs::File::from_std(f)) as Pipe),
+        }
+    }
+
+    /// Waits for it to exit; its exit code (none when a signal ended it).
+    async fn wait(&mut self) -> std::io::Result<Option<i32>> {
+        match self {
+            GameChild::Plain(c) => c.wait().await.map(|s| s.code()),
+            #[cfg(windows)]
+            GameChild::Sandboxed(c) => c.wait().await.map(Some),
+        }
+    }
+
+    fn terminate(&mut self, tree: bool) {
+        match self {
+            GameChild::Plain(c) => terminate(c, tree),
+            // The job holds the game and everything it started.
+            #[cfg(windows)]
+            GameChild::Sandboxed(c) => c.kill(),
+        }
+    }
 }
 
 /// Asks the game to stop: SIGTERM on Unix (lets Minecraft save), TerminateProcess on Windows (as Node's kill does).

@@ -197,6 +197,12 @@ pub struct Instance {
     /// Live mixin mods (beta) for this instance; None follows Settings. Needs live mods on for it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live_mixins: Option<bool>,
+    /// Safety Mode's sandbox (game/sandbox) for this instance; None follows Settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<bool>,
+    /// Folders this instance's sandboxed game may use besides its own ("Allow this folder").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sandbox_folders: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modpack: Option<ModpackRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

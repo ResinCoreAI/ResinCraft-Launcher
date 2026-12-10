@@ -27,6 +27,7 @@ pub mod packupdates;
 pub mod rtxlook;
 pub mod rtxpack;
 pub mod rtxremix;
+pub mod classread;
 pub mod scan;
 pub mod send;
 pub mod sources;
@@ -82,7 +83,9 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         }
         // The mod scanner (scan.rs): Settings → Protection, and what the player decides in the threat dialog.
         "content:scanAll" => json(scan::scan_all().await?),
-        "content:scanInstance" => json(scan::scan(&crate::core::instances::get(&args.get::<String>(0)?).await?, scan::When::Scan).await?.0),
+        "content:scanInstance" => json(scan::scan_instance(&args.get::<String>(0)?).await?.0),
+        // A mod's "Scan for malware": [instanceId, ["mods/x.jar", …]].
+        "content:scanFiles" => json(scan::scan_files(&crate::core::instances::get(&args.get::<String>(0)?).await?, &args.get::<Vec<String>>(1)?).await?),
         "content:quarantine" => {
             scan::quarantine(&args.get::<String>(0)?, args.get(1)?).await?;
             done()

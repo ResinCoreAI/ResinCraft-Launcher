@@ -17,6 +17,7 @@ pub mod mojang;
 pub mod optifine;
 pub mod priority;
 pub mod rejoin;
+pub mod sandbox;
 pub mod versionpatch;
 pub mod vr;
 pub mod window;
@@ -127,8 +128,11 @@ pub async fn launch_then(id: &str, account: Option<&str>, target: Option<launch:
     if crate::content::packswitch::is_switching(id) {
         crate::bail_tr!("packswitch.wait", "Wait for the modpack version switch to finish first");
     }
-    // Malware in the mods stops the launch; the threat dialog says what and lets the player decide.
-    crate::content::scan::guard(id).await?;
+    // Malware in the mods stops the launch; the threat dialog says what and lets the player decide. Settings →
+    // Safety Mode → "Scan mods automatically" off: only the player's own scans look.
+    if settings::get().await.safety_auto_scan {
+        crate::content::scan::guard(id).await?;
+    }
     // Mods that another mod needs and nobody installed (a jar dropped in by hand, a modpack, a short dependency list)
     // come first, so the loader doesn't stop on a missing dependency (content/autodeps.rs).
     crate::content::autodeps::before_launch(id).await;

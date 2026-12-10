@@ -93,6 +93,8 @@ pub async fn create(data: NewInstance, extra: impl FnOnce(&mut Instance)) -> Res
         use_zgc: None,
         live_mods: None,
         live_mixins: None,
+        sandbox: None,
+        sandbox_folders: Vec::new(),
         modpack: None,
         pending_downloads: None,
         group: data.group.map(|g| g.trim().to_string()).filter(|g| !g.is_empty()),

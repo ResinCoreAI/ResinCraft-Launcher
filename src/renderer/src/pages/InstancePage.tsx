@@ -63,6 +63,8 @@ import { DeleteInstance } from './Library'
 import { Camera, Earth, FolderInput, FolderTree, NotebookPen, Server } from 'lucide-react'
 import CopyFromModal from '../components/CopyFromModal'
 import { checkLastCrash } from '../components/CrashFixer'
+import { showThreats } from '../components/ThreatDialog'
+import { ShieldCheck } from 'lucide-react'
 import { Stethoscope } from 'lucide-react'
 import NotesTab from '../components/NotesTab'
 import GameOptionsTab from '../components/GameOptions'
@@ -472,6 +474,27 @@ function ContentTab({ inst }: { inst: Instance }) {
     setSelected(selected.size === 1 && selected.has(k) ? new Set() : new Set([k]))
   }
 
+  // Safety Mode's mod scan on demand: the whole Mods tab, or the picked mods (content/scan.rs).
+  const [scanning, setScanning] = useState(false)
+  const scanMods = async (list?: ContentItem[]) => {
+    setScanning(true)
+    try {
+      const r = list
+        ? await api.content.scanFiles(
+            inst.id,
+            list.map((m) => `${folderOf(inst, kind)}/${m.filename}`)
+          )
+        : await api.content.scanInstance(inst.id)
+      if (r.threats.length) showThreats(r)
+      else if (list?.length === 1) toast(t('safety.scanCleanOne', { file: list[0].filename }), 'success')
+      else toast(t('safety.scanClean', { count: list?.length ?? (items ?? []).length }), 'success')
+    } catch (e) {
+      toast(engineError(e).message, 'error')
+    } finally {
+      setScanning(false)
+    }
+  }
+
   const menuFor = (list: ContentItem[]): ContextEntry[] => {
     const one = list.length === 1 ? list[0] : undefined
     const on = list.filter((m) => m.enabled)
@@ -505,6 +528,9 @@ function ContentTab({ inst }: { inst: Instance }) {
         : kind === 'mod' && list.some((m) => m.projectId)
           ? { label: t('menu.content.checkUpdate'), icon: <RefreshCw />, disabled: checking, onSelect: () => void checkPicked(list) }
           : null,
+      kind === 'mod' && !list.some((m) => m.native)
+        ? { label: t('safety.scanThis'), icon: <ShieldCheck />, disabled: scanning, onSelect: () => void scanMods(list) }
+        : null,
       '-',
       page ? { label: t('menu.openProjectPage'), icon: <ExternalLink />, onSelect: () => void api.app.openExternal(page) } : null,
       one
@@ -641,6 +667,11 @@ function ContentTab({ inst }: { inst: Instance }) {
             ) : (
               <button className="btn" data-guide="updates" disabled={checking} onClick={checkUpdates}>
                 {checking ? <Loader2 className="spin" /> : <RefreshCw />} {t('instance.content.checkUpdates')}
+              </button>
+            )}
+            {inst.loader !== 'horizon' && (
+              <button className="btn" disabled={scanning || !items?.length} onClick={() => void scanMods()} title={t('safety.scanMods')}>
+                {scanning ? <Loader2 className="spin" /> : <ShieldCheck />} {t('safety.scanMods')}
               </button>
             )}
           </>
@@ -1247,6 +1278,52 @@ function LiveModsSettings({ inst, save }: { inst: Instance; save: (patch: Parame
   )
 }
 
+/** Safety Mode's sandbox for this instance: as in Settings, on or off; and the folders it was allowed from the
+ *  "blocked" card (src-tauri/src/game/sandbox). Not for Bedrock (Horizon), which runs no Java. */
+function SafetySetting({ inst, save }: { inst: Instance; save: (patch: Parameters<typeof api.instances.update>[1]) => Promise<unknown> }) {
+  const { settings } = useStore()
+  if (inst.loader === 'horizon') return null
+  const value = inst.sandbox == null ? '' : inst.sandbox ? 'on' : 'off'
+  const folders = inst.sandboxFolders ?? []
+  return (
+    <div className="setting">
+      <div className="text">
+        <b>
+          {t('safety.instance')} <span className="chip">{t('safety.experimental')}</span>
+        </b>
+        <span>{t('safety.instanceHint')}</span>
+        {folders.length > 0 && (
+          <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+            <span className="muted">{t('safety.instanceFolders')}</span>
+            {folders.map((d) => (
+              <span key={d} className="chip" title={d}>
+                <span className="ellipsis mono" style={{ maxWidth: 240 }}>
+                  {d}
+                </span>
+                <button
+                  className="x"
+                  title={t('safety.removeFolder', { folder: d })}
+                  aria-label={t('safety.removeFolder', { folder: d })}
+                  onClick={() => void save({ sandboxFolders: folders.filter((f) => f !== d) })}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="control">
+        <select className="select" value={value} onChange={(e) => void save({ sandbox: e.target.value === '' ? null : e.target.value === 'on' })} aria-label={t('safety.instance')}>
+          <option value="">{t('safety.instanceDefault', { state: settings?.safetySandbox ? t('safety.on') : t('safety.off') })}</option>
+          <option value="on">{t('safety.on')}</option>
+          <option value="off">{t('safety.off')}</option>
+        </select>
+      </div>
+    </div>
+  )
+}
+
 /** Lighter game settings for a PC short of memory or with integrated graphics, applied only when asked. */
 function LowEndSetting({ inst }: { inst: Instance }) {
   const { toast, games } = useStore()
@@ -1360,6 +1437,7 @@ function SettingsTab({ inst }: { inst: Instance }) {
           <MemorySetting inst={inst} save={save} />
           <LowEndSetting inst={inst} />
           <LiveModsSettings inst={inst} save={save} />
+          <SafetySetting inst={inst} save={save} />
           <div className="setting">
             <div className="text">
               <b>Java</b>

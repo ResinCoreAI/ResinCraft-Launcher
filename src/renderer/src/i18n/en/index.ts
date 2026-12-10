@@ -36,6 +36,7 @@ import crashfix from './crashfix'
 import moddeps from './moddeps'
 import sounds from './sounds'
 import resinacc from './resinacc'
+import safety from './safety'
 
 const en = {
   ...common,
@@ -73,6 +74,7 @@ const en = {
   ...moddeps,
   ...sounds,
   ...resinacc,
+  ...safety,
   ...engine
 }
 export default en

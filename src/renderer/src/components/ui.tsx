@@ -8,6 +8,7 @@ import { isLive, useInstanceTask, useStore, type Run } from '../store'
 import { t, tx, type Key } from '../i18n'
 import TaskIsland from './TaskIsland'
 import RestartCards from './RestartCards'
+import SandboxNotices from './SandboxNotices'
 import ModDepsToasts from './ModDepsToasts'
 import { playSound } from '../sounds'
 
@@ -1087,6 +1088,7 @@ export function Dock() {
     <div className="dock" aria-live="polite">
       <TaskIsland />
       <RestartCards />
+      <SandboxNotices />
       <ModDepsToasts />
       {toasts.map((toast) => (
         <div className={`toast ${toast.kind}`} key={toast.id}>

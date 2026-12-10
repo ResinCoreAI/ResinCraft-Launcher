@@ -185,6 +185,10 @@ export interface Instance {
   liveMods?: boolean
   /** Live mixin mods (beta) for this instance; unset follows Settings. */
   liveMixins?: boolean
+  /** Safety Mode's sandbox for this instance; unset follows Settings. */
+  sandbox?: boolean
+  /** Folders this instance's sandboxed game may use besides its own ("Allow this folder"). */
+  sandboxFolders?: string[]
   /** The VR mod this instance plays with; unset is automatic (a Vivecraft the player added, else Resin VR). */
   vrMod?: VrModChoice
   modpack?: { projectId?: string; versionId?: string; name: string }
@@ -366,6 +370,9 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   liveMods?: boolean | null
   /** `null` follows Settings again. */
   liveMixins?: boolean | null
+  /** `null` follows Settings again. */
+  sandbox?: boolean | null
+  sandboxFolders?: string[]
   /** `null` goes back to automatic. */
   vrMod?: VrModChoice | null
   /** `null` moves the instance back to Ungrouped. */
@@ -607,6 +614,16 @@ export interface Settings {
   liveMods: boolean
   /** Live mixin mods (beta, with liveMods): those games run on JetBrains Runtime, and mods with mixins change live too. */
   liveMixins: boolean
+  /** Safety Mode's sandbox (experimental, off by default; Windows): games can use their instance, the game's files and the network, not the rest of the PC. */
+  safetySandbox: boolean
+  /** Safety Mode's mod scan runs after installs and before every launch (on by default); off: only when Scan is pressed. */
+  safetyAutoScan: boolean
+  /** Folders every sandboxed game may use besides its own. */
+  safetyFolders: string[]
+  /** Sandboxed games get a stand-in for the Minecraft sign-in token (beta). */
+  safetyHideToken: boolean
+  /** Windows was asked once to let sandboxed games reach this PC. */
+  safetyLoopbackAsked: boolean
   /** VR mode (on by default): while a VR runtime runs, every instance starts with VR (Resin VR added or turned on; a vanilla one starts with Fabric for it); without one, it is turned off. */
   vrMode: boolean
   /** Controller detection (on by default): a game started with a controller connected gets a controller mod, off again once none is connected. Off: only in controller mode. */
@@ -3100,6 +3117,50 @@ export interface Threat {
   reasons: string[]
   /** The jar bundled inside the mod where it was found. */
   inside?: string
+  /** What the class reader saw: the methods behind the reasons (Safety Mode's "Show what it does"). */
+  evidence?: ScanEvidence[]
+}
+
+/** One method the mod scan's class reader flagged. */
+export interface ScanEvidence {
+  /** The rule it supports (scan.reason.*). */
+  reason: string
+  /** "a/b/C", or "inner.jar → a/b/C" inside a bundled jar. */
+  class: string
+  /** "run()V". */
+  method: string
+  /** Calls that matter, readable ("java/lang/ProcessBuilder.start()"). */
+  calls: string[]
+  /** Text it hides and builds at run time (decoded). */
+  strings: string[]
+  /** The method's instructions around those calls, one per line. */
+  code: string[]
+}
+
+/** Settings → Safety Mode: whether the sandbox works here, and whether sandboxed games can reach this PC. */
+export interface SafetyStatus {
+  supported: boolean
+  loopback: boolean
+  loopbackDeclined: boolean
+}
+
+/** What Safety Mode's sandbox stopped in a running game (resin:sandboxBlocked). */
+export interface SandboxBlocked {
+  instanceId: string
+  runId: string
+  kind: 'file' | 'program' | 'localhost' | 'discord' | 'native'
+  path?: string
+  /** The folder "Allow this folder" adds. */
+  folder?: string
+  /** The mod whose code it was, when the stack trace said. */
+  modName?: string
+}
+
+/** A game that started without the sandbox although it was on (resin:sandboxSkipped): VR. */
+export interface SandboxSkipped {
+  instanceId: string
+  runId: string
+  reason: 'vr'
 }
 
 /** What the mod scanner found, to show the player (resin:threats). */
@@ -3928,6 +3989,16 @@ export interface ResinApi {
     /** Adds the VR mod's Fabric build to a vanilla instance (its VR game starts with Fabric); which mod was added. */
     install(instanceId: string): Promise<string>
   }
+  /** Settings → Safety Mode's sandbox (game/sandbox). */
+  safety: {
+    status(): Promise<SafetyStatus>
+    /** One Windows admin prompt: sandboxed games may reach this PC (localhost). */
+    allowLoopback(): Promise<SafetyStatus>
+    /** A folder picker; the new "Folders games can use" list, null when cancelled. */
+    addFolder(): Promise<string[] | null>
+    /** "Allow this folder" for one instance. */
+    allowFolder(instanceId: string, folder: string): Promise<Instance>
+  }
   /** Whether a controller is plugged in, asked of the system (game/gamepad.rs); null where it can't be asked. */
   gamepad: {
     connected(): Promise<boolean | null>
@@ -4016,6 +4087,8 @@ export interface ResinApi {
     /** The mod scanner: every instance's mods and this PC (Settings → Protection). */
     scanAll(): Promise<ScanAll>
     scanInstance(instanceId: string): Promise<ThreatReport>
+    /** Scans these files of an instance ("mods/x.jar"), showing every finding (a mod's Scan menu item). */
+    scanFiles(instanceId: string, files: string[]): Promise<ThreatReport>
     /** Moves reported files (instanceId "" for files on the PC) to quarantine, or keeps them for good. */
     quarantine(instanceId: string, files: string[]): Promise<void>
     allowFiles(instanceId: string, files: string[]): Promise<void>
@@ -4442,6 +4515,8 @@ export interface ResinApi {
     modDeps(cb: (e: ModDepsEvent) => void): () => void
     /** The mod scanner found something (after an install, at a launch, or fractureiser's files on this PC). */
     threats(cb: (e: ThreatReport) => void): () => void
+    sandboxBlocked(cb: (e: SandboxBlocked) => void): () => void
+    sandboxSkipped(cb: (e: SandboxSkipped) => void): () => void
     /** The game's own window has appeared (Windows only; game/window.rs): the launch screen folds away. */
     gameWindow(cb: (e: { instanceId: string; runId: string }) => void): () => void
     update(cb: (s: UpdateStatus) => void): () => void

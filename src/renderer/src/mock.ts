@@ -126,6 +126,16 @@ export function mockApi(): ResinApi {
   ]
   const friends = mockFriends()
   const scan = mockScan(() => instances)
+  // Safety Mode's sandbox in the preview: the localhost exemption, and `?sandbox=blocked` for a blocked-mod card.
+  let safetyLoopback = false
+  const onSandboxBlocked = (cb: (e: import('@shared/types').SandboxBlocked) => void) => {
+    if (!new URLSearchParams(location.search).has('sandbox')) return () => {}
+    const timer = setTimeout(() => {
+      const inst = instances[0]
+      if (inst) cb({ instanceId: inst.id, runId: `${inst.id}#1`, kind: 'file', path: 'C:\\Users\\you\\Documents\\litematica\\castle.litematic', folder: 'C:\\Users\\you\\Documents\\litematica', modName: 'Litematica' })
+    }, 1500)
+    return () => clearTimeout(timer)
+  }
   const runs = mockRuns(
     () => instances,
     () => accounts
@@ -167,6 +177,11 @@ export function mockApi(): ResinApi {
     vrMode: true,
     autoController: true,
     liveMixins: false,
+    safetySandbox: true,
+    safetyAutoScan: true,
+    safetyFolders: ['C:\\Users\\you\\Documents\\schematics'],
+    safetyHideToken: false,
+    safetyLoopbackAsked: false,
     javaPath: '',
     autoJava: true,
     onLaunch: 'minimize',
@@ -656,6 +671,24 @@ export function mockApi(): ResinApi {
         ]),
       browse: async () => null
     },
+    // Safety Mode (game/sandbox): Windows, not yet allowed to reach this PC; `?sandbox=blocked` shows a blocked card.
+    safety: {
+      status: async () => ({ supported: true, loopback: safetyLoopback, loopbackDeclined: false }),
+      allowLoopback: async () => {
+        await new Promise((r) => setTimeout(r, 600))
+        safetyLoopback = true
+        return { supported: true, loopback: true, loopbackDeclined: false }
+      },
+      addFolder: async () => {
+        settings.safetyFolders = [...settings.safetyFolders, 'D:\\Minecraft\\shared-schematics']
+        return settings.safetyFolders
+      },
+      allowFolder: async (id, folder) => {
+        const inst = instances.find((i) => i.id === id)!
+        inst.sandboxFolders = [...(inst.sandboxFolders ?? []), folder]
+        return inst
+      }
+    },
     gamepad: { connected: async () => false },
     vr: {
       runtimes: () => wait({ steamvr: true, openxr: 'SteamVR', oculus: false }),
@@ -957,7 +990,7 @@ export function mockApi(): ResinApi {
         instances = [inst, ...instances]
       }
     ),
-    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: () => () => {}, threats: scan.onThreats, gameWindow: (cb) => {
+    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: () => () => {}, threats: scan.onThreats, sandboxBlocked: onSandboxBlocked, sandboxSkipped: () => () => {}, gameWindow: (cb) => {
         // The game's window "appears" 4 s after its process starts, or 4 s from now for one already running.
         const at = (e: { instanceId: string; runId: string }) => window.setTimeout(() => cb(e), 4000)
         const timers = [...startedGames.values()].map(at)

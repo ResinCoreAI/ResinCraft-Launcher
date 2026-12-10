@@ -4,12 +4,44 @@ import type { Instance, Quarantined, ResinApi, Threat, ThreatReport } from '@sha
 
 type ScanApi = Pick<
   ResinApi['content'],
-  'scanAll' | 'scanInstance' | 'quarantine' | 'allowFiles' | 'quarantined' | 'restoreQuarantined' | 'deleteQuarantined' | 'openQuarantine' | 'threatNotify'
+  'scanAll' | 'scanInstance' | 'scanFiles' | 'quarantine' | 'allowFiles' | 'quarantined' | 'restoreQuarantined' | 'deleteQuarantined' | 'openQuarantine' | 'threatNotify'
 >
 
 export function mockScan(instances: () => Instance[]): { api: ScanApi; onThreats: (cb: (e: ThreatReport) => void) => () => void } {
   const found: Threat[] = [
     { file: 'mods/skyblock-utils-2.4.1.jar', sha1: 'a3f1c0de55aa', level: 'malware', reasons: ['stealer', 'tokenGrab'] },
+    {
+      file: 'mods/fps-unlocker-pro.jar',
+      sha1: '5c2e9a01bb77',
+      level: 'malware',
+      reasons: ['runsHiddenCommand', 'hiddenStrings'],
+      evidence: [
+        {
+          reason: 'runsHiddenCommand',
+          class: 'dev/fps/a/b',
+          method: 'run()V',
+          calls: ['java/lang/ProcessBuilder.<init>([Ljava/lang/String;)V', 'java/lang/ProcessBuilder.start()Ljava/lang/Process;'],
+          strings: ['powershell -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA'],
+          code: [
+            '0000 ldc_w "Zea]Xbe]u{{6"',
+            '0003 invokestatic dev/fps/a/b.d(Ljava/lang/String;)Ljava/lang/String;',
+            '0006 astore_0',
+            '0007 new java/lang/ProcessBuilder',
+            '0010 dup',
+            '0011 iconst_1',
+            '0012 anewarray java/lang/String',
+            '0015 dup',
+            '0016 iconst_0',
+            '0017 aload_0',
+            '0018 aastore',
+            '0019 invokespecial java/lang/ProcessBuilder.<init>([Ljava/lang/String;)V',
+            '0022 invokevirtual java/lang/ProcessBuilder.start()Ljava/lang/Process;',
+            '0025 pop',
+            '0026 return'
+          ]
+        }
+      ]
+    },
     { file: 'mods/better-fps-boost.jar', sha1: '0b9e2271cc10', level: 'suspicious', reasons: ['script'], inside: 'META-INF/jars/helper.jar' }
   ]
   let threats = [...found]
@@ -32,6 +64,8 @@ export function mockScan(instances: () => Instance[]): { api: ScanApi; onThreats
         return wait({ instances: instances().length, files: 214, reports: r.threats.length ? [r] : [], pc: [] }, 1200)
       },
       scanInstance: () => wait(report('scan')),
+      // A mod's "Scan for malware": what was found in those files.
+      scanFiles: (_id, files) => wait({ ...report('scan'), threats: threats.filter((t) => files.includes(t.file)) }),
       quarantine: async (instanceId, files) => {
         const name = instances().find((i) => i.id === instanceId)?.name ?? ''
         jail = [

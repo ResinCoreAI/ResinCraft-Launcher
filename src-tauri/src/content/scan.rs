@@ -8,8 +8,11 @@
 //! front. The player moves files to quarantine (restorable) or keeps them (remembered by SHA-1).
 //!
 //! It reads the text in each class (constant strings, and text built from `new byte[]{…}`, a common way to hide a
-//! URL), so obfuscated or encrypted payloads can get past it. Each file is looked at once: results are kept by
-//! path, size and date until the rules change (`RULES`).
+//! URL), and Safety Mode's class reader (classread.rs) reads each class's code: the calls each method makes, and
+//! text it hides and builds while it runs (arrays, StringBuilder, Base64, XOR loops), so a hidden `powershell`
+//! handed to ProcessBuilder is caught and shown with the method's instructions (`Evidence`). Heavily encrypted
+//! payloads can still get past it. Each file is looked at once: results are kept by path, size and date until the
+//! rules change (`RULES`).
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Seek};
@@ -30,7 +33,10 @@ use crate::core::{instances, paths};
 use crate::bail_tr;
 
 /// Bumped whenever the rules change, so every file is looked at again.
-const RULES: u32 = 1;
+const RULES: u32 = 2;
+
+/// SHA-1s of known Minecraft malware jars (empty until confirmed ones are added; the check only runs when it isn't).
+const KNOWN_BAD_SHA1: &[&str] = &[];
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "lowercase")]
@@ -50,7 +56,31 @@ pub struct Finding {
     /// The jar bundled inside the mod where it was found, when it wasn't the mod's own code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inside: Option<String>,
+    /// What the class reader saw: the methods behind the reasons (Safety Mode's "Show what it does").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<Evidence>,
 }
+
+/// One method the class reader flagged.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Evidence {
+    /// The rule it supports.
+    pub reason: String,
+    /// "a/b/C" (and "inner.jar → a/b/C" inside a bundled jar).
+    pub class: String,
+    /// "run()V".
+    pub method: String,
+    /// Calls that matter, readable.
+    pub calls: Vec<String>,
+    /// Hidden text it builds that matched (at most 10).
+    pub strings: Vec<String>,
+    /// The method's instructions around those calls (at most 80 lines).
+    pub code: Vec<String>,
+}
+
+/// Evidence kept per finding.
+const MAX_EVIDENCE: usize = 8;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -210,7 +240,17 @@ struct Seen {
     persistence: bool,
     remote_code: bool,
     script: bool,
+    /// The class reader's rules (signals in the same method).
+    hidden_command: bool,
+    hidden_strings: bool,
+    stealer_method: bool,
+    /// A native library that isn't one of the well-known ones.
+    native: bool,
+    evidence: Vec<Evidence>,
 }
+
+/// Signals worth telling when only decoded text has them.
+const HIDDEN_WORTH: u32 = C2 | EXFIL | CRED | SESSION | EXEC | PERSIST;
 
 impl Seen {
     fn class(&mut self, bytes: &[u8]) {
@@ -220,6 +260,47 @@ impl Seen {
             self.persistence = true;
         }
         if s & LOADER != 0 && s & B64 != 0 && s & HTTP != 0 {
+            self.remote_code = true;
+        }
+        if let Some(info) = super::classread::analyze(bytes) {
+            self.deep(&info, s);
+        }
+    }
+
+    /// The class reader's view: per method, the calls it makes and the text it hides.
+    fn deep(&mut self, info: &super::classread::ClassInfo, raw: u32) {
+        use super::classread::{code_around, CALL_EXEC, CALL_LOAD, CALL_NET};
+        let mut caps = 0;
+        let mut hidden_all = 0;
+        for m in &info.methods {
+            caps |= m.caps;
+            let hidden = signals(m.built.join("\n").as_bytes());
+            hidden_all |= hidden;
+            let consts = signals(m.consts.join("\n").as_bytes());
+            let make = |reason: &str, matched: u32| {
+                let strings: Vec<String> = m.built.iter().filter(|b| signals(b.as_bytes()) & matched != 0).take(10).cloned().collect();
+                let calls: Vec<&str> = m.calls.iter().map(|c| c.split('(').next().unwrap_or(c)).collect();
+                Evidence { reason: reason.to_string(), class: info.name.clone(), method: m.name.clone(), calls: m.calls.clone(), strings, code: code_around(m, &calls, 80) }
+            };
+            // A command hidden in the code and handed to a program start.
+            if m.caps & CALL_EXEC != 0 && hidden & EXEC != 0 {
+                self.hidden_command = true;
+                self.evidence.push(make("runsHiddenCommand", EXEC));
+            }
+            // Other programs' passwords or tokens, read and sent from the same method.
+            if (hidden | consts) & CRED != 0 && m.caps & CALL_NET != 0 {
+                self.stealer_method = true;
+                self.evidence.push(make("stealer", CRED));
+            }
+            // Text that only shows once decoded.
+            let only_hidden = hidden & !raw & HIDDEN_WORTH;
+            if only_hidden != 0 {
+                self.hidden_strings = true;
+                self.jar |= only_hidden;
+                self.evidence.push(make("hiddenStrings", only_hidden));
+            }
+        }
+        if caps & CALL_LOAD != 0 && caps & CALL_NET != 0 && (raw | hidden_all) & B64 != 0 {
             self.remote_code = true;
         }
     }
@@ -235,7 +316,7 @@ impl Seen {
         if s & C2 != 0 {
             hit("knownMalware", Level::Malware);
         }
-        if s & CRED != 0 && s & (EXFIL | HTTP) != 0 {
+        if s & CRED != 0 && s & (EXFIL | HTTP) != 0 || self.stealer_method {
             hit("stealer", Level::Malware);
         } else if s & CRED != 0 {
             hit("credentials", Level::Suspicious);
@@ -254,8 +335,50 @@ impl Seen {
         if self.script {
             hit("script", Level::Suspicious);
         }
-        (!reasons.is_empty()).then_some(Finding { level, reasons, inside: None })
+        if self.hidden_command {
+            hit("runsHiddenCommand", Level::Malware);
+        }
+        if self.hidden_strings {
+            hit("hiddenStrings", Level::Suspicious);
+        }
+        if self.native {
+            hit("nativeCode", Level::Suspicious);
+        }
+        if reasons.is_empty() {
+            return None;
+        }
+        // The methods behind the reasons, most serious first.
+        let rank = |r: &str| match r {
+            "runsHiddenCommand" | "stealer" => 0,
+            _ => 1,
+        };
+        let mut evidence: Vec<Evidence> = self.evidence.iter().filter(|e| reasons.contains(&e.reason)).cloned().collect();
+        evidence.sort_by_key(|e| rank(&e.reason));
+        evidence.truncate(MAX_EVIDENCE);
+        Some(Finding { level, reasons, inside: None, evidence })
     }
+}
+
+/// Native libraries mods ship for well-known reasons: graphics, sound, input, Discord, voice chat, compression,
+/// databases, embedded browsers. Anything else bundled as a DLL is worth a look.
+const KNOWN_NATIVES: &[&str] = &[
+    "lwjgl", "glfw", "openal", "jemalloc", "sdl", "jinput", "discord_game_sdk", "discord-rpc", "discord_rpc", "jcef", "libcef", "chrome_elf", "fmod", "bullet", "jna", "steam",
+    "sqlite", "zstd", "lz4", "snappy", "brotli", "netty", "conscrypt", "imgui", "opus", "rnnoise", "speex", "lame", "jogl", "gluegen", "tinyfd", "nfd", "assimp", "freetype",
+    "harfbuzz", "jxinput", "xinput", "jamepad", "spout", "openvr", "openxr", "vulkan", "shaderc", "spirv", "meshoptimizer", "yoga", "nanovg", "stb",
+];
+
+fn is_native(lower: &str) -> bool {
+    [".dll", ".so", ".dylib", ".jnilib"].iter().any(|x| lower.ends_with(x)) || lower.contains(".so.")
+}
+
+fn known_native(lower: &str) -> bool {
+    let name = lower.rsplit('/').next().unwrap_or(lower);
+    KNOWN_NATIVES.iter().any(|k| name.contains(k) || lower.split('/').any(|part| part.contains(k)))
+}
+
+/// Whether a jar's SHA-1 is known malware.
+fn known_bad(sha1: &str) -> bool {
+    KNOWN_BAD_SHA1.iter().any(|k| k.eq_ignore_ascii_case(sha1))
 }
 
 /// Classes bigger than this are skipped (generated tables, not code worth hiding malware in).
@@ -287,12 +410,17 @@ pub fn scan_zip<R: Read + Seek>(reader: R, depth: u8) -> Option<Finding> {
             }
         } else if is_script(&lower) {
             seen.script = true;
+        } else if is_native(&lower) && !known_native(&lower) {
+            seen.native = true;
         }
     }
     let mut worst = seen.judge();
     for (name, bytes) in nested {
         if let Some(mut f) = scan_zip(Cursor::new(bytes), depth + 1) {
             if worst.as_ref().is_none_or(|w| f.level > w.level) {
+                for e in f.evidence.iter_mut() {
+                    e.class = format!("{name} → {}", e.class);
+                }
                 f.inside = Some(f.inside.map_or(name.clone(), |deeper| format!("{name} → {deeper}")));
                 worst = Some(f);
             }
@@ -302,6 +430,9 @@ pub fn scan_zip<R: Read + Seek>(reader: R, depth: u8) -> Option<Finding> {
 }
 
 pub fn scan_file(path: &Path) -> Option<Finding> {
+    if !KNOWN_BAD_SHA1.is_empty() && known_bad(&sha1_of(path)) {
+        return Some(Finding { level: Level::Malware, reasons: vec!["knownMalware".into()], inside: None, evidence: Vec::new() });
+    }
     let f = std::fs::File::open(path).ok()?;
     scan_zip(std::io::BufReader::new(f), 0)
 }
@@ -522,10 +653,49 @@ pub async fn guard(id: &str) -> Result<()> {
     Ok(())
 }
 
-/// After a mod or modpack was installed: looks at the new files in the background and tells the player.
+/// Some files of an instance ("mods/x.jar"), every finding shown (a mod's "Scan for malware"). Files the player
+/// chose to keep are still left out.
+pub async fn scan_files(inst: &Instance, rel_files: &[String]) -> Result<ThreatReport> {
+    let game = paths::game_dir(&inst.id);
+    let mut files = Vec::new();
+    for f in rel_files {
+        let Ok(p) = safe_join_within(&game, f) else { bail_tr!("scan.badFile", "{file} isn't a file of this instance", file = f.clone()) };
+        if p.is_file() {
+            files.push(p);
+        }
+    }
+    let mut report = ThreatReport { instance_id: inst.id.clone(), instance_name: inst.name.clone(), when: "scan", threats: vec![] };
+    report.threats = tokio::task::spawn_blocking(move || {
+        let found = look(&files, 4);
+        let allowed = load_allowed();
+        let mut threats: Vec<Threat> = found
+            .into_iter()
+            .filter_map(|(path, (finding, _))| {
+                let finding = finding?;
+                let sha1 = sha1_of(&path);
+                (!allowed.contains(&sha1)).then(|| Threat { file: path.strip_prefix(&game).unwrap_or(&path).to_string_lossy().replace('\\', "/"), sha1, finding })
+            })
+            .collect();
+        threats.sort_by(|a, b| b.finding.level.cmp(&a.finding.level).then(a.file.cmp(&b.file)));
+        threats
+    })
+    .await?;
+    Ok(report)
+}
+
+/// An instance's mods, every finding shown, and how many jars were looked at (Mods tab → Scan mods).
+pub async fn scan_instance(id: &str) -> Result<(ThreatReport, usize)> {
+    scan(&instances::get(id).await?, When::Scan).await
+}
+
+/// After a mod or modpack was installed: looks at the new files in the background and tells the player
+/// (unless Settings → Safety Mode → "Scan mods automatically" is off).
 pub fn after_install(id: &str) {
     let id = id.to_string();
     tauri::async_runtime::spawn(async move {
+        if !crate::core::settings::get().await.safety_auto_scan {
+            return;
+        }
         let Ok(inst) = instances::get(&id).await else { return };
         if let Ok((report, _)) = scan(&inst, When::Install).await {
             if !report.threats.is_empty() {
@@ -620,7 +790,7 @@ pub fn pc_threats() -> Vec<Threat> {
         .map(|p| Threat {
             sha1: sha1_of(&p),
             file: p.to_string_lossy().into_owned(),
-            finding: Finding { level: Level::Malware, reasons: vec!["pcInfection".into()], inside: None },
+            finding: Finding { level: Level::Malware, reasons: vec!["pcInfection".into()], inside: None, evidence: Vec::new() },
         })
         .collect()
 }
@@ -834,7 +1004,7 @@ mod tests {
         let m = jar(&[("p/P.class", b"Software\\Microsoft\\Windows\\CurrentVersion\\Run powershell -w hidden")]);
         assert_eq!(scan(m).unwrap().level, Level::Malware);
         let s = jar(&[("tools/run.bat", b"@echo off"), ("assets/m/x - Shortcut.lnk", b"x"), ("native/win/crashpad_handler.exe", b"MZ")]);
-        assert_eq!(scan(s).unwrap(), Finding { level: Level::Suspicious, reasons: vec!["script".into()], inside: None });
+        assert_eq!(scan(s).unwrap(), Finding { level: Level::Suspicious, reasons: vec!["script".into()], inside: None, evidence: Vec::new() });
         // A stray file in the assets, and a native renderer's crash helper, aren't.
         let ok = jar(&[("assets/m/run.bat", b"x"), ("native/win/crashpad_handler.exe", b"MZ")]);
         assert_eq!(scan(ok), None);
@@ -880,5 +1050,42 @@ mod tests {
     #[test]
     fn not_a_jar_is_no_threat() {
         assert_eq!(scan(b"not a zip".to_vec()), None);
+    }
+
+    #[test]
+    fn a_hidden_command_handed_to_a_program_start_is_malware_with_evidence() {
+        let class = crate::content::classread::tests::hidden_command_class("powershell -w hidden -enc AAAA");
+        let f = scan(jar(&[("evil/Loader.class", &class)])).expect("found");
+        assert_eq!(f.level, Level::Malware);
+        assert!(f.reasons.contains(&"runsHiddenCommand".to_string()), "{:?}", f.reasons);
+        assert!(f.reasons.contains(&"hiddenStrings".to_string()), "{:?}", f.reasons);
+        let e = f.evidence.iter().find(|e| e.reason == "runsHiddenCommand").expect("evidence");
+        assert_eq!(e.class, "evil/Loader");
+        assert_eq!(e.method, "run()V");
+        assert!(e.strings.iter().any(|s| s.starts_with("powershell")));
+        assert!(e.calls.iter().any(|c| c.starts_with("java/lang/ProcessBuilder.start")));
+        assert!(!e.code.is_empty() && e.code.len() <= 80);
+        // Inside a bundled jar, the evidence says where.
+        let outer = jar(&[("META-INF/jars/lib.jar", &jar(&[("evil/Loader.class", &class)]))]);
+        let f = scan(outer).unwrap();
+        assert!(f.evidence[0].class.starts_with("META-INF/jars/lib.jar → "));
+    }
+
+    #[test]
+    fn harmless_text_built_at_run_time_is_left_alone() {
+        let class = crate::content::classread::tests::hidden_command_class("hello world from a mod");
+        assert_eq!(scan(jar(&[("ok/Loader.class", &class)])), None);
+    }
+
+    #[test]
+    fn unknown_native_libraries_are_worth_a_look() {
+        let ok = jar(&[("org/lwjgl/windows/x64/lwjgl_opengl.dll", b"MZ"), ("natives/opus4j.dll", b"MZ"), ("a/Mod.class", b"x")]);
+        assert_eq!(scan(ok), None);
+        let odd = jar(&[("payload/svchelper.dll", b"MZ"), ("a/Mod.class", b"x")]);
+        let f = scan(odd).unwrap();
+        assert_eq!(f.reasons, vec!["nativeCode".to_string()]);
+        assert_eq!(f.level, Level::Suspicious);
+        assert!(known_native("lib/linux/libsqlitejdbc.so"));
+        assert!(!known_bad("0000000000000000000000000000000000000000"));
     }
 }
