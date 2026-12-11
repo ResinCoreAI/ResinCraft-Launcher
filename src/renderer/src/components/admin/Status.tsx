@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { AlertTriangle, Megaphone, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { t, type Key } from '../../i18n'
 import { ConfirmModal, Segmented } from '../ui'
+import { SkyBlockStatus } from './SkyBlock'
 import { StatusSiteAdmin } from './StatusSite'
 import { duration, Loading, size, Stat, useAct, useAdmin, when } from './common'
 
@@ -158,6 +159,8 @@ function RelayStatus() {
           </div>
         </div>
       </div>
+
+      <SkyBlockStatus />
 
       <div className="settings-section">
         <h3>

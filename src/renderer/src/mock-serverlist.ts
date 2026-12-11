@@ -225,6 +225,21 @@ function relayMock(method: string, path: string, b: Record<string, any>): unknow
   if (p === '/api/payments' || p.startsWith('/api/payments/')) return { ...(paymentsMock(method, p, b) as object), walletOn: walletAdminOn() }
   // Admin → Status → Relay: the relay's health and its status notices (relay status.rs).
   if (p === '/api/status' || p.startsWith('/api/status/')) return relayStatusMock(method, p, b)
+  // SkyBlock prices for Resin Skyblock (admin card on the Status page).
+  if (p === '/api/skyblock') {
+    const now = Math.floor(Date.now() / 1000)
+    const src = (ttlSecs: number, ago: number, extra = {}) => ({ ttlSecs, okAt: now - ago, updatedMs: (now - ago - 20) * 1000, failing: false, error: null, ...extra })
+    return {
+      enabled: true, path: '/api/skyblock/prices', served: 4821, refreshing: false, lastRefreshAt: now - 74, lastRefreshMs: 6400,
+      bodyBytes: 1_840_000, bodyGzipBytes: 412_000,
+      counts: { bazaar: 1389, lbin: 6120, npc: 2210, unreadable: 3, pages: 43 },
+      sources: {
+        bazaar: src(120, 74), auctions: src(300, 74, { error: { text: 'page 12: timed out', at: now - 3600 } }),
+        items: src(21600, 9000), election: src(1800, 600)
+      },
+      mayor: { name: 'Diana', perks: ['Lucky!', 'Mythological Ritual'], minister: 'Foxy', year: 412 }
+    }
+  }
   if (p === '/api/devs' || p.startsWith('/api/devs/')) return devMock(method, p, b)
   if (method === 'POST' && p.startsWith('/api/reports/')) {
     const r = relayReports.find((x) => x.id === b.id)
