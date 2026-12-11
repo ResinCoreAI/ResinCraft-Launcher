@@ -1,6 +1,6 @@
 // A fake file system for the File manager in the browser preview (see mock.ts): an in-memory tree per instance
 // or server, seeded with typical Minecraft files. Paths are checked the same way the engine checks them.
-import type { FileEntry, FileRoot, ResinApi, TextFile, WriteTextOptions } from '@shared/types'
+import type { FileEntry, FileRoot, ModConfigs, ResinApi, TextFile, WriteTextOptions } from '@shared/types'
 
 type Node = { dir: true; children: Map<string, Node>; modified: number } | { dir: false; text?: string; size: number; modified: number }
 
@@ -19,6 +19,16 @@ const INSTANCE_FILES: Record<string, string | number> = {
   'config/create-client.toml':
     '#Client-only settings - If you\'re looking for general settings, look inside your worlds serverconfig folder!\n[client]\n\t#Show item descriptions on Shift and controls on Ctrl.\n\tenableTooltips = true\n\t#Display a tooltip when looking at overstressed components.\n\tenableOverstressedTooltip = true\n\tfanParticleDensity = 0.5\n\n[client.placementAssist]\n\tindicatorType = "TEXTURE"\n',
   'config/fabric/indigo-renderer.properties': 'ambient-occlusion-mode=hybrid\nalways-tesselate-blocks=auto\n',
+  // Mod settings' samples (components/ModSettings.tsx): a json with comments for one of our live mods, a Forge-style
+  // toml and a properties file with comments, and a yaml.
+  'config/resinhud.json':
+    '{\n  // Shows the HUD at all.\n  "enabled": true,\n  "hud": {\n    // How big the HUD is drawn, 0.5 to 2.\n    "scale": 1.0,\n    // Where it sits on the screen.\n    "anchor": "TOP_LEFT",\n    "opacity": 85\n  },\n  // Shown in this order.\n  "widgets": ["fps", "coords", "biome"],\n  "showPing": false // Only on servers.\n}\n',
+  'config/jade/jade-client.toml':
+    '#Jade client settings\n\n[general]\n\t#Show the tooltip for the block you look at.\n\tenabled = true\n\t#How long the tooltip stays, in ticks.\n\t#Range: 0 ~ 200\n\tfadeTicks = 20\n\t#Allowed Values: TOP, BOTTOM, CURSOR\n\tposition = "TOP"\n\n[general.theme]\n\t#Background opacity.\n\t#Range: 0.0 ~ 1.0\n\topacity = 0.7\n\thiddenMods = [ "create", \'minecraft\' ]\n',
+  'config/iris.properties':
+    '# This file stores configuration options for Iris, such as the currently active shaderpack\n#Fri Oct 17 21:04:12 CEST 2026\n\n# The shader pack in use.\nshaderPack=ComplementaryReimagined_r5.4.zip\n# Turn shaders on or off without losing the pack.\nenableShaders=true\nmaxShadowRenderDistance=32\ndisableUpdateMessage=false\n',
+  'config/xaero/minimap.yml':
+    '# Xaero\'s Minimap\nminimap:\n  # Size of the map on screen.\n  size: 120\n  rotate: true\n  position: \'top-right\'\nwaypoints:\n  show: yes\n  hidden-dimensions:\n    - the_end\n    - "nether"\n',
   'mods/sodium-fabric-0.6.5+mc1.21.4.jar': 1_183_402,
   'mods/lithium-fabric-0.14.3+mc1.21.4.jar': 734_118,
   'mods/fabric-api-0.114.0+1.21.4.jar': 2_371_995,
@@ -239,4 +249,44 @@ export function mockFiles(): { files: ResinApi['files'] } {
     }
   }
   return { files }
+}
+
+/** The preview's Mod settings list (content:modConfigs): the sample config files sorted to sample mods the way
+ * content/modconfig.rs sorts them. */
+export function mockModConfigs(): ModConfigs {
+  const mods = [
+    { modId: 'create', ids: ['create'], title: 'Create', jar: 'create-6.0.4.jar', enabled: true },
+    { modId: 'iris', ids: ['iris'], title: 'Iris', jar: 'iris-1.8.8.jar', enabled: true },
+    { modId: 'jade', ids: ['jade'], title: 'Jade', jar: 'Jade-1.21.4-fabric-17.0.2.jar', enabled: true },
+    { modId: 'lithium', ids: ['lithium'], title: 'Lithium', jar: 'lithium-fabric-0.14.3+mc1.21.4.jar', enabled: true },
+    { modId: 'modmenu', ids: ['modmenu'], title: 'Mod Menu', jar: 'modmenu-13.0.0.jar.disabled', enabled: false },
+    { modId: 'resinhud', ids: ['resinhud'], title: 'Resin HUD', jar: 'resinhud-1.2.0.jar', enabled: true },
+    { modId: 'sodium', ids: ['sodium'], title: 'Sodium', jar: 'sodium-fabric-0.6.5+mc1.21.4.jar', enabled: true },
+    { modId: 'xaerominimap', ids: ['xaerominimap'], title: "Xaero's Minimap", jar: 'Xaeros_Minimap_25.0.0.jar', enabled: true }
+  ]
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const owner = (name: string) => {
+    const words = name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+    for (let n = words.length; n > 0; n--) {
+      const key = words.slice(0, n).join('')
+      const m = mods.find((x) => x.ids.some((id) => norm(id) === key) || norm(x.title) === key)
+      if (m) return m
+    }
+    // Xaero's folder is just "xaero".
+    return name === 'xaero' ? mods.find((x) => x.modId === 'xaerominimap') : undefined
+  }
+  const files = new Map<string, string[]>()
+  const other: string[] = []
+  for (const path of Object.keys(INSTANCE_FILES)
+    .filter((p) => p.startsWith('config/'))
+    .sort()) {
+    const parts = path.slice('config/'.length).split('/')
+    const m = (parts.length > 1 ? owner(parts[0]) : undefined) ?? owner(parts[parts.length - 1].replace(/\.[^.]+$/, ''))
+    if (m) files.set(m.modId, [...(files.get(m.modId) ?? []), path])
+    else other.push(path)
+  }
+  return { mods: mods.filter((m) => files.has(m.modId)).map((m) => ({ ...m, files: files.get(m.modId)! })), other }
 }
