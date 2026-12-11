@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Copy, ExternalLink, Fingerprint, IdCard, Info, Link2, Loader2, LogIn, Mail, Shirt, ShieldCheck, Trash2, UserCheck, UserPlus, Users } from 'lucide-react'
 import type { AccountView, DeviceCode } from '@shared/types'
 import { api } from '../api'
-import { Avatar, ConfirmModal, Empty, Modal, openContextMenu, useCopy } from '../components/ui'
+import { accountKindLong, accountKindShort, Avatar, ConfirmModal, Empty, Modal, openContextMenu, useCopy } from '../components/ui'
 import { useStore } from '../store'
 import ProfileManager from '../components/ProfileManager'
 import EmailAddress from '../components/EmailAddress'
@@ -88,7 +88,7 @@ export default function Accounts() {
                     }
                   },
                   a.type === 'msa' && { label: t('menu.account.manage'), icon: <Shirt />, onSelect: () => setManaging(a) },
-                  a.type === 'resin' && { label: t('resinAcc.linkTo'), icon: <Link2 />, onSelect: () => go({ page: 'settings', section: 'resin-accounts' }) },
+                  a.type === 'resin' && !accountKindShort(a).endsWith('Signin') && { label: t('resinAcc.linkTo'), icon: <Link2 />, onSelect: () => go({ page: 'settings', section: 'resin-accounts' }) },
                   '-',
                   { label: t('menu.account.copyName'), icon: <Copy />, onSelect: () => void copy(a.username) },
                   { label: t('menu.account.copyUuid'), icon: <Fingerprint />, onSelect: () => void copy(a.uuid) },
@@ -100,7 +100,7 @@ export default function Accounts() {
               <Avatar account={a} size={44} />
               <div className="grow">
                 <div className="title">{a.username}</div>
-                <div className="file">{t(`accounts.kind.${a.type}`)}</div>
+                <div className="file">{t(accountKindLong(a))}</div>
               </div>
               {a.type === 'msa' && (
                 <button className="btn sm" onClick={() => setManaging(a)}>

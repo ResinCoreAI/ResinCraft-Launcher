@@ -144,8 +144,8 @@ function JoinPanel({ state, initialCode }: { state: FriendsState; initialCode?: 
   const matching = useMemo(() => instances.filter((i) => version?.includes(i.mcVersion)), [instances, version])
   const instanceId = picked ?? matching[0]?.id ?? instances[0]?.id
   const active = accounts.find((a) => a.active) ?? accounts[0]
-  // An offline profile can join only a world that lets offline players in.
-  const offline = active?.type === 'offline' && !joined?.offline
+  // An offline profile (or a Resin Account, which plays offline) can join only a world that lets offline players in.
+  const offline = (active?.type === 'offline' || active?.type === 'resin') && !joined?.offline
 
   const connect = async () => {
     setBusy(true)

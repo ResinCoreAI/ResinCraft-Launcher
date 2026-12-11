@@ -42,14 +42,46 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         }
         "accounts:addOffline" => json(accounts::add_offline_account(&args.get::<String>(0)?).await?),
         "accounts:resinInfo" => json(resin::info().await),
-        "accounts:createResin" => json(resin::create(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
-        "accounts:signInResin" => json(resin::sign_in(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
+        "accounts:createResinStart" => {
+            resin::create_start(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<Option<String>>(2)?.unwrap_or_default()).await?;
+            done()
+        }
+        "accounts:createResin" => json(resin::create(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<Option<String>>(2)?.unwrap_or_default(), &args.get::<Option<String>>(3)?.unwrap_or_default()).await?),
+        "accounts:signInResin" => json(resin::sign_in(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<Option<String>>(2)?.unwrap_or_default()).await?),
+        "accounts:resinForgot" => {
+            resin::forgot(&args.get::<String>(0)?).await?;
+            done()
+        }
+        "accounts:resinReset" => {
+            resin::reset(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?;
+            done()
+        }
+        "accounts:resinMe" => json(resin::me(&args.get::<String>(0)?).await?),
         "accounts:resinPassword" => {
-            resin::change_password(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?;
+            resin::change_password(&args.get::<String>(0)?, &args.get::<Option<String>>(1)?.unwrap_or_default(), &args.get::<String>(2)?).await?;
+            done()
+        }
+        "accounts:resinRename" => json(resin::rename(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
+        "accounts:resinEmail" => {
+            resin::email_start(&args.get::<String>(0)?, &args.get::<String>(1)?).await?;
+            done()
+        }
+        "accounts:resinEmailConfirm" => {
+            resin::email_confirm(&args.get::<String>(0)?, &args.get::<String>(1)?).await?;
+            done()
+        }
+        "accounts:resinEmailRemove" => {
+            resin::email_remove(&args.get::<String>(0)?).await?;
+            done()
+        }
+        "accounts:resin2faSetup" => json(resin::two_factor_setup(&args.get::<String>(0)?).await?),
+        "accounts:resin2faConfirm" => json(resin::two_factor_confirm(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
+        "accounts:resin2faOff" => {
+            resin::two_factor_off(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?;
             done()
         }
         "accounts:mergeResin" => json(resin::merge(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
-        "accounts:mergeResinLogin" => json(resin::merge_by_password(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?),
+        "accounts:mergeResinLogin" => json(resin::merge_by_password(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<Option<String>>(3)?.unwrap_or_default(), &args.get::<String>(2)?).await?),
         "accounts:keepResinApart" => {
             resin::keep_apart(&args.get::<String>(0)?, &args.get::<String>(1)?).await?;
             done()

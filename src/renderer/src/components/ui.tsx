@@ -139,15 +139,25 @@ export function Avatar({ account, size = 32 }: { account?: AccountView; size?: n
 /** What kind of account it is, in account pickers. */
 export const ACCOUNT_KIND_SHORT: Record<AccountView['type'], Key> = { msa: 'account.kind.java', bedrock: 'account.kind.bedrock', offline: 'account.kind.offline', resin: 'account.kind.resin' }
 
+/** A Minecraft account signed in with its Resin sign-in: kind "resin" with a Minecraft UUID (not a version-8 one). */
+const resinSignin = (a: AccountView) => a.type === 'resin' && !/^[0-9a-f]{12}8/.test(a.uuid.replace(/-/g, '').toLowerCase())
+
+/** An account's short kind (header, Quick search, Play as); a Resin sign-in is told apart from a Resin Account. */
+export const accountKindShort = (a: AccountView): Key => (resinSignin(a) ? 'account.kind.resinSignin' : ACCOUNT_KIND_SHORT[a.type])
+
+/** An account's kind in a sentence (the Accounts page). */
+export const accountKindLong = (a: AccountView): Key => (resinSignin(a) ? 'accounts.kind.resinSignin' : (`accounts.kind.${a.type}` as Key))
+
 /**
  * "Play as" rows for an instance: every account, playing it this time only (the active account stays as it is).
- * Bedrock profiles, Resin Accounts and accounts already playing this instance are greyed out with the reason.
+ * Bedrock profiles and accounts already playing this instance are greyed out with the reason.
  */
 export function playAsEntries(inst: Instance, accounts: AccountView[], runs: Run[], play: (id: string, accountId?: string) => void): ContextEntry[] {
   return accounts.map((a): ContextItem => {
     const playing = runs.some((r) => isLive(r) && r.accountId === a.id)
-    const reason = a.type === 'bedrock' ? t('play.bedrockCantPlay') : a.type === 'resin' ? t('resinAcc.cantPlayShort') : playing ? t('play.playingNow') : undefined
-    const kind = t(ACCOUNT_KIND_SHORT[a.type])
+    // Resin Accounts play offline (like offline profiles), so only Bedrock profiles and accounts already playing wait.
+    const reason = a.type === 'bedrock' ? t('play.bedrockCantPlay') : playing ? t('play.playingNow') : undefined
+    const kind = t(accountKindShort(a))
     return {
       label: a.username,
       icon: <Avatar account={a} size={22} />,

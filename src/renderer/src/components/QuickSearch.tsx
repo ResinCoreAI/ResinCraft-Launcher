@@ -9,7 +9,7 @@ import { describe } from '../util'
 import { themesNow } from '../themes'
 import { SETTING_SECTIONS, SETTINGS_INDEX } from '../settingsIndex'
 import { showWelcome } from '../welcomeState'
-import { ACCOUNT_KIND_SHORT, Avatar, InstanceTile } from './ui'
+import { accountKindShort, Avatar, InstanceTile } from './ui'
 import './quick-search.css'
 
 /** A page the search can jump to: the header's own entries, passed in so both always list the same pages. */
@@ -191,7 +191,7 @@ export default function QuickSearch({ pages }: { pages: SearchPage[] }) {
         key: `u:${a.id}`,
         group: 'account',
         label: a.username,
-        hint: t(ACCOUNT_KIND_SHORT[a.type]),
+        hint: t(accountKindShort(a)),
         icon: <Avatar account={a} size={22} />,
         run: () => {
           if (a.active) return go({ page: 'accounts' })

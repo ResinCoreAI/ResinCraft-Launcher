@@ -626,8 +626,8 @@ function useServerActions(s: ListedServer, onReport: () => void) {
   const copy = useCopy()
   const [joining, setJoining] = useState(false)
   const bedrockOk = s.edition === 'bedrock' || !!s.crossplay
-  // Java servers in online mode turn offline profiles away at the door: say so before trying.
-  const needsAccount = s.edition === 'java' && !s.offline && activeAccount?.type === 'offline'
+  // Java servers in online mode turn offline profiles (and Resin Accounts, which play offline) away at the door: say so before trying.
+  const needsAccount = s.edition === 'java' && !s.offline && (activeAccount?.type === 'offline' || activeAccount?.type === 'resin')
   /** Where Bedrock players connect: Geyser's own address, else the server's host on Bedrock's port. */
   const bedrockAddress = s.edition === 'bedrock' ? s.address : s.bedrock_address || s.address.replace(/:\d+$/, '')
   const [asking, setAsking] = useState(false)

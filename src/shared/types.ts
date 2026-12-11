@@ -404,7 +404,9 @@ export interface AccountView {
   id: string
   /**
    * bedrock: a Microsoft account without Java Edition (named after its gamertag; can't start Java). resin: a Resin
-   * Account, ResinCraft Relay's own account for players without Minecraft (online features only; can't start the game).
+   * Account, ResinCraft Relay's own account for players without Minecraft (online features; plays offline under its
+   * name), or a Minecraft account signed in with its Resin sign-in instead of Microsoft (its Minecraft UUID, which
+   * isn't a version-8 one: online features, no Resin Credit, plays offline) — see `isResinSignin`.
    */
   type: 'msa' | 'bedrock' | 'offline' | 'resin'
   username: string
@@ -422,6 +424,34 @@ export interface ResinInfo {
   /** New Resin Accounts can be made (signing in still works when it's closed). */
   enabled: boolean
   minPassword: number
+  /** New accounts need an email address confirmed with a code (the relay sends email); false: none is asked. */
+  email?: boolean
+}
+
+/** A Resin sign-in's outcome: the account, or (two-factor sign-in) that the authenticator's code is needed. */
+export interface ResinSignIn {
+  account?: AccountView | null
+  twoFactor: boolean
+}
+
+/** An account's Resin sign-in as the relay has it (accounts.resinMe). */
+export interface ResinMe {
+  uuid: string
+  name: string
+  /** A Resin Account (else a Minecraft account). */
+  resin: boolean
+  code?: string
+  /** A Minecraft account's sign-in: its name and whether it has a password yet. */
+  signin?: { name: string; password: boolean } | null
+  /** This session came from the Resin sign-in (not Microsoft). */
+  fromSignin?: boolean
+  /** The confirmed email address (the player's own, in full). */
+  email?: string | null
+  /** An address a code was sent to and waits for. */
+  emailPending?: string | null
+  twoFactor?: boolean
+  /** The relay sends email (codes, Forgot password). */
+  emailOn?: boolean
 }
 
 /** A Resin Account merged into another account: everything is under `name` now; `moved` is the relay's count. */
@@ -3981,13 +4011,30 @@ export interface ResinApi {
     addOffline(username: string): Promise<AccountView>
     /** Resin Accounts: whether the relay makes them, making one, and signing in to one (each becomes the active account). */
     resinInfo(): Promise<ResinInfo>
-    createResin(name: string, password: string): Promise<AccountView>
-    signInResin(name: string, password: string): Promise<AccountView>
+    /** Where the relay sends email: checks a new account and emails a code to `email`. */
+    createResinStart(name: string, password: string, email: string): Promise<void>
+    createResin(name: string, password: string, email?: string, code?: string): Promise<AccountView>
+    /** Name or email address, password, and the two-factor code when the relay asked for one. */
+    signInResin(name: string, password: string, code?: string): Promise<ResinSignIn>
+    /** Forgot password: a code to the account's email address, then a new password with it. */
+    resinForgot(who: string): Promise<void>
+    resinReset(who: string, code: string, password: string): Promise<void>
+    /** The account's Resin sign-in (a Resin Account, or a Minecraft account's own; the relay makes that one now if needed). */
+    resinMe(id: string): Promise<ResinMe>
+    /** A new password (`oldPassword` not needed for a Minecraft account signed in with Microsoft here). */
     resinPassword(id: string, oldPassword: string, newPassword: string): Promise<void>
+    /** A Minecraft account's new sign-in name. */
+    resinRename(id: string, name: string): Promise<string>
+    resinEmail(id: string, email: string): Promise<void>
+    resinEmailConfirm(id: string, code: string): Promise<void>
+    resinEmailRemove(id: string): Promise<void>
+    resin2faSetup(id: string): Promise<{ secret: string; uri: string }>
+    resin2faConfirm(id: string, code: string): Promise<{ recoveryCodes: string[] }>
+    resin2faOff(id: string, password: string, code: string): Promise<void>
     /** Links (merges) the Resin Account `resinId` into the account `targetId`; the Resin Account leaves this PC. */
     mergeResin(resinId: string, targetId: string): Promise<ResinMerged>
     /** Merges a Resin Account by its name and password (one not signed in here) into `targetId`. */
-    mergeResinLogin(name: string, password: string, targetId: string): Promise<ResinMerged>
+    mergeResinLogin(name: string, password: string, targetId: string, code?: string): Promise<ResinMerged>
     /** Keeps the Resin Account apart from this Minecraft account: the launcher doesn't ask to link them again. */
     keepResinApart(resinId: string, minecraftAccountId: string): Promise<void>
     setActive(id: string): Promise<void>

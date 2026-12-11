@@ -22,7 +22,7 @@ import { useGamepad } from './gamepad'
 import { bigScreenPrefs, setBigScreen, toggleBigScreen, useBigScreen } from './bigScreen'
 import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
 import type { AccountView } from '@shared/types'
-import { ACCOUNT_KIND_SHORT, Avatar, ContextMenuHost, Dock, Logo, openMenuBelow, type ContextEntry } from './components/ui'
+import { accountKindShort, Avatar, ContextMenuHost, Dock, Logo, openMenuBelow, type ContextEntry } from './components/ui'
 import DropImport from './components/DropImport'
 import OpenFiles from './components/OpenFiles'
 import WindowControls from './components/WindowControls'
@@ -149,7 +149,7 @@ function accountMenu(accounts: AccountView[], pick: (a: AccountView) => void, ma
     ...accounts.map((a) => ({
       label: a.username,
       icon: <Avatar account={a} size={22} />,
-      hint: t(ACCOUNT_KIND_SHORT[a.type]),
+      hint: t(accountKindShort(a)),
       checked: a.active,
       onSelect: () => !a.active && pick(a)
     })),

@@ -45,7 +45,8 @@ struct StoredAccount {
     #[serde(default)]
     id: String,
     /// "msa" | "bedrock" (a Microsoft account without Java Edition, named after its gamertag) | "offline" | "resin" (a
-    /// Resin Account: the relay's own account, for its online features; it can't start Minecraft)
+    /// Resin Account: the relay's own account, for its online features, playing offline; or a Minecraft account signed
+    /// in with its Resin sign-in instead of Microsoft, under the Minecraft UUID and name)
     #[serde(rename = "type", default)]
     kind: String,
     #[serde(default)]
@@ -257,7 +258,15 @@ pub async fn remove_account(id: &str) -> Result<()> {
 }
 
 async fn upsert(mut acc: StoredAccount) -> Result<StoredAccount> {
-    let mut list: Vec<StoredAccount> = load().await.into_iter().filter(|a| a.uuid != acc.uuid || a.kind != acc.kind).collect();
+    let key = |u: &str| u.replace('-', "").to_ascii_lowercase();
+    let loaded = load().await;
+    // A Microsoft sign-in replaces that Minecraft account's Resin sign-in on this PC (and its relay session, which
+    // would otherwise be used for both: the Microsoft account signs in to the relay afresh).
+    let resin_signin = acc.kind == "msa" && loaded.iter().any(|a| a.kind == "resin" && key(&a.uuid) == key(&acc.uuid));
+    let mut list: Vec<StoredAccount> = loaded.into_iter().filter(|a| (a.uuid != acc.uuid || a.kind != acc.kind) && !(resin_signin && a.kind == "resin" && key(&a.uuid) == key(&acc.uuid))).collect();
+    if resin_signin {
+        crate::server::relay::keep_session(&acc.uuid, None).await;
+    }
     for a in &mut list {
         a.active = false;
     }
@@ -825,6 +834,13 @@ pub async fn get_launch_auth() -> Result<LaunchAuth> {
 }
 
 /// Credentials for one account (`None`: the active one). Picking an account here doesn't make it the active one.
+/// How a Resin Account (or a Minecraft account's Resin sign-in) starts the game: like an offline profile, under its
+/// name and that name's offline UUID (not the relay's UUID, which only its online features use).
+fn resin_launch(acc: StoredAccount) -> LaunchAuth {
+    let uuid = offline_uuid(&acc.username);
+    LaunchAuth { account_id: acc.id, username: acc.username, uuid, access_token: "0".into(), user_type: "legacy", xuid: None }
+}
+
 pub async fn launch_auth_for(id: Option<&str>) -> Result<LaunchAuth> {
     let list = load().await;
     let picked = match id {
@@ -837,12 +853,10 @@ pub async fn launch_auth_for(id: Option<&str>) -> Result<LaunchAuth> {
         }
         bail_tr!("accounts.signInFirst", "Sign in with your Microsoft account before playing.");
     };
+    // A Resin Account (or a Minecraft account's Resin sign-in) plays like an offline profile: under its name and the
+    // offline UUID of that name, never its relay UUID (online features keep that one).
     if acc.kind == "resin" {
-        bail_tr!(
-            "resinAcc.cantPlay",
-            "{name} is a Resin Account: it has ResinCraft's online features (friends, chat, shared instances, servers) but can't start Minecraft. Sign in with a Microsoft account that owns Minecraft: Java Edition to play.",
-            name = acc.username
-        );
+        return Ok(resin_launch(acc));
     }
     if acc.kind == "offline" {
         return Ok(LaunchAuth { account_id: acc.id, username: acc.username, uuid: acc.uuid, access_token: "0".into(), user_type: "legacy", xuid: None });
@@ -1014,6 +1028,21 @@ pub(super) fn https_texture(url: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn resin_accounts_play_offline_under_their_name() {
+        let resin = StoredAccount { id: "r1".into(), kind: "resin".into(), username: "Sprout".into(), uuid: "1f0c3a2b-9d4e-8a11-b2c3-0123456789ab".into(), ..Default::default() };
+        let a = resin_launch(resin);
+        assert_eq!(a.username, "Sprout");
+        assert_eq!(a.uuid, offline_uuid("Sprout"), "the offline UUID of its name, not the relay's");
+        assert_ne!(a.uuid, "1f0c3a2b-9d4e-8a11-b2c3-0123456789ab");
+        assert_eq!((a.user_type, a.access_token.as_str(), a.xuid), ("legacy", "0", None));
+        // A Minecraft account's Resin sign-in plays offline under its Minecraft name.
+        let signin = StoredAccount { id: "r2".into(), kind: "resin".into(), username: "Puirkle".into(), uuid: "8667ba71-b85a-4004-af54-457a9734eed7".into(), ..Default::default() };
+        let b = resin_launch(signin);
+        assert_eq!(b.uuid, offline_uuid("Puirkle"));
+        assert_ne!(b.uuid, "8667ba71-b85a-4004-af54-457a9734eed7");
+    }
+
     use super::*;
 
     #[test]
@@ -1066,6 +1095,12 @@ mod tests {
 }
 
 // ---------- Resin Accounts (see `player::resin`) ----------
+
+/// Whether this PC has `uuid` signed in with Microsoft (then its Resin sign-in isn't saved next to it).
+pub(super) async fn has_microsoft(uuid: &str) -> bool {
+    let key = |u: &str| u.replace('-', "").to_ascii_lowercase();
+    load().await.iter().any(|a| a.kind == "msa" && key(&a.uuid) == key(uuid))
+}
 
 /// Saves a Resin Account the relay made or signed in to, as the active account (replacing an older entry for it).
 pub(super) async fn save_resin(uuid: &str, name: &str) -> Result<AccountView> {
