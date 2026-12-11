@@ -1,0 +1,66 @@
+# Flatpak of ResinCraft Launcher, made from the release's .deb (the same program the .deb installs, so Flatpak users
+# get exactly what was released and signed). Build and install it locally:
+#   flatpak install flathub org.gnome.Platform//50 org.gnome.Sdk//50
+#   flatpak-builder --user --install --force-clean build-dir packaging/flatpak/ai.resincore.resincraft.yml
+#   flatpak run ai.resincore.resincraft
+# packaging/fill-release.sh <version> moves the URLs and sha256 sums below to a release.
+#
+# Updates come from Flatpak (`flatpak update`): inside a Flatpak, FLATPAK_ID is set and the launcher's own updater
+# stays off (src-tauri/src/updater.rs, `flatpak()`).
+app-id: ai.resincore.resincraft
+runtime: org.gnome.Platform
+# The GNOME runtime carries WebKitGTK 4.1 (webkit2gtk-4.1) and GTK 3, which the launcher is built against.
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: resincraft
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  # OpenGL for Minecraft and WebKit.
+  - --device=dri
+  # Game sound and voice chat.
+  - --socket=pulseaudio
+  # Controllers (Resin Controller) and VR headsets are raw input devices.
+  - --device=all
+  # Discord Rich Presence talks to Discord's socket in the runtime folder.
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  # Chat pop-ups and the tray icon.
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # The launcher keeps instances, Java and accounts under XDG_DATA_HOME, which Flatpak maps to
+  # ~/.var/app/ai.resincore.resincraft; imports and exports go through the file chooser portal.
+modules:
+  - name: resincraft
+    buildsystem: simple
+    sources:
+      - type: file
+        dest-filename: resincraft.deb
+        only-arches: [x86_64]
+        url: https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_amd64_linux.deb
+        sha256: 290d5f80fc717371f9cc91a1cf547b6cb90b7461d2907836baf5a58580647463
+      - type: file
+        dest-filename: resincraft.deb
+        only-arches: [aarch64]
+        url: https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_arm64_linux.deb
+        sha256: baff38eb6f3a146beab2471102690c6d1063f6962895d37e68ea1ef5b5f31ece
+      - type: file
+        path: ai.resincore.resincraft.desktop
+      - type: file
+        path: ai.resincore.resincraft.metainfo.xml
+    build-commands:
+      # A .deb is an ar archive holding data.tar.*; take the program and its icons out of it.
+      - ar x resincraft.deb
+      - mkdir root && tar -C root -xf data.tar.*
+      - install -Dm755 root/usr/bin/resincraft /app/bin/resincraft
+      # Anything else the .deb puts under /usr/lib (bundled resources), kept where the program looks for it.
+      - if [ -d root/usr/lib ]; then cp -a root/usr/lib /app/; fi
+      - |
+        for png in root/usr/share/icons/hicolor/*/apps/*.png; do
+          size=$(basename "$(dirname "$(dirname "$png")")")
+          install -Dm644 "$png" "/app/share/icons/hicolor/$size/apps/ai.resincore.resincraft.png"
+        done
+      - install -Dm644 ai.resincore.resincraft.desktop /app/share/applications/ai.resincore.resincraft.desktop
+      - install -Dm644 ai.resincore.resincraft.metainfo.xml /app/share/metainfo/ai.resincore.resincraft.metainfo.xml

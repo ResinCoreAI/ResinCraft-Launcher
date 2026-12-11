@@ -1,0 +1,29 @@
+# Maintainer: Puirkle <100525881+Puirkle@users.noreply.github.com>
+#
+# ResinCraft Launcher for Arch, from the release's .deb (the program as released; nothing is rebuilt).
+# packaging/fill-release.sh <version> sets pkgver and the sha256 sums and rewrites .SRCINFO.
+pkgname=resincraft-launcher-bin
+pkgver=2.1.2
+pkgrel=1
+pkgdesc='A modern Minecraft: Java Edition launcher (release build)'
+arch=('x86_64' 'aarch64')
+url='https://rscraft.resincore.tech'
+license=('AGPL-3.0-only')
+depends=('webkit2gtk-4.1' 'gtk3' 'hicolor-icon-theme')
+optdepends=('libayatana-appindicator: tray icon')
+provides=('resincraft-launcher')
+conflicts=('resincraft-launcher')
+options=('!strip' '!debug')
+_release="https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v${pkgver}"
+source_x86_64=("${pkgname}-${pkgver}-x86_64.deb::${_release}/ResinCraft.Launcher_${pkgver}_amd64_linux.deb")
+source_aarch64=("${pkgname}-${pkgver}-aarch64.deb::${_release}/ResinCraft.Launcher_${pkgver}_arm64_linux.deb")
+sha256sums_x86_64=('290d5f80fc717371f9cc91a1cf547b6cb90b7461d2907836baf5a58580647463')
+sha256sums_aarch64=('baff38eb6f3a146beab2471102690c6d1063f6962895d37e68ea1ef5b5f31ece')
+
+package() {
+  # makepkg has already unpacked the .deb (an ar archive) into control.tar.*, data.tar.* and debian-binary.
+  bsdtar -xf data.tar.* -C "${pkgdir}"
+  # The .deb only uses /usr; drop anything else it might carry.
+  find "${pkgdir}" -mindepth 1 -maxdepth 1 ! -name usr -exec rm -rf {} +
+  chmod 755 "${pkgdir}/usr/bin/resincraft"
+}

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>ai.resincore.resincraft</id>
+  <name>ResinCraft Launcher</name>
+  <summary>A modern Minecraft: Java Edition launcher</summary>
+  <developer id="tech.resincore">
+    <name>Puirkle</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <description>
+    <p>
+      ResinCraft Launcher is a free, open-source launcher for Minecraft: Java Edition. Every Minecraft version and
+      modpack gets its own instance, mods and modpacks install from Modrinth, CurseForge, FTB, ATLauncher and Technic,
+      and the right Java is picked and downloaded for you.
+    </p>
+    <p>
+      Host a server your friends can join without port forwarding, fix crashes in one click, and play with a
+      controller.
+    </p>
+    <p>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
+  </description>
+  <launchable type="desktop-id">ai.resincore.resincraft.desktop</launchable>
+  <url type="homepage">https://rscraft.resincore.tech</url>
+  <url type="bugtracker">https://github.com/ResinCoreAI/ResinCraft-Launcher/issues</url>
+  <url type="vcs-browser">https://github.com/ResinCoreAI/ResinCraft-Launcher</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">mild</content_attribute>
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="money-purchasing">mild</content_attribute>
+  </content_rating>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <keywords>
+    <keyword>minecraft</keyword>
+    <keyword>mods</keyword>
+    <keyword>modpacks</keyword>
+  </keywords>
+  <provides>
+    <binary>resincraft</binary>
+  </provides>
+  <releases>
+    <release version="2.1.2" date="2026-12-03">
+      <url type="details">https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/tag/v2.1.2</url>
+    </release>
+  </releases>
+</component>
