@@ -555,6 +555,7 @@ export default {
   'engine.notes.tooLong': 'Notes are too long',
   'engine.optifine.missing': "OptiFine's jar is missing from {name}. Add OptiFine again in the instance's settings.",
   'engine.optifine.neoforge': "OptiFine doesn't run on NeoForge. Use Sodium (or Embeddium) and Iris (or Oculus) from Discover instead.",
+  "engine.optifine.legacyFabric": "OptiFine doesn't run on {loader}. Use a vanilla or Forge instance for OptiFine.",
   'engine.optifine.noOptifabric': "OptiFabric, which runs OptiFine on {loader}, isn't available for Minecraft {mc}. Use Sodium and Iris instead, or a Forge instance.",
   'engine.optifine.notOptifine': "{file} isn't an OptiFine jar. Download OptiFine from optifine.net and choose the .jar file it gives you.",
   'engine.optifine.patchFailed': "Couldn't set up OptiFine: {error}",

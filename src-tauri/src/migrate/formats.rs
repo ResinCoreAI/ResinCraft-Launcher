@@ -271,6 +271,15 @@ pub fn mmc_instance(dir: &Path, root: Option<&Path>, launcher: Launcher) -> Opti
                 _ => {}
             }
         }
+        // Old versions: Fabric's loader on Legacy Fabric's or Ornithe's intermediary mappings.
+        let uids: Vec<&str> = pack.get("components").and_then(Value::as_array).into_iter().flatten().filter_map(|c| c.get("uid")?.as_str()).collect();
+        if f.loader == LoaderType::Fabric {
+            if uids.iter().any(|u| u.starts_with("net.legacyfabric")) {
+                f.loader = LoaderType::Legacyfabric;
+            } else if uids.iter().any(|u| u.starts_with("net.ornithemc")) {
+                f.loader = LoaderType::Ornithe;
+            }
+        }
     }
     // MultiMC before mmc-pack.json.
     if f.mc_version.is_none() {

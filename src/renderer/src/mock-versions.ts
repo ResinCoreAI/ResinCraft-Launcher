@@ -15,6 +15,11 @@ function loaderList(loader: LoaderType, mc: string): LoaderVersion[] {
       if (mc === '1.2.5') return [{ version: '3.4.9.171', stable: true }]
       if (minor < 2 || (minor === 2 && mc !== '1.2.5')) return []
       return [{ version: '47.3.0', stable: true }]
+    // Old versions only: Legacy Fabric up to 1.13.2, Ornithe up to 1.14.4.
+    case 'legacyfabric':
+    case 'ornithe':
+      if (minor > (loader === 'ornithe' ? 14 : 13)) return []
+      return [{ version: '0.20.1', stable: true }]
     default:
       return [
         { version: '0.16.10', stable: true },

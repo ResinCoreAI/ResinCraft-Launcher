@@ -137,6 +137,13 @@ fn check_loader(inst: &Instance) -> Result<()> {
             "OptiFine doesn't run on NeoForge. Use Sodium (or Embeddium) and Iris (or Oculus) from Discover instead."
         );
     }
+    if inst.loader.legacy_fabric() {
+        bail_tr!(
+            "optifine.legacyFabric",
+            "OptiFine doesn't run on {loader}. Use a vanilla or Forge instance for OptiFine.",
+            loader = inst.loader.label()
+        );
+    }
     Ok(())
 }
 

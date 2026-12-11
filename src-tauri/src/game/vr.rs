@@ -360,7 +360,7 @@ async fn mod_files(inst: &Instance) -> Vec<String> {
 
 /// Turns off the VR mod this instance doesn't play with, when both are on (see [`clash`]). Lines for the game log.
 pub async fn one_vr_mod(inst: &Instance) -> Vec<(String, bool)> {
-    if inst.loader == LoaderType::Horizon {
+    if inst.loader == LoaderType::Horizon || inst.loader.legacy_fabric() {
         return Vec::new();
     }
     let files = mod_files(inst).await;
@@ -384,7 +384,8 @@ pub async fn one_vr_mod(inst: &Instance) -> Vec<(String, bool)> {
 /// back on) and the other one is turned off; without one, VR mods are turned off so the game starts on the monitor.
 /// Returns lines for the game log, (text, is a warning).
 pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
-    if inst.loader == LoaderType::Horizon || (inst.loader == LoaderType::Vanilla && !vanilla_vr_possible(inst)) {
+    // No VR mod is made for Legacy Fabric or Ornithe (old versions).
+    if inst.loader == LoaderType::Horizon || inst.loader.legacy_fabric() || (inst.loader == LoaderType::Vanilla && !vanilla_vr_possible(inst)) {
         return Vec::new();
     }
     let running = tokio::task::spawn_blocking(runtime_running).await.ok().flatten();

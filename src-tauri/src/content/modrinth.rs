@@ -158,12 +158,14 @@ fn facets(q: &SearchQuery) -> Vec<Vec<String>> {
     if q.kind == ContentKind::Mod {
         match q.loader {
             Some(LoaderType::Quilt) => facets.push(vec!["categories:quilt".into(), "categories:fabric".into()]),
+            Some(LoaderType::Legacyfabric) => facets.push(vec!["categories:legacy-fabric".into(), "categories:fabric".into()]),
             Some(l) if l != LoaderType::Vanilla => facets.push(vec![format!("categories:{}", l.as_str())]),
             _ => {}
         }
     }
     if q.kind == ContentKind::Modpack {
         match q.loader {
+            Some(LoaderType::Legacyfabric) => facets.push(vec!["categories:legacy-fabric".into()]),
             Some(l) if l != LoaderType::Vanilla => facets.push(vec![format!("categories:{}", l.as_str())]),
             _ => facets.push(["fabric", "quilt", "forge", "neoforge"].iter().map(|l| format!("categories:{l}")).collect()),
         }

@@ -155,7 +155,7 @@ pub fn duplicates(jars: &[ModJar]) -> Vec<(ModJar, Vec<ModJar>)> {
 /// Whether a `loader` game loads a jar made for `jar`'s loader (as content/clash.rs).
 fn loads(loader: LoaderType, jar: LoaderType) -> bool {
     match loader {
-        LoaderType::Fabric => jar == LoaderType::Fabric,
+        LoaderType::Fabric | LoaderType::Legacyfabric | LoaderType::Ornithe => jar == LoaderType::Fabric,
         LoaderType::Quilt => matches!(jar, LoaderType::Fabric | LoaderType::Quilt),
         LoaderType::Forge => jar == LoaderType::Forge,
         LoaderType::Neoforge => matches!(jar, LoaderType::Neoforge | LoaderType::Forge),
@@ -166,7 +166,7 @@ fn loads(loader: LoaderType, jar: LoaderType) -> bool {
 /// Jars made only for another loader than `loader`: (jar, the loader it is for). None when Sinytra Connector (Fabric
 /// mods on NeoForge/Forge) is there.
 pub fn wrong_loader(jars: &[ModJar], loader: LoaderType) -> Vec<(ModJar, LoaderType)> {
-    if !matches!(loader, LoaderType::Fabric | LoaderType::Quilt | LoaderType::Forge | LoaderType::Neoforge) || jars.iter().any(|j| j.ids.iter().any(|i| i == "connector")) {
+    if !(loader.fabric_based() || matches!(loader, LoaderType::Forge | LoaderType::Neoforge)) || jars.iter().any(|j| j.ids.iter().any(|i| i == "connector")) {
         return Vec::new();
     }
     jars.iter()

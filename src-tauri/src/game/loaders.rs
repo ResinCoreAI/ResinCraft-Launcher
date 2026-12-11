@@ -26,7 +26,26 @@ pub(crate) const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases/ne
 fn meta(loader: LoaderType) -> &'static str {
     match loader {
         LoaderType::Quilt => "https://meta.quiltmc.org/v3",
+        LoaderType::Legacyfabric => "https://meta.legacyfabric.net/v2",
+        LoaderType::Ornithe => "https://meta.ornithemc.net/v3",
         _ => "https://meta.fabricmc.net/v2",
+    }
+}
+
+/// The meta path that lists loader builds: Ornithe names its loader (it also serves Quilt's), the others don't.
+fn loader_path(loader: LoaderType) -> &'static str {
+    match loader {
+        LoaderType::Ornithe => "versions/fabric-loader",
+        _ => "versions/loader",
+    }
+}
+
+/// Where a Fabric-style meta lists one game version's loader builds, and where a build's launch profile is.
+pub(crate) fn meta_urls(loader: LoaderType, mc: &str, ver: Option<&str>) -> String {
+    let base = format!("{}/{}/{}", meta(loader), loader_path(loader), enc(mc));
+    match ver {
+        Some(v) => format!("{base}/{}/profile/json", enc(v)),
+        None => base,
     }
 }
 
@@ -60,8 +79,13 @@ pub async fn loader_versions(loader: LoaderType, mc_version: &str) -> Result<Vec
         LoaderType::Forge => forge_versions(mc_version).await,
         LoaderType::Neoforge => neoforge_versions(mc_version).await,
         LoaderType::Liteloader => super::liteloader::versions(mc_version).await,
-        LoaderType::Fabric | LoaderType::Quilt => {
-            let mut list: Vec<MetaEntry> = fetch_json(&format!("{}/versions/loader/{}", meta(loader), enc(mc_version))).await?;
+        LoaderType::Fabric | LoaderType::Quilt | LoaderType::Legacyfabric | LoaderType::Ornithe => {
+            let mut list: Vec<MetaEntry> = match fetch_json(&meta_urls(loader, mc_version, None)).await {
+                Ok(l) => l,
+                // Legacy Fabric and Ornithe only cover old versions: an unknown one isn't an error, just no builds.
+                Err(_) if loader.legacy_fabric() => Vec::new(),
+                Err(e) => return Err(e.into()),
+            };
             // Quilt's meta isn't sorted (e.g. 0.20.0-beta.9 comes before 0.30.1); list newest first like Fabric's.
             if loader == LoaderType::Quilt {
                 list.sort_by(|a, b| compare_versions(&b.loader.version, &a.loader.version));
@@ -164,7 +188,7 @@ pub async fn resolve_version(mc_version: &str, loader: LoaderType, loader_versio
         None => latest_loader(loader, mc_version).await?,
     };
     let file = paths::versions().join(format!("{}-{mc_version}-{ver}", loader.as_str())).join("profile.json");
-    let url = format!("{}/versions/loader/{}/{}/profile/json", meta(loader), enc(mc_version), enc(&ver));
+    let url = meta_urls(loader, mc_version, Some(&ver));
     // Saved profile first, so launching doesn't wait on the network; a background fetch keeps it current
     // for the next start.
     let profile: VersionJson = match read_json::<VersionJson>(&file).await {
@@ -432,6 +456,24 @@ pub(crate) fn installer_url(loader: LoaderType, mc: &str, ver: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_version_fabric_metas() {
+        assert_eq!(meta_urls(LoaderType::Legacyfabric, "1.8.9", None), "https://meta.legacyfabric.net/v2/versions/loader/1.8.9");
+        assert_eq!(
+            meta_urls(LoaderType::Legacyfabric, "1.8.9", Some("0.20.1")),
+            "https://meta.legacyfabric.net/v2/versions/loader/1.8.9/0.20.1/profile/json"
+        );
+        // Ornithe names its loader in the path (it serves Quilt's too).
+        assert_eq!(
+            meta_urls(LoaderType::Ornithe, "1.8.9", Some("0.20.1")),
+            "https://meta.ornithemc.net/v3/versions/fabric-loader/1.8.9/0.20.1/profile/json"
+        );
+        assert_eq!(meta_urls(LoaderType::Fabric, "1.21.1", None), "https://meta.fabricmc.net/v2/versions/loader/1.21.1");
+        assert!(LoaderType::Ornithe.fabric_based() && LoaderType::Legacyfabric.legacy_fabric() && !LoaderType::Fabric.legacy_fabric());
+        let back: LoaderType = serde_json::from_str("\"legacyfabric\"").unwrap();
+        assert_eq!(back, LoaderType::Legacyfabric);
+    }
 
     #[test]
     fn versions_compare() {

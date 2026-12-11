@@ -154,7 +154,13 @@ fn md5_like(s: &str) -> u64 {
 
 /// Mods whose Modrinth slug isn't their mod id, and Fabric API's own modules.
 fn alias(id: &str, loader: LoaderType) -> Option<&'static str> {
-    let fabric_api = if loader == LoaderType::Quilt { "qsl" } else { "fabric-api" };
+    let fabric_api = match loader {
+        LoaderType::Quilt => "qsl",
+        LoaderType::Legacyfabric => "legacy-fabric-api",
+        // Ornithe Standard Libraries.
+        LoaderType::Ornithe => "osl",
+        _ => "fabric-api",
+    };
     Some(match id {
         "fabric" | "fabric-api" | "fabric_api" => fabric_api,
         "quilted_fabric_api" | "qsl" | "quilt_base" => "qsl",
@@ -321,7 +327,7 @@ pub async fn find(inst: &Instance, id: &str) -> Option<String> {
 /// another). `task` shows the progress.
 pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
     let mut out = Outcome { instance_id: inst.id.clone(), ..Default::default() };
-    if !matches!(inst.loader, LoaderType::Fabric | LoaderType::Quilt | LoaderType::Forge | LoaderType::Neoforge) {
+    if !(inst.loader.fabric_based() || matches!(inst.loader, LoaderType::Forge | LoaderType::Neoforge)) {
         return Ok(out);
     }
     let dir = folder_of(inst, ContentKind::Mod);
@@ -473,6 +479,15 @@ pub async fn fill_now(id: &str) -> Result<Outcome> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fabric_api_for_old_versions() {
+        assert_eq!(alias("fabric-api", LoaderType::Legacyfabric), Some("legacy-fabric-api"));
+        assert_eq!(alias("fabric-networking-api-v1", LoaderType::Ornithe), Some("osl"));
+        assert_eq!(alias("fabric", LoaderType::Fabric), Some("fabric-api"));
+        assert_eq!(crate::content::index::parse_loader("legacy-fabric"), Some(LoaderType::Legacyfabric));
+        assert_eq!(crate::content::index::parse_loader("Ornithe"), Some(LoaderType::Ornithe));
+    }
 
     fn jar(file: &str, enabled: bool, ids: &[&str], needs: &[&str]) -> Jar {
         Jar {

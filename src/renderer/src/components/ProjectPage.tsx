@@ -32,7 +32,7 @@ import {
 } from 'lucide-react'
 import type { ContentItem, GalleryImage, Instance, PackMod, ProjectDetails, ProjectHit, ProjectLink, ProjectVersion, VersionInfo } from '@shared/types'
 import { api } from '../api'
-import { compact, timeAgo } from '../util'
+import { compact, modLoadersFor, timeAgo } from '../util'
 import { t, type Key } from '../i18n'
 import { Empty, Segmented, Switch, useCopy } from './ui'
 import { SafeHtml } from './SafeHtml'
@@ -41,7 +41,7 @@ import { Send } from 'lucide-react'
 import { sendProject } from './chat/SendToChat'
 import { useStore } from '../store'
 
-const LOADER_NAMES: Record<string, string> = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', minecraft: 'Vanilla', horizon: 'Horizon' }
+const LOADER_NAMES: Record<string, string> = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', minecraft: 'Vanilla', horizon: 'Horizon', 'legacy-fabric': 'Legacy Fabric', ornithe: 'Ornithe' }
 const LINK_KEYS: Record<ProjectLink['kind'], Key> = {
   website: 'project.link.website',
   source: 'project.link.source',
@@ -86,7 +86,7 @@ function fits(v: ProjectVersion, inst: Instance, kind: ProjectHit['kind']): bool
   if (kind === 'world' && v.gameVersions.length === 0) return true
   if (!v.gameVersions.includes(inst.mcVersion)) return false
   if (kind !== 'mod' || v.loaders.length === 0) return true
-  const ok = inst.loader === 'quilt' ? ['quilt', 'fabric'] : [inst.loader]
+  const ok = modLoadersFor(inst.loader)
   return v.loaders.some((l) => ok.includes(l))
 }
 

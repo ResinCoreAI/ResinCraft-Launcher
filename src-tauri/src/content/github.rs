@@ -389,7 +389,12 @@ pub async fn version_info(project_id: &str, tag: &str) -> Result<VersionInfo> {
 }
 
 fn loader_names(inst: &Instance) -> Vec<String> {
-    loaders_for(inst)
+    let mut names = loaders_for(inst);
+    // File names split on '-', so Legacy Fabric builds are named "legacyfabric" (ResinHUD-0.1.0-legacyfabric-1.8.9.jar).
+    if inst.loader == LoaderType::Legacyfabric {
+        names.insert(0, "legacyfabric".into());
+    }
+    names
 }
 
 /// A project's releases as versions. With an instance, the ones with a file that fits it say so (the version

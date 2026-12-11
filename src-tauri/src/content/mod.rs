@@ -4,6 +4,7 @@
 
 pub mod atlauncher;
 pub mod autodeps;
+pub mod boost;
 pub mod clash;
 pub mod community;
 pub mod curseforge;
@@ -134,6 +135,17 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             done()
         }
         "content:duplicates" => json(dupes::check(&args.get::<String>(0)?, args.get(1)?).await?),
+        // Resin Boost: [instanceId, groups] → what it adds and skips; install; remove what it added.
+        "content:boostGroups" => json(boost::groups()),
+        "content:boostPlan" => json(boost::plan(&args.get::<String>(0)?, &args.get::<Vec<String>>(1)?).await?),
+        "content:boostInstall" => {
+            let id: String = args.get(0)?;
+            let out = boost::install(&id, &args.get::<Vec<String>>(1)?).await?;
+            scan::after_install(&id);
+            autodeps::after_install(&id);
+            json(out)
+        }
+        "content:boostRemove" => json(boost::remove(&args.get::<String>(0)?).await?),
         "content:installMany" => {
             let id: String = args.get(0)?;
             let out = dupes::install_many(&id, args.get(1)?, args.get::<Option<_>>(2)?.unwrap_or_default()).await?;

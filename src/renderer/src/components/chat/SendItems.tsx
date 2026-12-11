@@ -25,7 +25,7 @@ const CATEGORY_LABEL: Record<SendCategory, () => string> = {
 export const categoryLabel = (c: SendCategory) => CATEGORY_LABEL[c]()
 
 /** A loader's name as players know it ("neoforge" → "NeoForge"). */
-const LOADER_NAME: Record<string, string> = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', liteloader: 'LiteLoader', vanilla: 'Vanilla', horizon: 'Horizon' }
+const LOADER_NAME: Record<string, string> = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', liteloader: 'LiteLoader', vanilla: 'Vanilla', horizon: 'Horizon', legacyfabric: 'Legacy Fabric', ornithe: 'Ornithe' }
 export const loaderName = (l: string) => LOADER_NAME[l.toLowerCase()] ?? l
 
 export const bytesText = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : n >= 1000 ? `${Math.round(n / 1000)} KB` : `${n} B`)

@@ -221,8 +221,9 @@ fn loader_key(l: LoaderType) -> Option<&'static str> {
         LoaderType::Quilt => Some("quilt-loader"),
         LoaderType::Forge => Some("forge"),
         LoaderType::Neoforge => Some("neoforge"),
-        // Neither pack format has LiteLoader.
-        LoaderType::Liteloader | LoaderType::Vanilla | LoaderType::Horizon => None,
+        // Neither pack format has LiteLoader, Legacy Fabric or Ornithe (their "fabric-loader" would get Fabric's own
+        // meta on import, which has no build for these versions).
+        LoaderType::Legacyfabric | LoaderType::Ornithe | LoaderType::Liteloader | LoaderType::Vanilla | LoaderType::Horizon => None,
     }
 }
 

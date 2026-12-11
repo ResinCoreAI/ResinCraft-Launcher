@@ -115,6 +115,22 @@ export const LOADER_ICONS: (Basic & { name: string; logo?: string })[] = [
     colors: ['#1d130c', '#f08a2c', '#fff1dc', '#2b1a10'],
     rows: ['............', '.11......11.', '.111....111.', '.1111111111.', '.1111111111.', '.1131111311.', '.1111111111.', '.2211111122.', '..22211222..', '...223322...', '....2222....', '............']
   },
+  {
+    id: 'legacyfabric',
+    name: 'Legacy Fabric',
+    logo: logoOf('Legacy-Fabric'),
+    // Fabric's weave, aged: a worn sepia cloth with a frayed edge.
+    colors: ['#1c1610', '#c9a66b', '#8f6f3e', '#5c4526'],
+    rows: ['............', '..11111111..', '.1212121211.', '.1121212121.', '.1212121211.', '.1121212121.', '.1212121211.', '.1121212121.', '.1313131311.', '..3.3.3.3...', '............', '............']
+  },
+  {
+    id: 'ornithe',
+    name: 'Ornithe',
+    logo: logoOf('OrnitheMC'),
+    // A small bird (ornithe: bird) in flight.
+    colors: ['#0f1620', '#7fc8f8', '#e8f6ff', '#f5b942'],
+    rows: ['............', '............', '.11......11.', '..111..111..', '...112211...', '....1221....', '.....22.....', '....1221....', '.....33.....', '............', '............', '............']
+  },
   // LiteLoader and Horizon have no logo of theirs to load: a drawing of each (a feather; a sunrise).
   {
     id: 'liteloader',

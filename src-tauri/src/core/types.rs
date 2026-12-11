@@ -16,6 +16,10 @@ pub enum LoaderType {
     Liteloader,
     /// Horizon's own client (game/horizon.rs): no Java, and its Minecraft version comes with the build.
     Horizon,
+    /// Legacy Fabric (legacyfabric.net): Fabric's loader for Minecraft 1.3 - 1.13.2, 1.8.9 PvP's usual pick.
+    Legacyfabric,
+    /// Ornithe (ornithemc.net): Fabric's loader with its own mappings for very old versions up to 1.14.4.
+    Ornithe,
 }
 
 impl LoaderType {
@@ -28,6 +32,8 @@ impl LoaderType {
             Self::Neoforge => "neoforge",
             Self::Liteloader => "liteloader",
             Self::Horizon => "horizon",
+            Self::Legacyfabric => "legacyfabric",
+            Self::Ornithe => "ornithe",
         }
     }
     /// Human name, for messages.
@@ -40,7 +46,18 @@ impl LoaderType {
             Self::Neoforge => "NeoForge",
             Self::Liteloader => "LiteLoader",
             Self::Horizon => "Horizon",
+            Self::Legacyfabric => "Legacy Fabric",
+            Self::Ornithe => "Ornithe",
         }
+    }
+    /// Runs on Fabric's loader with Fabric's mod format (fabric.mod.json): Fabric, Quilt (which loads Fabric mods),
+    /// Legacy Fabric and Ornithe.
+    pub fn fabric_based(self) -> bool {
+        matches!(self, Self::Fabric | Self::Quilt | Self::Legacyfabric | Self::Ornithe)
+    }
+    /// For old versions only, with their own Fabric builds (not mods made for Fabric itself).
+    pub fn legacy_fabric(self) -> bool {
+        matches!(self, Self::Legacyfabric | Self::Ornithe)
     }
 }
 
@@ -1011,7 +1028,8 @@ impl ServerKind {
     }
     pub fn from_loader(l: LoaderType) -> ServerKind {
         match l {
-            LoaderType::Vanilla | LoaderType::Liteloader | LoaderType::Horizon => Self::Vanilla,
+            // No Legacy Fabric or Ornithe servers yet: the server runs vanilla.
+            LoaderType::Vanilla | LoaderType::Liteloader | LoaderType::Horizon | LoaderType::Legacyfabric | LoaderType::Ornithe => Self::Vanilla,
             LoaderType::Fabric => Self::Fabric,
             LoaderType::Quilt => Self::Quilt,
             LoaderType::Forge => Self::Forge,

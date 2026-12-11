@@ -37,6 +37,7 @@ import {
 } from 'lucide-react'
 import type { ContentItem, ContentKind, Instance, InstanceImage, InstanceMemory, JavaInstall, PendingDownload, SendCategory } from '@shared/types'
 import { api } from '../api'
+import { boostFits, ResinBoostDialog } from '../components/ResinBoost'
 import {
   ConfirmModal,
   Empty,
@@ -83,7 +84,7 @@ import { HorizonBuildSection } from '../components/HorizonBuild'
 import { NativeBuildBar } from '../components/HorizonNative'
 import { GameMemoryChip } from '../components/Memory'
 import { InstanceSettingsSync } from '../components/SettingsSync'
-import { Send } from 'lucide-react'
+import { Rocket, Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
 import { playSound } from '../sounds'
 
@@ -275,6 +276,7 @@ function ContentTab({ inst }: { inst: Instance }) {
   const [updating, setUpdating] = useState<Set<string>>()
   const [removing, setRemoving] = useState<ContentItem[]>()
   const [changingVersion, setChangingVersion] = useState<ContentItem>()
+  const [boosting, setBoosting] = useState(false)
   // Rows picked with their checkbox, click / Ctrl+click / Shift+click; the right-click menu and the selection bar act
   // on all of them.
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -692,6 +694,12 @@ function ContentTab({ inst }: { inst: Instance }) {
         >
           {listing ? <Loader2 className="spin" /> : <ListChecks />} {t('instance.content.list.menu')} <ChevronDown />
         </button>
+        {kind === 'mod' && boostFits(inst.loader) && (
+          <button className="btn" onClick={() => setBoosting(true)}>
+            <Rocket /> {t('boost.name')}
+          </button>
+        )}
+        {boosting && <ResinBoostDialog inst={inst} onClose={() => setBoosting(false)} onChanged={() => void load()} />}
         <button
           className="btn primary"
           disabled={kind === 'mod' && inst.loader === 'vanilla'}

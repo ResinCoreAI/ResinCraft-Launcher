@@ -514,6 +514,7 @@ export default {
   "vr.ready": "Ready",
   "vr.none": "No VR mod supports {what} yet. Resin VR runs on Minecraft 1.18.2 and newer.",
   "vr.needsLoader": "VR needs a mod loader (Fabric, NeoForge, Forge or Quilt). This instance has none.",
+  "vr.legacyFabric": "VR mods aren't made for {loader}: play in VR with Fabric, Quilt, NeoForge or Forge.",
   "vr.vanilla": "This instance stays vanilla: in VR its game starts with Fabric and the VR mod only, and without them when VR is off.",
   "vr.optifine": "VR can't run with OptiFine on a vanilla instance. Remove OptiFine here, or play VR in a Fabric, NeoForge, Forge or Quilt instance.",
   "vr.runtime.found": "VR runtime found: {names}",

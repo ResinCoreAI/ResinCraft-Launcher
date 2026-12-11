@@ -71,7 +71,8 @@ fn folder_of_class(class: u32) -> &'static str {
 fn loader_id(l: LoaderType) -> Option<u32> {
     match l {
         LoaderType::Forge => Some(1),
-        LoaderType::Fabric => Some(4),
+        // CurseForge files old-version Fabric mods (Legacy Fabric, Ornithe) under Fabric.
+        LoaderType::Fabric | LoaderType::Legacyfabric | LoaderType::Ornithe => Some(4),
         LoaderType::Quilt => Some(5),
         LoaderType::Neoforge => Some(6),
         LoaderType::Liteloader => Some(3),

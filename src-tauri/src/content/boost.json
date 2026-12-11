@@ -1,0 +1,36 @@
+{
+  "_": "Resin Boost: our own pick of mods, in three groups the player ticks. id = Modrinth project id or gh:Owner/Repo; modIds = the mod ids it loads as (to spot copies already there); conflicts = mod ids it can't run next to.",
+  "groups": [
+    {
+      "key": "speed",
+      "items": [
+        { "id": "AANobbMI", "title": "Sodium", "modIds": ["sodium"], "conflicts": ["optifine", "optifabric", "embeddium", "rubidium", "magnesium"] },
+        { "id": "gvQqBUqZ", "title": "Lithium", "modIds": ["lithium"], "conflicts": ["canary", "radium"] },
+        { "id": "uXXizFIs", "title": "FerriteCore", "modIds": ["ferritecore"], "conflicts": [] },
+        { "id": "5ZwdcRci", "title": "ImmediatelyFast", "modIds": ["immediatelyfast"], "conflicts": [] },
+        { "id": "NNAgCjsB", "title": "Entity Culling", "modIds": ["entityculling"], "conflicts": [] },
+        { "id": "nmDcB62a", "title": "ModernFix", "modIds": ["modernfix"], "conflicts": [] },
+        { "id": "LQ3K71Q1", "title": "Dynamic FPS", "modIds": ["dynamic_fps", "dynamicfps"], "conflicts": [] }
+      ]
+    },
+    {
+      "key": "looks",
+      "items": [
+        { "id": "YL57xq9U", "title": "Iris Shaders", "modIds": ["iris"], "conflicts": ["optifine", "optifabric", "oculus"] },
+        { "id": "yBW8D80W", "title": "LambDynamicLights", "modIds": ["lambdynlights"], "conflicts": ["dynamiclights", "sodiumdynamiclights"] },
+        { "id": "1IjD5062", "title": "Continuity", "modIds": ["continuity"], "conflicts": ["optifine", "optifabric"] }
+      ]
+    },
+    {
+      "key": "handy",
+      "items": [
+        { "id": "gh:ResinCoreAI/ResinTweaks", "title": "Resin Tweaks", "modIds": ["resintweaks"], "conflicts": [] },
+        { "id": "gh:ResinCoreAI/ResinHUD", "title": "Resin HUD", "modIds": ["resinhud"], "conflicts": [] },
+        { "id": "mOgUt4GM", "title": "Mod Menu", "modIds": ["modmenu"], "conflicts": [] },
+        { "id": "EsAfCjCV", "title": "AppleSkin", "modIds": ["appleskin"], "conflicts": [] },
+        { "id": "aC3cM3Vq", "title": "Mouse Tweaks", "modIds": ["mousetweaks"], "conflicts": [] },
+        { "id": "nvQzSEkH", "title": "Jade", "modIds": ["jade"], "conflicts": ["wthit", "hwyla", "waila"] }
+      ]
+    }
+  ]
+}

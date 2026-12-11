@@ -3,7 +3,7 @@ import { Check, Glasses, Loader2 } from 'lucide-react'
 import type { ContentItem, Instance, ProjectVersion, VrModChoice, VrRuntimes } from '@shared/types'
 import { api } from '../api'
 import { useInstanceTask, useStore } from '../store'
-import { describe } from '../util'
+import { describe, LOADER_LABEL } from '../util'
 import { t } from '../i18n'
 import { Segmented, Switch } from './ui'
 
@@ -96,7 +96,8 @@ export function InstanceVr({ inst }: { inst: Instance }) {
   // A vanilla instance plays in VR too: its VR game starts with Fabric and the VR mod alone (game/vr.rs). Not with
   // OptiFine on vanilla, which starts through launchwrapper.
   const vanilla = inst.loader === 'vanilla'
-  const modded = inst.loader !== 'horizon' && !(vanilla && inst.optifine)
+  // No VR mod is made for Legacy Fabric or Ornithe (old versions).
+  const modded = inst.loader !== 'horizon' && inst.loader !== 'legacyfabric' && inst.loader !== 'ornithe' && !(vanilla && inst.optifine)
   const running = games[inst.id] === 'running' || games[inst.id] === 'preparing'
   const on = !!mod?.enabled
 
@@ -172,7 +173,9 @@ export function InstanceVr({ inst }: { inst: Instance }) {
   const usable = modded && !running && !busy && !task && mod !== undefined
 
   const status = !modded
-    ? t(vanilla ? 'vr.optifine' : 'vr.needsLoader')
+    ? inst.loader === 'legacyfabric' || inst.loader === 'ornithe'
+      ? t('vr.legacyFabric', { loader: LOADER_LABEL[inst.loader] })
+      : t(vanilla ? 'vr.optifine' : 'vr.needsLoader')
     : running
       ? t('vr.running')
       : busy === 'on' && !mod

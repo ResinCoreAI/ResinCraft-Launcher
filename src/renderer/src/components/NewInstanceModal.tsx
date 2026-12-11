@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Blocks, ChevronDown, Download, Hammer, ImagePlus, Loader2, Search, Sparkles, Trash2 } from 'lucide-react'
-import type { LoaderType, LoaderVersion, McVersion, OptifineJar } from '@shared/types'
+import type { BoostGroup, LoaderType, LoaderVersion, McVersion, OptifineJar } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
+import { BoostGroupPicker, boostFits, boostNewInstance } from './ResinBoost'
 import { COLORS, LOADER_LABEL } from '../util'
 import { currentLanguage, t } from '../i18n'
 import { InstanceTile, Modal, Segmented, Switch } from './ui'
@@ -18,10 +19,11 @@ import { platform } from '../platform'
 import { RtxRemix } from './RtxRemix'
 
 /** The loaders whose builds depend on the Minecraft version (Vanilla always has one; Horizon brings its own). */
-const CHECKED_LOADERS: LoaderType[] = ['fabric', 'quilt', 'forge', 'neoforge', 'liteloader']
-const LOADERS: LoaderType[] = ['vanilla', 'fabric', 'quilt', 'neoforge', 'forge', 'liteloader', 'horizon']
-/** Where to start looking for a loader's newest Minecraft version, when it isn't the newest release. */
-const NEWEST_FOR: Partial<Record<LoaderType, string>> = { liteloader: '1.12.2' }
+const CHECKED_LOADERS: LoaderType[] = ['fabric', 'quilt', 'forge', 'neoforge', 'liteloader', 'legacyfabric', 'ornithe']
+const LOADERS: LoaderType[] = ['vanilla', 'fabric', 'quilt', 'neoforge', 'forge', 'legacyfabric', 'ornithe', 'liteloader', 'horizon']
+/** Where to start looking for a loader's newest Minecraft version, when it isn't the newest release. Legacy Fabric and
+ * Ornithe start at 1.8.9, the PvP version most players want them for. */
+const NEWEST_FOR: Partial<Record<LoaderType, string>> = { liteloader: '1.12.2', legacyfabric: '1.8.9', ornithe: '1.8.9' }
 
 /** A loader's mark on its button: its project's logo, its pixel drawing offline, or its first letter. */
 function LoaderMark({ loader }: { loader: LoaderType }) {
@@ -93,6 +95,9 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string>()
   // OptiFine: the jar the player downloaded from optifine.net, checked against the chosen Minecraft version.
   const [optifine, setOptifine] = useState(false)
+  // Resin Boost: our own mod set, added in the background once the instance exists.
+  const [boost, setBoost] = useState(false)
+  const [boostGroups, setBoostGroups] = useState<BoostGroup[]>(['speed', 'looks'])
   const [ofPath, setOfPath] = useState<string>()
   const [ofJar, setOfJar] = useState<OptifineJar>()
   const [ofError, setOfError] = useState<string>()
@@ -249,6 +254,7 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
       }
       await refreshInstances()
       toast(t(makingPack ? 'ownPack.created' : 'newInstance.created', { name: inst.name }))
+      if (boost && !makingPack && !from) void boostNewInstance(inst, boostGroups, toast)
       if (optifineLater) toast(t('optifine.finishInSettings'), 'info')
       onClose()
       // A copied instance already has its content: straight to the pack, ready to export.
@@ -450,7 +456,9 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
                     ? t('servers.horizon.instanceHint')
                     : loader === 'vanilla'
                       ? t('newInstance.vanillaHint')
-                      : t(loader === 'forge' || loader === 'neoforge' ? 'newInstance.loaderHintSlow' : 'newInstance.loaderHint', { loader: LOADER_LABEL[loader] })}
+                      : loader === 'legacyfabric' || loader === 'ornithe'
+                        ? t('newInstance.legacyFabricHint', { loader: LOADER_LABEL[loader] })
+                        : t(loader === 'forge' || loader === 'neoforge' ? 'newInstance.loaderHintSlow' : 'newInstance.loaderHint', { loader: LOADER_LABEL[loader] })}
                 </span>
               </div>
 
@@ -536,7 +544,7 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
                   </div>
                 )}
 
-                {!makingPack && (optifineFits(loader) || liteFits) && (
+                {!makingPack && (optifineFits(loader) || liteFits || boostFits(loader)) && (
                   <div className="ni-row" data-guide="ni-extras">
                     <span className="ni-row-label">{t('newInstance.extras')}</span>
                     <div className="ni-row-value">
@@ -547,6 +555,12 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
                             OptiFine
                           </label>
                         )}
+                        {boostFits(loader) && (
+                          <label className="ni-extra">
+                            <Switch on={boost} onChange={setBoost} label={t('boost.add')} />
+                            {t('boost.name')}
+                          </label>
+                        )}
                         {liteFits && (
                           <label className="ni-extra">
                             <Switch on={lite} onChange={setLite} label={t('newInstance.withLiteloader')} />
@@ -555,6 +569,12 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
                         )}
                       </div>
                       {optifine && optifineFits(loader) && <span className="hint">{t('optifine.newHint')}</span>}
+                      {boost && boostFits(loader) && (
+                        <>
+                          <BoostGroupPicker value={boostGroups} onChange={setBoostGroups} />
+                          <span className="hint">{t('boost.newHint')}</span>
+                        </>
+                      )}
                       {lite && liteFits && (
                         <span className="hint">{liteVersion === null ? t('newInstance.unsupported', { loader: 'LiteLoader', version: mc }) : t('version.liteloaderHint')}</span>
                       )}

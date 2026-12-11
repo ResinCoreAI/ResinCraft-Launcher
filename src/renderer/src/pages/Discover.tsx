@@ -988,6 +988,8 @@ export default function Discover({
                 <option value="quilt">Quilt</option>
                 <option value="forge">Forge</option>
                 <option value="neoforge">NeoForge</option>
+                <option value="legacyfabric">Legacy Fabric</option>
+                <option value="ornithe">Ornithe</option>
               </select>
             )}
             {categorized && CATEGORY_FILTERS[kind] && (

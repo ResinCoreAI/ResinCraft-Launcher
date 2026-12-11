@@ -53,7 +53,7 @@ const patchOf = (d: Draft): VersionPatch | null => {
  * Instance settings → Version: LiteLoader next to Forge, and (folded away until opened) jar mods and the player's
  * own changes to the version the game starts with, like Prism's Version tab.
  */
-const LOADERS: LoaderType[] = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge']
+const LOADERS: LoaderType[] = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge', 'legacyfabric', 'ornithe']
 
 /**
  * Changes the instance's Minecraft version and mod loader, as Prism's Version page does: pick them, then Change version

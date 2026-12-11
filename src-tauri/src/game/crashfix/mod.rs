@@ -1243,7 +1243,7 @@ pub async fn apply(id: &str, fix: &Fix) -> Result<Option<u64>> {
         }
         // The newest version of the instance's own loader, as Instance settings → Version does when none is picked.
         Fix::UpdateLoader { .. } => {
-            if !matches!(inst.loader, LoaderType::Fabric | LoaderType::Quilt | LoaderType::Forge | LoaderType::Neoforge) {
+            if !(inst.loader.fabric_based() || matches!(inst.loader, LoaderType::Forge | LoaderType::Neoforge)) {
                 bail!("{} has no mod loader to update", inst.name);
             }
             instances::set_version(id, &inst.mc_version, inst.loader, None).await?;

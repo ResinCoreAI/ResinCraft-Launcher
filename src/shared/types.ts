@@ -1,7 +1,7 @@
 // Types shared by the main process, preload bridge and renderer UI.
 import type { MigrateApi } from './migrate'
 
-export type LoaderType = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge' | 'liteloader' | 'horizon'
+export type LoaderType = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge' | 'liteloader' | 'horizon' | 'legacyfabric' | 'ornithe'
 /** `world`: a map from CurseForge's Worlds, unpacked into saves/ (see `content.installWorld`). */
 export type ContentKind = 'mod' | 'resourcepack' | 'shader' | 'modpack' | 'world'
 
@@ -1185,6 +1185,24 @@ export interface InstalledPack extends Instance {
 export interface ContentFileRef {
   kind: ContentKind
   filename: string
+}
+
+export type BoostGroup = 'speed' | 'looks' | 'handy'
+export interface BoostPick {
+  id: string
+  title: string
+  group: BoostGroup
+}
+/** `noBuild`: nothing for this version and loader yet; `have`: already there; `clash`: can't run next to `with`; `noLoader`: needs a mod loader. */
+export interface BoostSkip extends BoostPick {
+  reason: 'noBuild' | 'have' | 'clash' | 'noLoader'
+  with?: string
+}
+export interface BoostPlan {
+  add: BoostPick[]
+  skip: BoostSkip[]
+  /** Project ids Boost added earlier that are still installed. */
+  installed: string[]
 }
 
 export interface InstallManyResult {
@@ -4067,6 +4085,12 @@ export interface ResinApi {
     duplicates(instanceId: string, picks: ModPick[]): Promise<DuplicateCheck>
     /** Installs picks in one task, each from its own site, after moving `replace` to the Recycle Bin. */
     installMany(instanceId: string, picks: ModPick[], replace?: ContentFileRef[]): Promise<InstallManyResult>
+    /** Resin Boost: our own one-click set of mods, in groups ('speed' | 'looks' | 'handy'). */
+    boostGroups(): Promise<BoostGroup[]>
+    boostPlan(instanceId: string, groups: BoostGroup[]): Promise<BoostPlan>
+    boostInstall(instanceId: string, groups: BoostGroup[]): Promise<InstallManyResult>
+    /** Takes out what Boost added; the number of mods removed. */
+    boostRemove(instanceId: string): Promise<number>
     list(instanceId: string, kind: ContentKind): Promise<ContentItem[]>
     toggle(instanceId: string, kind: ContentKind, filename: string): Promise<void>
     /** The other mod files to turn on (`on`) or off with these: what they need, or what needs them. */

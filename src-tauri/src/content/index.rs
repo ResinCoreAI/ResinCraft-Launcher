@@ -63,6 +63,9 @@ pub fn loaders_for(inst: &Instance) -> Vec<String> {
     match inst.loader {
         LoaderType::Forge if inst.liteloader.as_deref().is_some_and(|v| !v.is_empty()) => vec!["forge".into(), "liteloader".into()],
         LoaderType::Quilt => vec!["quilt".into(), "fabric".into()],
+        // Modrinth's tag is "legacy-fabric"; many 1.8.9 mods are only tagged "fabric" (the game version keeps those
+        // to old versions, and old Fabric mods are made for Legacy Fabric's mappings).
+        LoaderType::Legacyfabric => vec!["legacy-fabric".into(), "fabric".into()],
         LoaderType::Neoforge if inst.mc_version == "1.20.1" => vec!["neoforge".into(), "forge".into()],
         l => vec![l.as_str().into()],
     }
@@ -93,7 +96,11 @@ async fn remove_if_exists(p: &Path) -> Result<()> {
 
 /// Parses a loader name ("fabric", "NeoForge"…) into a LoaderType.
 pub fn parse_loader(name: &str) -> Option<LoaderType> {
-    serde_json::from_value(Value::String(name.to_lowercase())).ok()
+    let lower = name.to_lowercase();
+    if matches!(lower.as_str(), "legacy-fabric" | "legacy_fabric" | "legacy fabric") {
+        return Some(LoaderType::Legacyfabric);
+    }
+    serde_json::from_value(Value::String(lower)).ok()
 }
 
 // ---------- Zips (blocking: call from spawn_blocking) ----------

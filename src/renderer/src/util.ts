@@ -8,7 +8,17 @@ export const LOADER_LABEL: Record<LoaderType, string> = {
   forge: 'Forge',
   neoforge: 'NeoForge',
   liteloader: 'LiteLoader',
-  horizon: 'Horizon'
+  horizon: 'Horizon',
+  legacyfabric: 'Legacy Fabric',
+  ornithe: 'Ornithe'
+}
+
+/** Mod loader tags (Modrinth's) whose mods an instance with this loader runs: Quilt takes Fabric mods, Legacy Fabric
+ * takes old mods tagged plain Fabric (game/../content/index.rs `loaders_for`). */
+export function modLoadersFor(loader: LoaderType): string[] {
+  if (loader === 'quilt') return ['quilt', 'fabric']
+  if (loader === 'legacyfabric') return ['legacy-fabric', 'fabric']
+  return [loader]
 }
 
 export const COLORS = ['#b26bff', '#22d3ee', '#39e58c', '#6d7bff', '#f472b6', '#2dd4bf', '#a3e635', '#fb7185']

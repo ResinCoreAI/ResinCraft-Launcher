@@ -18,6 +18,7 @@ import { mockCurseForgeHits, mockDuplicates, mockInstallMany } from './mock-cont
 import { mockDetails, mockVersionInfo } from './mock-details'
 import { MOCK_PACK, mockPackUpdates, mockPackVersions, mockSwitchPack } from './mock-packswitch'
 import { mockVersions } from './mock-versions'
+import { mockBoostInstall, mockBoostPlan, mockBoostRemove } from './mock-boost'
 import { mockCheckServices, mockStatusNotices } from './mock-status'
 import { mockStatusSite } from './mock-statussite'
 import { mockMailCall } from './mock-mail'
@@ -869,6 +870,10 @@ export function mockApi(): ResinApi {
       },
       duplicates: (i, picks) => wait(mockDuplicates(picks, contentOf(i)), 500),
       installMany: (i, picks, replace) => wait(mockInstallMany(contentOf(i), picks, replace), 900),
+      boostGroups: () => wait(['speed', 'looks', 'handy'] as const).then((g) => [...g]),
+      boostPlan: (i, groups) => wait(mockBoostPlan(instances.find((x) => x.id === i), groups, contentOf(i).map((m) => m.title ?? m.filename)), 700),
+      boostInstall: (i, groups) => wait(mockBoostInstall(instances.find((x) => x.id === i), groups, contentOf(i).map((m) => m.title ?? m.filename)), 1500),
+      boostRemove: (i) => wait(mockBoostRemove(i), 600),
       list: (i, kind) => wait(packContent.has(i) ? packContent.get(i)!.filter((m) => m.kind === kind) : kind === 'mod' ? [...mods] : []),
       toggle: async (_i, kind, filename) => {
         const m = mods.find((x) => x.kind === kind && x.filename === filename)

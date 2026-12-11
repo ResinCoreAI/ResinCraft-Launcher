@@ -154,6 +154,8 @@ pub fn size(c: &Contents, total_mb: u32) -> AutoMemory {
     let (base, per_mod) = match c.loader {
         None | Some(LoaderType::Vanilla) | Some(LoaderType::Horizon) => (2048, 0),
         Some(LoaderType::Fabric) | Some(LoaderType::Quilt) => (2048, 12),
+        // Old versions (mostly 1.8.9) with light mods.
+        Some(LoaderType::Legacyfabric) | Some(LoaderType::Ornithe) => (2048, 8),
         Some(LoaderType::Forge) | Some(LoaderType::Neoforge) if modern(&c.mc_version) => (3072, 16),
         Some(LoaderType::Forge) | Some(LoaderType::Neoforge) | Some(LoaderType::Liteloader) => (2560, 12),
     };

@@ -96,6 +96,8 @@ pub fn loader_name(loader: LoaderType) -> &'static str {
         LoaderType::Neoforge => "NeoForge",
         LoaderType::Liteloader => "LiteLoader",
         LoaderType::Horizon => "Horizon",
+        LoaderType::Legacyfabric => "Legacy Fabric",
+        LoaderType::Ornithe => "Ornithe",
     }
 }
 
@@ -123,7 +125,8 @@ pub(crate) fn made_for(path: &Path) -> Vec<LoaderType> {
 /// on 1.20.1, so that pair is left to the game.
 fn loads(loader: LoaderType, jar: LoaderType) -> bool {
     match loader {
-        LoaderType::Fabric => jar == LoaderType::Fabric,
+        // Legacy Fabric and Ornithe read fabric.mod.json too (whether it's for their versions is the jar's own business).
+        LoaderType::Fabric | LoaderType::Legacyfabric | LoaderType::Ornithe => jar == LoaderType::Fabric,
         LoaderType::Quilt => matches!(jar, LoaderType::Fabric | LoaderType::Quilt),
         LoaderType::Forge => jar == LoaderType::Forge,
         LoaderType::Neoforge => matches!(jar, LoaderType::Neoforge | LoaderType::Forge),
@@ -135,7 +138,7 @@ fn loads(loader: LoaderType, jar: LoaderType) -> bool {
 /// game loads (a NeoForge build in a Fabric instance: the game starts and the mod just isn't there). A jar that says
 /// nothing is left alone, and so is everything when Sinytra Connector (which runs Fabric mods on NeoForge) is there.
 pub fn wrong_loader(dir: &Path, added: &[String], loader: LoaderType) -> Option<WrongLoader> {
-    if !matches!(loader, LoaderType::Fabric | LoaderType::Quilt | LoaderType::Forge | LoaderType::Neoforge) {
+    if !(loader.fabric_based() || matches!(loader, LoaderType::Forge | LoaderType::Neoforge)) {
         return None;
     }
     let wrong = added.iter().find_map(|f| {

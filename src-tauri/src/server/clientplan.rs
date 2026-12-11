@@ -117,6 +117,8 @@ fn loader_name(l: LoaderType) -> &'static str {
         LoaderType::Quilt => "quilt",
         LoaderType::Forge | LoaderType::Liteloader => "forge",
         LoaderType::Neoforge => "neoforge",
+        LoaderType::Legacyfabric => "legacyfabric",
+        LoaderType::Ornithe => "ornithe",
         LoaderType::Vanilla | LoaderType::Horizon => "vanilla",
     }
 }
@@ -127,6 +129,8 @@ fn loader_of(name: &str) -> LoaderType {
         "quilt" => LoaderType::Quilt,
         "forge" => LoaderType::Forge,
         "neoforge" => LoaderType::Neoforge,
+        "legacyfabric" => LoaderType::Legacyfabric,
+        "ornithe" => LoaderType::Ornithe,
         _ => LoaderType::Vanilla,
     }
 }
