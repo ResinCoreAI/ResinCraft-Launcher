@@ -3410,6 +3410,26 @@ export interface WriteTextOptions {
   bom?: boolean
 }
 
+/** One mod's config files, for the Mod settings panel (content/modconfig.rs). */
+export interface ModConfig {
+  /** The mod's main id (the first its jar names). */
+  modId: string
+  /** Every id the jar names. */
+  ids: string[]
+  title: string
+  /** The jar in the mods folder. */
+  jar: string
+  enabled: boolean
+  /** Relative to the instance's game folder, `config/…`. */
+  files: string[]
+}
+
+export interface ModConfigs {
+  mods: ModConfig[]
+  /** Config files no installed mod matched, `config/…`. */
+  other: string[]
+}
+
 /** Where instances, hosted servers and the shared game files are kept (Settings → Storage). */
 export interface StorageInfo {
   folder: string
@@ -4095,6 +4115,8 @@ export interface ResinApi {
     toggle(instanceId: string, kind: ContentKind, filename: string): Promise<void>
     /** The other mod files to turn on (`on`) or off with these: what they need, or what needs them. */
     related(instanceId: string, filenames: string[], on: boolean): Promise<string[]>
+    /** Mod settings: the instance's mods that have config files, and the config files no mod matched. */
+    modConfigs(instanceId: string): Promise<ModConfigs>
     remove(instanceId: string, kind: ContentKind, filename: string): Promise<void>
     checkUpdates(instanceId: string): Promise<ContentItem[]>
     update(instanceId: string, filename: string): Promise<void>

@@ -61,7 +61,7 @@ import { BannerPicker, IconPicker } from '../components/ImagePicker'
 import VersionPicker from '../components/VersionPicker'
 import { SharedBadge, ShareTab, ShareTabIcon } from '../components/SharedInstance'
 import { DeleteInstance } from './Library'
-import { Camera, Earth, FolderInput, FolderTree, NotebookPen, Server } from 'lucide-react'
+import { Camera, Earth, FileCog, FolderInput, FolderTree, NotebookPen, Server } from 'lucide-react'
 import CopyFromModal from '../components/CopyFromModal'
 import { checkLastCrash } from '../components/CrashFixer'
 import { showThreats } from '../components/ThreatDialog'
@@ -90,8 +90,10 @@ import { playSound } from '../sounds'
 
 // Loaded with the Files tab, so the editor and file browser stay out of the startup bundle.
 const FileManager = lazy(() => import('../components/FileManager'))
+// Likewise the Mod settings tab (it shares the File manager's editor).
+const ModSettings = lazy(() => import('../components/ModSettings'))
 
-type Tab = 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'logs' | 'options' | 'settings' | 'share'
+type Tab = 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'modsettings' | 'logs' | 'options' | 'settings' | 'share'
 
 export default function InstancePage({ id, tab: initialTab }: { id: string; tab?: Tab }) {
   const { instances, go, games, activeAccount } = useStore()
@@ -215,6 +217,11 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
         <button className={tab === 'files' ? 'on' : ''} onClick={() => setTab('files')}>
           <FolderTree /> {t('files.tab')}
         </button>
+        {inst.loader !== 'vanilla' && (
+          <button className={tab === 'modsettings' ? 'on' : ''} onClick={() => setTab('modsettings')}>
+            <FileCog /> {t('modSettings.tab')}
+          </button>
+        )}
         <button className={tab === 'logs' ? 'on' : ''} onClick={() => setTab('logs')}>
           <ScrollText /> {t('instance.tab.logs')}
         </button>
@@ -242,6 +249,11 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
             rootLabel={t('files.root.instance')}
             running={games[inst.id] === 'running' || games[inst.id] === 'preparing'}
           />
+        </Suspense>
+      )}
+      {tab === 'modsettings' && (
+        <Suspense fallback={null}>
+          <ModSettings key={`${inst.id}:${copies}`} inst={inst} />
         </Suspense>
       )}
       {tab === 'options' && <GameOptionsTab inst={inst} />}

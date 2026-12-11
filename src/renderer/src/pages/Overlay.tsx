@@ -1,9 +1,10 @@
 // The in-game mod store: what the launcher's second window shows over a running game (src-tauri/src/overlay.rs),
 // opened with Settings' hotkey. It is Discover for the instance that is playing: its Minecraft version and loader
 // already picked, installs going into it (dependencies included), and the usual restart card or live-mods message
-// afterwards. The same hotkey or Esc goes back to the game.
-import { useEffect, useMemo, useState } from 'react'
-import { Gamepad2, Info, Puzzle, RotateCw, X, Zap } from 'lucide-react'
+// afterwards. The same hotkey or Esc goes back to the game. A second tab, Mod settings, edits the instance's mod configs
+// (components/ModSettings.tsx).
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { FileCog, Gamepad2, Info, Loader2, Puzzle, RotateCw, X, Zap } from 'lucide-react'
 import type { OverlayTarget } from '@shared/types'
 import { api, isMock } from '../api'
 import { useStore, isLive } from '../store'
@@ -16,11 +17,14 @@ import ThreatDialog from '../components/ThreatDialog'
 import { DEFAULT_OVERLAY_KEY, combo, showKey } from '../components/OverlayKey'
 import '../overlay.css'
 
+const ModSettings = lazy(() => import('../components/ModSettings'))
+
 const close = () => void api.overlay.close().catch(() => undefined)
 
 export default function Overlay() {
   const { instances, runs, settings, ready, updateSettings, refreshInstances, restart } = useStore()
   const [target, setTarget] = useState<OverlayTarget | null>()
+  const [tab, setTab] = useState<'mods' | 'settings'>('mods')
 
   useEffect(() => {
     void api.overlay.state().then(setTarget, () => setTarget(null))
@@ -75,6 +79,12 @@ export default function Overlay() {
     }
   }
   const key = showKey(settings?.overlayKey || DEFAULT_OVERLAY_KEY)
+  // The restart the mod store's card does: back to the game, which restarts into its world or server.
+  const restartGame = () => {
+    if (!inst || !target) return
+    close()
+    void restart(inst.id, target.runId)
+  }
 
   return (
     <div className="ovl-backdrop">
@@ -89,6 +99,16 @@ export default function Overlay() {
               </span>
             )}
           </div>
+          {inst && playing && (
+            <div className="ovl-tabs" role="tablist">
+              <button role="tab" aria-selected={tab === 'mods'} className={tab === 'mods' ? 'on' : ''} onClick={() => setTab('mods')}>
+                <Puzzle /> {t('modSettings.modsTab')}
+              </button>
+              <button role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>
+                <FileCog /> {t('modSettings.tab')}
+              </button>
+            </div>
+          )}
           <span className="grow" />
           <span className="ovl-keys">{t('overlay.closeHint', { key })}</span>
           <button className="btn sm" onClick={close}>
@@ -104,7 +124,7 @@ export default function Overlay() {
             <span>{t('overlay.fullscreen')}</span>
           </div>
         )}
-        {inst && playing && (
+        {inst && playing && tab === 'mods' && (
           <div className="ovl-note quiet">
             <Info />
             <span>{target?.live ? t('overlay.live') : liveNext ? t('overlay.liveNext') : t('overlay.restart')}</span>
@@ -113,10 +133,7 @@ export default function Overlay() {
             {!target?.live && liveNext && target && (
               <button
                 className="btn sm"
-                onClick={() => {
-                  close()
-                  void restart(inst.id, target.runId)
-                }}
+                onClick={restartGame}
               >
                 <RotateCw /> {t('overlay.restartNow')}
               </button>
@@ -135,6 +152,18 @@ export default function Overlay() {
             <div className="ovl-empty">{t('overlay.noGame')}</div>
           ) : !playing ? (
             <div className="ovl-empty">{t('overlay.ended', { name: inst.name })}</div>
+          ) : tab === 'settings' ? (
+            <div className="page">
+              <Suspense
+                fallback={
+                  <div className="ovl-empty">
+                    <Loader2 className="spin" />
+                  </div>
+                }
+              >
+                <ModSettings key={inst.id} inst={inst} onRestart={target ? restartGame : undefined} />
+              </Suspense>
+            </div>
           ) : (
             <Discover key={inst.id} instanceId={inst.id} initialKind="mod" overlay />
           )}

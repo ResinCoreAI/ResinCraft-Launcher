@@ -1,6 +1,7 @@
 // Português (Brasil). Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts pt-BR
 import type { Dict } from '..'
 import sharedinst from './sharedinst/pt-BR'
+import modsettings from './modsettings/pt-BR'
 import crashfix from './crashfix/pt-BR'
 import safety from './safety/pt-BR'
 import moddeps from './moddeps/pt-BR'
@@ -9,6 +10,8 @@ import resinacc from './resinacc/pt-BR'
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // Mod settings (./modsettings).
+  ...modsettings,
   // The crash fixer's new parts (./crashfix).
   ...crashfix,
   // Safety Mode: the sandbox and the mod scan's new parts (./safety).

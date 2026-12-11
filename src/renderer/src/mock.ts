@@ -6,7 +6,7 @@ import { crashfix } from './mock-crashfix'
 import { mockProfile } from './mock-profile'
 import { mockServers } from './mock-servers'
 import { onJoinAnswered, onJoinStates, setMockPackInstanceMaker } from './mock-serverlist'
-import { mockFiles } from './mock-files'
+import { mockFiles, mockModConfigs } from './mock-files'
 import { mockUpdate } from './mock-update'
 import { mockMigrate } from './mock-migrate'
 import { mockStorage } from './mock-storage'
@@ -882,6 +882,7 @@ export function mockApi(): ResinApi {
       // Sample: turning Fabric API off takes the mods that need it along.
       related: (_i, filenames, on) =>
         wait(!on && filenames.some((f) => f.startsWith('fabric-api')) ? mods.filter((m) => m.enabled && !m.filename.startsWith('fabric-api') && m.projectId).map((m) => m.filename) : [], 150),
+      modConfigs: () => wait(mockModConfigs(), 300),
       remove: async () => {},
       checkUpdates: () =>
         wait(
