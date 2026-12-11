@@ -1,0 +1,51 @@
+// Strings for this area of the UI (see ../index.tsx for the format).
+// Mod settings: the form editor for mods' config files, on the instance page and in the in-game overlay
+// (components/ModSettings.tsx, pages/Overlay.tsx).
+export default {
+  'modSettings.tab': 'Mod settings',
+  'modSettings.modsTab': 'Mods',
+  'modSettings.loading': 'Looking for config files…',
+  'modSettings.search': 'Search mods',
+  'modSettings.searchSettings': 'Search settings',
+  'modSettings.files': { one: '{count} file', other: '{count} files' },
+  'modSettings.off': 'Turned off',
+  'modSettings.other': 'Other config files',
+  'modSettings.noMods': 'No mod matches “{query}”.',
+  'modSettings.none.title': 'No config files yet',
+  'modSettings.none.body': 'Mods write their config files the first time the game starts with them. Play once, then come back here.',
+  'modSettings.pick': 'Pick a mod to see its settings.',
+
+  'modSettings.appliesNow': 'Applies now',
+  'modSettings.appliesNow.hint': 'This mod reloads its settings while the game runs, so a change works as soon as you save.',
+  'modSettings.appliesRestart': 'Applies after restart',
+  'modSettings.appliesRestart.hint': 'The game reads these settings when it starts. Save, then restart the game to use them.',
+  'modSettings.restart': 'Restart game',
+  'modSettings.restart.hint': 'Saves your changes, then restarts the game and takes you back to your world or server.',
+
+  'modSettings.view.form': 'Settings',
+  'modSettings.view.raw': 'Raw file',
+  'modSettings.file': 'Config file',
+  'modSettings.revert': 'Undo changes',
+  'modSettings.saved': '{name} saved',
+  'modSettings.savedRestart': '{name} saved. It applies when the game restarts.',
+  'modSettings.general': 'General',
+  'modSettings.noForm': 'This file has no settings the form can show. Edit it as a raw file.',
+  'modSettings.parseError': 'This file couldn’t be read as {format}, so it opens as a raw file: {error}',
+  'modSettings.rawOnly': 'Edit in the raw file',
+  'modSettings.noMatch': 'No setting matches “{query}”.',
+  'modSettings.list.add': 'Add',
+  'modSettings.list.remove': 'Remove {item}',
+  'modSettings.list.empty': 'The list is empty.',
+  'modSettings.number.invalid': 'Enter a number',
+  'modSettings.number.range': 'From {min} to {max}',
+  'modSettings.number.min': 'At least {min}',
+  'modSettings.number.max': 'At most {max}',
+
+  'modSettings.disk.changed': 'This file changed on disk while you were editing it (the game may have saved it).',
+  'modSettings.disk.reload': 'Load the new version',
+  'modSettings.disk.keep': 'Keep my changes',
+  'modSettings.disk.reloaded': '{name} changed on disk and was loaded again.',
+  'modSettings.tooLarge': 'This file is too large to edit here ({size}). Open it in the Files tab instead.',
+  'modSettings.binary': 'This file isn’t text, so it can’t be edited here.',
+  'modSettings.missing': 'This file is gone. The mod may have moved or deleted it.'
+}

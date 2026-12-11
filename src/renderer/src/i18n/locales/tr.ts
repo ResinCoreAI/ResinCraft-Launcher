@@ -1,6 +1,7 @@
 // Türkçe. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts tr
 import type { Dict } from '..'
 import sharedinst from './sharedinst/tr'
+import modsettings from './modsettings/tr'
 import crashfix from './crashfix/tr'
 import safety from './safety/tr'
 import moddeps from './moddeps/tr'
@@ -9,6 +10,8 @@ import resinacc from './resinacc/tr'
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // Mod settings (./modsettings).
+  ...modsettings,
   // The crash fixer's new parts (./crashfix).
   ...crashfix,
   // Safety Mode: the sandbox and the mod scan's new parts (./safety).
