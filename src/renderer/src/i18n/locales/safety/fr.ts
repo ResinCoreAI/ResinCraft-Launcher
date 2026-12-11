@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Les jeux et leurs mods peuvent utiliser leur instance, les fichiers du jeu et Internet, mais pas tes navigateurs, les connexions des autres launchers, tes documents, tes clés SSH ou tes portefeuilles crypto. Les programmes lancés par un mod se ferment avec le jeu.',
   'safety.experimental': 'Expérimental',
   'safety.windowsOnly': 'Windows uniquement pour l’instant',
-  'safety.loopback': 'Laisser les jeux du bac à sable accéder à ce PC',
-  'safety.loopbackHint': 'Pour les serveurs et mondes LAN sur ce PC, les mods en direct et le substitut de connexion. Windows demande un administrateur une seule fois.',
-  'safety.loopbackOn': 'Autorisé',
-  'safety.loopbackAllow': 'Autoriser',
-  'safety.loopbackDeclined': 'Windows n’a pas reçu l’autorisation, donc les jeux du bac à sable ne peuvent pas joindre les serveurs de ce PC.',
+  'safety.loopback': 'Terminer la configuration du Mode sécurisé',
+  'safety.loopbackHint': 'Windows demande un administrateur une seule fois. Les jeux dans le bac à sable voient ensuite le nom des dossiers au-dessus de leurs fichiers (Java en a besoin) et peuvent joindre les serveurs et mondes LAN de ce PC.',
+  'safety.loopbackOn': 'Terminé',
+  'safety.loopbackAllow': 'Configurer',
+  'safety.loopbackDeclined': 'Windows ne l’a pas autorisé : les jeux dans le bac à sable ne peuvent pas encore démarrer.',
   'safety.loopbackRetry': 'Redemander',
   'safety.hideToken': 'Cacher ma connexion aux mods',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Choisis un dossier que les jeux du bac à sable peuvent utiliser',
   'engine.safety.prepareFailed': 'Le Mode sécurisé n’a pas pu préparer le bac à sable, donc le jeu n’a pas démarré : {error}',
   'engine.safety.preparing': 'Préparation du Mode sécurisé pour {name}',
-  'engine.scan.badFile': '{file} n’est pas un fichier de cette instance'
+  'engine.scan.badFile': '{file} n’est pas un fichier de cette instance',
+  'engine.safety.setupNeeded': 'Le Mode sécurisé a besoin une fois de l’autorisation d’un administrateur avant que les jeux dans le bac à sable puissent démarrer. Autorise-le dans Paramètres → Mode sécurisé, ou désactive le bac à sable pour cette instance.'
 }
 export default dict

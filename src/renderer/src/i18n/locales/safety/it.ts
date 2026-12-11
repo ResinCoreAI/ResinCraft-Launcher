@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'I giochi e le loro mod possono usare la loro istanza, i file del gioco e internet, ma non i tuoi browser, gli accessi di altri launcher, i documenti, le chiavi SSH o i wallet di criptovalute. I programmi avviati da una mod si chiudono con il gioco.',
   'safety.experimental': 'Sperimentale',
   'safety.windowsOnly': 'Per ora solo Windows',
-  'safety.loopback': 'Lascia che i giochi in sandbox raggiungano questo PC',
-  'safety.loopbackHint': 'Per server e mondi LAN su questo PC, le mod live e il sostituto dell’accesso. Windows chiede un amministratore una volta sola.',
-  'safety.loopbackOn': 'Consentito',
-  'safety.loopbackAllow': 'Consenti',
-  'safety.loopbackDeclined': 'Windows non ha avuto il permesso, quindi i giochi in sandbox non possono raggiungere i server su questo PC.',
+  'safety.loopback': 'Completa la configurazione della Modalità sicura',
+  'safety.loopbackHint': 'Windows chiede un amministratore una volta sola. Poi i giochi nella sandbox vedono i nomi delle cartelle sopra i loro file (servono a Java) e raggiungono server e mondi LAN su questo PC.',
+  'safety.loopbackOn': 'Fatto',
+  'safety.loopbackAllow': 'Configura',
+  'safety.loopbackDeclined': 'Windows non l’ha permesso, quindi i giochi nella sandbox non possono ancora avviarsi.',
   'safety.loopbackRetry': 'Chiedi di nuovo',
   'safety.hideToken': 'Nascondi il mio accesso alle mod',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Scegli una cartella che i giochi in sandbox possono usare',
   'engine.safety.prepareFailed': 'La Modalità sicura non è riuscita a preparare la sandbox, quindi il gioco non è partito: {error}',
   'engine.safety.preparing': 'Preparazione della Modalità sicura per {name}',
-  'engine.scan.badFile': '{file} non è un file di questa istanza'
+  'engine.scan.badFile': '{file} non è un file di questa istanza',
+  'engine.safety.setupNeeded': 'La Modalità sicura ha bisogno una volta del permesso di un amministratore prima che i giochi nella sandbox possano avviarsi. Consentilo in Impostazioni → Modalità sicura, oppure disattiva la sandbox per questa istanza.'
 }
 export default dict

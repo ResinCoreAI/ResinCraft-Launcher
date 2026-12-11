@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Trò chơi và mod của nó được dùng bản cài của mình, tệp riêng của trò chơi và internet, nhưng không được dùng trình duyệt, thông tin đăng nhập của launcher khác, tài liệu, khóa SSH hay ví tiền mã hóa của bạn. Chương trình do mod mở sẽ đóng cùng trò chơi.',
   'safety.experimental': 'Thử nghiệm',
   'safety.windowsOnly': 'Hiện chỉ có trên Windows',
-  'safety.loopback': 'Cho trò chơi trong sandbox kết nối tới máy này',
-  'safety.loopbackHint': 'Dành cho máy chủ và thế giới LAN chạy trên máy này, mod trực tiếp và đăng nhập thay thế. Windows sẽ hỏi quyền quản trị viên một lần.',
-  'safety.loopbackOn': 'Đã cho phép',
-  'safety.loopbackAllow': 'Cho phép',
-  'safety.loopbackDeclined': 'Windows không được cấp quyền, nên trò chơi trong sandbox không kết nối được tới máy chủ trên máy này.',
+  'safety.loopback': 'Hoàn tất thiết lập Chế độ an toàn',
+  'safety.loopbackHint': 'Windows sẽ hỏi quyền quản trị một lần. Sau đó game trong sandbox thấy được tên các thư mục phía trên tệp của nó (Java cần chúng) và kết nối được tới máy chủ và thế giới LAN trên PC này.',
+  'safety.loopbackOn': 'Xong',
+  'safety.loopbackAllow': 'Thiết lập',
+  'safety.loopbackDeclined': 'Windows không cho phép, nên game trong sandbox chưa thể khởi động.',
   'safety.loopbackRetry': 'Hỏi lại',
   'safety.hideToken': 'Ẩn thông tin đăng nhập của tôi khỏi mod',
   'safety.hideTokenHint':
@@ -64,6 +64,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Chọn thư mục mà trò chơi trong sandbox được dùng',
   'engine.safety.prepareFailed': 'Chế độ an toàn không thiết lập được sandbox, nên trò chơi chưa chạy: {error}',
   'engine.safety.preparing': 'Đang chuẩn bị Chế độ an toàn cho {name}',
-  'engine.scan.badFile': '{file} không phải tệp của bản cài này'
+  'engine.scan.badFile': '{file} không phải tệp của bản cài này',
+  'engine.safety.setupNeeded': 'Chế độ an toàn cần quyền quản trị một lần trước khi game trong sandbox có thể khởi động. Hãy cho phép trong Cài đặt → Chế độ an toàn, hoặc tắt sandbox cho bản cài này.'
 }
 export default dict

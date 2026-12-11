@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Los juegos y sus mods pueden usar su instancia, los archivos propios del juego e internet, pero no tus navegadores, los inicios de sesión de otros launchers, documentos, claves SSH ni monederos de criptomonedas. Los programas que inicia un mod se cierran con el juego.',
   'safety.experimental': 'Experimental',
   'safety.windowsOnly': 'Solo Windows por ahora',
-  'safety.loopback': 'Dejar que los juegos en sandbox accedan a este PC',
-  'safety.loopbackHint': 'Para servidores y mundos LAN en este PC, mods en vivo y el sustituto del inicio de sesión. Windows pide un administrador una vez.',
-  'safety.loopbackOn': 'Permitido',
-  'safety.loopbackAllow': 'Permitir',
-  'safety.loopbackDeclined': 'No se dio permiso en Windows, así que los juegos en sandbox no pueden acceder a servidores de este PC.',
+  'safety.loopback': 'Terminar de configurar el Modo seguro',
+  'safety.loopbackHint': 'Windows pide un administrador una vez. Después, los juegos en el sandbox pueden ver los nombres de las carpetas por encima de sus archivos (Java los necesita) y llegar a servidores y mundos LAN de este PC.',
+  'safety.loopbackOn': 'Listo',
+  'safety.loopbackAllow': 'Configurar',
+  'safety.loopbackDeclined': 'Windows no lo permitió, así que los juegos en el sandbox aún no pueden iniciarse.',
   'safety.loopbackRetry': 'Volver a preguntar',
   'safety.hideToken': 'Ocultar mi inicio de sesión a los mods',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Elige una carpeta que puedan usar los juegos en sandbox',
   'engine.safety.prepareFailed': 'El Modo seguro no pudo preparar el sandbox, así que el juego no se inició: {error}',
   'engine.safety.preparing': 'Preparando el Modo seguro para {name}',
-  'engine.scan.badFile': '{file} no es un archivo de esta instancia'
+  'engine.scan.badFile': '{file} no es un archivo de esta instancia',
+  'engine.safety.setupNeeded': 'El Modo seguro necesita una vez el permiso de un administrador antes de que los juegos en el sandbox puedan iniciarse. Permítelo en Ajustes → Modo seguro o desactiva el sandbox para esta instancia.'
 }
 export default dict

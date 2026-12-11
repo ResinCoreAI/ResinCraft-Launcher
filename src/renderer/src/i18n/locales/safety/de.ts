@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Spiele und ihre Mods dürfen ihre Instanz, die eigenen Dateien des Spiels und das Internet nutzen, aber nicht deine Browser, Anmeldungen anderer Launcher, Dokumente, SSH-Schlüssel oder Krypto-Wallets. Programme, die eine Mod startet, werden mit dem Spiel beendet.',
   'safety.experimental': 'Experimentell',
   'safety.windowsOnly': 'Vorerst nur Windows',
-  'safety.loopback': 'Spiele in der Sandbox dürfen diesen PC erreichen',
-  'safety.loopbackHint': 'Für Server und LAN-Welten auf diesem PC, Live-Mods und den Anmelde-Ersatz. Windows fragt einmal nach einem Administrator.',
-  'safety.loopbackOn': 'Erlaubt',
-  'safety.loopbackAllow': 'Erlauben',
-  'safety.loopbackDeclined': 'Die Windows-Abfrage wurde abgelehnt, daher erreichen Spiele in der Sandbox keine Server auf diesem PC.',
+  'safety.loopback': 'Sicherheitsmodus fertig einrichten',
+  'safety.loopbackHint': 'Windows fragt einmal nach einem Administrator. Danach sehen Spiele in der Sandbox die Namen der Ordner über ihren Dateien (Java braucht sie) und erreichen Server und LAN-Welten auf diesem PC.',
+  'safety.loopbackOn': 'Fertig',
+  'safety.loopbackAllow': 'Einrichten',
+  'safety.loopbackDeclined': 'Windows wurde es nicht erlaubt, deshalb können Spiele in der Sandbox noch nicht starten.',
   'safety.loopbackRetry': 'Erneut fragen',
   'safety.hideToken': 'Meine Anmeldung vor Mods verbergen',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Wähle einen Ordner, den Spiele in der Sandbox nutzen dürfen',
   'engine.safety.prepareFailed': 'Der Sicherheitsmodus konnte die Sandbox nicht einrichten, daher wurde das Spiel nicht gestartet: {error}',
   'engine.safety.preparing': 'Sicherheitsmodus wird für {name} vorbereitet',
-  'engine.scan.badFile': '{file} ist keine Datei dieser Instanz'
+  'engine.scan.badFile': '{file} ist keine Datei dieser Instanz',
+  'engine.safety.setupNeeded': 'Der Sicherheitsmodus braucht einmal die Erlaubnis eines Administrators, bevor Spiele in der Sandbox starten können. Erlaube es unter Einstellungen → Sicherheitsmodus oder schalte die Sandbox für diese Instanz aus.'
 }
 export default dict

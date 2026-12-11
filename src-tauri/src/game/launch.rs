@@ -1283,10 +1283,15 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         let p = plan.clone();
         let prepared = Task::run(tr!("safety.preparing", "Preparing Safety Mode for {name}", name = inst.name), Some(id.to_string()), |_| async move {
             tokio::task::spawn_blocking(move || {
-                let granted = super::sandbox::windows::prepare(&p)?;
-                // Without the admin prompt (that's Settings' job): it only works where Windows allows it as is.
-                let loopback = super::sandbox::windows::ensure_loopback(false).unwrap_or(false);
-                anyhow::Ok((granted, loopback))
+                let (granted, needs) = super::sandbox::windows::prepare(&p)?;
+                // Folders above the game's files the player can't open to it (a drive's root, C:\Users: Java looks up
+                // every path's real name in them) need the one-time admin step: Windows asks now if it wasn't done
+                // from Settings, and the game doesn't start without it.
+                let done = super::sandbox::windows::setup(!needs.is_empty(), &needs).unwrap_or(false);
+                if !needs.is_empty() && !done {
+                    bail_tr!("safety.setupNeeded", "Safety Mode needs a one-time permission from an administrator before sandboxed games can start. Allow it in Settings → Safety Mode, or turn the sandbox off for this instance.");
+                }
+                anyhow::Ok((granted, done))
             })
             .await?
         })

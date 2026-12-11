@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Oyunlar ve modları kendi kurulumlarını, oyunun kendi dosyalarını ve interneti kullanabilir; ama tarayıcılarını, diğer başlatıcılardaki girişlerini, belgelerini, SSH anahtarlarını veya kripto cüzdanlarını kullanamaz. Bir modun başlattığı programlar oyunla birlikte kapanır.',
   'safety.experimental': 'Deneysel',
   'safety.windowsOnly': 'Şimdilik yalnızca Windows',
-  'safety.loopback': 'Sandbox’taki oyunlar bu bilgisayara erişebilsin',
-  'safety.loopbackHint': 'Bu bilgisayarda çalışan sunucular ve LAN dünyaları, canlı modlar ve vekil giriş için. Windows bir kez yönetici izni ister.',
-  'safety.loopbackOn': 'İzin verildi',
-  'safety.loopbackAllow': 'İzin ver',
-  'safety.loopbackDeclined': 'Windows’a izin verilmedi, bu yüzden sandbox’taki oyunlar bu bilgisayardaki sunuculara erişemez.',
+  'safety.loopback': 'Güvenli Mod kurulumunu bitir',
+  'safety.loopbackHint': 'Windows bir kez yönetici ister. Sonra sandbox’taki oyunlar dosyalarının üstündeki klasörlerin adlarını görebilir (Java’nın buna ihtiyacı var) ve bu bilgisayardaki sunuculara ve LAN dünyalarına bağlanabilir.',
+  'safety.loopbackOn': 'Tamam',
+  'safety.loopbackAllow': 'Kur',
+  'safety.loopbackDeclined': 'Windows izin vermedi, bu yüzden sandbox’taki oyunlar henüz başlayamaz.',
   'safety.loopbackRetry': 'Yeniden sor',
   'safety.hideToken': 'Girişimi modlardan gizle',
   'safety.hideTokenHint':
@@ -64,6 +64,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Sandbox’taki oyunların kullanabileceği bir klasör seç',
   'engine.safety.prepareFailed': 'Güvenli Mod sandbox’ı hazırlayamadı, bu yüzden oyun başlamadı: {error}',
   'engine.safety.preparing': 'Güvenli Mod hazırlanıyor: {name}',
-  'engine.scan.badFile': '{file} bu kurulumun bir dosyası değil'
+  'engine.scan.badFile': '{file} bu kurulumun bir dosyası değil',
+  'engine.safety.setupNeeded': 'Güvenli Mod, sandbox’taki oyunlar başlayabilmeden önce bir kez yönetici izni ister. Ayarlar → Güvenli Mod’dan izin ver ya da bu kurulum için sandbox’ı kapat.'
 }
 export default dict

@@ -8,7 +8,8 @@
 //!   added only when the folder doesn't have it yet (Windows then gives it to every file inside, which takes a while
 //!   the first time on a big folder, and never again).
 //! - **Network**: the internet and the local network, including hosting Open to LAN worlds. This PC's own address
-//!   (localhost) needs Windows' loopback exemption (`ensure_loopback`).
+//!   (localhost) needs Windows' loopback exemption, part of the one-time admin step (`setup`), which also lets
+//!   sandboxed games list C:\\Users (Java looks up a path's real name in each folder above it).
 //! - **Job object**: everything the game starts is in it and can't leave it; the leftovers are closed when the game
 //!   exits. The game can't log Windows off or switch desktops.
 //!
@@ -22,16 +23,17 @@ use std::path::Path;
 
 use anyhow::{anyhow, Context, Result};
 use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, LocalFree, SetHandleInformation, BOOL, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, HANDLE, HANDLE_FLAGS, HANDLE_FLAG_INHERIT, HLOCAL, WAIT_OBJECT_0, WIN32_ERROR};
-use windows::Win32::NetworkManagement::WindowsFirewall::{NetworkIsolationFreeAppContainers, NetworkIsolationGetAppContainerConfig, NetworkIsolationSetAppContainerConfig};
+use windows::Win32::Foundation::{CloseHandle, LocalFree, SetHandleInformation, BOOL, ERROR_ALREADY_EXISTS, HANDLE, HANDLE_FLAGS, HANDLE_FLAG_INHERIT, HLOCAL, WAIT_OBJECT_0, WIN32_ERROR};
+use windows::Win32::NetworkManagement::WindowsFirewall::{NetworkIsolationGetAppContainerConfig, NetworkIsolationSetAppContainerConfig};
 use windows::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, ConvertStringSidToSidW, GetNamedSecurityInfoW, SetEntriesInAclW, SetNamedSecurityInfoW, EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, TRUSTEE_IS_SID,
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW, GetNamedSecurityInfoW, SDDL_REVISION_1, SetEntriesInAclW, SetNamedSecurityInfoW, EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, TRUSTEE_IS_SID,
     TRUSTEE_IS_UNKNOWN, TRUSTEE_W,
 };
 use windows::Win32::Security::Isolation::{CreateAppContainerProfile, DeleteAppContainerProfile, DeriveAppContainerSidFromAppContainerName};
 use windows::Win32::Security::{
-    DeriveCapabilitySidsFromName, EqualSid, FreeSid, GetAce, ACCESS_ALLOWED_ACE, ACE_FLAGS, ACL, CONTAINER_INHERIT_ACE, DACL_SECURITY_INFORMATION, NO_INHERITANCE, OBJECT_INHERIT_ACE, PSECURITY_DESCRIPTOR,
-    PSID, SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
+    DeriveCapabilitySidsFromName, EqualSid, FreeSid, GetAce, GetSecurityDescriptorControl, GetSecurityDescriptorSacl, InitializeSecurityDescriptor, SetFileSecurityW,
+    SetSecurityDescriptorControl, SetSecurityDescriptorDacl, SECURITY_DESCRIPTOR_CONTROL, SE_DACL_AUTO_INHERITED, SE_DACL_PROTECTED, ACCESS_ALLOWED_ACE, ACE_FLAGS, ACL, CONTAINER_INHERIT_ACE, DACL_SECURITY_INFORMATION,
+    LABEL_SECURITY_INFORMATION, NO_INHERITANCE, OBJECT_INHERIT_ACE, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
 };
 use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_GENERIC_READ, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
 use windows::Win32::System::JobObjects::{
@@ -56,6 +58,12 @@ const SE_GROUP_ENABLED: u32 = 0x4;
 const READ: u32 = 0x0012_00a9;
 /// Everything, deleting included (FILE_ALL_ACCESS).
 const ALL: u32 = 0x001f_01ff;
+/// A parent folder: list its names and pass through, nothing else (FILE_LIST_DIRECTORY | FILE_TRAVERSE |
+/// FILE_READ_ATTRIBUTES | SYNCHRONIZE). Java finds a path's real name by listing each folder above it.
+const LIST: u32 = 0x0010_00a1;
+/// The Low integrity level: what a container runs at. Folders it may write need this label too, or Windows'
+/// "no write up" rule refuses writes to them (unlabelled files count as Medium).
+const LOW_LABEL_SID: &str = "S-1-16-4096";
 
 fn wide(s: impl AsRef<OsStr>) -> Vec<u16> {
     s.as_ref().encode_wide().chain(Some(0)).collect()
@@ -189,11 +197,15 @@ fn has_grant(path: &Path, sid: PSID, mask: u32) -> bool {
 /// Lets `sid` do `mask` on `path` (and, for a folder, everything inside), unless it can already. True if it was
 /// added now.
 fn grant(path: &Path, sid: PSID, mask: u32) -> Result<bool> {
+    let inherit = if path.is_dir() { ACE_FLAGS(OBJECT_INHERIT_ACE.0 | CONTAINER_INHERIT_ACE.0) } else { NO_INHERITANCE };
+    grant_with(path, sid, mask, inherit)
+}
+
+fn grant_with(path: &Path, sid: PSID, mask: u32, inherit: ACE_FLAGS) -> Result<bool> {
     if !path.exists() || has_grant(path, sid, mask) {
         return Ok(false);
     }
     let w = wide(path.as_os_str());
-    let inherit = if path.is_dir() { ACE_FLAGS(OBJECT_INHERIT_ACE.0 | CONTAINER_INHERIT_ACE.0) } else { NO_INHERITANCE };
     let mut old: *mut ACL = std::ptr::null_mut();
     let mut sd = PSECURITY_DESCRIPTOR::default();
     // Safety: the old descriptor and the new ACL are freed below.
@@ -230,50 +242,226 @@ fn grant(path: &Path, sid: PSID, mask: u32) -> Result<bool> {
     Ok(true)
 }
 
+/// Lets `sid` do `mask` on this one folder only, without Windows walking everything below it again (the newer call
+/// does, which takes minutes on a profile folder). True if added now; an error when the player may not change it.
+fn grant_here(path: &Path, sid: PSID, mask: u32) -> Result<bool> {
+    if !path.exists() || has_grant(path, sid, mask) {
+        return Ok(false);
+    }
+    let w = wide(path.as_os_str());
+    let mut old: *mut ACL = std::ptr::null_mut();
+    let mut old_sd = PSECURITY_DESCRIPTOR::default();
+    // Safety: the old descriptor, the new ACL and the new descriptor's buffer are freed or dropped below, after use.
+    unsafe {
+        let r = GetNamedSecurityInfoW(PCWSTR(w.as_ptr()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, None, None, Some(&mut old), None, &mut old_sd);
+        if r != WIN32_ERROR(0) {
+            return Err(anyhow!("couldn't read who may use {} ({})", path.display(), r.0));
+        }
+        let mut control = 0u16;
+        let mut revision = 0u32;
+        let _ = GetSecurityDescriptorControl(old_sd, &mut control, &mut revision);
+        let entry = EXPLICIT_ACCESS_W {
+            grfAccessPermissions: mask,
+            grfAccessMode: GRANT_ACCESS,
+            grfInheritance: NO_INHERITANCE,
+            Trustee: TRUSTEE_W {
+                pMultipleTrustee: std::ptr::null_mut(),
+                MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
+                TrusteeForm: TRUSTEE_IS_SID,
+                TrusteeType: TRUSTEE_IS_UNKNOWN,
+                ptstrName: PWSTR(sid.0 as *mut u16),
+            },
+        };
+        let mut new: *mut ACL = std::ptr::null_mut();
+        let r = SetEntriesInAclW(Some(&[entry]), Some(old), &mut new);
+        let _ = LocalFree(HLOCAL(old_sd.0));
+        if r != WIN32_ERROR(0) {
+            return Err(anyhow!("couldn't let the sandbox list {} ({})", path.display(), r.0));
+        }
+        // A fresh descriptor (SECURITY_DESCRIPTOR is 40 bytes on 64-bit Windows) with the new list and the old
+        // inheritance flags.
+        let mut buf = [0u64; 8];
+        let sd = PSECURITY_DESCRIPTOR(buf.as_mut_ptr() as *mut c_void);
+        let done = InitializeSecurityDescriptor(sd, 1)
+            .and_then(|_| SetSecurityDescriptorDacl(sd, true, Some(new), false))
+            .and_then(|_| {
+                let keep = SECURITY_DESCRIPTOR_CONTROL(control & (SE_DACL_AUTO_INHERITED.0 | SE_DACL_PROTECTED.0));
+                SetSecurityDescriptorControl(sd, SECURITY_DESCRIPTOR_CONTROL(SE_DACL_AUTO_INHERITED.0 | SE_DACL_PROTECTED.0), keep)
+            })
+            .map(|_| SetFileSecurityW(PCWSTR(w.as_ptr()), DACL_SECURITY_INFORMATION, sd).as_bool());
+        let _ = LocalFree(HLOCAL(new as *mut c_void));
+        match done {
+            Ok(true) => Ok(true),
+            _ => Err(anyhow!("couldn't let the sandbox list {}", path.display())),
+        }
+    }
+}
+
+/// Whether `path` already carries a Low integrity label (set here before, or inherited).
+fn is_low(path: &Path, low: PSID) -> bool {
+    let w = wide(path.as_os_str());
+    let mut sacl: *mut ACL = std::ptr::null_mut();
+    let mut sd = PSECURITY_DESCRIPTOR::default();
+    // Safety: the descriptor is freed below; the ACEs are read inside its lifetime.
+    unsafe {
+        if GetNamedSecurityInfoW(PCWSTR(w.as_ptr()), SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, None, None, None, Some(&mut sacl), &mut sd) != WIN32_ERROR(0) {
+            return false;
+        }
+        let mut found = false;
+        if !sacl.is_null() {
+            for i in 0..(*sacl).AceCount as u32 {
+                let mut ace: *mut c_void = std::ptr::null_mut();
+                if GetAce(sacl, i, &mut ace).is_err() {
+                    continue;
+                }
+                // SYSTEM_MANDATORY_LABEL_ACE: the same layout as an allow entry, type 0x11.
+                let a = &*(ace as *const ACCESS_ALLOWED_ACE);
+                if a.Header.AceType == 0x11 && EqualSid(PSID(&a.SidStart as *const u32 as *mut c_void), low).is_ok() {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        let _ = LocalFree(HLOCAL(sd.0));
+        found
+    }
+}
+
+/// This process's own user SID (the player).
+fn user_sid() -> Result<LocalSid> {
+    use windows::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    // Safety: the token handle is closed below; the buffer outlives the SID's use (copied to a string first).
+    unsafe {
+        let mut token = HANDLE::default();
+        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)?;
+        let mut buf = [0u64; 64];
+        let mut len = 0u32;
+        let got = GetTokenInformation(token, TokenUser, Some(buf.as_mut_ptr() as *mut c_void), std::mem::size_of_val(&buf) as u32, &mut len);
+        let _ = CloseHandle(token);
+        got?;
+        let user = &*(buf.as_ptr() as *const TOKEN_USER);
+        string_sid(&sid_string(user.User.Sid).ok_or_else(|| anyhow!("the player's account"))?)
+    }
+}
+
+/// Labels a folder the game may write (and everything inside) Low integrity, unless it is already. True if now.
+fn label_low(path: &Path, low: PSID) -> Result<bool> {
+    if !path.exists() || is_low(path, low) {
+        return Ok(false);
+    }
+    let w = wide(path.as_os_str());
+    // Low, no write up from below, inherited by files and folders.
+    let sddl = wide("S:(ML;OICI;NW;;;LW)");
+    // Safety: the descriptor is freed below; the SACL inside it is used before that.
+    unsafe {
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(sddl.as_ptr()), SDDL_REVISION_1, &mut sd, None)?;
+        let (mut present, mut defaulted) = (BOOL(0), BOOL(0));
+        let mut sacl: *mut ACL = std::ptr::null_mut();
+        let got = GetSecurityDescriptorSacl(sd, &mut present, &mut sacl, &mut defaulted);
+        let r = if got.is_ok() {
+            SetNamedSecurityInfoW(PCWSTR(w.as_ptr()), SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, PSID::default(), PSID::default(), None, Some(sacl))
+        } else {
+            WIN32_ERROR(1)
+        };
+        let _ = LocalFree(HLOCAL(sd.0));
+        if r != WIN32_ERROR(0) {
+            return Err(anyhow!("couldn't let the sandbox write in {} ({})", path.display(), r.0));
+        }
+    }
+    Ok(true)
+}
+
+/// The folders above `path`, its drive's root included.
+pub fn parents(path: &Path) -> Vec<std::path::PathBuf> {
+    path.ancestors().skip(1).map(Path::to_path_buf).collect()
+}
+
+/// Folders above `paths` that sandboxed games can't list yet and the player can't change (a drive's root,
+/// C:\Users): the one-time admin step's to do. The others are opened here and now.
+pub fn unlistable_parents<'a>(paths: impl IntoIterator<Item = &'a std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    let Ok(files) = game_files_sid() else { return Vec::new() };
+    let mut above: Vec<std::path::PathBuf> = paths.into_iter().flat_map(|p| parents(p)).collect();
+    above.sort();
+    above.dedup();
+    above.into_iter().filter(|p| !has_grant(p, files.0, LIST) && grant_here(p, files.0, LIST).is_err()).collect()
+}
+
+/// What the games folder needs from the admin step (Settings → Safety Mode).
+pub fn games_needs() -> Vec<std::path::PathBuf> {
+    let games = crate::core::paths::games();
+    unlistable_parents([&games.join("instances")])
+}
+
 /// Makes the container and lets it use what the plan allows. The folders granted now (the first time is slow on big
-/// folders), for the log.
-pub fn prepare(plan: &Plan) -> Result<Vec<String>> {
+/// folders), for the log, and the folders above them only the admin step can open (`setup`).
+pub fn prepare(plan: &Plan) -> Result<(Vec<String>, Vec<std::path::PathBuf>)> {
     let container = container_sid(&plan.container)?;
     let files = game_files_sid()?;
     super::make_home(plan).context("the sandbox's home folder")?;
+    let low = string_sid(LOW_LABEL_SID)?;
+    let me = user_sid()?;
     let mut granted = Vec::new();
     for p in &plan.read_write {
-        if grant(p, container.0, ALL)? {
+        // Labelling needs the right to change the owner, which "modify" doesn't include (outside the profile, a
+        // folder often gives the player no more): the player gets full control of their own game folder first.
+        if p.is_dir() && !is_low(p, low.0) {
+            grant(p, me.0, ALL)?;
+        }
+        let added = grant(p, container.0, ALL)?;
+        let labelled = p.is_dir() && label_low(p, low.0)?;
+        if added || labelled {
             granted.push(p.display().to_string());
         }
     }
+    // Names only in the folders above everything it may use, so Java can find a path's real name. Folders the
+    // player can't change (a drive's root, C:\Users) are left for the one-time admin step.
+    let needs = unlistable_parents(plan.read_write.iter().chain(&plan.read_only).filter(|p| !super::system_readable(p)));
     for p in &plan.read_only {
         // To the capability: once for every container.
         if grant(p, files.0, READ)? {
             granted.push(p.display().to_string());
         }
     }
-    Ok(granted)
+    Ok((granted, needs))
 }
 
 // ---------- Localhost ----------
 
 /// Every pool container's SID string.
 fn pool_sids() -> Vec<String> {
-    (1..=SLOTS).filter_map(|s| container_sid(&super::slot_name(s)).ok().and_then(|c| sid_string(c.0))).collect()
+    POOL.get_or_init(|| (1..=SLOTS).filter_map(|s| container_sid(&super::slot_name(s)).ok().and_then(|c| sid_string(c.0))).collect()).clone()
 }
 
-/// The containers Windows lets reach localhost now.
+/// The containers Windows lets reach localhost now. Asked once per launcher run and after a change (`EXEMPT`).
 fn exempt_now() -> Option<Vec<String>> {
+    if let Some(list) = EXEMPT.lock().unwrap().clone() {
+        return Some(list);
+    }
     let mut n = 0u32;
     let mut arr: *mut SID_AND_ATTRIBUTES = std::ptr::null_mut();
-    // Safety: the list is freed with NetworkIsolationFreeAppContainers after it's copied.
-    unsafe {
+    // Safety: the list is only read. It isn't freed: NetworkIsolationFreeAppContainers is for another kind of list
+    // (freeing this one with it corrupted the heap), and the few bytes it holds are kept for the launcher's run anyway.
+    let out: Vec<String> = unsafe {
         if NetworkIsolationGetAppContainerConfig(&mut n, &mut arr) != 0 {
             return None;
         }
-        let out = (0..n as usize).filter_map(|i| sid_string((*arr.add(i)).Sid)).collect();
-        if !arr.is_null() {
-            let _ = NetworkIsolationFreeAppContainers(arr as *const _);
+        if arr.is_null() {
+            Vec::new()
+        } else {
+            (0..n as usize).filter_map(|i| sid_string((*arr.add(i)).Sid)).collect()
         }
-        Some(out)
-    }
+    };
+    *EXEMPT.lock().unwrap() = Some(out.clone());
+    Some(out)
 }
+
+/// The exemption list as last read; cleared when it's changed.
+static EXEMPT: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
+
+/// The pool's SIDs, made once per launcher run.
+static POOL: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
 /// Whether every pool container may reach this PC.
 pub fn loopback_ok() -> bool {
@@ -281,16 +469,45 @@ pub fn loopback_ok() -> bool {
     pool_sids().iter().all(|s| now.iter().any(|n| n.eq_ignore_ascii_case(s)))
 }
 
-/// Lets every pool container reach this PC: directly when Windows allows it, otherwise (`ask`) with one admin prompt
-/// (UAC) running Windows' own CheckNetIsolation. True when they can now.
-pub fn ensure_loopback(ask: bool) -> Result<bool> {
-    if loopback_ok() {
+/// The folder that holds every user's profile (C:\Users).
+pub fn profiles_folder() -> Option<std::path::PathBuf> {
+    std::env::var_os("USERPROFILE").map(std::path::PathBuf::from).and_then(|p| p.parent().map(Path::to_path_buf))
+}
+
+/// Whether the one-time admin step is done for these folders (and localhost).
+pub fn setup_done(needs: &[std::path::PathBuf]) -> bool {
+    let Ok(files) = game_files_sid() else { return false };
+    loopback_ok() && needs.iter().all(|p| has_grant(p, files.0, LIST))
+}
+
+/// The one-time admin step, if it isn't done: one Windows prompt (UAC) runs this launcher with `--safety-setup`,
+/// which exempts the pool from localhost isolation and lets the game-files capability list `needs` (folders above
+/// the game's files the player can't change: `elevated_setup`). Without `ask`, only what works without admin is
+/// tried. True when everything is done now.
+pub fn setup(ask: bool, needs: &[std::path::PathBuf]) -> Result<bool> {
+    if setup_done(needs) {
         return Ok(true);
     }
+    // Localhost alone works without admin on some systems.
+    let _ = try_loopback();
+    if setup_done(needs) || !ask {
+        return Ok(setup_done(needs));
+    }
+    let files = game_files_sid()?;
+    let cap = sid_string(files.0).ok_or_else(|| anyhow!("the sandbox's capability"))?;
+    let mut args = vec!["--safety-setup".to_string(), cap];
+    args.extend(pool_sids());
+    args.push("--".into());
+    args.extend(needs.iter().map(|p| p.display().to_string()));
+    run_elevated(&args)?;
+    *EXEMPT.lock().unwrap() = None;
+    Ok(setup_done(needs))
+}
+
+/// Adds the pool to the localhost exemption list (keeping every other app's); fails without admin rights.
+fn try_loopback() -> Result<()> {
     let ours = pool_sids();
-    let now = exempt_now().unwrap_or_default();
-    // The exemption list is replaced as a whole: keep every other app's.
-    let mut all: Vec<String> = now.clone();
+    let mut all = exempt_now().unwrap_or_default();
     for s in &ours {
         if !all.iter().any(|n| n.eq_ignore_ascii_case(s)) {
             all.push(s.clone());
@@ -300,30 +517,59 @@ pub fn ensure_loopback(ask: bool) -> Result<bool> {
     let list: Vec<SID_AND_ATTRIBUTES> = sids.iter().map(|s| SID_AND_ATTRIBUTES { Sid: s.0, Attributes: 0 }).collect();
     // Safety: the SIDs live until after the call.
     let r = unsafe { NetworkIsolationSetAppContainerConfig(&list) };
-    if r == 0 && loopback_ok() {
-        return Ok(true);
-    }
-    if r != 0 && r != ERROR_ACCESS_DENIED.0 {
+    *EXEMPT.lock().unwrap() = None;
+    if r != 0 {
         return Err(anyhow!("Windows didn't let sandboxed games reach this PC (error {r})"));
     }
-    if !ask {
-        return Ok(false);
-    }
-    let missing: Vec<&String> = ours.iter().filter(|s| !now.iter().any(|n| n.eq_ignore_ascii_case(s))).collect();
-    elevated_exempt(&missing)?;
-    Ok(loopback_ok())
+    Ok(())
 }
 
-/// One UAC prompt: `CheckNetIsolation LoopbackExempt -a -p=<sid>` for each, run by an elevated cmd from System32.
-/// Everything is on the command line, so nothing a non-admin program could swap is run as admin.
-fn elevated_exempt(sids: &[&String]) -> Result<()> {
+/// The elevated side of `setup` (`resincraft --safety-setup <capability SID> <container SID>…`), run as
+/// administrator: checks every argument is an app-container SID, then does the two changes. The exit code says
+/// whether both worked.
+pub fn elevated_setup(args: &[String]) -> i32 {
+    let valid = |s: &str| (s.starts_with("S-1-15-2-") || s.starts_with("S-1-15-3-")) && s[2..].chars().all(|c| c.is_ascii_digit() || c == '-');
+    let split = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    let (sids, folders) = (&args[..split], args.get(split + 1..).unwrap_or(&[]));
+    // Only existing folders; they get the right to list names, nothing more, and only for the game capability.
+    if !folders.iter().all(|f| Path::new(f).is_absolute() && Path::new(f).is_dir()) {
+        return 2;
+    }
+    let Some((cap, pool)) = sids.split_first() else { return 2 };
+    if !cap.starts_with("S-1-15-3-") || !valid(cap) || pool.is_empty() || !pool.iter().all(|s| s.starts_with("S-1-15-2-") && valid(s)) {
+        return 2;
+    }
+    // The pool's own SIDs, as given (the elevated process may run as another user, whose names would differ).
+    let mut all = exempt_now().unwrap_or_default();
+    for s in pool {
+        if !all.iter().any(|n| n.eq_ignore_ascii_case(s)) {
+            all.push(s.clone());
+        }
+    }
+    let sids: Vec<LocalSid> = all.iter().filter_map(|s| string_sid(s).ok()).collect();
+    let list: Vec<SID_AND_ATTRIBUTES> = sids.iter().map(|s| SID_AND_ATTRIBUTES { Sid: s.0, Attributes: 0 }).collect();
+    // Safety: the SIDs live until after the call.
+    let loopback = unsafe { NetworkIsolationSetAppContainerConfig(&list) } == 0;
+    let listed = match string_sid(cap) {
+        Ok(sid) => folders.iter().all(|f| {
+            let p = Path::new(f);
+            has_grant(p, sid.0, LIST) || (grant_here(p, sid.0, LIST).is_ok() && has_grant(p, sid.0, LIST))
+        }),
+        _ => false,
+    };
+    if loopback && listed {
+        0
+    } else {
+        1
+    }
+}
+
+/// Runs this launcher as administrator with `args` (one UAC prompt) and waits for it.
+fn run_elevated(args: &[String]) -> Result<()> {
     use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SEE_MASK_NO_CONSOLE, SHELLEXECUTEINFOW};
-    let system = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).unwrap_or_else(|| "C:\\Windows".into()).join("System32");
-    let tool = system.join("CheckNetIsolation.exe");
-    let cmd = system.join("cmd.exe");
-    let line = sids.iter().map(|s| format!("\"{}\" LoopbackExempt -a -p={s}", tool.display())).collect::<Vec<_>>().join(" & ");
-    let params = wide(format!("/d /c \"{line}\""));
-    let file = wide(cmd.as_os_str());
+    let exe = std::env::current_exe()?;
+    let params = wide(args.iter().map(|a| quote(a)).collect::<Vec<_>>().join(" "));
+    let file = wide(exe.as_os_str());
     let verb = wide("runas");
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
@@ -338,7 +584,7 @@ fn elevated_exempt(sids: &[&String]) -> Result<()> {
     unsafe {
         ShellExecuteExW(&mut info).map_err(|e| anyhow!("Windows' admin prompt was declined or failed: {e}"))?;
         if !info.hProcess.is_invalid() {
-            WaitForSingleObject(info.hProcess, 60_000);
+            WaitForSingleObject(info.hProcess, 120_000);
             let _ = CloseHandle(info.hProcess);
         }
     }

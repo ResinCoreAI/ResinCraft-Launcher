@@ -227,10 +227,11 @@ mod windows_only {
         // cmd.exe has its own quoting, so the paths go in bare (the temp folder has no spaces); Java, which the game
         // runs, reads its command line as `quote` writes it.
         let script = format!(
-            "type {} & type {} & echo x> {} & echo done",
+            "type {} & type {} & echo x> {} & echo y> {} & echo done",
             allowed.join("open.txt").display(),
             base.join("secret.txt").display(),
-            base.join("written.txt").display()
+            base.join("written.txt").display(),
+            allowed.join("mine.txt").display()
         );
         let mut child = spawn(&plan, &cmd, &["/d".into(), "/c".into(), script], &[], &allowed).unwrap();
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -239,12 +240,14 @@ mod windows_only {
         child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
         child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
         let wrote = base.join("written.txt").exists();
+        let wrote_allowed = allowed.join("mine.txt").exists();
         let _ = std::fs::remove_dir_all(&base);
         let _ = delete_profile("ResinCraft.Game.Test");
         assert!(out.contains("OPEN-TEXT"), "the allowed folder: out={out} err={err} code={code}");
         assert!(!out.contains("SECRET-TEXT"), "a file elsewhere in the profile: out={out}");
         assert!(out.contains("done"), "out={out} err={err}");
         assert!(!wrote, "wrote into the profile");
+        assert!(wrote_allowed, "couldn't write in its own folder: err={err}");
     }
 
     /// Java in a container: a single-file program (JDK 11+ runs .java directly) reads the allowed folder and not a
@@ -266,7 +269,9 @@ mod windows_only {
             eprintln!("no JDK in Program Files: skipped");
             return;
         };
-        let base = std::env::temp_dir().join(format!("rc-sandbox-java-{}", std::process::id()));
+        // Outside the profile unless the one-time admin step was done (Java lists every folder above a path).
+        let root = std::env::var_os("RESIN_SANDBOX_TEST_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        let base = root.join(format!("rc-sandbox-java-{}", std::process::id()));
         let allowed = base.join("allowed");
         std::fs::create_dir_all(&allowed).unwrap();
         std::fs::write(allowed.join("open.txt"), "OPEN-TEXT").unwrap();
@@ -275,17 +280,22 @@ mod windows_only {
             r#"public class Probe {{ public static void main(String[] a) {{
                 for (String f : a) {{ try {{ System.out.println(f + "=" + new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(f)))); }}
                 catch (Exception e) {{ System.out.println(f + "=DENIED " + e); }} }}
+                try {{ java.nio.file.Path t = java.nio.file.Files.createTempFile(java.nio.file.Path.of(System.getProperty("java.io.tmpdir")), "x", ".tmp"); System.out.println("temp=ok"); }}
+                catch (Exception e) {{ System.out.println("temp=FAILED " + e); }}
+                try {{ System.out.println("real=" + java.nio.file.Path.of(a[0]).toRealPath()); }} catch (Exception e) {{ System.out.println("real=FAILED " + e); }}
                 System.out.println("home=" + System.getProperty("user.home"));
             }} }}"#
         );
         std::fs::write(allowed.join("Probe.java"), program).unwrap();
         let plan = super::super::Plan {
-            container: "ResinCraft.Game.Test".into(),
+            container: "ResinCraft.Game.TestJava".into(),
             read_write: vec![allowed.clone()],
             read_only: vec![],
             home: allowed.join(".sandbox"),
         };
-        prepare(&plan).unwrap();
+        // Folders above it only an administrator can open (a drive's root, C:\Users): real names aren't checked then.
+        let (_, needs) = prepare(&plan).unwrap();
+        let real_names = needs.is_empty();
         let mut args = super::super::jvm_args(&plan);
         args.extend([
             allowed.join("Probe.java").display().to_string(),
@@ -299,11 +309,30 @@ mod windows_only {
         child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
         child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
         let _ = std::fs::remove_dir_all(&base);
-        let _ = delete_profile("ResinCraft.Game.Test");
+        let _ = delete_profile("ResinCraft.Game.TestJava");
         assert_eq!(code, 0, "out={out} err={err}");
         assert!(out.contains("open.txt=OPEN-TEXT"), "out={out} err={err}");
         assert!(out.contains("secret.txt=DENIED"), "out={out}");
         assert!(!out.contains("SECRET-TEXT"), "out={out}");
         assert!(out.contains(".sandbox"), "user.home: out={out}");
+        assert!(out.contains("temp=ok"), "a temporary file in its own temp folder: out={out}");
+        if real_names {
+            assert!(out.contains("real=") && !out.contains("real=FAILED"), "a path's real name: out={out}");
+        } else {
+            eprintln!("without the admin step for {needs:?}: a path's real name isn't checked");
+        }
+    }
+
+    /// Reading the localhost exemption list (twice: the second answer is the cached one) must not harm the heap,
+    /// as freeing it with the wrong call once did. Makes the pool's container profiles. `-- --ignored`.
+    #[test]
+    #[ignore]
+    fn the_localhost_exemption_can_be_read_safely() {
+        let first = loopback_ok();
+        assert_eq!(loopback_ok(), first);
+        let _ = setup_done(&[]);
+        // Allocations after it still work.
+        let v: Vec<Vec<u8>> = (0..1000).map(|i| vec![i as u8; 1024]).collect();
+        assert_eq!(v.len(), 1000);
     }
 }

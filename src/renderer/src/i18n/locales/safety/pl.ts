@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Gry i ich mody mogą korzystać ze swojej instancji, własnych plików gry i internetu, ale nie z twoich przeglądarek, logowań innych launcherów, dokumentów, kluczy SSH ani portfeli kryptowalut. Programy uruchomione przez moda zamykają się razem z grą.',
   'safety.experimental': 'Eksperymentalne',
   'safety.windowsOnly': 'Na razie tylko Windows',
-  'safety.loopback': 'Pozwól grom w piaskownicy łączyć się z tym komputerem',
-  'safety.loopbackHint': 'Dla serwerów i światów LAN na tym komputerze, modów na żywo i zastępczego logowania. Windows raz poprosi o administratora.',
-  'safety.loopbackOn': 'Dozwolone',
-  'safety.loopbackAllow': 'Zezwól',
-  'safety.loopbackDeclined': 'Windows nie dostał zgody, więc gry w piaskownicy nie połączą się z serwerami na tym komputerze.',
+  'safety.loopback': 'Dokończ konfigurację Trybu bezpiecznego',
+  'safety.loopbackHint': 'Windows raz poprosi o administratora. Potem gry w piaskownicy widzą nazwy folderów nad swoimi plikami (Java ich potrzebuje) i mogą łączyć się z serwerami i światami LAN na tym komputerze.',
+  'safety.loopbackOn': 'Gotowe',
+  'safety.loopbackAllow': 'Skonfiguruj',
+  'safety.loopbackDeclined': 'Windows na to nie pozwolił, więc gry w piaskownicy nie mogą jeszcze się uruchomić.',
   'safety.loopbackRetry': 'Zapytaj ponownie',
   'safety.hideToken': 'Ukryj moje logowanie przed modami',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Wybierz folder, z którego mogą korzystać gry w piaskownicy',
   'engine.safety.prepareFailed': 'Tryb bezpieczny nie mógł przygotować piaskownicy, więc gra się nie uruchomiła: {error}',
   'engine.safety.preparing': 'Przygotowywanie trybu bezpiecznego dla {name}',
-  'engine.scan.badFile': '{file} nie jest plikiem tej instancji'
+  'engine.scan.badFile': '{file} nie jest plikiem tej instancji',
+  'engine.safety.setupNeeded': 'Tryb bezpieczny potrzebuje jednorazowej zgody administratora, zanim gry w piaskownicy będą mogły się uruchomić. Zezwól na to w Ustawienia → Tryb bezpieczny albo wyłącz piaskownicę dla tej instancji.'
 }
 export default dict

@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Game dan mod-nya bisa memakai instance-nya, file game itu sendiri, dan internet, tapi tidak bisa memakai browser, login launcher lain, dokumen, kunci SSH, atau dompet kripto kamu. Program yang dijalankan mod ikut tertutup bersama game.',
   'safety.experimental': 'Eksperimental',
   'safety.windowsOnly': 'Untuk sekarang hanya Windows',
-  'safety.loopback': 'Izinkan game di sandbox menjangkau PC ini',
-  'safety.loopbackHint': 'Untuk server dan dunia LAN yang berjalan di PC ini, mod langsung, dan login pengganti. Windows akan meminta izin administrator sekali.',
-  'safety.loopbackOn': 'Diizinkan',
-  'safety.loopbackAllow': 'Izinkan',
-  'safety.loopbackDeclined': 'Windows tidak diizinkan, jadi game di sandbox tidak bisa menjangkau server di PC ini.',
+  'safety.loopback': 'Selesaikan penyiapan Mode Aman',
+  'safety.loopbackHint': 'Windows meminta administrator sekali. Setelah itu game di sandbox bisa melihat nama folder di atas file-nya (Java memerlukannya) dan menjangkau server serta dunia LAN di PC ini.',
+  'safety.loopbackOn': 'Selesai',
+  'safety.loopbackAllow': 'Siapkan',
+  'safety.loopbackDeclined': 'Windows tidak mengizinkan, jadi game di sandbox belum bisa dimulai.',
   'safety.loopbackRetry': 'Tanya lagi',
   'safety.hideToken': 'Sembunyikan login-ku dari mod',
   'safety.hideTokenHint':
@@ -64,6 +64,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Pilih folder yang boleh dipakai game di sandbox',
   'engine.safety.prepareFailed': 'Mode Aman gagal menyiapkan sandbox, jadi game tidak dijalankan: {error}',
   'engine.safety.preparing': 'Menyiapkan Mode Aman untuk {name}',
-  'engine.scan.badFile': '{file} bukan file dari instance ini'
+  'engine.scan.badFile': '{file} bukan file dari instance ini',
+  'engine.safety.setupNeeded': 'Mode Aman memerlukan izin administrator sekali sebelum game di sandbox bisa dimulai. Izinkan di Pengaturan → Mode Aman, atau matikan sandbox untuk instance ini.'
 }
 export default dict

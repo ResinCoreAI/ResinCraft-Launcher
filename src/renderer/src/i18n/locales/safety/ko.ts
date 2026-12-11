@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     '게임과 모드는 자기 인스턴스, 게임 자체 파일, 인터넷만 쓸 수 있고, 브라우저, 다른 런처의 로그인 정보, 문서, SSH 키, 암호화폐 지갑은 쓸 수 없어요. 모드가 시작한 프로그램은 게임과 함께 종료돼요.',
   'safety.experimental': '실험적',
   'safety.windowsOnly': '지금은 Windows만 지원',
-  'safety.loopback': '샌드박스 게임이 이 PC에 연결하도록 허용',
-  'safety.loopbackHint': '이 PC에서 실행 중인 서버와 LAN 월드, 라이브 모드, 로그인 대체용이에요. Windows가 한 번 관리자 권한을 요청해요.',
-  'safety.loopbackOn': '허용됨',
-  'safety.loopbackAllow': '허용',
-  'safety.loopbackDeclined': 'Windows에서 허용되지 않아 샌드박스 게임이 이 PC의 서버에 연결할 수 없어요.',
+  'safety.loopback': '안전 모드 설정 마치기',
+  'safety.loopbackHint': 'Windows가 관리자 권한을 한 번 요청합니다. 그러면 샌드박스의 게임이 파일 위 폴더 이름을 볼 수 있고(Java에 필요), 이 PC의 서버와 LAN 월드에 연결할 수 있습니다.',
+  'safety.loopbackOn': '완료',
+  'safety.loopbackAllow': '설정',
+  'safety.loopbackDeclined': 'Windows가 허용하지 않아 샌드박스의 게임을 아직 시작할 수 없습니다.',
   'safety.loopbackRetry': '다시 요청',
   'safety.hideToken': '모드에게 내 로그인 숨기기',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': '샌드박스 게임이 쓸 수 있는 폴더 선택',
   'engine.safety.prepareFailed': '안전 모드가 샌드박스를 준비하지 못해 게임을 시작하지 않았어요: {error}',
   'engine.safety.preparing': '{name}의 안전 모드 준비 중',
-  'engine.scan.badFile': '{file}은(는) 이 인스턴스의 파일이 아니에요'
+  'engine.scan.badFile': '{file}은(는) 이 인스턴스의 파일이 아니에요',
+  'engine.safety.setupNeeded': '샌드박스에서 게임을 시작하려면 안전 모드에 관리자 허가가 한 번 필요합니다. 설정 → 안전 모드에서 허용하거나 이 인스턴스의 샌드박스를 끄세요.'
 }
 export default dict

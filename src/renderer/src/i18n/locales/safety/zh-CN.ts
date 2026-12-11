@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     '游戏及其模组可以使用自己的实例、游戏本身的文件和网络，但不能使用你的浏览器、其他启动器的登录信息、文档、SSH 密钥或加密货币钱包。模组启动的程序会随游戏一起关闭。',
   'safety.experimental': '实验性',
   'safety.windowsOnly': '目前仅限 Windows',
-  'safety.loopback': '允许沙盒中的游戏连接这台电脑',
-  'safety.loopbackHint': '用于在这台电脑上运行的服务器和 LAN 世界、实时模组以及登录替身。Windows 会请求一次管理员权限。',
-  'safety.loopbackOn': '已允许',
-  'safety.loopbackAllow': '允许',
-  'safety.loopbackDeclined': 'Windows 未获许可，因此沙盒中的游戏无法连接这台电脑上的服务器。',
+  'safety.loopback': '完成安全模式设置',
+  'safety.loopbackHint': 'Windows 会请求一次管理员权限。之后沙盒中的游戏可以看到其文件上层文件夹的名称（Java 需要），并能连接此电脑上的服务器和 LAN 世界。',
+  'safety.loopbackOn': '已完成',
+  'safety.loopbackAllow': '设置',
+  'safety.loopbackDeclined': 'Windows 未允许，沙盒中的游戏暂时无法启动。',
   'safety.loopbackRetry': '再次请求',
   'safety.hideToken': '对模组隐藏我的登录信息',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': '选择沙盒中的游戏可以使用的文件夹',
   'engine.safety.prepareFailed': '安全模式无法设置沙盒，因此游戏没有启动：{error}',
   'engine.safety.preparing': '正在为 {name} 准备安全模式',
-  'engine.scan.badFile': '{file} 不是此实例的文件'
+  'engine.scan.badFile': '{file} 不是此实例的文件',
+  'engine.safety.setupNeeded': '沙盒中的游戏启动前，安全模式需要一次管理员许可。请在 设置 → 安全模式 中允许，或为此实例关闭沙盒。'
 }
 export default dict

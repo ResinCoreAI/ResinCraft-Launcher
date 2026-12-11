@@ -186,7 +186,7 @@ fn refused_grant(p: &Path) -> bool {
 }
 
 /// Windows and Program Files: every AppContainer may read them already.
-fn system_readable(p: &Path) -> bool {
+pub(crate) fn system_readable(p: &Path) -> bool {
     let n = norm(p);
     ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"]
         .iter()
@@ -488,7 +488,7 @@ pub fn log_text(b: &Blocked) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub supported: bool,
-    /// The localhost exemption covers every container.
+    /// The one-time admin step is done: every container may reach localhost and list the profiles folder.
     pub loopback: bool,
     /// Windows was asked and the player said no (not asked again).
     pub loopback_declined: bool,
@@ -496,7 +496,7 @@ pub struct Status {
 
 pub fn status(settings: &Settings) -> Status {
     #[cfg(windows)]
-    let loopback = windows::loopback_ok();
+    let loopback = windows::setup_done(&windows::games_needs());
     #[cfg(not(windows))]
     let loopback = false;
     Status { supported: supported(), loopback, loopback_declined: settings.safety_loopback_asked && !loopback }
@@ -512,7 +512,7 @@ pub async fn handle(channel: &str, args: crate::core::Args) -> anyhow::Result<se
         "safety:allowLoopback" => {
             #[cfg(windows)]
             {
-                let asked = tokio::task::spawn_blocking(|| windows::ensure_loopback(true)).await?;
+                let asked = tokio::task::spawn_blocking(|| windows::setup(true, &windows::games_needs())).await?;
                 settings::set(serde_json::json!({ "safetyLoopbackAsked": true })).await?;
                 if let Err(e) = asked {
                     crate::bail_tr!("safety.loopbackFailed", "Windows didn't let sandboxed games reach this PC: {error}", error = e.to_string());

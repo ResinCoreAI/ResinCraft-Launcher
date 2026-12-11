@@ -77,6 +77,11 @@ fn claim_taskbar_identity() {
 pub fn run() {
     // The uninstaller's "save your chat history": no window, just the file (chat.rs).
     let args: Vec<String> = std::env::args().collect();
+    // Safety Mode's one-time admin step, run elevated by the launcher itself (game/sandbox/windows.rs `setup`).
+    #[cfg(windows)]
+    if let Some(i) = args.iter().position(|a| a == "--safety-setup") {
+        std::process::exit(game::sandbox::windows::elevated_setup(&args[i + 1..]));
+    }
     if let Some(i) = args.iter().position(|a| a == "--export-chats") {
         let folder = args.get(i + 1).map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
         std::process::exit(chat::export_cli(&folder));

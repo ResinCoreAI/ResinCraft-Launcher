@@ -658,6 +658,7 @@ export default {
   'engine.safety.pickFolder': 'Choose a folder sandboxed games may use',
   'engine.safety.prepareFailed': "Safety Mode couldn't set up the sandbox, so the game didn't start: {error}",
   'engine.safety.preparing': 'Preparing Safety Mode for {name}',
+  'engine.safety.setupNeeded': 'Safety Mode needs a one-time permission from an administrator before sandboxed games can start. Allow it in Settings → Safety Mode, or turn the sandbox off for this instance.',
   'engine.scan.badFile': "{file} isn't a file of this instance",
   'engine.scan.blocked': "{name} wasn't started: ResinCraft found malware in its mods",
   'engine.scan.notQuarantined': "That file isn't in quarantine any more",

@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'Os jogos e seus mods podem usar a própria instância, os arquivos do jogo e a internet, mas não seus navegadores, os logins de outros launchers, documentos, chaves SSH ou carteiras de criptomoedas. Programas que um mod inicia fecham junto com o jogo.',
   'safety.experimental': 'Experimental',
   'safety.windowsOnly': 'Só no Windows por enquanto',
-  'safety.loopback': 'Deixar jogos em sandbox acessarem este PC',
-  'safety.loopbackHint': 'Para servidores e mundos LAN rodando neste PC, mods ao vivo e o login substituto. O Windows pede um administrador uma vez.',
-  'safety.loopbackOn': 'Permitido',
-  'safety.loopbackAllow': 'Permitir',
-  'safety.loopbackDeclined': 'O Windows não recebeu permissão, então jogos em sandbox não conseguem acessar servidores neste PC.',
+  'safety.loopback': 'Terminar de configurar o Modo Seguro',
+  'safety.loopbackHint': 'O Windows pede um administrador uma vez. Depois, os jogos no sandbox veem os nomes das pastas acima dos seus arquivos (o Java precisa deles) e alcançam servidores e mundos LAN neste PC.',
+  'safety.loopbackOn': 'Pronto',
+  'safety.loopbackAllow': 'Configurar',
+  'safety.loopbackDeclined': 'O Windows não permitiu, então os jogos no sandbox ainda não podem iniciar.',
   'safety.loopbackRetry': 'Perguntar de novo',
   'safety.hideToken': 'Esconder meu login dos mods',
   'safety.hideTokenHint':
@@ -64,6 +64,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'Escolha uma pasta que jogos em sandbox podem usar',
   'engine.safety.prepareFailed': 'O Modo Seguro não conseguiu preparar o sandbox, então o jogo não iniciou: {error}',
   'engine.safety.preparing': 'Preparando o Modo Seguro para {name}',
-  'engine.scan.badFile': '{file} não é um arquivo desta instância'
+  'engine.scan.badFile': '{file} não é um arquivo desta instância',
+  'engine.safety.setupNeeded': 'O Modo Seguro precisa uma vez da permissão de um administrador antes que os jogos no sandbox possam iniciar. Permita em Configurações → Modo Seguro ou desative o sandbox para esta instância.'
 }
 export default dict

@@ -10,11 +10,11 @@ const dict: SafetyStrings = {
     'ゲームとそのMODが使えるのは、インスタンス、ゲーム自体のファイル、インターネットです。ブラウザー、ほかのランチャーのサインイン情報、ドキュメント、SSH キー、暗号資産ウォレットは使えません。MODが起動したプログラムはゲームと一緒に終了します。',
   'safety.experimental': '試験運用',
   'safety.windowsOnly': '現在は Windows のみ',
-  'safety.loopback': 'サンドボックス内のゲームからこのPCへの接続を許可',
-  'safety.loopbackHint': 'このPCで動いているサーバーやLANワールド、ライブMOD、サインインの代理のためのものです。Windows が一度だけ管理者の許可を求めます。',
-  'safety.loopbackOn': '許可済み',
-  'safety.loopbackAllow': '許可',
-  'safety.loopbackDeclined': 'Windows で許可されなかったため、サンドボックス内のゲームはこのPCのサーバーに接続できません。',
+  'safety.loopback': 'セーフティモードの設定を完了する',
+  'safety.loopbackHint': 'Windows が一度だけ管理者の許可を求めます。その後、サンドボックス内のゲームはファイルの上位フォルダーの名前を見られるようになり（Java に必要です）、この PC のサーバーや LAN ワールドに接続できます。',
+  'safety.loopbackOn': '完了',
+  'safety.loopbackAllow': '設定する',
+  'safety.loopbackDeclined': 'Windows が許可しなかったため、サンドボックス内のゲームはまだ起動できません。',
   'safety.loopbackRetry': 'もう一度確認',
   'safety.hideToken': 'サインイン情報をMODから隠す',
   'safety.hideTokenHint':
@@ -63,6 +63,7 @@ const dict: SafetyStrings = {
   'engine.safety.pickFolder': 'サンドボックス内のゲームが使えるフォルダーを選択',
   'engine.safety.prepareFailed': 'セーフティモードがサンドボックスを準備できなかったため、ゲームは起動しませんでした: {error}',
   'engine.safety.preparing': '{name} のセーフティモードを準備中',
-  'engine.scan.badFile': '{file} はこのインスタンスのファイルではありません'
+  'engine.scan.badFile': '{file} はこのインスタンスのファイルではありません',
+  'engine.safety.setupNeeded': 'サンドボックス内のゲームを起動する前に、セーフティモードには一度だけ管理者の許可が必要です。設定 → セーフティモード で許可するか、このインスタンスのサンドボックスをオフにしてください。'
 }
 export default dict
