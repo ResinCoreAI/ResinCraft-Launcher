@@ -263,6 +263,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       list: fn('content:list'),
       toggle: fn('content:toggle'),
       related: fn('content:related'),
+      modConfigs: fn('content:modConfigs'),
       remove: fn('content:remove'),
       checkUpdates: fn('content:checkUpdates'),
       update: fn('content:update'),

@@ -19,6 +19,7 @@ pub mod jarmeta;
 pub mod links;
 pub mod lists;
 pub mod manual;
+pub mod modconfig;
 pub mod moddeps;
 pub mod modrinth;
 pub mod multicore;
@@ -152,6 +153,8 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         // [instanceId] → installs what the instance's mods need and don't have (autodeps.rs).
         "content:missingDeps" => json(autodeps::fill_now(&args.get::<String>(0)?).await?),
         "content:related" => json(moddeps::related_files(&args.get::<String>(0)?, args.get(1)?, args.get(2)?).await?),
+        // Mod settings: [instanceId] → the mods with config files, and the config files no mod matched (modconfig.rs).
+        "content:modConfigs" => json(modconfig::mod_configs(&args.get::<String>(0)?).await?),
         "content:remove" => {
             // Recycle Bin, not a permanent delete.
             modrinth::remove_content(&args.get::<String>(0)?, args.get(1)?, &args.get::<String>(2)?).await?;
