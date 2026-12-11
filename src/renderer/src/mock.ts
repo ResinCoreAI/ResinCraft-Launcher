@@ -698,7 +698,9 @@ export function mockApi(): ResinApi {
         await wait(undefined, 800)
         runs.modsChanged(id)
         return 'Resin VR'
-      }
+      },
+      // ?vivecraftAddon in the preview: a mod that needs Vivecraft.
+      needsVivecraft: async () => (new URLSearchParams(location.search).has('vivecraftAddon') ? ['vivecraft-addon-1.2.0-fabric.jar'] : [])
     },
     optifine: {
       browse: async () => 'C:\\Users\\you\\Downloads\\OptiFine_1.21.1_HD_U_J1.jar',

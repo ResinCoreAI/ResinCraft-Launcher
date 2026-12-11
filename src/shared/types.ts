@@ -3988,6 +3988,8 @@ export interface ResinApi {
     runtimes(): Promise<VrRuntimes>
     /** Adds the VR mod's Fabric build to a vanilla instance (its VR game starts with Fabric); which mod was added. */
     install(instanceId: string): Promise<string>
+    /** The instance's mods (files that are on) that need Vivecraft: automatic VR then plays with Vivecraft. */
+    needsVivecraft(instanceId: string): Promise<string[]>
   }
   /** Settings → Safety Mode's sandbox (game/sandbox). */
   safety: {

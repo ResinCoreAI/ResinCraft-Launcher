@@ -4607,6 +4607,8 @@ const dict: Dict = {
   "vr.mod.hint": "하나만 켤 수 있습니다. 자동은 직접 추가한 Vivecraft를 유지하고, 없으면 Resin VR을 씁니다. 다른 하나는 삭제하지 않고 끕니다.",
   "vr.mod.auto": "자동",
   "vr.keptVivecraft": "Vivecraft를 추가했으므로 이 인스턴스는 Vivecraft로 플레이하고 Resin VR은 꺼진 채로 둡니다.",
+  "vr.neededBy": "{names}에 Vivecraft가 필요해서 이 인스턴스는 Vivecraft로 플레이합니다 (Resin VR은 꺼 둡니다).",
+  "vr.neededByWarn": "{names}에 Vivecraft가 필요해 Resin VR로는 불러올 수 없습니다. 아래에서 자동 또는 Vivecraft를 고르세요.",
   "vr.hint": "VR 헤드셋으로 플레이: Meta Quest와 Rift, HTC Vive, Valve Index, Windows Mixed Reality 및 기타 SteamVR·OpenXR 헤드셋. 클릭 한 번으로 이 버전용 Resin VR를 추가합니다.",
   "vr.installing": "이 버전용 Resin VR 추가 중…",
   "vr.added": "{name}을(를) 추가했습니다. SteamVR 또는 Quest Link를 실행하고 헤드셋을 연결한 뒤 플레이하세요.",

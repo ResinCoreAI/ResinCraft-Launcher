@@ -501,6 +501,8 @@ export default {
   "vr.mod.hint": "Only one can be on. Automatic keeps a Vivecraft you added yourself, and otherwise uses Resin VR. The other one is turned off, not deleted.",
   "vr.mod.auto": "Automatic",
   "vr.keptVivecraft": "You added Vivecraft, so this instance plays with it and Resin VR stays off.",
+  "vr.neededBy": "{names} needs Vivecraft, so this instance plays with Vivecraft (Resin VR stays off).",
+  "vr.neededByWarn": "{names} needs Vivecraft and won’t load with Resin VR. Pick Automatic or Vivecraft below.",
   "vr.hint": "Play with a VR headset: Meta Quest and Rift, HTC Vive, Valve Index, Windows Mixed Reality and other SteamVR or OpenXR headsets. One click adds Resin VR made for this version.",
   "vr.installing": "Adding Resin VR made for this version…",
   "vr.added": "{name} is added. Start SteamVR or Quest Link and connect your headset, then play.",

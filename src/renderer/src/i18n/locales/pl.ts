@@ -4706,6 +4706,8 @@ const dict: Dict = {
   "vr.mod.hint": "Włączony może być tylko jeden. Automatycznie zostaje Vivecraft dodany przez ciebie, a jeśli go nie ma, Resin VR. Drugi jest wyłączany, nie usuwany.",
   "vr.mod.auto": "Automatycznie",
   "vr.keptVivecraft": "Dodałeś Vivecraft, więc ta instancja gra z nim, a Resin VR pozostaje wyłączony.",
+  "vr.neededBy": "{names} wymaga Vivecraft, więc ta instancja gra z Vivecraft (Resin VR zostaje wyłączony).",
+  "vr.neededByWarn": "{names} wymaga Vivecraft i nie załaduje się z Resin VR. Wybierz poniżej Automatycznie lub Vivecraft.",
   "vr.hint": "Graj w goglach VR: Meta Quest i Rift, HTC Vive, Valve Index, Windows Mixed Reality i inne gogle SteamVR lub OpenXR. Jedno kliknięcie dodaje Resin VR dla tej wersji.",
   "vr.installing": "Dodawanie Resin VR dla tej wersji…",
   "vr.added": "Dodano {name}. Uruchom SteamVR lub Quest Link i podłącz gogle, a potem graj.",

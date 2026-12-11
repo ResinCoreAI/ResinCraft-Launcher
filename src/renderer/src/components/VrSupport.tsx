@@ -29,11 +29,11 @@ function vrModOf(m: ContentItem): VrModChoice | undefined {
 }
 
 /**
- * The VR mod this instance plays with (game/vr.rs `wanted`): the player's pick; automatic, a Vivecraft the player
- * added; else Resin VR.
+ * The VR mod this instance plays with (game/vr.rs `wanted`): the player's pick; automatic, Vivecraft when a mod needs
+ * it (Resin VR 2 isn't Vivecraft, so Vivecraft add-ons don't load with it) or the player added it; else Resin VR.
  */
-function wantedVrMod(mods: ContentItem[], pick?: VrModChoice): VrModChoice {
-  return pick ?? (mods.some((m) => vrModOf(m) === 'vivecraft') ? 'vivecraft' : 'resinvr')
+function wantedVrMod(mods: ContentItem[], pick: VrModChoice | undefined, needing: string[]): VrModChoice {
+  return pick ?? (needing.length || mods.some((m) => vrModOf(m) === 'vivecraft') ? 'vivecraft' : 'resinvr')
 }
 
 type Pick = { projectId: string; name: string; versionId: string }
@@ -91,6 +91,8 @@ export function InstanceVr({ inst }: { inst: Instance }) {
   const [vrMods, setVrMods] = useState<ContentItem[]>([])
   const [busy, setBusy] = useState<'on' | 'off'>()
   const [runtimes, setRuntimes] = useState<VrRuntimes | null>()
+  // The mods that are on and need Vivecraft (their titles, else file names).
+  const [needing, setNeeding] = useState<string[]>([])
   // A vanilla instance plays in VR too: its VR game starts with Fabric and the VR mod alone (game/vr.rs). Not with
   // OptiFine on vanilla, which starts through launchwrapper.
   const vanilla = inst.loader === 'vanilla'
@@ -99,17 +101,19 @@ export function InstanceVr({ inst }: { inst: Instance }) {
   const on = !!mod?.enabled
 
   const look = (pick = inst.vrMod) =>
-    api.content
-      .list(inst.id, 'mod')
-      .then((all) => {
-        const vr = all.filter((m) => vrModOf(m))
-        const want = wantedVrMod(vr, pick)
+    Promise.all([api.content.list(inst.id, 'mod'), api.vr.needsVivecraft(inst.id).catch(() => [] as string[])])
+      .then(([all, files]) => {
+        // An add-on that needs Vivecraft may be named like it; it isn't a VR mod of its own.
+        const vr = all.filter((m) => vrModOf(m) && !files.includes(m.filename))
+        const names = files.map((f) => all.find((m) => m.filename === f)?.title ?? f)
+        const want = wantedVrMod(vr, pick, names)
+        setNeeding(names)
         const mine = vr.filter((m) => vrModOf(m) === want)
         setVrMods(vr)
         setMod(mine.find((m) => m.enabled) ?? mine[0] ?? null)
       })
       .catch(() => setMod(null))
-  const want = wantedVrMod(vrMods, inst.vrMod)
+  const want = wantedVrMod(vrMods, inst.vrMod, needing)
   /** The other VR mod's copies that are on: off they go, only one VR mod can be on. */
   const others = (w: VrModChoice) => vrMods.filter((m) => m.enabled && vrModOf(m) !== w)
 
@@ -159,7 +163,7 @@ export function InstanceVr({ inst }: { inst: Instance }) {
       toast((e as Error).message, 'error')
       return
     }
-    const w = choice === 'auto' ? wantedVrMod(vrMods) : choice
+    const w = choice === 'auto' ? wantedVrMod(vrMods, undefined, needing) : choice
     if (on && w !== vrModOf(mod!)) {
       const mine = vrMods.filter((m) => vrModOf(m) === w)
       await set(true, w, mine.find((m) => m.enabled) ?? mine[0] ?? null)
@@ -191,9 +195,11 @@ export function InstanceVr({ inst }: { inst: Instance }) {
             </b>
             <span>{status}</span>
             {modded && vanilla && <div className="hint">{t('vr.vanilla')}</div>}
-            {modded && vrMods.some((m) => vrModOf(m) === 'vivecraft') && !inst.vrMod && want === 'vivecraft' && (
+            {modded && !needing.length && vrMods.some((m) => vrModOf(m) === 'vivecraft') && !inst.vrMod && want === 'vivecraft' && (
               <div className="hint">{t('vr.keptVivecraft')}</div>
             )}
+            {modded && needing.length > 0 && inst.vrMod !== 'resinvr' && <div className="hint">{t('vr.neededBy', { names: needing.join(', ') })}</div>}
+            {modded && needing.length > 0 && inst.vrMod === 'resinvr' && <div className="hint warn">{t('vr.neededByWarn', { names: needing.join(', ') })}</div>}
             {modded && runtimes !== undefined && (
               <div className={found ? 'hint' : 'hint warn'}>
                 {found ? t('vr.runtime.found', { names: runtimeNames(runtimes!) }) : t('vr.runtime.none')}

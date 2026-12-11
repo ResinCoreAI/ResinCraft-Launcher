@@ -143,6 +143,12 @@ pub fn links_of(path: &Path) -> Links {
     open_zip(path).map(|mut z| links_in(&mut z, 0)).unwrap_or_default()
 }
 
+/// A local jar's own links (blocking; empty when it can't be read). Quicker than [`links_of`]: the jars bundled
+/// inside aren't opened.
+pub fn own_links_of(path: &Path) -> Links {
+    open_zip(path).map(|mut z| links_in(&mut z, 1)).unwrap_or_default()
+}
+
 /// Given every mod file's links and whether it is on, the files to change too when `picked` are turned `on`:
 /// turning off takes the files on that need what goes off (and what needs those); turning on brings the files off
 /// that provide what the picked ones need (and what those need), unless a file that's on already provides it.

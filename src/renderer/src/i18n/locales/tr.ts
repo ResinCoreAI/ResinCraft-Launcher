@@ -4625,6 +4625,8 @@ const dict: Dict = {
   "vr.mod.hint": "Yalnızca biri açık olabilir. Otomatik, kendin eklediğin Vivecraft'ı tutar; yoksa Resin VR'ı kullanır. Diğeri silinmez, kapatılır.",
   "vr.mod.auto": "Otomatik",
   "vr.keptVivecraft": "Vivecraft'ı sen ekledin, bu yüzden bu kurulum onunla oynar ve Resin VR kapalı kalır.",
+  "vr.neededBy": "{names} Vivecraft gerektiriyor, bu yüzden bu kurulum Vivecraft ile oynuyor (Resin VR kapalı kalıyor).",
+  "vr.neededByWarn": "{names} Vivecraft gerektiriyor ve Resin VR ile yüklenmez. Aşağıdan Otomatik ya da Vivecraft seç.",
   "vr.hint": "VR başlığıyla oyna: Meta Quest ve Rift, HTC Vive, Valve Index, Windows Mixed Reality ve diğer SteamVR veya OpenXR başlıkları. Tek tıkla bu sürüm için Resin VR eklenir.",
   "vr.installing": "Bu sürüm için Resin VR ekleniyor…",
   "vr.added": "{name} eklendi. SteamVR veya Quest Link'i başlatıp başlığını bağla, sonra oyna.",

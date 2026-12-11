@@ -4615,6 +4615,8 @@ const dict: Dict = {
   "vr.mod.hint": "Hanya satu yang bisa aktif. Otomatis mempertahankan Vivecraft yang kamu tambahkan sendiri, selain itu memakai Resin VR. Yang lain dimatikan, tidak dihapus.",
   "vr.mod.auto": "Otomatis",
   "vr.keptVivecraft": "Kamu menambahkan Vivecraft, jadi instance ini memakainya dan Resin VR tetap mati.",
+  "vr.neededBy": "{names} butuh Vivecraft, jadi instance ini main dengan Vivecraft (Resin VR tetap mati).",
+  "vr.neededByWarn": "{names} butuh Vivecraft dan tidak bisa dimuat dengan Resin VR. Pilih Otomatis atau Vivecraft di bawah.",
   "vr.hint": "Main dengan headset VR: Meta Quest dan Rift, HTC Vive, Valve Index, Windows Mixed Reality, dan headset SteamVR atau OpenXR lainnya. Sekali klik menambahkan Resin VR untuk versi ini.",
   "vr.installing": "Menambahkan Resin VR untuk versi ini…",
   "vr.added": "{name} ditambahkan. Jalankan SteamVR atau Quest Link dan sambungkan headset, lalu main.",

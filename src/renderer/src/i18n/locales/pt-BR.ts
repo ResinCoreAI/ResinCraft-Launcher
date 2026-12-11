@@ -4656,6 +4656,8 @@ const dict: Dict = {
   "vr.mod.hint": "Só um pode ficar ligado. Automático mantém um Vivecraft que você mesmo adicionou e, se não houver, usa o Resin VR. O outro é desligado, não apagado.",
   "vr.mod.auto": "Automático",
   "vr.keptVivecraft": "Você adicionou o Vivecraft, então esta instância joga com ele e o Resin VR fica desligado.",
+  "vr.neededBy": "{names} precisa do Vivecraft, então esta instância joga com Vivecraft (o Resin VR fica desligado).",
+  "vr.neededByWarn": "{names} precisa do Vivecraft e não carrega com o Resin VR. Escolha Automático ou Vivecraft abaixo.",
   "vr.hint": "Jogue com um headset de RV: Meta Quest e Rift, HTC Vive, Valve Index, Windows Mixed Reality e outros headsets SteamVR ou OpenXR. Um clique adiciona o Resin VR feito para esta versão.",
   "vr.installing": "Adicionando o Resin VR para esta versão…",
   "vr.added": "{name} foi adicionado. Abra o SteamVR ou o Quest Link e conecte o headset; depois jogue.",

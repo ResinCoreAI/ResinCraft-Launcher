@@ -4602,6 +4602,8 @@ const dict: Dict = {
   "vr.mod.hint": "只能开启一个。自动会保留你自己添加的 Vivecraft，否则使用 Resin VR。另一个会被关闭，不会被删除。",
   "vr.mod.auto": "自动",
   "vr.keptVivecraft": "你添加了 Vivecraft，所以这个实例用它来玩，Resin VR 保持关闭。",
+  "vr.neededBy": "{names} 需要 Vivecraft，所以此实例使用 Vivecraft（Resin VR 保持关闭）。",
+  "vr.neededByWarn": "{names} 需要 Vivecraft，无法与 Resin VR 一起加载。请在下方选择“自动”或 Vivecraft。",
   "vr.hint": "用 VR 头显游玩：Meta Quest 和 Rift、HTC Vive、Valve Index、Windows Mixed Reality 以及其他 SteamVR 或 OpenXR 头显。一键添加适配此版本的 Resin VR。",
   "vr.installing": "正在添加适配此版本的 Resin VR…",
   "vr.added": "已添加 {name}。启动 SteamVR 或 Quest Link 并连接头显，然后开始游戏。",

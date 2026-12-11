@@ -220,7 +220,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       fetchPng: fn('skins:fetchPng')
     },
     java: { list: fn('java:list'), browse: fn('java:browse') },
-    vr: { runtimes: fn('vr:runtimes'), install: fn('vr:install') },
+    vr: { runtimes: fn('vr:runtimes'), install: fn('vr:install'), needsVivecraft: fn('vr:needsVivecraft') },
     safety: { status: fn('safety:status'), allowLoopback: fn('safety:allowLoopback'), addFolder: fn('safety:addFolder'), allowFolder: fn('safety:allowFolder') },
     gamepad: { connected: fn('gamepad:connected') },
     community: {

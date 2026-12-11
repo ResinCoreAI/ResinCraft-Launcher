@@ -53,6 +53,10 @@ pub async fn handle(channel: &str, _args: Args) -> Result<Value> {
             let id: String = _args.get(0)?;
             json(install_vanilla(&id).await?)
         }
+        "vr:needsVivecraft" => {
+            let id: String = _args.get(0)?;
+            json(vivecraft_needed_by(&crate::core::instances::get(&id).await?).await)
+        }
         _ => bail!("Unknown request: {channel}"),
     }
 }
@@ -237,12 +241,13 @@ pub fn chosen(inst: &Instance) -> Option<VrMod> {
     }
 }
 
-/// The VR mod this instance plays with: the player's choice; automatic, a Vivecraft in the mods folder (the player added
-/// it, on or off: the launcher only adds Vivecraft where Resin VR has no build, and then there's no Resin VR to keep);
-/// else Resin VR.
-pub fn wanted(mod_files: &[String], choice: Option<VrMod>) -> VrMod {
+/// The VR mod this instance plays with: the player's choice; automatic, Vivecraft when a mod that's on needs it
+/// (`needs_vivecraft`: Resin VR 2's mod id is `resinvr`, so a Vivecraft add-on won't load with it) or a Vivecraft is in
+/// the mods folder (the player added it, on or off: the launcher only adds Vivecraft where Resin VR has no build, and
+/// then there's no Resin VR to keep); else Resin VR.
+pub fn wanted(mod_files: &[String], choice: Option<VrMod>, needs_vivecraft: bool) -> VrMod {
     choice.unwrap_or_else(|| {
-        if mod_files.iter().any(|f| VrMod::of_file(f) == Some(VrMod::Vivecraft)) {
+        if needs_vivecraft || mod_files.iter().any(|f| VrMod::of_file(f) == Some(VrMod::Vivecraft)) {
             VrMod::Vivecraft
         } else {
             VrMod::Resin
@@ -292,6 +297,56 @@ pub fn clash(mod_files: &[String], want: VrMod) -> Vec<String> {
     }
 }
 
+/// Vivecraft's mod id, which add-ons for it list as a required dependency.
+const VIVECRAFT_ID: &str = "vivecraft";
+
+/// Of the mod files that are on, with their metadata, the add-ons that need Vivecraft. Read from the metadata, not the
+/// file name: an add-on may be named `vivecraft-…` too, and Resin VR 1 (a Vivecraft fork) is Vivecraft itself.
+pub fn needing_vivecraft(mods: &[(String, crate::content::moddeps::Links)]) -> Vec<String> {
+    mods.iter()
+        .filter(|(f, l)| {
+            f.to_lowercase().ends_with(".jar") && l.needs.contains(VIVECRAFT_ID) && !l.ids.contains(VIVECRAFT_ID) && !l.ids.contains("resinvr")
+        })
+        .map(|(f, _)| f.clone())
+        .collect()
+}
+
+/// The instance's mods (files that are on) that need Vivecraft, read from their own metadata.
+pub async fn vivecraft_needed_by(inst: &Instance) -> Vec<String> {
+    if matches!(inst.loader, LoaderType::Horizon | LoaderType::Vanilla) {
+        return Vec::new();
+    }
+    let folder = crate::content::index::folder_of(inst, ContentKind::Mod);
+    let files: Vec<String> = mod_files(inst).await.into_iter().filter(|f| f.to_lowercase().ends_with(".jar")).collect();
+    tokio::task::spawn_blocking(move || {
+        let read: Vec<(String, crate::content::moddeps::Links)> =
+            files.into_iter().map(|f| (f.clone(), crate::content::moddeps::own_links_of(&folder.join(&f)))).collect();
+        needing_vivecraft(&read)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// The VR mod this instance plays with, the mods that need Vivecraft, and the mods folder without those add-ons (one
+/// named `vivecraft-…` isn't a copy of Vivecraft: it must neither be turned off as one nor stand in for it).
+async fn decide(inst: &Instance, files: Vec<String>) -> (VrMod, Vec<String>, Vec<String>) {
+    let needing = vivecraft_needed_by(inst).await;
+    let files: Vec<String> = files.into_iter().filter(|f| !needing.contains(f)).collect();
+    (wanted(&files, chosen(inst), !needing.is_empty()), needing, files)
+}
+
+/// A game log line about mods that need Vivecraft: why Vivecraft is used, or that they won't load with Resin VR.
+fn needing_line(needing: &[String], want: VrMod) -> Option<(String, bool)> {
+    if needing.is_empty() {
+        return None;
+    }
+    let names = needing.join(", ");
+    Some(match want {
+        VrMod::Vivecraft => (format!("VR: {names} needs Vivecraft, so this instance plays with Vivecraft"), false),
+        VrMod::Resin => (format!("VR: {names} needs Vivecraft, but this instance plays with Resin VR (Instance → Settings → VR mod); it may not load"), true),
+    })
+}
+
 async fn mod_files(inst: &Instance) -> Vec<String> {
     let folder = crate::content::index::folder_of(inst, ContentKind::Mod);
     let mut files = Vec::new();
@@ -309,8 +364,13 @@ pub async fn one_vr_mod(inst: &Instance) -> Vec<(String, bool)> {
         return Vec::new();
     }
     let files = mod_files(inst).await;
-    let want = wanted(&files, chosen(inst));
-    let mut lines = Vec::new();
+    // Only when both VR mods are on is there anything to do (and a reason to read the mods' metadata).
+    let on = |m: VrMod| files.iter().any(|f| VrMod::of_file(f) == Some(m) && !f.to_lowercase().ends_with(".disabled"));
+    if !(on(VrMod::Resin) && on(VrMod::Vivecraft)) {
+        return Vec::new();
+    }
+    let (want, needing, files) = decide(inst, files).await;
+    let mut lines: Vec<(String, bool)> = needing_line(&needing, want).into_iter().collect();
     for n in clash(&files, want) {
         match crate::content::modrinth::toggle_content(&inst.id, ContentKind::Mod, &n).await {
             Ok(()) => lines.push((format!("VR: this instance plays with {}, so {n} is turned off (only one VR mod can be on)", want.name()), false)),
@@ -329,9 +389,9 @@ pub async fn before_launch(inst: &Instance) -> Vec<(String, bool)> {
     }
     let running = tokio::task::spawn_blocking(runtime_running).await.ok().flatten();
     let files = mod_files(inst).await;
-    let want = wanted(&files, chosen(inst));
+    let (want, needing, files) = decide(inst, files).await;
     let step = plan(&files, running.is_some(), want);
-    let mut lines = Vec::new();
+    let mut lines: Vec<(String, bool)> = if running.is_some() { needing_line(&needing, want).into_iter().collect() } else { Vec::new() };
     for n in step.disable {
         let why = if running.is_some() {
             format!("this instance plays with {}", want.name())
@@ -569,6 +629,27 @@ mod tests {
     }
 
     #[test]
+    fn mods_that_need_vivecraft() {
+        use crate::content::moddeps::Links;
+        let set = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<std::collections::BTreeSet<_>>();
+        let jar = |f: &str, ids: &[&str], needs: &[&str]| (f.to_string(), Links { ids: set(ids), needs: set(needs) });
+        let mods = vec![
+            // Named like Vivecraft, but an add-on: its metadata needs it.
+            jar("vivecraft-addon-1.0.jar", &["vrextras"], &["vivecraft", "fabric-api"]),
+            jar("cool-vr-hands.jar", &["vrhands"], &["vivecraft"]),
+            jar("off-addon.jar.disabled", &["off"], &["vivecraft"]),
+            jar("sodium.jar", &["sodium"], &["fabric-api"]),
+            // Vivecraft itself, and Resin VR 1 (a Vivecraft fork, mod id vivecraft).
+            jar("vivecraft-1.21.1-1.3.15-fabric.jar", &["vivecraft"], &[]),
+            jar("ResinVR-1.0.0-forge-1.20.1.jar", &["vivecraft"], &[]),
+        ];
+        assert_eq!(needing_vivecraft(&mods), vec!["vivecraft-addon-1.0.jar".to_string(), "cool-vr-hands.jar".to_string()]);
+        assert_eq!(needing_line(&[], VrMod::Resin), None);
+        assert!(needing_line(&["a.jar".into()], VrMod::Resin).is_some_and(|(_, warn)| warn));
+        assert!(needing_line(&["a.jar".into()], VrMod::Vivecraft).is_some_and(|(_, warn)| !warn));
+    }
+
+    #[test]
     fn the_player_picks_the_vr_mod() {
         let files = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let (r, v) = (VrMod::Resin, VrMod::Vivecraft);
@@ -577,12 +658,15 @@ mod tests {
         assert_eq!(VrMod::of_file("vivecraft-config.properties"), None);
         // Automatic: a Vivecraft the player added wins, on or off; else Resin VR.
         let both = files(&["ResinVR-2.0.0-fabric-1.21.1.jar", "vivecraft-1.21.1-1.3.15-fabric.jar"]);
-        assert_eq!(wanted(&both, None), v);
-        assert_eq!(wanted(&files(&["vivecraft-1.21.1.jar.disabled", "ResinVR-2.0.0.jar"]), None), v);
-        assert_eq!(wanted(&files(&["ResinVR-2.0.0.jar"]), None), r);
-        assert_eq!(wanted(&files(&["sodium.jar"]), None), r);
+        assert_eq!(wanted(&both, None, false), v);
+        assert_eq!(wanted(&files(&["vivecraft-1.21.1.jar.disabled", "ResinVR-2.0.0.jar"]), None, false), v);
+        assert_eq!(wanted(&files(&["ResinVR-2.0.0.jar"]), None, false), r);
+        assert_eq!(wanted(&files(&["sodium.jar"]), None, false), r);
+        // A mod that needs Vivecraft: automatic plays with Vivecraft even with only Resin VR there.
+        assert_eq!(wanted(&files(&["ResinVR-2.0.0.jar"]), None, true), v);
         // The player's choice wins over what's there.
-        assert_eq!(wanted(&both, Some(r)), r);
+        assert_eq!(wanted(&both, Some(r), false), r);
+        assert_eq!(wanted(&files(&["ResinVR-2.0.0.jar"]), Some(r), true), r);
         // Both on: the other one is turned off, with VR mode or without.
         assert_eq!(clash(&both, v), files(&["ResinVR-2.0.0-fabric-1.21.1.jar"]));
         assert_eq!(clash(&both, r), files(&["vivecraft-1.21.1-1.3.15-fabric.jar"]));

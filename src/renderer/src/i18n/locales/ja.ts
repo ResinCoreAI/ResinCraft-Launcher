@@ -4611,6 +4611,8 @@ const dict: Dict = {
   "vr.mod.hint": "オンにできるのは1つだけです。自動では、自分で追加した Vivecraft を残し、なければ Resin VR を使います。もう一方はオフになり、削除はされません。",
   "vr.mod.auto": "自動",
   "vr.keptVivecraft": "Vivecraft を追加したので、このインスタンスはそれで遊び、Resin VR はオフのままです。",
+  "vr.neededBy": "{names} は Vivecraft が必要なので、このインスタンスは Vivecraft で遊びます (Resin VR はオフのまま)。",
+  "vr.neededByWarn": "{names} は Vivecraft が必要で、Resin VR では読み込まれません。下で「自動」か Vivecraft を選んでください。",
   "vr.hint": "VRヘッドセットでプレイ：Meta Quest・Rift、HTC Vive、Valve Index、Windows Mixed Reality、その他のSteamVR／OpenXRヘッドセットに対応。クリック一つでこのバージョン用のResin VRを追加します。",
   "vr.installing": "このバージョン用のResin VRを追加中…",
   "vr.added": "{name}を追加しました。SteamVRかQuest Linkを起動してヘッドセットを接続し、プレイしてください。",

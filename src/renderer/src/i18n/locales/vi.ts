@@ -4612,6 +4612,8 @@ const dict: Dict = {
   "vr.mod.hint": "Chỉ bật được một cái. Tự động giữ Vivecraft bạn tự thêm, nếu không thì dùng Resin VR. Cái còn lại bị tắt, không bị xóa.",
   "vr.mod.auto": "Tự động",
   "vr.keptVivecraft": "Bạn đã thêm Vivecraft, nên phiên bản này chơi bằng nó và Resin VR vẫn tắt.",
+  "vr.neededBy": "{names} cần Vivecraft nên phiên bản này chơi với Vivecraft (Resin VR vẫn tắt).",
+  "vr.neededByWarn": "{names} cần Vivecraft và sẽ không tải được với Resin VR. Chọn Tự động hoặc Vivecraft bên dưới.",
   "vr.hint": "Chơi với kính VR: Meta Quest và Rift, HTC Vive, Valve Index, Windows Mixed Reality và các kính SteamVR hoặc OpenXR khác. Một cú nhấp sẽ thêm Resin VR dành cho phiên bản này.",
   "vr.installing": "Đang thêm Resin VR cho phiên bản này…",
   "vr.added": "Đã thêm {name}. Mở SteamVR hoặc Quest Link và kết nối kính, rồi chơi.",

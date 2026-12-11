@@ -4674,6 +4674,8 @@ const dict: Dict = {
   "vr.mod.hint": "Включён может быть только один. «Автоматически» оставляет Vivecraft, который вы добавили сами, иначе использует Resin VR. Второй выключается, но не удаляется.",
   "vr.mod.auto": "Автоматически",
   "vr.keptVivecraft": "Вы добавили Vivecraft, поэтому эта сборка играет с ним, а Resin VR остаётся выключенным.",
+  "vr.neededBy": "{names} требует Vivecraft, поэтому эта сборка играет с Vivecraft (Resin VR остаётся выключенным).",
+  "vr.neededByWarn": "{names} требует Vivecraft и не загрузится с Resin VR. Выберите ниже «Автоматически» или Vivecraft.",
   "vr.hint": "Играйте в VR-шлеме: Meta Quest и Rift, HTC Vive, Valve Index, Windows Mixed Reality и другие шлемы SteamVR или OpenXR. Один клик добавляет Resin VR для этой версии.",
   "vr.installing": "Добавляем Resin VR для этой версии…",
   "vr.added": "{name} добавлен. Запустите SteamVR или Quest Link и подключите шлем, затем играйте.",

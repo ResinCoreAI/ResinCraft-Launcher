@@ -4604,6 +4604,8 @@ const dict: Dict = {
   "vr.mod.hint": "เปิดได้ทีละตัวเท่านั้น อัตโนมัติจะเก็บ Vivecraft ที่คุณติดตั้งเองไว้ ถ้าไม่มีจะใช้ Resin VR ตัวที่ไม่ได้ใช้จะถูกปิด ไม่ถูกลบ",
   "vr.mod.auto": "อัตโนมัติ",
   "vr.keptVivecraft": "คุณติดตั้ง Vivecraft เอง อินสแตนซ์นี้จึงเล่นด้วย Vivecraft และปิด Resin VR ไว้",
+  "vr.neededBy": "{names} ต้องใช้ Vivecraft อินสแตนซ์นี้จึงเล่นด้วย Vivecraft (ปิด Resin VR ไว้)",
+  "vr.neededByWarn": "{names} ต้องใช้ Vivecraft และจะโหลดไม่ได้กับ Resin VR เลือก อัตโนมัติ หรือ Vivecraft ด้านล่าง",
   "vr.hint": "เล่นด้วยแว่น VR: Meta Quest และ Rift, HTC Vive, Valve Index, Windows Mixed Reality และแว่น SteamVR หรือ OpenXR อื่น ๆ คลิกเดียวเพิ่ม Resin VR ที่ทำมาสำหรับเวอร์ชันนี้",
   "vr.installing": "กำลังเพิ่ม Resin VR สำหรับเวอร์ชันนี้…",
   "vr.added": "เพิ่ม {name} แล้ว เปิด SteamVR หรือ Quest Link แล้วต่อแว่น จากนั้นเล่นได้เลย",

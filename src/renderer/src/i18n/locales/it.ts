@@ -4663,6 +4663,8 @@ const dict: Dict = {
   "vr.mod.hint": "Può esserne attiva solo una. Automatico tiene un Vivecraft che hai aggiunto tu, altrimenti usa Resin VR. L'altra viene spenta, non eliminata.",
   "vr.mod.auto": "Automatico",
   "vr.keptVivecraft": "Hai aggiunto Vivecraft, quindi questa istanza gioca con quello e Resin VR resta spenta.",
+  "vr.neededBy": "{names} richiede Vivecraft, quindi questa istanza gioca con Vivecraft (Resin VR resta spento).",
+  "vr.neededByWarn": "{names} richiede Vivecraft e non si carica con Resin VR. Scegli Automatico o Vivecraft qui sotto.",
   "vr.hint": "Gioca con un visore VR: Meta Quest e Rift, HTC Vive, Valve Index, Windows Mixed Reality e altri visori SteamVR o OpenXR. Un clic aggiunge Resin VR per questa versione.",
   "vr.installing": "Aggiunta di Resin VR per questa versione…",
   "vr.added": "{name} è stato aggiunto. Avvia SteamVR o Quest Link e collega il visore, poi gioca.",
