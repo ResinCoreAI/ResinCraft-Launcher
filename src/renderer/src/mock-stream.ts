@@ -1,0 +1,160 @@
+// Preview stand-in for streamer chat and alerts (src-tauri/src/stream): Twitch starts connected, YouTube connects with
+// a fake Google page after a few seconds, and chat lines and alerts arrive every few seconds while Stream chat and
+// alerts is on (Settings → Streaming), so the settings' preview and the panel (?stream) both move. Admin → Streaming's
+// relay side is `mockStreamAdmin`.
+import type { ResinApi, StreamEvent, StreamPlatform, StreamSettings, StreamStatus } from '@shared/types'
+
+type Cb<T> = (v: T) => void
+const listeners = { event: new Set<Cb<StreamEvent>>(), status: new Set<Cb<StreamStatus>>(), settings: new Set<Cb<StreamSettings>>() }
+const on =
+  <T>(set: Set<Cb<T>>) =>
+  (cb: Cb<T>) => {
+    set.add(cb)
+    return () => void set.delete(cb)
+  }
+
+let settings: StreamSettings = {
+  // ?stream (the panel alone) shows chat at once.
+  enabled: new URLSearchParams(location.search).has('stream'),
+  twitch: { chat: true, follows: true, gifts: true, raids: true },
+  youtube: { chat: true, follows: true, gifts: true, raids: false },
+  tiktok: { chat: true, follows: true, gifts: true, raids: false },
+  panel: { enabled: true, corner: 'top-right', width: 340, height: 420, opacity: 0.85, fontSize: 14, chat: true, alerts: true, key: 'Ctrl+Shift+L', showOnStream: false },
+  obs: { enabled: false, port: 0, token: '' }
+}
+const off = (available: boolean) => ({ available, connected: false, user: null, state: 'off' as const, error: null, quota: null })
+let status: StreamStatus = {
+  twitch: { ...off(true), connected: true, user: 'Puirkle' },
+  youtube: off(true),
+  tiktok: off(false),
+  obsUrl: null,
+  obsError: null,
+  followsGame: true,
+  capture: 'windows'
+}
+const recent: StreamEvent[] = []
+
+function setStatus(next: Partial<StreamStatus>) {
+  status = { ...status, ...next }
+  const live = (p: 'twitch' | 'youtube') => (status[p].connected ? (settings.enabled ? 'live' : 'off') : 'off')
+  status.twitch = { ...status.twitch, state: status.twitch.error ? 'error' : live('twitch') }
+  status.youtube = { ...status.youtube, state: status.youtube.error ? 'error' : live('youtube'), quota: status.youtube.connected ? { used: 214, budget: 1800 } : null }
+  status.obsUrl = settings.enabled && settings.obs.enabled ? `http://127.0.0.1:47620/stream/${settings.obs.token}` : null
+  listeners.status.forEach((cb) => cb(status))
+}
+
+function emit(e: StreamEvent, filtered = true) {
+  if (filtered) {
+    const s = settings[e.platform]
+    const group = e.kind === 'chat' ? 'chat' : ['follow', 'sub', 'resub', 'member', 'milestone'].includes(e.kind) ? 'follows' : e.kind === 'raid' ? 'raids' : 'gifts'
+    if (!s[group]) return
+  }
+  recent.push(e)
+  if (recent.length > 60) recent.shift()
+  listeners.event.forEach((cb) => cb(e))
+}
+
+const CHATTERS = [
+  { user: 'SteveMines', color: '#7dd3fc' },
+  { user: 'Alex_Builds', color: '#fca5a5' },
+  { user: 'creeper_kid', color: '#86efac' },
+  { user: 'RedstoneRita', color: '#fcd34d' },
+  { user: 'Notchling', color: '#c4b5fd' }
+]
+const LINES = ['that castle is huge', 'what shaders are these?', 'gg', 'LUL the creeper', 'how many hours on this world?', 'first time here, hi!', 'build a moat next', 'which modpack is this?']
+let n = 0
+function tick() {
+  if (!settings.enabled) return
+  n++
+  const at = Date.now()
+  const id = `mock-${at}`
+  const yt = status.youtube.connected && n % 3 === 0
+  const who = CHATTERS[n % CHATTERS.length]
+  emit({ id, platform: yt ? 'youtube' : 'twitch', kind: 'chat', user: who.user, color: yt ? undefined : who.color, text: LINES[n % LINES.length], at, badges: n % 5 === 0 ? ['moderator'] : undefined })
+  if (n % 4 !== 0) return
+  const alerts: Omit<StreamEvent, 'id' | 'at'>[] = [
+    { platform: 'twitch', kind: 'follow', user: 'creeper_kid' },
+    { platform: 'twitch', kind: 'resub', user: 'SteveMines', months: 7, tier: '1', text: 'still the comfiest stream' },
+    { platform: 'twitch', kind: 'bits', user: 'RedstoneRita', count: 500, amount: '500', text: 'for the diamonds' },
+    { platform: 'twitch', kind: 'giftsub', user: '', count: 5, tier: '1' },
+    { platform: 'twitch', kind: 'raid', user: 'Notchling', count: 42 },
+    { platform: 'youtube', kind: 'superchat', user: 'Alex_Builds', amount: '$5.00', text: 'love this build' }
+  ]
+  emit({ ...alerts[(n / 4) % alerts.length], id: `${id}-a`, at })
+}
+setInterval(tick, 3500)
+
+function testEvents() {
+  const at = Date.now()
+  emit({ id: `test-${at}-c`, platform: 'twitch', kind: 'chat', user: 'ResinCraft', color: '#9ec5ff', text: 'Hello from ResinCraft! 👋', at, badges: ['moderator'] }, false)
+  emit({ id: `test-${at}-f`, platform: 'twitch', kind: 'follow', user: 'ResinCraft', at }, false)
+  emit({ id: `test-${at}-s`, platform: 'youtube', kind: 'superchat', user: 'ResinCraft', amount: '$5.00', text: 'Great build!', at }, false)
+}
+
+const wait = <T>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms))
+
+export function mockStream(): Pick<ResinApi, 'stream'> {
+  return {
+    stream: {
+      settings: () => wait(settings, 50),
+      setSettings: async (patch) => {
+        settings = {
+          ...settings,
+          ...patch,
+          twitch: { ...settings.twitch, ...patch.twitch },
+          youtube: { ...settings.youtube, ...patch.youtube, raids: false },
+          tiktok: { ...settings.tiktok, ...patch.tiktok, raids: false },
+          panel: { ...settings.panel, ...patch.panel },
+          obs: { ...settings.obs, ...patch.obs }
+        }
+        if (settings.obs.enabled && !settings.obs.token) settings.obs.token = Math.random().toString(16).slice(2).padEnd(32, '7')
+        listeners.settings.forEach((cb) => cb(settings))
+        setStatus({})
+        return settings
+      },
+      status: () => wait((setStatus({}), status), 50),
+      recent: () => wait([...recent], 50),
+      connectTwitch: async () => {
+        setTimeout(() => setStatus({ twitch: { ...status.twitch, connected: true, user: 'Puirkle', error: null } }), 6000)
+        return wait({ userCode: 'WDJB-MJHT', verificationUri: 'https://www.twitch.tv/activate?device-code=WDJBMJHT', expiresIn: 1800 })
+      },
+      connectYoutube: async () => {
+        setTimeout(() => setStatus({ youtube: { ...status.youtube, connected: true, user: 'Puirkle Plays', error: null } }), 5000)
+        return wait({ url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=preview' })
+      },
+      cancelConnect: async () => {},
+      disconnect: async (p: StreamPlatform) => {
+        if (p === 'twitch' || p === 'youtube') setStatus({ [p]: { ...status[p], connected: false, user: null, error: null } })
+        return status
+      },
+      test: async () => testEvents(),
+      obsReset: async () => {
+        settings = { ...settings, obs: { ...settings.obs, token: Math.random().toString(16).slice(2).padEnd(32, '3') } }
+        setStatus({})
+        return status
+      },
+      setStrings: async () => {},
+      onEvent: on(listeners.event),
+      onStatus: on(listeners.status),
+      onSettings: on(listeners.settings)
+    }
+  }
+}
+
+/** Admin → Streaming (`/api/stream-admin…` over adminCall), as the relay's stream.rs answers. */
+const admin = {
+  configured: true,
+  settings: { perUserPolls: 1800, minIntervalSecs: 8, dailyQuota: 10000, unitsPerPoll: 5, unitsPerLookup: 100 },
+  streamers: [
+    { uuid: '8667ba71b85a4004af54457a9734eed7', name: 'Puirkle', channel: 'Puirkle Plays', connectedAt: 1765400000, polls: 214, lookups: 3, units: 1370, lastAt: Math.floor(Date.now() / 1000) - 40 },
+    { uuid: '1f2e3d4c5b6a49788796a5b4c3d2e1f0', name: 'SteveMines', channel: 'Steve Mines', connectedAt: 1765300000, polls: 611, lookups: 1, units: 3155, lastAt: Math.floor(Date.now() / 1000) - 7200 },
+    { uuid: '2a3b4c5d6e7f40818293a4b5c6d7e8f9', name: 'Alex_Builds', channel: 'Alex Builds', connectedAt: 1765200000, polls: 0, lookups: 0, units: 0, lastAt: null }
+  ]
+}
+export function mockStreamAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
+  if (method === 'POST' && path === '/api/stream-admin/settings') {
+    admin.settings = { ...admin.settings, ...(b as Partial<typeof admin.settings>) }
+  }
+  const used = admin.streamers.reduce((n, s) => n + s.units, 0)
+  return { ...admin, day: new Date().toISOString().slice(0, 10), used, quota: admin.settings.dailyQuota }
+}

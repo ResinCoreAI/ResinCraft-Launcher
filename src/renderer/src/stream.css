@@ -1,0 +1,223 @@
+/* Streamer chat and alerts: the panel over the game (pages/StreamPanel.tsx), its preview in Settings → Streaming
+   (components/StreamingSettings.tsx). Flat and neutral: dark rows on whatever is behind, no blur, no glow. */
+
+html.stream-mode,
+html.stream-mode body,
+html.stream-mode #root {
+  background: transparent;
+  overflow: hidden;
+}
+
+.stream-view {
+  --stream-o: 0.85;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #ececee;
+  font-family: var(--font);
+  line-height: 1.4;
+  pointer-events: none;
+}
+.stream-view.bottom {
+  flex-direction: column-reverse;
+}
+.stream-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+}
+.stream-view.top .stream-chat {
+  justify-content: flex-start;
+}
+.stream-view.top .stream-chat > :first-child {
+  margin-top: auto;
+}
+.stream-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stream-line {
+  background: rgba(20, 20, 23, var(--stream-o));
+  border-radius: 6px;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+  animation: stream-in 0.18s var(--ease);
+}
+.stream-line.faint {
+  color: #a1a1aa;
+}
+.stream-mark {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: #71717a;
+}
+.twitch .stream-mark {
+  background: #a970ff;
+}
+.youtube .stream-mark {
+  background: #ff4e45;
+}
+.tiktok .stream-mark {
+  background: #25f4ee;
+}
+.stream-badge {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 4px;
+  vertical-align: -0.12em;
+  color: #a1a1aa;
+}
+.stream-who {
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.stream-alert {
+  background: rgba(20, 20, 23, var(--stream-o));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid #71717a;
+  border-radius: 8px;
+  padding: 8px 12px;
+  animation: stream-in 0.22s var(--ease);
+  transition: opacity 0.4s;
+}
+.stream-alert.twitch {
+  border-left-color: #a970ff;
+}
+.stream-alert.youtube {
+  border-left-color: #ff4e45;
+}
+.stream-alert.leaving {
+  opacity: 0;
+}
+.stream-alert b {
+  display: block;
+}
+.stream-detail {
+  display: block;
+  color: #a1a1aa;
+}
+.stream-chip {
+  float: right;
+  margin-left: 8px;
+  font-weight: 600;
+}
+
+@keyframes stream-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-line,
+  .stream-alert {
+    animation: none;
+  }
+}
+
+/* Settings → Streaming */
+.stream-platform .stream-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stream-platform .stream-head .text {
+  flex: 1;
+}
+.stream-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.stream-dot.twitch {
+  background: #a970ff;
+}
+.stream-dot.youtube {
+  background: #ff4e45;
+}
+.stream-dot.tiktok {
+  background: #25f4ee;
+}
+.stream-state.live {
+  color: var(--success);
+}
+.stream-state.error {
+  color: var(--danger);
+}
+.stream-state.quota {
+  color: var(--warning);
+}
+.stream-code {
+  font-family: var(--mono);
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.stream-shows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.stream-shows label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+.stream-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+}
+.stream-range input {
+  flex: 1;
+}
+.stream-range output {
+  min-width: 52px;
+  text-align: right;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.stream-url {
+  font-family: var(--mono);
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.stream-preview {
+  position: relative;
+  height: 220px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: repeating-linear-gradient(45deg, var(--surface-2) 0 12px, var(--surface) 12px 24px);
+  overflow: hidden;
+}
+.stream-preview .stream-view {
+  position: absolute;
+  inset: 10px;
+}
+.chip.beta {
+  color: var(--warning);
+}

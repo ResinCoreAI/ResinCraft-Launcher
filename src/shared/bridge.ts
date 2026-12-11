@@ -484,6 +484,22 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       reveal: fn('files:reveal')
     },
     overlay: { state: fn('overlay:state'), close: fn('overlay:close'), opened: on('overlay') },
+    stream: {
+      settings: fn('stream:settings'),
+      setSettings: fn('stream:setSettings'),
+      status: fn('stream:status'),
+      recent: fn('stream:recent'),
+      connectTwitch: fn('stream:connectTwitch'),
+      connectYoutube: fn('stream:connectYoutube'),
+      cancelConnect: fn('stream:cancelConnect'),
+      disconnect: fn('stream:disconnect'),
+      test: fn('stream:test'),
+      obsReset: fn('stream:obsReset'),
+      setStrings: fn('stream:setStrings'),
+      onEvent: on('stream'),
+      onStatus: on('streamStatus'),
+      onSettings: on('streamSettings')
+    },
     fmch: {
       status: fn('fmch:status'),
       createAccount: fn('fmch:createAccount'),

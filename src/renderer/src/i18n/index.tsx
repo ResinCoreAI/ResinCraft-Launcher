@@ -151,6 +151,11 @@ function pick(msg: Msg, count: number | undefined): string {
   return msg[plurals.select(count)] ?? msg.other
 }
 
+/** The message behind `key` in the current language, unformatted (plural forms kept): for pages outside the UI. */
+export function message(key: Key): Msg {
+  return (dict[key] ?? en[key]) as Msg
+}
+
 /** Translates `key`, filling {placeholders} from `params`. A numeric `count` param chooses the plural form. */
 export function t(key: Key, params?: Params): string {
   const own = dict[key]
