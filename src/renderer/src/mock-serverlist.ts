@@ -21,6 +21,7 @@ import { mockCommunityAdmin } from './mock-community'
 import { mockChatAdmin, mockDriveAdmin } from './mock-chat'
 import { mockResinAdmin } from './mock-resin'
 import { mockStreamAdmin } from './mock-stream'
+import { mockFmchAdmin } from './mock-fmch'
 import { mockWalletAdmin, walletAdminOn } from './mock-wallet'
 import { mockEngine } from './mock-engine'
 
@@ -213,6 +214,7 @@ function relayMock(method: string, path: string, b: Record<string, any>): unknow
   if (p === '/api/chat-admin' || p.startsWith('/api/chat-admin/')) return mockChatAdmin(method, p, b)
   if (p === '/api/resin-admin' || p.startsWith('/api/resin-admin/')) return mockResinAdmin(method, path, b)
   if (p === '/api/stream-admin' || p.startsWith('/api/stream-admin/')) return mockStreamAdmin(method, p, b)
+  if (p === '/api/fmch-admin' || p.startsWith('/api/fmch-admin/')) return mockFmchAdmin(method, p, b)
   if (p === '/api/community-admin' || p.startsWith('/api/community-admin/')) return mockCommunityAdmin(method, p === '/api/community-admin' ? '/api/community-admin/queue' : p, b)
   if (p === '/api/storage' || p.startsWith('/api/storage/')) return mockDriveAdmin(method, p, b, new URLSearchParams(path.split('?')[1] ?? '').get('folder'))
   if (method === 'POST' && p === '/api/users/2fa/setup')

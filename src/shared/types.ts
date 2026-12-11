@@ -4815,7 +4815,21 @@ export interface SharedInstApi {
 // ---------- FreeMcHosting (fmch/) ----------
 
 /** Codes in an `fmch:<code>[:detail]` error. `bannedIp` is never retried. */
-export type FmchErrorCode = 'disabled' | 'signIn' | 'notLinked' | 'bannedIp' | 'notFound' | 'notEnoughCredits' | 'rateLimited' | 'unreachable' | 'api'
+export type FmchErrorCode =
+  | 'disabled'
+  | 'signIn'
+  | 'needsAccount'
+  | 'notLinked'
+  | 'bannedIp'
+  | 'notFound'
+  | 'notEnoughCredits'
+  | 'rateLimited'
+  | 'unreachable'
+  | 'unavailable'
+  | 'pending'
+  | 'linkExpired'
+  | 'linkCancelled'
+  | 'api'
 
 export interface FmchAccount {
   id: string
@@ -4825,8 +4839,12 @@ export interface FmchAccount {
 export interface FmchStatus {
   /** The fmchPreview setting. Nothing else is filled while it's off. */
   enabled: boolean
-  /** Calls go to the stand-in, not FMCH (true until FMCH's API exists). */
+  /** Calls go to the stand-in (dev builds without ResinCraft Relay), not FMCH through the relay. */
   mock?: boolean
+  /** FMCH is on ResinCraft Relay (false: the relay doesn't have it yet, or this build has no relay). */
+  available?: boolean
+  /** Mods and plugins can be installed (the stand-in only, until the relay does it). */
+  addons?: boolean
   /** An account is in use (the link belongs to it). */
   signedIn?: boolean
   /** It's a Microsoft account, so FMCH can make an account for it (createAccount); others link their own. */
@@ -4874,7 +4892,8 @@ export interface FmchApi {
   /** Makes an FMCH account for the Microsoft account in use and links it. */
   createAccount(): Promise<FmchAccount>
   linkStart(): Promise<FmchLinkStart>
-  /** With the authorize `state`, or the token the player pasted. */
+  /** With the authorize `state`, or the token the player pasted. Through the relay it checks once: `fmch:pending` until
+   * the player approved the link in the browser. */
   linkFinish(stateOrToken: string): Promise<FmchAccount>
   unlink(): Promise<void>
   servers(): Promise<FmchServer[]>

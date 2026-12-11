@@ -1,6 +1,7 @@
 // FreeMcHosting in the browser preview, like the engine's own stand-in (fmch/mock.rs): open the Servers page with
 // ?fmch (or ?fmch=banned, ?fmch=token, ?fmch=down, ?fmch=offline for an account that isn't a Microsoft one,
-// ?fmch=sendfail for a mod install that fails while sending). Pretend data only; nothing is sent anywhere.
+// ?fmch=sendfail for a mod install that fails while sending, ?fmch=relay for linking as through ResinCraft Relay,
+// ?fmch=unavailable for a relay without FMCH). Pretend data only; nothing is sent anywhere.
 import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchJob, FmchPlan, FmchPlanFile, FmchServer, ResinApi } from '@shared/types'
 
 interface Item {
@@ -44,6 +45,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   const on = params.has('fmch')
   const kase = params.get('fmch') ?? ''
   let linked: FmchAccount | null = null
+  let relayChecks = 0
   let n = 0
   const servers: { s: FmchServer; since: number; log: FmchConsoleLine[]; addons: FmchAddon[] }[] = []
   const jobs = new Map<string, { job: FmchJob; plan: FmchPlan; since: number; restart: boolean }>()
@@ -137,7 +139,15 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   }
   return {
     fmch: {
-      status: () => wait(on ? { enabled: true, mock: true, signedIn: true, canCreate: kase !== 'offline', linked } : { enabled: false }, 50),
+      status: () =>
+        wait(
+          on
+            ? kase === 'unavailable'
+              ? { enabled: true, mock: false, available: false }
+              : { enabled: true, mock: kase !== 'relay', available: true, addons: kase !== 'relay', signedIn: true, canCreate: kase !== 'offline', linked }
+            : { enabled: false },
+          50
+        ),
       createAccount: () => {
         if (kase === 'banned') return fail('bannedIp')
         linked = { id: 'acc_mock', name: 'Puirkle' }
@@ -149,6 +159,8 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
           : wait(kase === 'token' ? { method: 'token' as const, url: 'https://fmch.invalid/account/link', state: '' } : { method: 'authorize' as const, url: 'https://fmch.invalid/authorize', state: 'mock' }),
       linkFinish: (code) => {
         if (kase === 'token' && code.trim().length < 6) return fail("api:invalidLink: That link code isn't valid or has expired.")
+        // ?fmch=relay: as through ResinCraft Relay, the player approves in the browser a few seconds later.
+        if (kase === 'relay' && ++relayChecks < 3) return fail('pending')
         linked = { id: 'acc_mock', name: 'MockPlayer' }
         return wait(linked)
       },
@@ -220,4 +232,32 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
       }
     }
   }
+}
+
+/** Admin → FreeMcHosting (`/api/fmch-admin…` over adminCall), as the relay's fmch.rs answers. */
+const nowSecs = () => Math.floor(Date.now() / 1000)
+let fmchAdmin = {
+  configured: true,
+  partnerReady: false,
+  missing: ['api_key', 'partner_id'],
+  apiHost: 'api.rscraft.resincore.tech',
+  redirectUrl: 'https://api.rscraft.resincore.tech/api/fmch/callback',
+  callsToday: 1284,
+  errors: [
+    { at: nowSecs() - 600, uuid: '1f2e3d4c5b6a49788796a5b4c3d2e1f0', name: 'SteveMines', what: 'POST /servers/s7/start: 403 this IP address is banned on FreeMcHosting\'s network' },
+    { at: nowSecs() - 5400, uuid: '', name: '', what: 'refresh: FreeMcHosting didn\'t answer' }
+  ],
+  accounts: [
+    { uuid: '8667ba71b85a4004af54457a9734eed7', name: 'Puirkle', fmchId: 'fm_10422', fmchName: 'PuirkleFM', linkedAt: nowSecs() - 86400 * 3, lastUsed: nowSecs() - 90 },
+    { uuid: '1f2e3d4c5b6a49788796a5b4c3d2e1f0', name: 'SteveMines', fmchId: 'fm_10431', fmchName: 'steve.mines', linkedAt: nowSecs() - 86400, lastUsed: nowSecs() - 600 },
+    { uuid: '2a3b4c5d6e7f88818293a4b5c6d7e8f9', name: 'Alex_Builds', fmchId: 'fm_10460', fmchName: 'alexb', linkedAt: nowSecs() - 3600, lastUsed: null }
+  ]
+}
+export function mockFmchAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
+  if (method === 'POST' && path === '/api/fmch-admin/unlink') {
+    const uuid = String(b.uuid ?? '').replace(/-/g, '')
+    if (!fmchAdmin.accounts.some((a) => a.uuid === uuid)) throw new Error('The relay refused: that account has no FreeMcHosting link')
+    fmchAdmin = { ...fmchAdmin, accounts: fmchAdmin.accounts.filter((a) => a.uuid !== uuid) }
+  }
+  return { ...fmchAdmin, linked: fmchAdmin.accounts.length, day: new Date().toISOString().slice(0, 10) }
 }

@@ -1,7 +1,8 @@
 // FreeMcHosting on the Servers page (engine: fmch/): a Microsoft account gets an FMCH account made for it, any
 // account can link one it registered on FMCH; then list, create, start and stop FMCH servers, watch their console and
 // see the credit balance. Credits are earned on FMCH's own site, opened already signed in. Shown only with Settings'
-// fmchPreview on. Until FMCH's API exists the engine answers from a stand-in, marked "Test data" here.
+// fmchPreview on. Everything goes through ResinCraft Relay (it holds FMCH's keys and tokens); in dev builds without a
+// relay the engine answers from a stand-in, marked "Test data" here. A relay without FMCH shows it as unavailable.
 // A banned IP (fmch:bannedIp) stops everything: a clear message, no buttons, no polling, no retries.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Coins, Copy, ExternalLink, Link2, Loader2, Plus, Puzzle, RefreshCw, Send, ShieldAlert, Square, Play, Terminal, Unlink, UserPlus } from 'lucide-react'
@@ -110,6 +111,15 @@ export default function FmchHosting() {
   }, [runningKey, banned, failed, toast])
 
   if (!status?.enabled) return null
+  if (status.available === false)
+    return (
+      <div className="settings-section fmch">
+        <h3>
+          {t('servers.fmch.title')} <span className="fmch-badge">{t('servers.fmch.preview')}</span>
+        </h3>
+        <p className="hint">{t('servers.fmch.unavailable')}</p>
+      </div>
+    )
 
   const act = async (fn: () => Promise<void>) => {
     try {
@@ -177,7 +187,7 @@ export default function FmchHosting() {
           <span>{t('servers.fmch.banned')}</span>
         </div>
       ) : !status.signedIn ? (
-        <p className="hint">{t('servers.fmch.signIn')}</p>
+        <p className="hint">{t(status.mock ? 'servers.fmch.signIn' : 'servers.fmch.signInRelay')}</p>
       ) : !status.linked ? (
         <>
           <p className="hint">{t(status.canCreate ? 'servers.fmch.createAccountHint' : 'servers.fmch.linkHint')}</p>
@@ -225,7 +235,7 @@ export default function FmchHosting() {
                   onConsole={() => setConsoleFor((c) => (c === s.id ? undefined : s.id))}
                   onStart={() => void act(() => api.fmch.start(s.id))}
                   onStop={() => void act(() => api.fmch.stop(s.id))}
-                  onAddons={() => setAddonsFor(s.id)}
+                  onAddons={status.addons === false ? undefined : () => setAddonsFor(s.id)}
                   job={jobs[s.id]}
                   onFail={failed}
                 />
@@ -303,7 +313,8 @@ function FmchRow({
   onConsole: () => void
   onStart: () => void
   onStop: () => void
-  onAddons: () => void
+  /** Left out while mods and plugins can't be installed (through the relay, not yet). */
+  onAddons?: () => void
   job?: FmchJob
   onFail: (e: unknown) => void
 }) {
@@ -342,7 +353,7 @@ function FmchRow({
           <i />
           {t(`servers.fmch.state.${s.status}` as Key)}
         </span>
-        {kind && (
+        {kind && onAddons && (
           <button className="btn" disabled={s.status === 'creating'} onClick={onAddons}>
             <Puzzle /> {t(kind === 'plugins' ? 'servers.fmch.addons.plugins' : 'servers.fmch.addons.mods')}
           </button>
@@ -442,6 +453,11 @@ function FmchConsole({ s, onFail }: { s: FmchServer; onFail: (e: unknown) => voi
   )
 }
 
+/** How often the relay is asked whether the player approved the link, and for how long. */
+const LINK_POLL_MS = 2500
+const LINK_WAIT_MS = 10 * 60_000
+const isCode = (e: unknown, code: string) => e instanceof Error && e.message.startsWith(`fmch:${code}`)
+
 function LinkModal({
   start,
   mock,
@@ -457,7 +473,41 @@ function LinkModal({
 }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [expired, setExpired] = useState(false)
   const token = start.method === 'token'
+  // Through the relay: the browser goes to FMCH and back to the relay, so this asks the relay until it's done (the
+  // player approved, said no, or 10 minutes went by). Closing the window stops it.
+  const waits = !mock && !token
+  useEffect(() => {
+    if (!waits) return
+    let stop = false
+    const until = Date.now() + LINK_WAIT_MS
+    const check = async () => {
+      if (stop) return
+      if (Date.now() > until) return setExpired(true)
+      try {
+        await api.fmch.linkFinish(start.state)
+        if (!stop) await onLinked()
+        return
+      } catch (e) {
+        if (stop) return
+        if (!isCode(e, 'pending')) {
+          if (isCode(e, 'linkExpired')) setExpired(true)
+          else {
+            onFail(e)
+            onClose()
+          }
+          return
+        }
+      }
+      window.setTimeout(() => void check(), LINK_POLL_MS)
+    }
+    const first = window.setTimeout(() => void check(), LINK_POLL_MS)
+    return () => {
+      stop = true
+      window.clearTimeout(first)
+    }
+  }, [waits, start.state])
   const finish = async () => {
     setBusy(true)
     try {
@@ -469,28 +519,33 @@ function LinkModal({
       setBusy(false)
     }
   }
-  const text = mock ? (token ? 'servers.fmch.linkMockToken' : 'servers.fmch.linkMockAuthorize') : token ? 'servers.fmch.linkToken' : 'servers.fmch.linkAuthorize'
+  const text = mock ? (token ? 'servers.fmch.linkMockToken' : 'servers.fmch.linkMockAuthorize') : token ? 'servers.fmch.linkToken' : expired ? 'servers.fmch.error.linkExpired' : 'servers.fmch.linkWaiting'
   return (
     <Modal
       title={t('servers.fmch.linkTitle')}
       onClose={onClose}
       footer={
         <>
-          {!mock && (
+          {!mock && !expired && (
             <button className="btn ghost" onClick={() => void api.app.openExternal(start.url)}>
               <ExternalLink /> {t('servers.fmch.openPage')}
             </button>
           )}
           <button className="btn ghost" onClick={onClose}>
-            {t('common.cancel')}
+            {t(expired ? 'common.close' : 'common.cancel')}
           </button>
-          <button className="btn primary" disabled={busy || (token && code.trim().length === 0)} onClick={() => void finish()}>
-            {busy ? <Loader2 className="spin" /> : <Link2 />} {t('servers.fmch.done')}
-          </button>
+          {!waits && (
+            <button className="btn primary" disabled={busy || (token && code.trim().length === 0)} onClick={() => void finish()}>
+              {busy ? <Loader2 className="spin" /> : <Link2 />} {t('servers.fmch.done')}
+            </button>
+          )}
         </>
       }
     >
-      <p>{t(text as Key)}</p>
+      <p className={waits && !expired ? 'row' : undefined}>
+        {waits && !expired && <Loader2 className="spin" />}
+        {t(text as Key)}
+      </p>
       {token && (
         <div className="field">
           <label>{t('servers.fmch.code')}</label>

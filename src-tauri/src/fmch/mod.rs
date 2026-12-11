@@ -1,20 +1,22 @@
 //! FreeMcHosting (FMCH) in the launcher: link an FMCH account to the ResinCraft account, list, create, start and stop
-//! FMCH servers, see their console and the credit balance. Behind the `fmchPreview` setting (off by default) until
-//! FMCH's API exists; until then every call goes to `MockClient`. The real client will implement `FmchClient` and
-//! replace the mock in `run`.
+//! FMCH servers, see their console and the credit balance. Behind the `fmchPreview` setting (off by default).
 //!
-//! The link belongs to the account in use. A Microsoft account (its UUID, as for ResinCraft Relay) can have an FMCH
-//! account made for it through the API; any other account (offline, no real Minecraft account) registers or signs in
-//! on FMCH and links that. Credits are earned on FMCH's own site, opened already signed in (`fmch:earn`).
-//! FMCH's token is sealed like the launcher's own sign-ins (Windows encrypts it for this user; see `accounts::seal`)
-//! in `fmch-links.json`, never in settings.json and never sent anywhere but FMCH.
+//! Every call goes through ResinCraft Relay (`RelayClient`, relay.rs): the relay is FMCH's OAuth client and holds the
+//! partner key and players' FMCH tokens, so this open-source launcher never has any of them. The relay knows the
+//! player by their relay session, so FMCH needs an account that can use the relay: a Microsoft account (which can
+//! also have an FMCH account made for it) or a Resin Account. When the relay doesn't have FMCH, FMCH shows as
+//! unavailable. `MockClient` stands in only in dev builds without a relay, or with `RESIN_FMCH_MOCK` set.
+//!
+//! `fmch-links.json` keeps only which FMCH account is linked to which account (id, name, when), to show while the
+//! relay can't be reached; never a token. Credits are earned on FMCH's own site, opened already signed in.
 
 pub mod addons;
 pub mod client;
 pub mod mock;
+pub mod relay;
 
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Mutex, OnceLock};
 
 use anyhow::{anyhow, bail, Result};
 use serde::{Deserialize, Serialize};
@@ -27,14 +29,15 @@ use crate::player::accounts;
 
 use client::{CreateServer, FmchAccount, FmchClient, FmchError, FmchServer};
 use mock::MockClient;
+use relay::RelayClient;
 
 const LINKS_FILE: &str = "fmch-links.json";
 
+/// Which FMCH account is linked to an account here. Older files also had a sealed `token`: it's dropped (see
+/// [`scrub_old_tokens`]).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StoredLink {
-    /// Sealed (`accounts::seal`).
-    token: String,
     account: FmchAccount,
     linked_at: i64,
 }
@@ -44,13 +47,44 @@ fn mock() -> &'static MockClient {
     MOCK.get_or_init(MockClient::default)
 }
 
+/// The stand-in's handles for its pretend accounts, by owner key: in memory only, like the stand-in itself.
+fn mock_tokens() -> &'static Mutex<HashMap<String, String>> {
+    static TOKENS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    TOKENS.get_or_init(Default::default)
+}
+
 async fn enabled() -> bool {
     crate::core::settings::get().await.fmch_preview
 }
 
+/// Who answers: the relay, the stand-in, or nobody.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Relay,
+    Mock,
+    /// A build without a relay (and not a dev build): FMCH is unavailable.
+    Off,
+}
+
+fn pick_mode(mock_env: bool, relay_built_in: bool, dev_build: bool) -> Mode {
+    if mock_env {
+        Mode::Mock
+    } else if relay_built_in {
+        Mode::Relay
+    } else if dev_build {
+        Mode::Mock
+    } else {
+        Mode::Off
+    }
+}
+
+fn mode() -> Mode {
+    pick_mode(std::env::var_os("RESIN_FMCH_MOCK").is_some(), crate::server::relay::settings().is_some(), cfg!(debug_assertions))
+}
+
 /// The account in use, which the link belongs to.
 struct Owner {
-    /// The key in `fmch-links.json`: a Microsoft account's UUID, else `other:<account id>`.
+    /// The key in `fmch-links.json`: a relay account's UUID (no dashes), else (stand-in only) `other:<account id>`.
     key: String,
     /// A Microsoft account: FMCH can make an account for it (`create_account`).
     microsoft: bool,
@@ -59,13 +93,19 @@ struct Owner {
     name: String,
 }
 
-async fn owner() -> Result<Owner> {
+async fn owner(mode: Mode) -> Result<Owner> {
+    if let Some(ms) = accounts::active_microsoft_account().await {
+        let uuid = ms.uuid.replace('-', "").to_ascii_lowercase();
+        // With the relay a Resin Account can link too (it has a relay session), but FMCH can't make it an account.
+        if mode == Mode::Relay || !ms.resin {
+            return Ok(Owner { key: uuid.clone(), microsoft: !ms.resin, uuid, name: ms.username });
+        }
+    }
+    if mode == Mode::Relay {
+        return Err(FmchError::NeedsAccount.into());
+    }
     let list = accounts::list_accounts().await?;
     let acc = list.iter().find(|a| a.active).or_else(|| list.first()).ok_or_else(|| anyhow!("fmch:signIn"))?;
-    if let Some(ms) = accounts::active_microsoft_account().await.filter(|a| !a.resin) {
-        let uuid = ms.uuid.replace('-', "").to_ascii_lowercase();
-        return Ok(Owner { key: uuid.clone(), microsoft: true, uuid, name: ms.username });
-    }
     Ok(Owner { key: format!("other:{}", acc.id), microsoft: false, uuid: String::new(), name: acc.username.clone() })
 }
 
@@ -81,24 +121,43 @@ async fn stored(owner: &str) -> Option<StoredLink> {
     links().await.remove(owner)
 }
 
-/// FMCH's token for the account in use, or `fmch:notLinked`.
-async fn token() -> Result<(String, String)> {
-    let owner = owner().await?.key;
-    let link = stored(&owner).await.ok_or(FmchError::NotLinked)?;
-    let token = accounts::unseal(Some(&link.token)).map_err(|_| FmchError::NotLinked)?;
-    if token.is_empty() {
-        return Err(FmchError::NotLinked.into());
+/// fmch-links.json from before the relay held FMCH's tokens had a sealed token per link: rewritten once without it.
+async fn scrub_old_tokens() {
+    static DONE: OnceLock<()> = OnceLock::new();
+    if DONE.set(()).is_err() {
+        return;
     }
-    Ok((owner, token))
+    let path = paths::root().join(LINKS_FILE);
+    let Ok(raw) = tokio::fs::read_to_string(&path).await else { return };
+    if raw.contains("\"token\"") {
+        let _ = save_links(&links().await).await;
+    }
+}
+
+/// The owner's link and the stand-in's handle for it (empty with the relay, which knows the player by their session).
+async fn token(mode: Mode) -> Result<(String, String)> {
+    let owner = owner(mode).await?.key;
+    if mode == Mode::Relay {
+        return Ok((owner, String::new()));
+    }
+    let tok = mock_tokens().lock().unwrap_or_else(|e| e.into_inner()).get(&owner).cloned().ok_or(FmchError::NotLinked)?;
+    Ok((owner, tok))
 }
 
 async fn keep(owner: &str, token: &str, account: &FmchAccount) -> Result<()> {
+    if !token.is_empty() {
+        mock_tokens().lock().unwrap_or_else(|e| e.into_inner()).insert(owner.to_string(), token.to_string());
+    }
     let mut map = links().await;
-    map.insert(owner.to_string(), StoredLink { token: accounts::seal(token), account: account.clone(), linked_at: now_ms() });
+    if map.get(owner).is_some_and(|l| &l.account == account) {
+        return Ok(());
+    }
+    map.insert(owner.to_string(), StoredLink { account: account.clone(), linked_at: now_ms() });
     save_links(&map).await
 }
 
 async fn forget(owner: &str) -> Result<()> {
+    mock_tokens().lock().unwrap_or_else(|e| e.into_inner()).remove(owner);
     let mut map = links().await;
     if map.remove(owner).is_some() {
         save_links(&map).await?;
@@ -133,63 +192,102 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         }
         bail!("fmch:disabled");
     }
-    run(mock(), channel, args).await
+    scrub_old_tokens().await;
+    match mode() {
+        Mode::Relay => run(&RelayClient, Mode::Relay, channel, args).await,
+        Mode::Mock => run(mock(), Mode::Mock, channel, args).await,
+        Mode::Off if channel == "fmch:status" => json(jv!({ "enabled": true, "mock": false, "available": false })),
+        Mode::Off => Err(FmchError::Unavailable.into()),
+    }
 }
 
-async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
+/// `fmch:status` with the relay: whether it has FMCH, and this account's link there (kept here to show offline).
+async fn relay_status() -> Result<Value> {
+    let Ok(owner) = owner(Mode::Relay).await else {
+        return json(jv!({ "enabled": true, "mock": false, "available": true, "addons": false, "signedIn": false, "canCreate": false, "linked": null }));
+    };
+    let (available, can_create, linked) = match RelayClient.status().await {
+        Ok(st) => {
+            match &st.account {
+                Some(a) => keep(&owner.key, "", a).await?,
+                None => forget(&owner.key).await?,
+            }
+            (st.configured, st.can_create, st.account)
+        }
+        Err(FmchError::Unavailable) => (false, false, None),
+        // The relay can't be reached now: what was linked last, and the calls will say what's wrong.
+        Err(_) => (true, owner.microsoft, stored(&owner.key).await.map(|l| l.account)),
+    };
+    json(jv!({
+        "enabled": true,
+        "mock": false,
+        "available": available,
+        // Mods and plugins through the relay don't exist yet (the stand-in only).
+        "addons": false,
+        "signedIn": true,
+        "canCreate": available && can_create && owner.microsoft,
+        "linked": linked
+    }))
+}
+
+async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Result<Value> {
     match channel {
+        "fmch:status" if mode == Mode::Relay => relay_status().await,
         "fmch:status" => {
-            let owner = owner().await.ok();
+            let owner = owner(mode).await.ok();
             let linked = match &owner {
-                Some(o) => stored(&o.key).await.map(|l| l.account),
-                None => None,
+                Some(o) if mock_tokens().lock().unwrap_or_else(|e| e.into_inner()).contains_key(&o.key) => stored(&o.key).await.map(|l| l.account),
+                _ => None,
             };
             json(jv!({
                 "enabled": true,
                 "mock": true,
+                "available": true,
+                "addons": true,
                 "signedIn": owner.is_some(),
                 "canCreate": owner.as_ref().is_some_and(|o| o.microsoft),
                 "linked": linked
             }))
         }
         "fmch:createAccount" => {
-            let owner = owner().await?;
+            let owner = owner(mode).await?;
             if !owner.microsoft {
-                bail!("fmch:signIn");
+                return Err(FmchError::NeedsMicrosoft.into());
             }
             let linked = c.create_account(&owner.uuid, &owner.name).await?;
             keep(&owner.key, &linked.token, &linked.account).await?;
             json(linked.account)
         }
         "fmch:linkStart" => {
-            owner().await?;
+            owner(mode).await?;
             json(c.start_link().await?)
         }
+        // With the relay: one check whether the player approved the link in the browser (`fmch:pending` until then;
+        // the UI asks again every few seconds, for 10 minutes at most).
         "fmch:linkFinish" => {
-            let owner = owner().await?;
+            let owner = owner(mode).await?;
             let given: String = args.get(0)?;
             let linked = c.finish_link(&given).await?;
             keep(&owner.key, &linked.token, &linked.account).await?;
             json(linked.account)
         }
         "fmch:unlink" => {
-            let owner = owner().await?.key;
-            if let Ok((_, tok)) = token().await {
-                // Forgotten here even when FMCH can't be told (unreachable, already unlinked).
-                let _ = c.unlink(&tok).await;
-            }
+            let owner = owner(mode).await?.key;
+            let tok = token(mode).await.map(|(_, t)| t).unwrap_or_default();
+            // Forgotten here even when FMCH or the relay can't be told (unreachable, already unlinked).
+            let _ = c.unlink(&tok).await;
             forget(&owner).await?;
             done()
         }
         "fmch:servers" => {
-            let (owner, tok) = token().await?;
+            let (owner, tok) = token(mode).await?;
             match c.servers(&tok).await {
                 Ok(list) => json(list.into_iter().map(view).collect::<Vec<_>>()),
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
         "fmch:create" => {
-            let (owner, tok) = token().await?;
+            let (owner, tok) = token(mode).await?;
             let req: CreateServer = args.get(0)?;
             match c.create_server(&tok, &req).await {
                 Ok(s) => json(view(s)),
@@ -197,7 +295,7 @@ async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
             }
         }
         "fmch:start" | "fmch:stop" => {
-            let (owner, tok) = token().await?;
+            let (owner, tok) = token(mode).await?;
             let id: String = args.get(0)?;
             let r = if channel == "fmch:start" { c.start(&tok, &id).await } else { c.stop(&tok, &id).await };
             match r {
@@ -206,7 +304,7 @@ async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
             }
         }
         "fmch:console" => {
-            let (owner, tok) = token().await?;
+            let (owner, tok) = token(mode).await?;
             let id: String = args.get(0)?;
             let after: Option<u64> = args.get(1)?;
             match c.console(&tok, &id, after.unwrap_or(0)).await {
@@ -215,7 +313,7 @@ async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
             }
         }
         "fmch:command" => {
-            let (owner, tok) = token().await?;
+            let (owner, tok) = token(mode).await?;
             let id: String = args.get(0)?;
             let command: String = args.get(1)?;
             if command.trim().is_empty() {
@@ -227,23 +325,26 @@ async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
             }
         }
         "fmch:credits" => {
-            let (owner, tok) = token().await?;
+            let (owner, tok) = token(mode).await?;
             match c.credits(&tok).await {
                 Ok(cr) => json(cr),
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
         "fmch:earn" => {
-            let (owner, tok) = token().await?;
+            let (owner, tok) = token(mode).await?;
             match c.earn_link(&tok).await {
                 Ok(url) => json(url),
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
         // Mods and plugins go through ResinCraft Relay (it sends the files over SFTP and deletes its copy). The relay
-        // side doesn't exist yet, so the stand-in answers.
+        // side doesn't exist yet, so only the stand-in answers.
         "fmch:addons" | "fmch:addonSearch" | "fmch:plan" | "fmch:install" | "fmch:job" => {
-            let (owner, tok) = token().await?;
+            if mode != Mode::Mock {
+                return Err(FmchError::Unavailable.into());
+            }
+            let (owner, tok) = token(mode).await?;
             let id: String = args.get(0)?;
             let r = match channel {
                 "fmch:addons" => mock().addons(&tok, &id).and_then(|v| Ok(jv!(v))),
@@ -269,5 +370,32 @@ async fn run<C: FmchClient>(c: &C, channel: &str, args: Args) -> Result<Value> {
             }
         }
         _ => bail!("Unknown request: {channel}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_relay_answers_unless_the_stand_in_is_asked_for() {
+        assert_eq!(pick_mode(false, true, false), Mode::Relay, "a real build with a relay");
+        assert_eq!(pick_mode(false, true, true), Mode::Relay, "a dev build with a relay");
+        assert_eq!(pick_mode(true, true, false), Mode::Mock, "RESIN_FMCH_MOCK");
+        assert_eq!(pick_mode(false, false, true), Mode::Mock, "a dev build without a relay");
+        assert_eq!(pick_mode(false, false, false), Mode::Off, "a real build without a relay: unavailable, never pretend");
+    }
+
+    #[test]
+    fn a_stored_link_has_no_token() {
+        let link = StoredLink { account: FmchAccount { id: "fm-1".into(), name: "PuirkleFM".into() }, linked_at: 5 };
+        let text = serde_json::to_string(&link).unwrap();
+        assert!(!text.contains("token"), "{text}");
+        // An older file with a sealed token still reads (the token is dropped when it's written again).
+        let old: StoredLink = serde_json::from_str(r#"{"token":"sealed","account":{"id":"a","name":"b"},"linkedAt":1}"#).unwrap();
+        assert!(!serde_json::to_string(&old).unwrap().contains("sealed"));
+        assert_eq!(FmchError::Pending.to_string(), "fmch:pending");
+        assert_eq!(FmchError::NeedsMicrosoft.to_string(), "fmch:signIn");
+        assert_eq!(FmchError::Unavailable.to_string(), "fmch:unavailable");
     }
 }

@@ -36,6 +36,7 @@ import {
   Tag,
   Trash2,
   MonitorPlay,
+  CloudCog,
   Users,
   X
 } from 'lucide-react'
@@ -63,6 +64,7 @@ import { ChatAdmin } from '../components/admin/Chat'
 import { ResinAccountsAdmin } from '../components/admin/ResinAccounts'
 import { DriveAdmin } from '../components/admin/Drive'
 import { StreamingAdmin } from '../components/admin/Streaming'
+import { FmchAdmin } from '../components/admin/Fmch'
 import '../serverlist.css'
 
 type Promo = { kind: 'recommended' | 'sponsored'; until?: number | null; order?: number; since?: number; active?: boolean }
@@ -128,7 +130,7 @@ type Tab = 'pending' | 'listings' | 'reports' | 'bans' | 'settings' | 'add'
 const when = (secs?: number | null) => (secs ? new Date(secs * 1000).toLocaleString() : '')
 
 /** The relay's screens, in the dashboard's order. */
-type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'chat' | 'resin' | 'stream' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
+type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'chat' | 'resin' | 'stream' | 'fmch' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
 const SECTIONS: { id: Section; label: Key; icon: ReactNode }[] = [
   { id: 'status', label: 'servers.admin.nav.status', icon: <Activity size={16} /> },
   { id: 'mail', label: 'servers.admin.nav.mail', icon: <Mail size={16} /> },
@@ -137,6 +139,7 @@ const SECTIONS: { id: Section; label: Key; icon: ReactNode }[] = [
   { id: 'chat', label: 'servers.admin.nav.chat', icon: <MessageCircle size={16} /> },
   { id: 'resin', label: 'servers.admin.nav.resin', icon: <IdCard size={16} /> },
   { id: 'stream', label: 'servers.admin.nav.stream', icon: <MonitorPlay size={16} /> },
+  { id: 'fmch', label: 'servers.admin.nav.fmch', icon: <CloudCog size={16} /> },
   { id: 'drive', label: 'servers.admin.nav.drive', icon: <HardDrive size={16} /> },
   { id: 'live', label: 'servers.admin.nav.live', icon: <Radio size={16} /> },
   { id: 'names', label: 'servers.admin.nav.names', icon: <Tag size={16} /> },
@@ -381,6 +384,8 @@ export default function Admin() {
             <ResinAccountsAdmin />
           ) : section === 'stream' ? (
             <StreamingAdmin />
+          ) : section === 'fmch' ? (
+            <FmchAdmin />
           ) : section === 'drive' ? (
             <DriveAdmin />
           ) : section === 'live' ? (

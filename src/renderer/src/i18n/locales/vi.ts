@@ -7,6 +7,7 @@ import safety from './safety/vi'
 import moddeps from './moddeps/vi'
 import resinacc from './resinacc/vi'
 import streaming from './streaming/vi'
+import fmchlink from './fmchlink/vi'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -23,6 +24,8 @@ const dict: Dict = {
   ...resinacc,
   // Streamer chat and alerts (./streaming).
   ...streaming,
+  // FreeMcHosting through the relay (./fmchlink).
+  ...fmchlink,
   // common
   'common.cancel': 'Hủy',
   'common.save': 'Lưu',

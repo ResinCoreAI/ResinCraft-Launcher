@@ -1,6 +1,7 @@
-//! What the launcher needs from FreeMcHosting (FMCH), as one interface. FMCH is building the API for this and there
-//! are no docs, base URL or endpoints yet, so nothing here names an endpoint: `MockClient` (mock.rs) stands in for
-//! the real API, and the real client implements this same trait once FMCH's spec arrives.
+//! What the launcher needs from FreeMcHosting (FMCH), as one interface. The launcher never talks to FMCH itself: the
+//! open-source launcher can't hold FMCH's partner key, the OAuth client secret or players' FMCH tokens, so
+//! `RelayClient` (relay.rs) asks ResinCraft Relay, which is FMCH's OAuth client and makes each call for the player.
+//! `MockClient` (mock.rs) stands in for it in dev builds without a relay. Nothing here names an FMCH endpoint.
 //!
 //! Agreed with FMCH so far: players stay signed in with their ResinCraft account. One signed in with a Microsoft
 //! account gets an FMCH account made through the API (`create_account`); anyone else (or anyone who already has one)
@@ -43,7 +44,8 @@ pub struct FmchAccount {
     pub name: String,
 }
 
-/// A finished link: `token` is FMCH's credential for this player; it is sealed before it is saved (mod.rs).
+/// A finished link. `token` is only the stand-in's handle for its pretend account (kept in memory, mod.rs); with the
+/// relay it's empty, because FMCH's tokens never leave the relay.
 #[derive(Debug, Clone)]
 pub struct Linked {
     pub token: String,
@@ -59,6 +61,7 @@ pub enum ServerStatus {
     Online,
     Stopping,
     /// A state the launcher doesn't know (a newer API); shown as is, never acted on.
+    #[serde(other)]
     Unknown,
 }
 
@@ -134,6 +137,18 @@ pub enum FmchError {
     Unreachable,
     /// Any other answer from FMCH, with its own code and message.
     Api { code: String, message: String },
+    /// The link isn't approved in the browser yet (ask again shortly).
+    Pending,
+    /// The link took too long, or the relay doesn't know it any more: start again.
+    LinkExpired,
+    /// The player said no on FMCH's page.
+    LinkCancelled,
+    /// FMCH isn't available here: the relay doesn't have it (yet), or this build has no relay.
+    Unavailable,
+    /// FMCH can only make an account for a Microsoft account (not a Resin Account): link one instead.
+    NeedsMicrosoft,
+    /// No account that can use ResinCraft Relay (a Microsoft account or a Resin Account) is signed in.
+    NeedsAccount,
 }
 
 impl FmchError {
@@ -146,6 +161,13 @@ impl FmchError {
             FmchError::RateLimited(_) => "rateLimited",
             FmchError::Unreachable => "unreachable",
             FmchError::Api { .. } => "api",
+            FmchError::Pending => "pending",
+            FmchError::LinkExpired => "linkExpired",
+            FmchError::LinkCancelled => "linkCancelled",
+            FmchError::Unavailable => "unavailable",
+            // The UI's existing words for "this needs a Microsoft account".
+            FmchError::NeedsMicrosoft => "signIn",
+            FmchError::NeedsAccount => "needsAccount",
         }
     }
 
@@ -171,12 +193,14 @@ impl std::error::Error for FmchError {}
 
 pub type FmchResult<T> = Result<T, FmchError>;
 
-/// Everything the launcher asks of FMCH. `token` is the linked account's credential (from `finish_link`).
+/// Everything the launcher asks of FMCH. `token` is the stand-in's handle for the linked account (from `finish_link`);
+/// `RelayClient` ignores it (the relay knows the player by their relay session).
 pub trait FmchClient: Send + Sync {
     /// Makes an FMCH account for a player signed in with a Microsoft account, tied to their ResinCraft identity
     /// (`resincraft_id`, the account's UUID), and links it. Returns the existing one if there is already one.
     fn create_account(&self, resincraft_id: &str, name: &str) -> impl Future<Output = FmchResult<Linked>> + Send;
     fn start_link(&self) -> impl Future<Output = FmchResult<LinkStart>> + Send;
+    /// Whether the link is done: the account, or `Pending` while the player hasn't approved it yet.
     fn finish_link(&self, state_or_token: &str) -> impl Future<Output = FmchResult<Linked>> + Send;
     fn unlink(&self, token: &str) -> impl Future<Output = FmchResult<()>> + Send;
     fn account(&self, token: &str) -> impl Future<Output = FmchResult<FmchAccount>> + Send;

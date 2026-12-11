@@ -1,0 +1,31 @@
+// Strings for this area of the UI (see ../index.tsx for the format).
+// FreeMcHosting through ResinCraft Relay: the Servers page's FMCH section (components/FmchHosting.tsx) when the relay
+// holds FMCH's keys and tokens, and the Admin page's FreeMcHosting tab (components/admin/Fmch.tsx).
+export default {
+  "servers.fmch.unavailable": "FreeMcHosting isn't available on ResinCraft Relay yet.",
+  "servers.fmch.signInRelay": "Sign in with a Microsoft account or a Resin Account in Accounts to use FreeMcHosting.",
+  "servers.fmch.linkWaiting": "Approve the link on FreeMcHosting's page in your browser. This window updates by itself when you're done.",
+  "servers.fmch.error.pending": "Waiting for you to approve the link on FreeMcHosting.",
+  "servers.fmch.error.linkExpired": "The link took too long or has expired. Close this and try again.",
+  "servers.fmch.error.linkCancelled": "The link was cancelled on FreeMcHosting.",
+  "servers.fmch.error.unavailable": "FreeMcHosting isn't available on ResinCraft Relay yet.",
+  "servers.fmch.error.needsAccount": "Sign in with a Microsoft account or a Resin Account to use FreeMcHosting.",
+  "servers.admin.nav.fmch": "FreeMcHosting",
+  "servers.admin.fmch.lead": "Players link their FreeMcHosting account in the launcher and control their FreeMcHosting servers through the relay, which keeps their FreeMcHosting tokens and the partner key.",
+  "servers.admin.fmch.notSetUp": "Linking is off: set {keys} in relay.toml's [fmch].",
+  "servers.admin.fmch.noPartner": "Making accounts for Microsoft players is off until [fmch] api_key and api_base are set.",
+  "servers.admin.fmch.callback": "FreeMcHosting sends players' browsers back to {url}.",
+  "servers.admin.fmch.linked": "Linked accounts",
+  "servers.admin.fmch.calls": "Calls to FreeMcHosting today (UTC)",
+  "servers.admin.fmch.errors": "Recent errors",
+  "servers.admin.fmch.players": "Linked players",
+  "servers.admin.fmch.col.fmch": "FMCH account",
+  "servers.admin.fmch.col.linked": "Linked",
+  "servers.admin.fmch.col.last": "Last used",
+  "servers.admin.fmch.unlink": "Unlink",
+  "servers.admin.fmch.unlinkTitle": "Unlink {name}?",
+  "servers.admin.fmch.unlinkBody": "Their FreeMcHosting account {account} is unlinked: the relay revokes and forgets its token. They can link it again in the launcher.",
+  "servers.admin.fmch.unlinked": "{name} unlinked",
+  "servers.admin.fmch.empty": "Nobody has linked FreeMcHosting yet.",
+  "servers.admin.fmch.noErrors": "No errors.",
+}
