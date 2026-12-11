@@ -138,7 +138,7 @@ pub fn focus_changed(focused: bool) {
 }
 
 #[cfg(windows)]
-mod win {
+pub(crate) mod win {
     use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -318,8 +318,9 @@ mod win {
         }
     }
 
-    /// The game window's place on screen, and whether it fills its monitor (fullscreen).
-    fn place(game: isize) -> Option<(RECT, bool)> {
+    /// The game window's place on screen, and whether it fills its monitor (fullscreen). The stream panel
+    /// (stream/window.rs) sits in its corner.
+    pub(crate) fn place(game: isize) -> Option<(RECT, bool)> {
         // Safety: plain Win32 queries with locals that outlive them.
         unsafe {
             let mut r = RECT::default();
@@ -477,7 +478,8 @@ mod win {
 
     /// Hides every store window of this launcher but `keep`: one left over from an older build that could open two
     /// at once stays on top of the game otherwise, and closing it (Alt+F4 included) only reached the other. The
-    /// store is the launcher's only always-on-top window, so it's every visible topmost "Tauri Window" of this process.
+    /// store is the launcher's only always-on-top window besides the stream panel (stream/window.rs), so it's every
+    /// visible topmost "Tauri Window" of this process but that panel.
     fn hide_strays(keep: Option<isize>) {
         struct Find {
             me: u32,
@@ -491,7 +493,7 @@ mod win {
             // Safety: plain Win32 queries about a window EnumWindows handed over.
             unsafe {
                 GetWindowThreadProcessId(h, Some(&mut pid));
-                if pid == find.me && h.0 as isize != find.keep && IsWindowVisible(h).as_bool() && GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 {
+                if pid == find.me && h.0 as isize != find.keep && !crate::stream::window::is_panel(h.0 as isize) && IsWindowVisible(h).as_bool() && GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 {
                     let mut class = [0u16; 32];
                     let n = GetClassNameW(h, &mut class).max(0) as usize;
                     if String::from_utf16_lossy(&class[..n]) == "Tauri Window" {

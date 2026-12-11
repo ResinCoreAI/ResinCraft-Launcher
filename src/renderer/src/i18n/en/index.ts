@@ -32,6 +32,7 @@ import extras from './extras'
 import voice from './voice'
 import overlay from './overlay'
 import sharedinst from './sharedinst'
+import streaming from './streaming'
 import crashfix from './crashfix'
 import moddeps from './moddeps'
 import sounds from './sounds'
@@ -70,6 +71,7 @@ const en = {
   ...voice,
   ...overlay,
   ...sharedinst,
+  ...streaming,
   ...crashfix,
   ...moddeps,
   ...sounds,

@@ -5,6 +5,7 @@ import crashfix from './crashfix/es'
 import safety from './safety/es'
 import moddeps from './moddeps/es'
 import resinacc from './resinacc/es'
+import streaming from './streaming/es'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -17,6 +18,8 @@ const dict: Dict = {
   ...moddeps,
   // Resin Accounts (./resinacc).
   ...resinacc,
+  // Streamer chat and alerts (./streaming).
+  ...streaming,
   // common
   'common.cancel': 'Cancelar',
   'common.save': 'Guardar',

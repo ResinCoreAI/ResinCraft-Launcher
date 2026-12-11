@@ -11,6 +11,7 @@
 //! - `friends`: inviting friends into an Open to LAN world with a code
 //! - `updater`: checking for and installing new ResinCraft versions
 //! - `discord`: Discord Rich Presence for running games
+//! - `stream`: streamers' Twitch and YouTube chat and alerts over the game and in OBS
 
 pub mod app_cmds;
 pub mod chat;
@@ -36,6 +37,7 @@ pub mod remoteview;
 pub mod report;
 pub mod status;
 pub mod statussite;
+pub mod stream;
 pub mod tray;
 pub mod webview;
 pub mod webstorage;
@@ -137,6 +139,8 @@ pub fn run() {
             });
             // The in-game mod store's hotkey, while a game runs.
             overlay::init();
+            // Streamers' chat and alerts: the connections, the OBS page and the panel over the game.
+            stream::init();
             tray::build(app.handle())?;
             Ok(())
         })

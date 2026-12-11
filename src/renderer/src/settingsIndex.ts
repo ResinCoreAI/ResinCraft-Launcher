@@ -13,6 +13,7 @@ export const SETTING_SECTIONS: { id: string; label: Key }[] = [
   { id: 'sync', label: 'gameSync.title' },
   { id: 'voice-chat', label: 'settings.voiceChat' },
   { id: 'sounds', label: 'sounds.title' },
+  { id: 'streaming', label: 'stream.nav' },
   { id: 'protection', label: 'safety.nav' },
   { id: 'java', label: 'settings.nav.java' },
   { id: 'commands', label: 'commands.nav' },
@@ -36,6 +37,10 @@ export const SETTING_SECTIONS: { id: string; label: Key }[] = [
  */
 export const SETTINGS_INDEX: { label: Key; hint?: Key; section: string }[] = [
   { label: 'settings.theme', section: 'appearance' },
+  { label: 'stream.enabled', hint: 'stream.enabledHint', section: 'streaming' },
+  { label: 'stream.panel.enabled', hint: 'stream.panel.enabledHint', section: 'streaming' },
+  { label: 'stream.panel.onStream', hint: 'stream.panel.onStreamHint', section: 'streaming' },
+  { label: 'stream.obs.enabled', hint: 'stream.obs.enabledHint', section: 'streaming' },
   { label: 'scan.scanAll', hint: 'scan.scanAllHint', section: 'protection' },
   { label: 'scan.quarantineTitle', hint: 'scan.quarantineHint', section: 'protection' },
   { label: 'safety.sandbox', hint: 'safety.sandboxHint', section: 'protection' },

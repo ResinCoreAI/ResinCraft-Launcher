@@ -28,6 +28,7 @@ import { mockOverlay } from './mock-overlay'
 import { mockFmch } from './mock-fmch'
 import { mockShare } from './mock-send'
 import { mockSharedInst } from './mock-sharedinst'
+import { mockStream } from './mock-stream'
 import { mockMsLogin, mockResinAccounts } from './mock-resin'
 import { engineError } from './i18n'
 
@@ -985,6 +986,7 @@ export function mockApi(): ResinApi {
     ...mockFiles(),
     ...migrate,
     ...mockOverlay(),
+    ...mockStream(),
     ...mockFmch(),
     sharedInst: mockSharedInst(
       () => instances,

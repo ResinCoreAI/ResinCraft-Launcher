@@ -1,5 +1,7 @@
 // Types shared by the main process, preload bridge and renderer UI.
 import type { MigrateApi } from './migrate'
+import type { StreamApi } from './stream'
+export type * from './stream'
 
 export type LoaderType = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge' | 'liteloader' | 'horizon'
 /** `world`: a map from CurseForge's Worlds, unpacked into saves/ (see `content.installWorld`). */
@@ -4485,6 +4487,8 @@ export interface ResinApi {
   sharedInst: SharedInstApi
   /** FreeMcHosting servers (fmch/), behind Settings' fmchPreview. Errors are `fmch:<code>` (see FmchErrorCode). */
   fmch: FmchApi
+  /** Streamers' Twitch and YouTube chat and alerts over the game and in OBS (src-tauri/src/stream). */
+  stream: StreamApi
   /** The in-game mod store: a launcher window over the running game, opened with Settings' hotkey (overlay.rs). */
   overlay: {
     /** The game the store is open for; null when it's closed. */

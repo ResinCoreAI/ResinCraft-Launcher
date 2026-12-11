@@ -13,6 +13,7 @@ import { BackupSection } from '../components/Backup'
 import { SettingsSyncSection } from '../components/SettingsSync'
 import { VoiceChatSection } from '../components/VoiceChatSettings'
 import { SoundSection } from '../components/SoundSettings'
+import { StreamingSection } from '../components/StreamingSettings'
 import { ProtectionSection } from '../components/Protection'
 import { UpdatesSection } from '../components/Updates'
 import { PackUpdatesSetting } from '../components/PackUpdates'
@@ -584,6 +585,8 @@ export default function SettingsPage() {
           <VoiceChatSection />
 
           <SoundSection />
+
+          <StreamingSection />
 
           <ProtectionSection />
 
