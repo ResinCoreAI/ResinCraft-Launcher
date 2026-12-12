@@ -928,6 +928,16 @@ export interface CommunityVersion {
   reviewedAt?: number | null
   reviewedBy?: string | null
 }
+/** What a file to post says about itself (content/fileinfo.rs), to fill in the upload form. */
+export interface CommunityFileInfo {
+  name: string | null
+  version: string | null
+  /** Minecraft releases, newest first; empty when the file doesn't say. */
+  mc: string[]
+  loaders: string[]
+  /** plugin: a server plugin, not a mod; noInfo: nothing found; anyVersion: says any version; trimmed: over 40 versions. */
+  note: 'plugin' | 'noInfo' | 'anyVersion' | 'trimmed' | null
+}
 export interface CommunityProject {
   id: string
   slug: string
@@ -4108,6 +4118,10 @@ export interface ResinApi {
     uploadIcon(projectId: string, path: string): Promise<{ icon: string }>
     /** The open-file dialog for a kind's file; null if cancelled. */
     pickFile(kind: CommunityKind): Promise<string | null>
+    /** The open-file dialog for several files at once; empty if cancelled. */
+    pickFiles(kind: CommunityKind): Promise<string[]>
+    /** Reads a file's version, Minecraft versions and loaders, as Modrinth does on upload. */
+    inspect(path: string, kind: CommunityKind): Promise<CommunityFileInfo>
     pickIcon(): Promise<string | null>
     /** The relay's address (https://…), for the admins' icons and file links. */
     base(): Promise<string>

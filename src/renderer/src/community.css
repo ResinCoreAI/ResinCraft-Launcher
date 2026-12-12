@@ -170,3 +170,103 @@
   flex: none;
   max-width: 100%;
 }
+
+/* Several files at once, each read for its versions (CommunityProjects AddFile) */
+.cp-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.cp-draft .hint.bad {
+  color: var(--danger);
+}
+.cp-vgroup {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.cp-vgroup .cp-version {
+  padding-left: 14px;
+}
+.cp-vgroup-head {
+  gap: 8px;
+  align-items: baseline;
+}
+
+/* Minecraft version pick list (McVersionPicker) */
+.mcp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mcp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mcp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mcp-chip button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: 999px;
+}
+.mcp-chip button:hover {
+  color: var(--text);
+}
+.mcp-chip svg {
+  width: 12px;
+  height: 12px;
+}
+.mcp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.mcp-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.mcp-line {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.mcp-head {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.mcp-head.on {
+  border-color: var(--accent);
+  color: var(--text);
+}

@@ -35,6 +35,7 @@ import sharedinst from './sharedinst'
 import modsettings from './modsettings'
 import streaming from './streaming'
 import fmchlink from './fmchlink'
+import commfiles from './commfiles'
 import crashfix from './crashfix'
 import moddeps from './moddeps'
 import sounds from './sounds'
@@ -76,6 +77,7 @@ const en = {
   ...modsettings,
   ...streaming,
   ...fmchlink,
+  ...commfiles,
   ...crashfix,
   ...moddeps,
   ...sounds,

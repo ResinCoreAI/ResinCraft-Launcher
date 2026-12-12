@@ -8,6 +8,7 @@ import moddeps from './moddeps/id'
 import resinacc from './resinacc/id'
 import streaming from './streaming/id'
 import fmchlink from './fmchlink/id'
+import commfiles from './commfiles/id'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -26,6 +27,8 @@ const dict: Dict = {
   ...streaming,
   // FreeMcHosting through the relay (./fmchlink).
   ...fmchlink,
+  // Posting several files at once (./commfiles).
+  ...commfiles,
   // common
   'common.cancel': 'Batal',
   'common.save': 'Simpan',

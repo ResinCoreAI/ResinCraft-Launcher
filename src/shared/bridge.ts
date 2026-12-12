@@ -244,6 +244,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       uploadInstance: fn('community:uploadInstance'),
       uploadIcon: fn('community:uploadIcon'),
       pickFile: fn('community:pickFile'),
+      pickFiles: fn('community:pickFiles'),
+      inspect: fn('community:inspect'),
       pickIcon: fn('community:pickIcon'),
       base: fn('community:base')
     },

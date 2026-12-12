@@ -459,6 +459,23 @@ async fn pick_file(kind: &str) -> Result<Option<String>> {
     Ok(crate::core::shell::pick_file(&title, &[filter]).await?.map(|p| p.display().to_string()))
 }
 
+/// Several files of a project's kind at once (a mod built for several loaders or Minecraft versions).
+async fn pick_files(kind: &str) -> Result<Vec<String>> {
+    let title = tr!("community.pickFiles", "Choose the files to post").to_string();
+    let filter: crate::core::shell::Filter = match kind {
+        "mod" => ("Mod", &["jar"]),
+        "modpack" => ("Modpack", &["mrpack", "resinpack"]),
+        _ => ("Zip", &["zip"]),
+    };
+    Ok(crate::core::shell::pick_files(&title, &[filter]).await?.into_iter().map(|p| p.display().to_string()).collect())
+}
+
+/// What a file says about itself (version, Minecraft versions, loaders), to fill in the form (fileinfo.rs).
+async fn inspect(path: String, kind: String) -> Result<super::fileinfo::FileInfo> {
+    let releases: Vec<String> = crate::game::mojang::list_versions().await.unwrap_or_default().into_iter().filter(|v| v.kind == "release").map(|v| v.id).collect();
+    Ok(tokio::task::spawn_blocking(move || super::fileinfo::read(Path::new(&path), &kind, &releases)).await?)
+}
+
 async fn pick_icon() -> Result<Option<String>> {
     let title = tr!("community.pickIcon", "Choose a picture").to_string();
     Ok(crate::core::shell::pick_file(&title, &[("Picture", &["png", "jpg", "jpeg", "webp", "gif"])]).await?.map(|p| p.display().to_string()))
@@ -484,6 +501,9 @@ pub async fn handle(channel: &str, args: crate::core::Args) -> Result<Value> {
         "community:uploadInstance" => json(upload_instance(&s(0)?, &s(1)?, &s(2)?, &s(3)?).await?),
         "community:uploadIcon" => json(upload_icon(&s(0)?, Path::new(&s(1)?)).await?),
         "community:pickFile" => json(pick_file(&s(0)?).await?),
+        "community:pickFiles" => json(pick_files(&s(0)?).await?),
+        // [file path, project kind]
+        "community:inspect" => json(inspect(s(0)?, s(1)?).await?),
         "community:pickIcon" => json(pick_icon().await?),
         "community:base" => json(base()?),
         _ => bail!("Unknown request: {channel}"),

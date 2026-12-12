@@ -185,6 +185,19 @@ export function mockCommunity(): ResinApi['community'] {
       return wait({ icon: p.icon })
     },
     pickFile: async (kind) => wait(`C:\\Users\\you\\Downloads\\${kind === 'mod' ? 'my-mod-1.0.jar' : kind === 'modpack' ? 'My Pack.mrpack' : 'My Pack.zip'}`),
+    pickFiles: async (kind) =>
+      wait(
+        kind === 'mod'
+          ? ['C:\\Users\\you\\Downloads\\MyMod-1.2.0-fabric-1.21.6-1.21.7-1.21.8.jar', 'C:\\Users\\you\\Downloads\\MyMod-1.2.0-neoforge-26.4.jar', 'C:\\Users\\you\\Downloads\\CMI-9.8.10.4.jar']
+          : [`C:\\Users\\you\\Downloads\\${kind === 'modpack' ? 'My Pack.mrpack' : 'My Pack.zip'}`]
+      ),
+    inspect: async (path) => {
+      await new Promise((r) => setTimeout(r, 600))
+      if (path.includes('CMI')) return { name: null, version: '9.8.10.4', mc: [], loaders: [], note: 'plugin' as const }
+      if (path.includes('neoforge')) return { name: 'My Mod', version: '1.2.0', mc: ['26.4'], loaders: ['neoforge'], note: null }
+      if (path.includes('fabric')) return { name: 'My Mod', version: '1.2.0', mc: ['1.21.8', '1.21.7', '1.21.6'], loaders: ['fabric', 'quilt'], note: null }
+      return { name: null, version: null, mc: [], loaders: [], note: 'noInfo' as const }
+    },
     pickIcon: async () => wait('C:\\Users\\you\\Pictures\\icon.png'),
     base: async () => ''
   }

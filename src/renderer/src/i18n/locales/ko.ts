@@ -8,6 +8,7 @@ import moddeps from './moddeps/ko'
 import resinacc from './resinacc/ko'
 import streaming from './streaming/ko'
 import fmchlink from './fmchlink/ko'
+import commfiles from './commfiles/ko'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -26,6 +27,8 @@ const dict: Dict = {
   ...streaming,
   // FreeMcHosting through the relay (./fmchlink).
   ...fmchlink,
+  // Posting several files at once (./commfiles).
+  ...commfiles,
   // common
   'common.cancel': '취소',
   'common.save': '저장',

@@ -3,13 +3,14 @@
 // player's instances, packed as a .resinpack) and a picture, and goes to the admins for review; nothing shows in
 // Discover before they approve it, and the answer comes in the Inbox (Team).
 import { useEffect, useState } from 'react'
-import { ArrowLeft, FileUp, ImagePlus, Loader2, Package, Plus, Send, Trash2, Upload } from 'lucide-react'
-import type { CommunityKind, CommunityMine, CommunityProject, CommunityVersion } from '@shared/types'
+import { ArrowLeft, FileUp, ImagePlus, Loader2, Package, Plus, Send, Trash2, Upload, X } from 'lucide-react'
+import type { CommunityFileInfo, CommunityKind, CommunityMine, CommunityProject, CommunityVersion } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t, type Key } from '../i18n'
 import { compact, timeAgo } from '../util'
 import { ConfirmModal, Modal } from './ui'
+import { McVersionPicker, mcSummary } from './McVersionPicker'
 import '../community.css'
 
 const KINDS: { value: CommunityKind; key: Key }[] = [
@@ -23,6 +24,8 @@ const MOD_LOADERS: [string, string][] = [
   ['quilt', 'Quilt'],
   ['forge', 'Forge'],
   ['neoforge', 'NeoForge'],
+  ['legacyfabric', 'Legacy Fabric'],
+  ['ornithe', 'Ornithe'],
   ['liteloader', 'LiteLoader']
 ]
 const SHADER_LOADERS: [string, string][] = [
@@ -285,8 +288,18 @@ function ProjectEditor({
         <>
           <h3 className="cp-section">{t('community.files.title')}</h3>
           {project.versions.length === 0 && <div className="hint">{t('community.files.none')}</div>}
-          {project.versions.map((v) => (
-            <VersionRow key={v.id} v={v} onDelete={() => run('v' + v.id, async () => (await api.community.deleteVersion(v.id), await onChanged(project.id)))} busy={busy === 'v' + v.id} />
+          {byName(project.versions).map(([name, list]) => (
+            <div key={name} className={list.length > 1 ? 'cp-vgroup' : undefined}>
+              {list.length > 1 && (
+                <div className="row cp-vgroup-head">
+                  <b>{name}</b>
+                  <span className="hint">{t('community.files', { count: list.length })}</span>
+                </div>
+              )}
+              {list.map((v) => (
+                <VersionRow key={v.id} v={v} grouped={list.length > 1} onDelete={() => run('v' + v.id, async () => (await api.community.deleteVersion(v.id), await onChanged(project.id)))} busy={busy === 'v' + v.id} />
+              ))}
+            </div>
           ))}
           {project.state !== 'removed' && <AddFile project={project} maxFile={maxFile} onAdded={() => onChanged(project.id)} />}
         </>
@@ -304,17 +317,30 @@ function ProjectEditor({
   )
 }
 
-function VersionRow({ v, onDelete, busy }: { v: CommunityVersion; onDelete: () => void; busy: boolean }) {
+/** A project's files grouped by version name, in the order they came (newest first): one version, several files. */
+function byName(versions: CommunityVersion[]): [string, CommunityVersion[]][] {
+  const out: [string, CommunityVersion[]][] = []
+  for (const v of versions) {
+    const g = out.find(([n]) => n === v.name)
+    if (g) g[1].push(v)
+    else out.push([v.name, [v]])
+  }
+  return out
+}
+
+const loaderLabel = (l: string) => [...MOD_LOADERS, ...SHADER_LOADERS].find(([v]) => v === l)?.[1] ?? l
+
+function VersionRow({ v, onDelete, busy, grouped }: { v: CommunityVersion; onDelete: () => void; busy: boolean; grouped?: boolean }) {
   return (
     <div className="cp-version">
       <div className="grow cp-text">
         <div className="row">
-          <b>{v.name}</b>
+          <b>{grouped ? v.loaders.map(loaderLabel).join(', ') || v.fileName : v.name}</b>
           <StateChip state={v.state} />
         </div>
         <span className="hint ellipsis">
-          {v.fileName} · {size(v.size)} · {v.mc.join(', ')}
-          {v.loaders.length ? ` · ${v.loaders.join(', ')}` : ''} · {timeAgo(v.created * 1000)}
+          {v.fileName} · {size(v.size)} · {mcSummary(v.mc)}
+          {!grouped && v.loaders.length ? ` · ${v.loaders.map(loaderLabel).join(', ')}` : ''} · {timeAgo(v.created * 1000)}
         </span>
         {v.reason && <span className="hint bad">{v.reason}</span>}
       </div>
@@ -325,38 +351,92 @@ function VersionRow({ v, onDelete, busy }: { v: CommunityVersion; onDelete: () =
   )
 }
 
-/** A new file for a project: from this PC, or (a modpack) one of the player's instances packed as a .resinpack. */
+/** A file picked on this PC, read for what it says about itself, waiting to be posted. */
+interface Draft {
+  key: string
+  path: string
+  fileName: string
+  version: string
+  mc: string[]
+  loaders: string[]
+  note: CommunityFileInfo['note']
+  reading: boolean
+}
+/** At most this many files are posted at once (the relay takes 20 uploads an hour). */
+const MAX_DRAFTS = 20
+
+/** New files for a project: several from this PC at once, each read for its version, Minecraft versions and loaders
+ *  (as Modrinth does), or (a modpack) one of the player's instances packed as a .resinpack. */
 function AddFile({ project, maxFile, onAdded }: { project: CommunityProject; maxFile: number; onAdded: () => Promise<void> }) {
   const { toast, instances } = useStore()
   const modpack = project.kind === 'modpack'
   const [from, setFrom] = useState<'instance' | 'file'>(modpack ? 'instance' : 'file')
-  const [path, setPath] = useState<string | null>(null)
+  const [drafts, setDrafts] = useState<Draft[]>([])
   const [instanceId, setInstanceId] = useState(instances[0]?.id ?? '')
-  const [version, setVersion] = useState('1.0.0')
-  const [mc, setMc] = useState('')
-  const [loaders, setLoaders] = useState<string[]>([])
+  const [packVersion, setPackVersion] = useState('1.0.0')
   const [changelog, setChangelog] = useState('')
   const [busy, setBusy] = useState(false)
+  const [releases, setReleases] = useState<string[]>([])
+  useEffect(() => {
+    api.versions
+      .list()
+      .then((v) => setReleases(v.filter((x) => x.type === 'release').map((x) => x.id)))
+      .catch(() => {})
+  }, [])
   const loaderChoices = project.kind === 'mod' ? MOD_LOADERS : project.kind === 'shader' ? SHADER_LOADERS : project.kind === 'modpack' ? MOD_LOADERS : []
   const fromInstance = modpack && from === 'instance'
-  const ready = !!version.trim() && (fromInstance ? !!instanceId : !!path && !!mc.trim()) && !(project.kind === 'mod' && loaders.length === 0)
+  const draftReady = (d: Draft) => !d.reading && !!d.version.trim() && d.mc.length > 0 && !(project.kind === 'mod' && d.loaders.length === 0)
+  const ready = fromInstance ? !!packVersion.trim() && !!instanceId : drafts.length > 0 && drafts.every(draftReady)
+  const patch = (key: string, p: Partial<Draft>) => setDrafts((list) => list.map((d) => (d.key === key ? { ...d, ...p } : d)))
   const pick = async () => {
-    const p = await api.community.pickFile(project.kind).catch((e) => (toast((e as Error).message, 'error'), null))
-    if (p) setPath(p)
+    const paths = await api.community.pickFiles(project.kind).catch((e) => (toast((e as Error).message, 'error'), [] as string[]))
+    const fresh = paths.filter((p) => !drafts.some((d) => d.path === p))
+    if (drafts.length + fresh.length > MAX_DRAFTS) toast(t('community.files.tooMany', { max: MAX_DRAFTS }), 'error')
+    const added: Draft[] = fresh.slice(0, Math.max(0, MAX_DRAFTS - drafts.length)).map((path) => ({
+      key: `${path}:${Date.now()}`,
+      path,
+      fileName: path.split(/[\\/]/).pop() ?? path,
+      version: drafts[drafts.length - 1]?.version ?? '1.0.0',
+      mc: [],
+      loaders: [],
+      note: null,
+      reading: true
+    }))
+    setDrafts((list) => [...list, ...added])
+    for (const d of added) {
+      api.community
+        .inspect(d.path, project.kind)
+        .then((info) => {
+          const loaders = info.loaders.filter((l) => loaderChoices.some(([v]) => v === l))
+          patch(d.key, { reading: false, version: info.version ?? d.version, mc: info.mc, loaders, note: info.note })
+        })
+        .catch(() => patch(d.key, { reading: false, note: 'noInfo' }))
+    }
   }
   const send = async () => {
     setBusy(true)
+    let posted = 0
     try {
-      if (fromInstance) await api.community.uploadInstance(project.id, instanceId, version.trim(), changelog.trim())
-      else await api.community.upload(project.id, path!, version.trim(), mc, loaders.join(','), changelog.trim())
-      toast(t('community.files.added'), 'success')
-      setPath(null)
+      if (fromInstance) {
+        await api.community.uploadInstance(project.id, instanceId, packVersion.trim(), changelog.trim())
+        posted = 1
+      } else {
+        // One at a time, so a failed one stops the rest and stays in the list.
+        for (const d of drafts) {
+          await api.community.upload(project.id, d.path, d.version.trim(), d.mc.join(','), d.loaders.join(','), changelog.trim())
+          posted++
+          setDrafts((list) => list.filter((x) => x.key !== d.key))
+        }
+      }
       setChangelog('')
-      await onAdded()
     } catch (e) {
       toast((e as Error).message, 'error')
     } finally {
       setBusy(false)
+      if (posted > 0) {
+        toast(t('community.files.addedMany', { count: posted }), 'success')
+        await onAdded()
+      }
     }
   }
   return (
@@ -373,60 +453,87 @@ function AddFile({ project, maxFile, onAdded }: { project: CommunityProject; max
         </div>
       )}
       {fromInstance ? (
-        <label className="field">
-          <span>{t('community.files.instance')}</span>
-          <select className="select" value={instanceId} onChange={(e) => setInstanceId(e.target.value)}>
-            {instances.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name} ({i.mcVersion} {i.loader})
-              </option>
-            ))}
-          </select>
-          <span className="hint">{t('community.files.instanceHint')}</span>
-        </label>
-      ) : (
-        <div className="row">
-          <button className="btn" onClick={() => void pick()}>
-            <FileUp /> {t('community.files.pick')}
-          </button>
-          <span className="hint ellipsis grow">{path ?? t('community.files.pickHint', { max: size(maxFile) })}</span>
-        </div>
-      )}
-      <div className="row wrap cp-meta">
-        <label className="field">
-          <span>{t('community.files.version')}</span>
-          <input className="input" value={version} maxLength={40} onChange={(e) => setVersion(e.target.value)} />
-        </label>
-        {!fromInstance && (
-          <label className="field grow">
-            <span>{t('community.files.mc')}</span>
-            <input className="input" value={mc} onChange={(e) => setMc(e.target.value)} placeholder="1.21.1, 1.21" />
+        <>
+          <label className="field">
+            <span>{t('community.files.instance')}</span>
+            <select className="select" value={instanceId} onChange={(e) => setInstanceId(e.target.value)}>
+              {instances.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name} ({i.mcVersion} {i.loader})
+                </option>
+              ))}
+            </select>
+            <span className="hint">{t('community.files.instanceHint')}</span>
           </label>
-        )}
-      </div>
-      {!fromInstance && loaderChoices.length > 0 && (
-        <div className="field">
-          <span>{t(project.kind === 'shader' ? 'community.files.shaderLoaders' : 'community.files.loaders')}</span>
-          <div className="cp-cats">
-            {loaderChoices.map(([v, l]) => {
-              const on = loaders.includes(v)
-              return (
-                <button key={v} type="button" className={`chip-toggle ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setLoaders((x) => (on ? x.filter((y) => y !== v) : [...x, v]))}>
-                  {l}
-                </button>
-              )
-            })}
+          <label className="field cp-meta">
+            <span>{t('community.files.version')}</span>
+            <input className="input" value={packVersion} maxLength={40} onChange={(e) => setPackVersion(e.target.value)} />
+          </label>
+        </>
+      ) : (
+        <>
+          <div className="row">
+            <button className="btn" onClick={() => void pick()} disabled={busy || drafts.length >= MAX_DRAFTS}>
+              <FileUp /> {t('community.files.pickMany')}
+            </button>
+            <span className="hint grow">{t('community.files.pickManyHint', { max: size(maxFile) })}</span>
           </div>
-        </div>
+          {drafts.map((d) => (
+            <div key={d.key} className="cp-draft">
+              <div className="row">
+                <b className="ellipsis grow" title={d.path}>
+                  {d.fileName}
+                </b>
+                {d.reading && (
+                  <span className="hint row">
+                    <Loader2 className="spin" /> {t('community.files.reading')}
+                  </span>
+                )}
+                <button className="btn ghost icon sm" onClick={() => setDrafts((list) => list.filter((x) => x.key !== d.key))} disabled={busy} aria-label={t('community.files.remove')} title={t('community.files.remove')}>
+                  <X />
+                </button>
+              </div>
+              {d.note && <span className={`hint ${d.note === 'plugin' ? 'bad' : ''}`}>{t(`community.files.note.${d.note}` as Key, { max: 40 })}</span>}
+              <div className="row wrap cp-meta">
+                <label className="field">
+                  <span>{t('community.files.version')}</span>
+                  <input className="input" value={d.version} maxLength={40} onChange={(e) => patch(d.key, { version: e.target.value })} />
+                </label>
+                {loaderChoices.length > 0 && (
+                  <div className="field grow">
+                    <span>{t(project.kind === 'shader' ? 'community.files.shaderLoaders' : 'community.files.loaders')}</span>
+                    <div className="cp-cats">
+                      {loaderChoices.map(([v, l]) => {
+                        const on = d.loaders.includes(v)
+                        return (
+                          <button key={v} type="button" className={`chip-toggle ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => patch(d.key, { loaders: on ? d.loaders.filter((y) => y !== v) : [...d.loaders, v] })}>
+                            {l}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="field">
+                <span>{t('community.files.mc')}</span>
+                <McVersionPicker value={d.mc} releases={releases} onChange={(mc) => patch(d.key, { mc })} />
+              </div>
+            </div>
+          ))}
+          {drafts.length > 1 && <span className="hint">{t('community.files.sameVersion')}</span>}
+        </>
       )}
       <label className="field">
         <span>{t('community.files.changelog')}</span>
         <textarea className="input" rows={3} maxLength={5000} value={changelog} onChange={(e) => setChangelog(e.target.value)} placeholder={t('community.files.changelogPlaceholder')} />
       </label>
       <div className="row">
-        <span className="hint grow">{t(project.state === 'approved' && !project.reviewsUpdates ? 'community.files.goesUp' : 'community.files.waits')}</span>
+        <span className="hint grow">
+          {!fromInstance && drafts.length > 0 && !ready && !drafts.some((d) => d.reading) ? t('community.files.needs') : t(project.state === 'approved' && !project.reviewsUpdates ? 'community.files.goesUp' : 'community.files.waits')}
+        </span>
         <button className="btn primary" disabled={!ready || busy} onClick={() => void send()}>
-          {busy ? <Loader2 className="spin" /> : <Upload />} {t('community.files.send')}
+          {busy ? <Loader2 className="spin" /> : <Upload />} {fromInstance || drafts.length === 0 ? t('community.files.send') : t('community.files.sendMany', { count: drafts.length })}
         </button>
       </div>
     </div>

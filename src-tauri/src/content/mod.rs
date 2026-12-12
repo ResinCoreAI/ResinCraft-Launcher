@@ -10,6 +10,7 @@ pub mod community;
 pub mod curseforge;
 pub mod details;
 pub mod dupes;
+pub mod fileinfo;
 pub mod export;
 pub mod ftb;
 pub mod github;
