@@ -10,9 +10,10 @@ import { markControllerChosen } from '../controllerAuto'
 
 /**
  * The controller mods ResinCraft knows, best first. Resin Controller is ResinCraft's own (github.com/ResinCoreAI/
- * ResinController); its release files name every Minecraft version and loader they run on, from 1.12.2 Forge and
- * 1.15 Fabric to 26.x. For what it doesn't cover (Forge 1.14 to 1.19.2, Forge 1.21 and newer): Controlify, then
- * MidnightControls, then Controllable on Forge, found by name on CurseForge.
+ * ResinController); its release files name every Minecraft version and loader they run on. From 0.2.0 that is 1.8.9
+ * to 26.x on Fabric, Legacy Fabric, Forge and NeoForge (1.12.2 to 1.21.x, 26.x). It's offered whenever a release, or
+ * for Dev players its Dev build, has a file for the instance; only what it doesn't cover (Ornithe, versions it skips)
+ * falls back to Controlify, then MidnightControls, then Controllable on Forge, found by name on CurseForge.
  */
 const RESIN = { id: 'gh:ResinCoreAI/ResinController', name: 'Resin Controller' }
 const MODRINTH = [
@@ -24,12 +25,15 @@ const FABRIC_API = { id: 'P7dR8mSH', file: /fabric-api/i }
 const FRAMEWORK = { slug: 'framework', file: /^framework-/i }
 
 /**
- * The libraries Resin Controller needs on this version and loader. Every Fabric build needs Fabric API (the Controlify
- * builds used to get it through YACL, which Resin Controller no longer uses: its settings screens are built in);
- * Controllable (1.19.4 Forge, 1.20.1, 1.20.4) also needs MrCrayfish's Framework (CurseForge only); Forge 1.12.2 and
- * the NeoForge builds need nothing.
+ * The libraries Resin Controller needs on this version and loader. Before 0.2.0, every Fabric build needed Fabric API
+ * (the Controlify builds used to get it through YACL, which Resin Controller no longer uses: its settings screens are
+ * built in) and the Controllable builds (1.19.4 Forge, 1.20.1, 1.20.4) needed MrCrayfish's Framework (CurseForge only);
+ * Forge 1.12.2 and the NeoForge builds needed nothing. 0.2.0 and newer, written from scratch, need nothing at all.
+ * `version`: the release's version text ("Resin Controller 0.1.1", "0.2.0 (Dev)"); unknown counts as old.
  */
-export function resinNeeds(mcVersion: string, loader: string) {
+export function resinNeeds(mcVersion: string, loader: string, version = '') {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(version)
+  if (m && (Number(m[1]) > 0 || Number(m[2]) >= 2)) return { framework: false, fabricApi: false }
   const [major, minor = 0] = mcVersion.split('.').map(Number)
   const step = major >= 26 ? 99 : minor
   const fabric = loader === 'fabric' || loader === 'quilt'
@@ -37,7 +41,7 @@ export function resinNeeds(mcVersion: string, loader: string) {
   return { framework: controllable, fabricApi: fabric && step >= 14 }
 }
 
-type Pick = { projectId: string; name: string; versionId: string }
+type Pick = { projectId: string; name: string; versionId: string; versionNumber?: string }
 
 /** A release first, else the newest beta: the versions are already the ones for this instance's game and loader. */
 function best(versions: ProjectVersion[], inst: Instance): ProjectVersion | undefined {
@@ -56,7 +60,7 @@ async function curseforgePick(inst: Instance, query: string, slug: string): Prom
 }
 
 /** Installs what Resin Controller needs and the instance doesn't have yet (GitHub installs bring no dependencies). */
-async function addResinLibraries(inst: Instance) {
+async function addResinLibraries(inst: Instance, version: string) {
   const have = await api.content.list(inst.id, 'mod').catch(() => [])
   const has = (file: RegExp, projectId?: string) => have.some((m) => (projectId && m.projectId === projectId) || file.test(m.filename))
   const modrinth = async (lib: { id: string; file: RegExp }) => {
@@ -64,7 +68,7 @@ async function addResinLibraries(inst: Instance) {
     const v = best(await api.content.versions(lib.id, inst.id).catch(() => []), inst)
     if (v) await api.content.install(inst.id, lib.id, 'mod', v.id)
   }
-  const needs = resinNeeds(inst.mcVersion, inst.loader)
+  const needs = resinNeeds(inst.mcVersion, inst.loader, version)
   if (needs.fabricApi) await modrinth(FABRIC_API)
   if (needs.framework && !has(FRAMEWORK.file)) {
     const fw = await curseforgePick(inst, 'Framework', FRAMEWORK.slug)
@@ -74,7 +78,7 @@ async function addResinLibraries(inst: Instance) {
 
 async function findControllerMod(inst: Instance): Promise<Pick | undefined> {
   const resin = best(await api.content.versions(RESIN.id, inst.id).catch(() => []), inst)
-  if (resin) return { projectId: RESIN.id, name: RESIN.name, versionId: resin.id }
+  if (resin) return { projectId: RESIN.id, name: RESIN.name, versionId: resin.id, versionNumber: resin.versionNumber }
   for (const m of MODRINTH) {
     const v = best(await api.content.versions(m.id, inst.id).catch(() => []), inst)
     if (v) return { projectId: m.id, name: m.name, versionId: v.id }
@@ -104,7 +108,7 @@ export async function turnControllerModOn(inst: Instance): Promise<{ name: strin
   const pick = await findControllerMod(inst)
   if (!pick) return undefined
   await api.content.install(inst.id, pick.projectId, 'mod', pick.versionId)
-  if (pick.projectId === RESIN.id) await addResinLibraries(inst)
+  if (pick.projectId === RESIN.id) await addResinLibraries(inst, pick.versionNumber ?? '')
   return { name: pick.name, added: true, wasOff: true }
 }
 
