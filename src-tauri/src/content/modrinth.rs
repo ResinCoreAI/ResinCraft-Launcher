@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use super::details;
 use super::dupes::{dedupe_pack, dep_facts, skipped_text, Guard, ModFacts};
 use super::index::{
-    discard_instance, display_cmp, extract_overrides, folder_of, index_key, load_index, loaders_for, open_zip, read_zip_text, remove_project_files, safe_name, save_index, ContentIndex, IndexEntry, InstanceGuard,
+    discard_instance, display_cmp, folder_of, index_key, load_index, loaders_for, open_zip, read_zip_text, remove_project_files, safe_name, save_index, ContentIndex, IndexEntry, InstanceGuard,
 };
 use super::jarmeta::RemoteFile;
 use super::packswitch::{Layer, PackTarget, Side, TargetFile};
@@ -916,18 +916,27 @@ pub async fn install_mrpack(file: &Path, meta: PackMeta) -> Result<Instance> {
 
 async fn fill_pack(inst: &Instance, pack: &PackIndex, file: &Path, task: &Arc<Task>) -> Result<()> {
     let dir = paths::game_dir(&inst.id);
+    // The overrides are unpacked while the files download; a file an override replaces isn't downloaded at all.
+    let f2 = file.to_path_buf();
+    let overrides = tokio::task::spawn_blocking(move || super::index::override_entries(&f2, &["overrides/".into(), "client-overrides/".into()])).await??;
+    let replaced: std::collections::HashSet<String> = overrides.iter().map(|(_, rel)| super::index::path_key(rel)).collect();
     let mut items = Vec::new();
     let mut listed = Vec::new();
     for f in pack.files.iter().filter(|f| f.env.as_ref().and_then(|e| e.client.as_deref()) != Some("unsupported")) {
+        listed.extend(f.path.strip_prefix("mods/").filter(|n| !n.contains('/')).map(str::to_string));
+        if replaced.contains(&super::index::path_key(&f.path)) {
+            continue;
+        }
         let url = pack_url(f)?;
         items.push(DownloadItem::new(url, safe_join(&dir, &f.path)?).hash(Some(Hash::sha1(&f.hashes.sha1))).size(f.file_size));
-        listed.extend(f.path.strip_prefix("mods/").filter(|n| !n.contains('/')).map(str::to_string));
     }
-    download_all(items, crate::core::settings::parallel_downloads().await, task.counter(tr!("modpack.downloadingFiles", "Downloading modpack files"))).await?;
-
+    let (file, dir2) = (file.to_path_buf(), dir.clone());
+    let unpacking = tokio::task::spawn_blocking(move || super::index::extract_entries(&file, &dir2, &overrides));
+    let downloaded = download_all(items, crate::core::settings::parallel_downloads().await, task.counter(tr!("modpack.downloadingFiles", "Downloading modpack files"))).await;
     task.update(tr!("modpack.applyingSettings", "Applying modpack settings…"), None);
-    let (file, dir) = (file.to_path_buf(), dir.clone());
-    tokio::task::spawn_blocking(move || extract_overrides(&file, &["overrides/".into(), "client-overrides/".into()], &dir)).await??;
+    let unpacked = unpacking.await;
+    downloaded?;
+    unpacked??;
     // The overrides may hold another copy of a listed mod.
     dedupe_pack(inst, task, &listed).await;
     Ok(())

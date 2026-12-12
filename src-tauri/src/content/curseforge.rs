@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use super::details;
 use super::dupes::{dedupe_pack, dep_facts, skipped_text, Guard, ModFacts};
 use super::index::{
-    discard_instance, extract_overrides, folder_of, index_key, load_index, loaders_for, open_zip, parse_date_ms, read_zip_text, remove_project_files, safe_name, save_index, ContentIndex, IndexEntry, InstanceGuard,
+    discard_instance, folder_of, index_key, load_index, loaders_for, open_zip, parse_date_ms, read_zip_text, remove_project_files, safe_name, save_index, ContentIndex, IndexEntry, InstanceGuard,
 };
 use super::jarmeta::RemoteFile;
 use super::packswitch::{Layer, PackTarget, Side, TargetFile};
@@ -1265,6 +1265,14 @@ async fn fill_pack(inst: &Instance, manifest: &CfManifest, archive: &Path, task:
     let (file_list, mod_list) = lookup_pack(manifest).await?;
 
     let mut idx = load_index(&inst.id).await;
+    // The overrides are unpacked while the files download; a file an override replaces isn't downloaded at all.
+    let mut prefix = manifest.overrides.clone().unwrap_or_else(|| "overrides".into());
+    if !prefix.ends_with('/') {
+        prefix.push('/');
+    }
+    let a2 = archive.to_path_buf();
+    let overrides = tokio::task::spawn_blocking(move || super::index::override_entries(&a2, &[prefix])).await??;
+    let replaced: std::collections::HashSet<String> = overrides.iter().map(|(_, rel)| super::index::path_key(rel)).collect();
     let mut pending = Vec::new();
     let mut items = Vec::new();
     for f in &file_list {
@@ -1275,20 +1283,21 @@ async fn fill_pack(inst: &Instance, manifest: &CfManifest, archive: &Path, task:
             pending.push(pending_of(m, f, folder));
             continue;
         };
+        if replaced.contains(&super::index::path_key(&format!("{folder}/{}", f.file_name))) {
+            continue;
+        }
         let sha1 = f.sha1();
         items.push(DownloadItem::new(url, safe_join(&dir.join(folder), safe_name(&f.file_name)?)?).hash(sha1.clone().map(Hash::sha1)).size(f.file_length));
         idx.insert(index_key(kind_of_class(class).unwrap_or(ContentKind::Mod), &f.file_name), entry_of(m, f));
     }
-    download_all(items, crate::core::settings::parallel_downloads().await, task.counter(tr!("modpack.downloadingFiles", "Downloading modpack files"))).await?;
-    save_index(&inst.id, &idx).await?;
-
-    task.update(tr!("modpack.applyingSettings", "Applying modpack settings…"), None);
-    let mut prefix = manifest.overrides.clone().unwrap_or_else(|| "overrides".into());
-    if !prefix.ends_with('/') {
-        prefix.push('/');
-    }
     let (archive, dir2) = (archive.to_path_buf(), dir.clone());
-    tokio::task::spawn_blocking(move || extract_overrides(&archive, &[prefix], &dir2)).await??;
+    let unpacking = tokio::task::spawn_blocking(move || super::index::extract_entries(&archive, &dir2, &overrides));
+    let downloaded = download_all(items, crate::core::settings::parallel_downloads().await, task.counter(tr!("modpack.downloadingFiles", "Downloading modpack files"))).await;
+    task.update(tr!("modpack.applyingSettings", "Applying modpack settings…"), None);
+    let unpacked = unpacking.await;
+    downloaded?;
+    unpacked??;
+    save_index(&inst.id, &idx).await?;
     // The overrides may hold another copy of a listed mod.
     let class = |f: &CfFile| mod_list.iter().find(|m| m.id == f.mod_id).and_then(|m| m.class_id).unwrap_or(class_of(ContentKind::Mod));
     let listed: Vec<String> = file_list.iter().filter(|f| f.url().is_some() && folder_of_class(class(f)) == "mods").map(|f| f.file_name.clone()).collect();
@@ -1302,8 +1311,13 @@ async fn lookup_pack(manifest: &CfManifest) -> Result<(Vec<CfFile>, Vec<CfMod>)>
     let mut file_list: Vec<CfFile> = Vec::new();
     let mut mod_list: Vec<CfMod> = Vec::new();
     for chunk in wanted.chunks(500) {
-        file_list.extend(cf::<Vec<CfFile>>("/mods/files", Some(json!({ "fileIds": chunk.iter().map(|f| f.file_id).collect::<Vec<_>>() }))).await?);
-        mod_list.extend(cf::<Vec<CfMod>>("/mods", Some(json!({ "modIds": chunk.iter().map(|f| f.project_id).collect::<Vec<_>>() }))).await?);
+        // Both questions at once.
+        let (files, mods) = tokio::join!(
+            cf::<Vec<CfFile>>("/mods/files", Some(json!({ "fileIds": chunk.iter().map(|f| f.file_id).collect::<Vec<_>>() }))),
+            cf::<Vec<CfMod>>("/mods", Some(json!({ "modIds": chunk.iter().map(|f| f.project_id).collect::<Vec<_>>() })))
+        );
+        file_list.extend(files?);
+        mod_list.extend(mods?);
     }
     Ok((file_list, mod_list))
 }

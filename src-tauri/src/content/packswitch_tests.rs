@@ -268,3 +268,60 @@ fn record_hashes_round_trip() {
     assert_eq!(parse_hash(&hash_text(&h)).map(|x| x.value), h.map(|x| x.value));
     assert!(parse_hash(&hash_text(&None)).is_none());
 }
+
+#[test]
+fn unpacking_skips_what_is_already_on_disk() {
+    use std::io::Write as _;
+    let fx = Fixture::new("unpack");
+    let zip_path = fx.root.join("pack.zip");
+    {
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        for (name, text) in [("overrides/config/same.toml", "a = 1"), ("overrides/config/changed.toml", "b = 2"), ("overrides/config/new.toml", "c = 3")] {
+            z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(text.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+    }
+    fx.has("config/same.toml", "a = 1");
+    fx.has("config/changed.toml", "b = 9");
+    let layers = vec![Layer::new(zip_path, "overrides/")];
+    let jobs: Vec<(usize, String, String, PathBuf)> = ["same", "changed", "new"]
+        .iter()
+        .map(|n| (0, format!("overrides/config/{n}.toml"), format!("config/{n}.toml"), fx.stage().join(format!("config/{n}.toml"))))
+        .collect();
+    let mut done = unpack_layers(&layers, &jobs, &fx.game()).unwrap();
+    done.sort();
+    let got: Vec<(&str, bool)> = done.iter().map(|(rel, _, same)| (rel.as_str(), *same)).collect();
+    assert_eq!(got, [("config/changed.toml", false), ("config/new.toml", false), ("config/same.toml", true)]);
+    assert_eq!(done[2].1, sha1("a = 1").unwrap().value);
+    // Unchanged files aren't written to the stage; the others are, with their hashes.
+    assert!(!fx.stage().join("config/same.toml").exists());
+    assert_eq!(std::fs::read_to_string(fx.stage().join("config/changed.toml")).unwrap(), "b = 2");
+    assert_eq!(done[0].1, sha1("b = 2").unwrap().value);
+}
+
+#[test]
+fn overrides_unpack_with_the_later_folder_winning() {
+    use crate::content::index::{extract_entries, override_entries};
+    use std::io::Write as _;
+    let fx = Fixture::new("overrides");
+    let zip_path = fx.root.join("pack.mrpack");
+    {
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        let mut files: Vec<(String, String)> = (0..100).map(|i| (format!("overrides/config/c{i}.json"), format!("{{\"n\":{i}}}"))).collect();
+        files.push(("overrides/options.txt".into(), "base".into()));
+        files.push(("client-overrides/options.txt".into(), "client".into()));
+        files.push(("modrinth.index.json".into(), "{}".into()));
+        for (name, text) in files {
+            z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(text.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+    }
+    let entries = override_entries(&zip_path, &["overrides/".into(), "client-overrides/".into()]).unwrap();
+    assert_eq!(entries.len(), 101);
+    extract_entries(&zip_path, &fx.game(), &entries).unwrap();
+    assert_eq!(fx.read("options.txt").as_deref(), Some("client"));
+    assert_eq!(fx.read("config/c42.json").as_deref(), Some("{\"n\":42}"));
+    assert!(fx.read("modrinth.index.json").is_none());
+}

@@ -151,10 +151,79 @@ pub fn extract_where<R: std::io::Read + std::io::Seek>(zip: &mut zip::ZipArchive
     Ok(())
 }
 
-/// Copies a modpack archive's override folders (configs, scripts…) into the game directory.
-pub fn extract_overrides(zip_path: &Path, prefixes: &[String], dir: &Path) -> Result<()> {
-    let mut zip = open_zip(zip_path)?;
-    extract_where(&mut zip, dir, |name| prefixes.iter().find(|p| name.starts_with(p.as_str())).map(|p| name[p.len()..].to_string()))
+/// The files a modpack archive's override folders hold: (entry number, path in the game directory). Where two
+/// folders hold the same path (overrides/ and client-overrides/), the later entry wins, as when unpacked in order.
+pub fn override_entries(zip_path: &Path, prefixes: &[String]) -> Result<Vec<(usize, String)>> {
+    let zip = open_zip(zip_path)?;
+    let mut by_path: BTreeMap<String, usize> = BTreeMap::new();
+    for i in 0..zip.len() {
+        let Some(name) = zip.name_for_index(i) else { continue };
+        if name.ends_with('/') {
+            continue;
+        }
+        let Some(rel) = prefixes.iter().find(|p| name.starts_with(p.as_str())).map(|p| &name[p.len()..]) else { continue };
+        if !rel.is_empty() {
+            by_path.insert(rel.to_string(), i);
+        }
+    }
+    Ok(by_path.into_iter().map(|(rel, i)| (i, rel)).collect())
+}
+
+/// A path as the game directory tells paths apart: Windows ignores case and takes both slashes.
+pub fn path_key(rel: &str) -> String {
+    let rel = rel.replace('\\', "/");
+    if cfg!(windows) {
+        rel.to_lowercase()
+    } else {
+        rel
+    }
+}
+
+/// Unpacks the given entries (entry number, path relative to `dir`) on a few threads, each with its own handle on
+/// the archive (blocking). A modpack's overrides are mostly thousands of small config files: created one after
+/// another, the disk and the virus scanner wait on each in turn. Every destination goes through `safe_join`.
+pub fn extract_entries(zip_path: &Path, dir: &Path, entries: &[(usize, String)]) -> Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8).min(entries.len().div_ceil(16));
+    let next = AtomicUsize::new(0);
+    let failed: Mutex<Option<anyhow::Error>> = Mutex::new(None);
+    std::thread::scope(|s| {
+        for _ in 0..threads.max(1) {
+            s.spawn(|| {
+                let run = || -> Result<()> {
+                    let mut zip = open_zip(zip_path)?;
+                    loop {
+                        if failed.lock().unwrap().is_some() {
+                            return Ok(());
+                        }
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some((index, rel)) = entries.get(i) else { return Ok(()) };
+                        let dest = safe_join(dir, rel)?;
+                        if dest == dir {
+                            continue;
+                        }
+                        if let Some(parent) = dest.parent() {
+                            std::fs::create_dir_all(parent)?;
+                        }
+                        let mut entry = zip.by_index(*index)?;
+                        let mut out = std::fs::File::create(&dest)?;
+                        std::io::copy(&mut entry, &mut out)?;
+                    }
+                };
+                if let Err(e) = run() {
+                    failed.lock().unwrap().get_or_insert(e);
+                }
+            });
+        }
+    });
+    match failed.into_inner().unwrap() {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
 
 

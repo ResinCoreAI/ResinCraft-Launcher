@@ -380,11 +380,25 @@ pub fn plan_knowing(
 ) -> Plan {
     let empty = BTreeMap::new();
     let old = old.unwrap_or(&empty);
-    let known = staged
+    let mut known: HashMap<PathBuf, String> = staged
         .iter()
         .filter(|(p, _)| matches!(new.get(*p), Some(NewEntry::Staged)))
         .filter_map(|(p, h)| h.as_ref().filter(|h| h.algo == HashAlgo::Sha1).map(|h| (stage.join(p), h.value.clone())))
         .collect();
+    // The files on disk the plan compares, hashed up front on a few threads instead of one by one as it goes.
+    let mut on_disk: Vec<PathBuf> = new
+        .iter()
+        .filter(|(_, e)| !matches!(e, NewEntry::Current))
+        .map(|(p, _)| game.join(p))
+        .chain(old.keys().filter(|p| !new.contains_key(*p)).flat_map(|p| [game.join(p), game.join(disabled(p))]))
+        .filter(|p| !known.contains_key(p) && p.is_file())
+        .collect();
+    on_disk.dedup();
+    for (p, sha1) in on_disk.iter().zip(in_parallel(&on_disk, |p| file_hash_now(p, HashAlgo::Sha1).ok())) {
+        if let Some(sha1) = sha1 {
+            known.insert(p.clone(), sha1);
+        }
+    }
     let mut h = Hasher::knowing(known);
     let mut out = Plan::default();
 
@@ -863,6 +877,88 @@ pub(crate) async fn installed_files(
 
 // ---------- Staging the new version ----------
 
+/// Entries bigger than this are always unpacked rather than compared in memory first.
+const COMPARE_IN_MEMORY: u64 = 32 << 20;
+
+/// Unpacks the layer entries `jobs` names (layer, entry name, path, destination in the stage) on a few threads, each
+/// with its own handle on the archives (blocking). An entry that is already in the game directory as the archive has
+/// it (same size and SHA-1) isn't written: most of a pack's configs stay the same from one version to the next.
+/// Returns each path's SHA-1 and whether it was left out as unchanged.
+fn unpack_layers(layers: &[Layer], jobs: &[(usize, String, String, PathBuf)], game: &Path) -> Result<Vec<(String, String, bool)>> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    if jobs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8).min(jobs.len().div_ceil(16)).max(1);
+    let next = AtomicUsize::new(0);
+    let done: Mutex<Vec<(String, String, bool)>> = Mutex::new(Vec::with_capacity(jobs.len()));
+    let failed: Mutex<Option<anyhow::Error>> = Mutex::new(None);
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                let run = || -> Result<()> {
+                    let mut zips: HashMap<usize, super::index::Zip> = HashMap::new();
+                    let mut buf = vec![0u8; 1 << 16];
+                    loop {
+                        if failed.lock().unwrap().is_some() {
+                            return Ok(());
+                        }
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some((li, name, rel, dest)) = jobs.get(i) else { return Ok(()) };
+                        let zip = match zips.entry(*li) {
+                            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                            std::collections::hash_map::Entry::Vacant(e) => e.insert(open_zip(&layers[*li].zip)?),
+                        };
+                        let mut entry = zip.by_name(name)?;
+                        let size = entry.size();
+                        let cur = game.join(rel);
+                        // The same size on disk: compare before writing anything.
+                        if size <= COMPARE_IN_MEMORY && std::fs::metadata(&cur).is_ok_and(|m| m.is_file() && m.len() == size) {
+                            let mut bytes = Vec::with_capacity(size as usize);
+                            entry.read_to_end(&mut bytes)?;
+                            let mut hash = RunningHash::new(HashAlgo::Sha1);
+                            hash.update(&bytes);
+                            let sha1 = hash.finish();
+                            if file_hash_now(&cur, HashAlgo::Sha1).is_ok_and(|v| v.eq_ignore_ascii_case(&sha1)) {
+                                done.lock().unwrap().push((rel.clone(), sha1, true));
+                                continue;
+                            }
+                            if let Some(parent) = dest.parent() {
+                                std::fs::create_dir_all(parent)?;
+                            }
+                            std::fs::write(dest, &bytes)?;
+                            done.lock().unwrap().push((rel.clone(), sha1, false));
+                            continue;
+                        }
+                        if let Some(parent) = dest.parent() {
+                            std::fs::create_dir_all(parent)?;
+                        }
+                        // Hashed as it's unpacked, instead of being read back afterwards.
+                        let mut file = std::fs::File::create(dest)?;
+                        let mut hash = RunningHash::new(HashAlgo::Sha1);
+                        loop {
+                            let n = entry.read(&mut buf)?;
+                            if n == 0 {
+                                break;
+                            }
+                            hash.update(&buf[..n]);
+                            file.write_all(&buf[..n])?;
+                        }
+                        done.lock().unwrap().push((rel.clone(), hash.finish(), false));
+                    }
+                };
+                if let Err(e) = run() {
+                    failed.lock().unwrap().get_or_insert(e);
+                }
+            });
+        }
+    });
+    match failed.into_inner().unwrap() {
+        Some(e) => Err(e),
+        None => Ok(done.into_inner().unwrap()),
+    }
+}
+
 enum Src {
     File(usize),
     Layer(usize, String),
@@ -919,8 +1015,7 @@ async fn stage_new(t: &PackTarget, game: &Path, stage: &Path, task: &Arc<Task>, 
             }
         }
         let mut current = tokio::task::spawn_blocking(move || {
-            let mut h = Hasher::default();
-            on_disk.iter().map(|(cur, x)| h.matches(cur, x)).collect::<Vec<bool>>()
+            in_parallel(&on_disk, |(cur, x)| cur.is_file() && file_hash_now(cur, x.algo).is_ok_and(|v| v.eq_ignore_ascii_case(&x.value)))
         })
         .await?
         .into_iter();
@@ -953,45 +1048,30 @@ async fn stage_new(t: &PackTarget, game: &Path, stage: &Path, task: &Arc<Task>, 
     task.update(tr!("packswitch.unpacking", "Unpacking the new version…"), None);
     let layers = t.layers.clone();
     let stage2 = stage.to_path_buf();
+    let game2 = game.to_path_buf();
     let staged: Vec<String> = entries.iter().filter(|(_, e)| matches!(e, NewEntry::Staged)).map(|(k, _)| k.clone()).collect();
-    let fresh = tokio::task::spawn_blocking(move || -> Result<BTreeMap<String, Option<Hash>>> {
+    let (fresh, same) = tokio::task::spawn_blocking(move || -> Result<(BTreeMap<String, Option<Hash>>, Vec<String>)> {
         let mut out = BTreeMap::new();
-        let mut by_zip: BTreeMap<usize, Vec<(String, String, PathBuf)>> = BTreeMap::new();
-        for (li, name, rel, dest) in unpack {
-            by_zip.entry(li).or_default().push((name, rel, dest));
-        }
-        let mut buf = vec![0u8; 1 << 16];
-        for (li, list) in by_zip {
-            let mut zip = open_zip(&layers[li].zip)?;
-            for (name, rel, dest) in list {
-                let mut entry = zip.by_name(&name)?;
-                if let Some(parent) = dest.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                // Hashed as it's unpacked, instead of being read back afterwards.
-                let mut file = std::fs::File::create(&dest)?;
-                let mut hash = RunningHash::new(HashAlgo::Sha1);
-                loop {
-                    let n = entry.read(&mut buf)?;
-                    if n == 0 {
-                        break;
-                    }
-                    hash.update(&buf[..n]);
-                    file.write_all(&buf[..n])?;
-                }
-                out.insert(rel, Some(Hash::sha1(hash.finish())));
+        let mut same = Vec::new();
+        for (rel, sha1, unchanged) in unpack_layers(&layers, &unpack, &game2)? {
+            if unchanged {
+                same.push(rel.clone());
             }
+            out.insert(rel, Some(Hash::sha1(sha1)));
         }
         // The downloaded ones were hashed as they arrived (remembered unless the pack names another kind of hash).
-        for rel in staged {
-            if !out.contains_key(&rel) {
-                let sha1 = file_hash_now(&stage2.join(&rel), HashAlgo::Sha1)?;
-                out.insert(rel, Some(Hash::sha1(sha1)));
-            }
+        let downloaded: Vec<String> = staged.into_iter().filter(|rel| !out.contains_key(rel)).collect();
+        let sums = in_parallel(&downloaded, |rel| file_hash_now(&stage2.join(rel), HashAlgo::Sha1));
+        for (rel, sha1) in downloaded.into_iter().zip(sums) {
+            out.insert(rel, Some(Hash::sha1(sha1?)));
         }
-        Ok(out)
+        Ok((out, same))
     })
     .await??;
+    // Files already on disk exactly as the new version has them weren't unpacked: nothing to place.
+    for rel in same {
+        entries.insert(rel, NewEntry::Current);
+    }
     hashes.extend(fresh);
     Ok(Staged { entries, hashes })
 }
