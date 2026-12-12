@@ -1219,7 +1219,7 @@ export interface ContentFileRef {
   filename: string
 }
 
-export type BoostGroup = 'speed' | 'looks' | 'handy'
+export type BoostGroup = 'speed' | 'looks' | 'handy' | 'pvp' | 'skyblock'
 export interface BoostPick {
   id: string
   title: string

@@ -100,7 +100,29 @@ fn to_hit(p: &Value, base: &str) -> ProjectHit {
     }
 }
 
+/// The ResinCraft tab: ResinCore's own mods from GitHub first (mods only), then what players posted on the relay.
+/// Either part may be missing (no relay in this build, GitHub's limit); the other still shows.
 pub async fn search(q: &SearchQuery) -> Result<SearchResult> {
+    let own = if q.kind == ContentKind::Mod && q.categories.is_empty() { super::github::own_mods(q).await.unwrap_or_default() } else { Vec::new() };
+    let offset = q.offset.unwrap_or(0) as usize;
+    let mut posted_q = q.clone();
+    posted_q.offset = Some(offset.saturating_sub(own.len()) as _);
+    let posted = posted(&posted_q).await;
+    let first: Vec<ProjectHit> = own.iter().skip(offset).cloned().collect();
+    match posted {
+        Ok(mut r) => {
+            r.total += own.len() as u64;
+            r.offset = offset as u64;
+            r.hits.splice(0..0, first);
+            Ok(r)
+        }
+        Err(_) if !own.is_empty() => Ok(SearchResult { total: own.len() as u64, offset: offset as u64, hits: first }),
+        Err(e) => Err(e),
+    }
+}
+
+/// What players posted on the relay and its admins approved.
+async fn posted(q: &SearchQuery) -> Result<SearchResult> {
     let base = base()?;
     let kind = match q.kind {
         ContentKind::World => return Ok(SearchResult { hits: Vec::new(), total: 0, offset: q.offset.unwrap_or(0) as u64 }),

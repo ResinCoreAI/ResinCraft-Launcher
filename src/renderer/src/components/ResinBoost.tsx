@@ -8,10 +8,10 @@ import { engineError, t } from '../i18n'
 import { useStore } from '../store'
 import { Modal } from './ui'
 
-export const BOOST_GROUPS: BoostGroup[] = ['speed', 'looks', 'handy']
+export const BOOST_GROUPS: BoostGroup[] = ['speed', 'looks', 'handy', 'pvp', 'skyblock']
 export const boostFits = (loader: Instance['loader']) => loader !== 'vanilla' && loader !== 'horizon'
 
-/** Three toggle chips: Speed, Looks, Handy. */
+/** Toggle chips: Speed, Looks, Handy, PvP, SkyBlock. */
 export function BoostGroupPicker({ value, onChange }: { value: BoostGroup[]; onChange: (v: BoostGroup[]) => void }) {
   const flip = (g: BoostGroup) => onChange(value.includes(g) ? value.filter((x) => x !== g) : BOOST_GROUPS.filter((x) => x === g || value.includes(x)))
   return (

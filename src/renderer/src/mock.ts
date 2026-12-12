@@ -734,7 +734,29 @@ export function mockApi(): ResinApi {
                   horizon: { native: i === 2, signed: i === 0, games: ['26.3'] }
                 }))
               : q.source === 'resin'
-              ? hits.slice(0, 5).map((h, i) => ({ ...h, id: `rc:${h.slug}`, source: 'resin' as const, author: ['Puirkle', 'Alex_Builds', 'SteveMines'][i % 3], follows: 0, downloads: Math.round(h.downloads / 900) }))
+              ? [
+                  // ResinCore's own mods from GitHub come first (content/github.rs own_mods).
+                  ...(q.kind === 'mod'
+                    ? [
+                        ['ResinVR', 'ResinVR: play Minecraft Java Edition in virtual reality (OpenXR). Written from scratch, AGPL-3.0-only.', 1840],
+                        ['ResinController', 'Play Minecraft Java Edition with a gamepad: ResinCraft\'s controller mod for Fabric, NeoForge and Forge. AGPL-3.0.', 960],
+                        ['ResinVR-Vivecraft', 'Resin VR 1.x: the earlier VR mod for Minecraft based on Vivecraft (LGPL-3.0). Resin VR 2 is at ResinCoreAI/ResinVR.', 410]
+                      ].map(([name, description, downloads]) => ({
+                        ...hits[0],
+                        id: `gh:ResinCoreAI/${name}`,
+                        slug: String(name),
+                        title: String(name),
+                        description: String(description),
+                        author: 'ResinCoreAI',
+                        iconUrl: undefined,
+                        categories: [],
+                        source: 'github' as const,
+                        follows: 0,
+                        downloads: Number(downloads)
+                      }))
+                    : []),
+                  ...hits.slice(0, 5).map((h, i) => ({ ...h, id: `rc:${h.slug}`, source: 'resin' as const, author: ['Puirkle', 'Alex_Builds', 'SteveMines'][i % 3], follows: 0, downloads: Math.round(h.downloads / 900) }))
+                ]
               : q.source === 'github'
               ? q.kind === 'mod'
                 ? hits
@@ -871,7 +893,7 @@ export function mockApi(): ResinApi {
       },
       duplicates: (i, picks) => wait(mockDuplicates(picks, contentOf(i)), 500),
       installMany: (i, picks, replace) => wait(mockInstallMany(contentOf(i), picks, replace), 900),
-      boostGroups: () => wait(['speed', 'looks', 'handy'] as const).then((g) => [...g]),
+      boostGroups: () => wait(['speed', 'looks', 'handy', 'pvp', 'skyblock'] as const).then((g) => [...g]),
       boostPlan: (i, groups) => wait(mockBoostPlan(instances.find((x) => x.id === i), groups, contentOf(i).map((m) => m.title ?? m.filename)), 700),
       boostInstall: (i, groups) => wait(mockBoostInstall(instances.find((x) => x.id === i), groups, contentOf(i).map((m) => m.title ?? m.filename)), 1500),
       boostRemove: (i) => wait(mockBoostRemove(i), 600),

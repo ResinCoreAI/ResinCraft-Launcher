@@ -8222,7 +8222,7 @@ button.island-toggle:focus-visible {
 /* Resin Boost: group chips (New instance and the Boost dialog) and the plan list. */
 .boost-groups {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 8px;
   margin: 8px 0;
 }

@@ -66,6 +66,10 @@ pub struct Repo {
     homepage: Option<String>,
     #[serde(default)]
     license: Option<License>,
+    #[serde(default)]
+    fork: bool,
+    #[serde(default)]
+    archived: bool,
 }
 
 #[derive(Deserialize, Clone)]
@@ -87,6 +91,16 @@ impl Repo {
     pub fn avatar(&self) -> Option<String> {
         self.owner.avatar_url.clone()
     }
+    /// One of ResinCore's own mods: a repository of ours about Minecraft that isn't the launcher, a fork or archived.
+    fn own_mod(&self) -> bool {
+        let about = self.description().to_lowercase();
+        !self.fork
+            && !self.archived
+            && about.contains("minecraft")
+            && !self.name.to_lowercase().contains("launcher")
+            && !self.topics.iter().any(|t| t.contains("launcher"))
+    }
+
     fn wanted(&self) -> bool {
         let about = self.description().to_lowercase();
         !self.topics.iter().any(|t| cheat_topic(t)) && !about.contains("hacked client") && !about.contains("utility mod")
@@ -323,6 +337,58 @@ pub async fn search_hits(q: &SearchQuery) -> Result<SearchResult> {
     })
 }
 
+/// The GitHub account ResinCore's own mods live under (Resin VR, Resin Controller, Resin HUD...).
+pub const OWN: &str = "ResinCoreAI";
+
+/// The words a jar's name uses for a loader ("ResinHUD-0.1.0-legacyfabric-1.8.9.jar").
+fn file_loaders(l: LoaderType) -> Vec<&'static str> {
+    match l {
+        LoaderType::Quilt => vec!["quilt", "fabric"],
+        LoaderType::Legacyfabric => vec!["legacyfabric"],
+        LoaderType::Ornithe => vec!["ornithe"],
+        LoaderType::Fabric => vec!["fabric"],
+        LoaderType::Forge => vec!["forge"],
+        LoaderType::Neoforge => vec!["neoforge"],
+        _ => Vec::new(),
+    }
+}
+
+/// Whether one of a project's releases has a jar for the version and loader Discover is filtered to.
+fn has_file_for(releases: &[Release], mc: Option<&str>, loader: Option<LoaderType>) -> bool {
+    const ANY: [&str; 6] = ["fabric", "quilt", "forge", "neoforge", "legacyfabric", "ornithe"];
+    let wanted = loader.filter(|l| *l != LoaderType::Vanilla).map(file_loaders).unwrap_or_default();
+    let loaders: &[&str] = if wanted.is_empty() { &ANY } else { &wanted };
+    releases.iter().flat_map(Release::jars).any(|a| match mc {
+        Some(mc) => fits(&a.name, mc, loaders),
+        None => wanted.is_empty() || parts(&a.name).iter().any(|p| loaders.contains(&p.as_str())),
+    })
+}
+
+/// ResinCore's own mods that have released a jar, for Discover's ResinCraft tab: matching the search words and,
+/// when Discover is filtered, with a file for that version and loader. Newest-pushed first.
+pub async fn own_mods(q: &SearchQuery) -> Result<Vec<ProjectHit>> {
+    let repos: Vec<Repo> = get(&format!("/users/{OWN}/repos?type=owner&sort=pushed&per_page=100")).await?;
+    let words = q.query.trim().to_lowercase();
+    let mc = q.game_version.as_deref().filter(|v| !v.is_empty());
+    let picked: Vec<Repo> = repos
+        .into_iter()
+        .filter(|r| r.own_mod() && (words.is_empty() || format!("{} {}", r.name, r.description()).to_lowercase().contains(&words)))
+        .collect();
+    let found = futures::future::join_all(picked.iter().map(|r| releases(&r.full_name))).await;
+    Ok(picked
+        .into_iter()
+        .zip(found)
+        .filter_map(|(r, rel)| {
+            let rel = rel.ok().filter(|rel| !rel.is_empty())?;
+            has_file_for(&rel, mc, q.loader).then(|| {
+                let mut hit = to_hit(r);
+                hit.downloads = rel.iter().map(Release::downloads).sum();
+                hit
+            })
+        })
+        .collect())
+}
+
 fn to_hit(r: Repo) -> ProjectHit {
     ProjectHit {
         id: r.id(),
@@ -516,6 +582,43 @@ pub async fn check_updates(inst: &Instance, mods: &mut [ContentItem]) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rel(names: &[&str]) -> Release {
+        serde_json::from_value(serde_json::json!({
+            "tag_name": "v1", "html_url": "",
+            "assets": names.iter().map(|n| serde_json::json!({"name": n, "browser_download_url": ""})).collect::<Vec<_>>()
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn own_mods_show_only_with_a_file_for_the_filter() {
+        let hud = [rel(&["ResinHUD-0.1.0-fabric-1.21-1.21.1.jar", "ResinHUD-0.1.0-legacyfabric-1.8.9.jar", "ResinHUD-0.1.0-ornithe-1.8.9.jar"])];
+        assert!(has_file_for(&hud, None, None));
+        assert!(has_file_for(&hud, Some("1.8.9"), Some(LoaderType::Legacyfabric)));
+        assert!(has_file_for(&hud, Some("1.8.9"), Some(LoaderType::Ornithe)));
+        assert!(has_file_for(&hud, Some("1.21.1"), Some(LoaderType::Fabric)));
+        assert!(has_file_for(&hud, Some("1.21.1"), None));
+        assert!(!has_file_for(&hud, Some("1.21.1"), Some(LoaderType::Neoforge)));
+        assert!(!has_file_for(&hud, None, Some(LoaderType::Forge)));
+        assert!(!has_file_for(&hud, Some("1.20.1"), None));
+        assert!(!has_file_for(&[rel(&["notes.txt"])], None, None), "no jar, nothing to install");
+    }
+
+    #[test]
+    fn own_mods_leave_out_the_launcher_and_forks() {
+        let repo = |name: &str, about: &str, fork: bool| -> Repo {
+            serde_json::from_value(serde_json::json!({
+                "full_name": format!("ResinCoreAI/{name}"), "name": name, "description": about, "fork": fork,
+                "owner": {"login": "ResinCoreAI"}, "html_url": ""
+            }))
+            .unwrap()
+        };
+        assert!(repo("ResinVR", "Play Minecraft Java Edition in VR", false).own_mod());
+        assert!(!repo("ResinCraft-Launcher", "A modern, friendly Minecraft launcher", false).own_mod());
+        assert!(!repo("ChatDock", "Windows app for chatting", false).own_mod());
+        assert!(!repo("SomeMod", "A Minecraft mod", true).own_mod());
+    }
 
     #[test]
     fn discover_opens_with_what_the_relay_preloads() {

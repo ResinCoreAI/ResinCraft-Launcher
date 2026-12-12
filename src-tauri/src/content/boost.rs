@@ -1,5 +1,5 @@
-//! Resin Boost: a one-click set of mods we picked ourselves (boost.json), in three groups the player ticks
-//! (speed, looks, handy). Each pick is checked against the instance first: no build for its version and
+//! Resin Boost: a one-click set of mods we picked ourselves (boost.json), in groups the player ticks
+//! (speed, looks, handy, pvp, skyblock). A pick in two ticked groups is added once. Each pick is checked against the instance first: no build for its version and
 //! loader, already there, or can't run next to a mod that's there means it's skipped, with the reason.
 //! What Boost added is remembered (resin-boost.json in the instance folder) so it can be taken out again.
 
@@ -136,8 +136,12 @@ pub async fn plan(instance_id: &str, groups: &[String]) -> Result<BoostPlan> {
     let have_projects = projects_in(&idx);
     let mut out = BoostPlan::default();
     let mut ask = Vec::new();
+    let mut seen = BTreeSet::new();
     for g in list().groups.into_iter().filter(|g| groups.contains(&g.key)) {
         for item in g.items {
+            if !seen.insert(item.id.clone()) {
+                continue;
+            }
             match pre_check(&item, &inst, &have_ids, &have_projects) {
                 Some((reason, with)) => out.skip.push(BoostSkip { id: item.id, title: item.title, group: g.key.clone(), reason, with }),
                 None => ask.push((g.key.clone(), item)),
@@ -216,11 +220,13 @@ mod tests {
     }
 
     #[test]
-    fn the_list_reads_and_has_three_groups() {
-        assert_eq!(groups(), ["speed", "looks", "handy"]);
-        let l = list();
-        let ids: BTreeSet<_> = l.groups.iter().flat_map(|g| g.items.iter().map(|i| i.id.clone())).collect();
-        assert_eq!(ids.len(), l.groups.iter().map(|g| g.items.len()).sum::<usize>(), "no pick listed twice");
+    fn the_list_reads_and_has_its_groups() {
+        assert_eq!(groups(), ["speed", "looks", "handy", "pvp", "skyblock"]);
+        for g in list().groups {
+            let ids: BTreeSet<_> = g.items.iter().map(|i| i.id.clone()).collect();
+            assert_eq!(ids.len(), g.items.len(), "no pick listed twice in {}", g.key);
+            assert!(g.items.iter().all(|i| !i.mod_ids.is_empty()), "every pick in {} says its mod ids", g.key);
+        }
     }
 
     #[test]

@@ -1,5 +1,5 @@
 {
-  "_": "Resin Boost: our own pick of mods, in three groups the player ticks. id = Modrinth project id or gh:Owner/Repo; modIds = the mod ids it loads as (to spot copies already there); conflicts = mod ids it can't run next to.",
+  "_": "Resin Boost: our own pick of mods, in groups the player ticks. id = Modrinth project id or gh:Owner/Repo; modIds = the mod ids it loads as (to spot copies already there); conflicts = mod ids it can't run next to. A pick may sit in more than one group; it's added once.",
   "groups": [
     {
       "key": "speed",
@@ -30,6 +30,29 @@
         { "id": "EsAfCjCV", "title": "AppleSkin", "modIds": ["appleskin"], "conflicts": [] },
         { "id": "aC3cM3Vq", "title": "Mouse Tweaks", "modIds": ["mousetweaks"], "conflicts": [] },
         { "id": "nvQzSEkH", "title": "Jade", "modIds": ["jade"], "conflicts": ["wthit", "hwyla", "waila"] }
+      ]
+    },
+    {
+      "key": "pvp",
+      "items": [
+        { "id": "gh:ResinCoreAI/ResinHUD", "title": "Resin HUD", "modIds": ["resinhud"], "conflicts": [] },
+        { "id": "gh:ResinCoreAI/ResinTweaks", "title": "Resin Tweaks", "modIds": ["resintweaks"], "conflicts": [] },
+        { "id": "2ecVyZ49", "title": "Ksyxis", "modIds": ["ksyxis"], "conflicts": [] },
+        { "id": "GAqJA6ia", "title": "FPS Plus", "modIds": ["fpsplus"], "conflicts": [] },
+        { "id": "eACKl8af", "title": "MenuFPSUnlocker", "modIds": ["menufpsunlocker"], "conflicts": [] },
+        { "id": "9ZPMzrQQ", "title": "Low Fire Reborn", "modIds": ["low_fire_reborn"], "conflicts": ["lowfire"] },
+        { "id": "ZcR9weSm", "title": "Dynamic Crosshair", "modIds": ["dynamiccrosshair"], "conflicts": [] },
+        { "id": "GfoMZ9Ly", "title": "Shield Statuses", "modIds": ["shieldstatus"], "conflicts": [] },
+        { "id": "T9R7YTnA", "title": "TotemCounter", "modIds": ["totemcounter"], "conflicts": [] }
+      ]
+    },
+    {
+      "key": "skyblock",
+      "items": [
+        { "id": "gh:ResinCoreAI/ResinSkyblock", "title": "Resin Skyblock", "modIds": ["resinskyblock"], "conflicts": [] },
+        { "id": "gh:ResinCoreAI/ResinHUD", "title": "Resin HUD", "modIds": ["resinhud"], "conflicts": [] },
+        { "id": "Wb5oqrBJ", "title": "Chat Heads", "modIds": ["chat_heads"], "conflicts": [] },
+        { "id": "8qkXwOnk", "title": "More Chat History", "modIds": ["morechathistory"], "conflicts": [] }
       ]
     }
   ]
