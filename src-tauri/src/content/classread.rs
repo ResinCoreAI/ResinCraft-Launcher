@@ -926,6 +926,16 @@ pub fn base64_text(s: &str) -> Option<String> {
 
 /// Reads a class file: each method's calls, constants, built text and instructions. None when it isn't one.
 pub fn analyze(bytes: &[u8]) -> Option<ClassInfo> {
+    analyze_with(bytes, true)
+}
+
+/// [`analyze`] without each method's readable instructions (`code` stays empty): the scanner's first look at every
+/// class. Writing every instruction out as text is most of the work, and it's only shown for the rare flagged method.
+pub fn analyze_fast(bytes: &[u8]) -> Option<ClassInfo> {
+    analyze_with(bytes, false)
+}
+
+fn analyze_with(bytes: &[u8], with_code: bool) -> Option<ClassInfo> {
     let class = parse(bytes)?;
     let mut run = Run { class: &class, steps: 0, built: Vec::new() };
     let mut methods = Vec::new();
@@ -958,7 +968,8 @@ pub fn analyze(bytes: &[u8]) -> Option<ClassInfo> {
                 _ => {}
             }
         }
-        if list.len() <= MAX_CODE_LINES {
+        if !with_code {
+        } else if list.len() <= MAX_CODE_LINES {
             info.code = list.iter().map(|i| readable(i, &class.pool)).collect();
         } else {
             info.code = list.iter().take(MAX_CODE_LINES).map(|i| readable(i, &class.pool)).collect();

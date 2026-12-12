@@ -33,7 +33,7 @@ use crate::core::{instances, paths};
 use crate::bail_tr;
 
 /// Bumped whenever the rules change, so every file is looked at again.
-const RULES: u32 = 2;
+const RULES: u32 = 3;
 
 /// SHA-1s of known Minecraft malware jars (empty until confirmed ones are added; the check only runs when it isn't).
 const KNOWN_BAD_SHA1: &[&str] = &[];
@@ -262,8 +262,20 @@ impl Seen {
         if s & LOADER != 0 && s & B64 != 0 && s & HTTP != 0 {
             self.remote_code = true;
         }
-        if let Some(info) = super::classread::analyze(bytes) {
+        if let Some(info) = super::classread::analyze_fast(bytes) {
+            let before = self.evidence.len();
             self.deep(&info, s);
+            // Something to show: read the class again with its instructions written out, for the evidence.
+            if self.evidence.len() > before {
+                if let Some(full) = super::classread::analyze(bytes) {
+                    for e in &mut self.evidence[before..] {
+                        if let Some(m) = full.methods.iter().find(|m| m.name == e.method) {
+                            let calls: Vec<&str> = m.calls.iter().map(|c| c.split('(').next().unwrap_or(c)).collect();
+                            e.code = super::classread::code_around(m, &calls, 80);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -365,10 +377,24 @@ const KNOWN_NATIVES: &[&str] = &[
     "lwjgl", "glfw", "openal", "jemalloc", "sdl", "jinput", "discord_game_sdk", "discord-rpc", "discord_rpc", "jcef", "libcef", "chrome_elf", "fmod", "bullet", "jna", "steam",
     "sqlite", "zstd", "lz4", "snappy", "brotli", "netty", "conscrypt", "imgui", "opus", "rnnoise", "speex", "lame", "jogl", "gluegen", "tinyfd", "nfd", "assimp", "freetype",
     "harfbuzz", "jxinput", "xinput", "jamepad", "spout", "openvr", "openxr", "vulkan", "shaderc", "spirv", "meshoptimizer", "yoga", "nanovg", "stb",
+    // Profilers (spark), databases (Voxy's RocksDB), Unix sockets (Discord presence, Essential), Swing looks (Crash
+    // Assistant), fast ciphers and compression (Krypton, Velocity), controllers (hidapi), video (Flashback's FFmpeg),
+    // machine learning, particles (Effekseer), Lua (OpenComputers) and the C++ runtimes they bring along.
+    "asyncprofiler", "attach_hotspot", "rocksdb", "leveldb", "lmdb", "junixsocket", "flatlaf", "gpu-detect", "velocity-cipher", "velocity-compress", "recastssl", "recastxz", "hidapi", "hid4java",
+    "bytedeco", "ffmpeg", "avcodec", "avformat", "avutil", "avfilter", "avdevice", "swscale", "swresample", "postproc", "onnxruntime", "tokenizers", "effekseer", "lua5",
+    "luajit", "remix-sdk", "libgcc_s", "libstdc++", "libwinpthread", "msvcp", "vcruntime", "zlib", "libzip", "jemalloc", "mimalloc", "oshi", "sigar",
 ];
 
+/// A native library this computer can run: a DLL on Windows, a shared object on Linux, a dylib on macOS. Mods carry
+/// builds for every system; the ones for other systems can't be loaded here.
 fn is_native(lower: &str) -> bool {
-    [".dll", ".so", ".dylib", ".jnilib"].iter().any(|x| lower.ends_with(x)) || lower.contains(".so.")
+    if cfg!(windows) {
+        lower.ends_with(".dll")
+    } else if cfg!(target_os = "macos") {
+        lower.ends_with(".dylib") || lower.ends_with(".jnilib")
+    } else {
+        lower.ends_with(".so") || lower.contains(".so.")
+    }
 }
 
 fn known_native(lower: &str) -> bool {
@@ -939,6 +965,37 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    /// Dev check, not run by default: scans every jar listed (one path a line) in the file `SCAN_LIST` names and
+    /// prints what it flags. `SCAN_LIST=jars.txt cargo test --lib scan_list -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn scan_list() {
+        let Ok(list) = std::env::var("SCAN_LIST") else { return };
+        let files: Vec<PathBuf> = std::fs::read_to_string(list).unwrap().lines().filter(|l| !l.trim().is_empty()).map(|l| PathBuf::from(l.trim())).collect();
+        let next = AtomicUsize::new(0);
+        let out: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        let started = std::time::Instant::now();
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(path) = files.get(i) else { break };
+                    if let Some(f) = scan_file(path) {
+                        let ev: Vec<String> = f.evidence.iter().take(3).map(|e| format!("{}:{}.{} {:?}", e.reason, e.class, e.method, e.strings.iter().take(3).collect::<Vec<_>>())).collect();
+                        let name = path.file_name().unwrap().to_string_lossy();
+                        out.lock().unwrap().push(format!("{:?}\t{}\t{}\tinside={:?}\t{}", f.level, name, f.reasons.join(","), f.inside, ev.join(" | ")));
+                    }
+                });
+            }
+        });
+        let mut out = out.into_inner().unwrap();
+        out.sort();
+        for l in &out {
+            println!("{l}");
+        }
+        println!("SCANNED {} jars in {:.1}s, {} flagged", files.len(), started.elapsed().as_secs_f32(), out.len());
+    }
+
     fn jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut out = Cursor::new(Vec::new());
         {
@@ -1081,11 +1138,19 @@ mod tests {
     fn unknown_native_libraries_are_worth_a_look() {
         let ok = jar(&[("org/lwjgl/windows/x64/lwjgl_opengl.dll", b"MZ"), ("natives/opus4j.dll", b"MZ"), ("a/Mod.class", b"x")]);
         assert_eq!(scan(ok), None);
-        let odd = jar(&[("payload/svchelper.dll", b"MZ"), ("a/Mod.class", b"x")]);
+        let lib = if cfg!(windows) { "payload/svchelper.dll" } else if cfg!(target_os = "macos") { "payload/svchelper.dylib" } else { "payload/svchelper.so" };
+        let odd = jar(&[(lib, b"MZ"), ("a/Mod.class", b"x")]);
         let f = scan(odd).unwrap();
         assert_eq!(f.reasons, vec!["nativeCode".to_string()]);
         assert_eq!(f.level, Level::Suspicious);
         assert!(known_native("lib/linux/libsqlitejdbc.so"));
+        // spark's profiler, Voxy's database, Crash Assistant's look, a Discord presence socket.
+        for lib in ["win32-x86-64/attach_hotspot_windows.dll", "librocksdbjni-win64.dll", "com/formdev/flatlaf/natives/flatlaf-windows-x86_64.dll", "lib/amd64-Windows10-clang/jni/junixsocket-native-2.6.2.dll"] {
+            assert!(known_native(&lib.to_lowercase()), "{lib}");
+        }
+        // Builds for other systems can't run here.
+        let other = if cfg!(windows) { "payload/svchelper.so" } else { "payload/svchelper.dll" };
+        assert_eq!(scan(jar(&[(other, b"MZ"), ("a/Mod.class", b"x")])), None);
         assert!(!known_bad("0000000000000000000000000000000000000000"));
     }
 }
