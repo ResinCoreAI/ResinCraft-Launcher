@@ -109,13 +109,21 @@ pub fn read_folder(dir: &Path) -> Vec<Jar> {
         .collect()
 }
 
-/// Mod ids the jars that are on need and no jar provides: id → the names of the mods that need it. An id only a
-/// turned-off jar provides isn't listed (see the top of this file).
-pub fn missing(jars: &[Jar]) -> BTreeMap<String, Vec<String>> {
-    let have: BTreeSet<&String> = jars.iter().flat_map(|j| j.links.ids.iter()).collect();
+/// A mod id as loaders compare them: Forge and NeoForge ids can't hold `-`, so Forge ports of Fabric mods (Forgified
+/// Fabric API's `fabric_api_base`) and Sinytra Connector use `_` where Fabric uses `-`.
+fn same_id(id: &str) -> String {
+    id.replace('-', "_")
+}
+
+/// Mod ids the jars that are on need (as `loader` reads each jar) and no jar provides: id → the names of the mods
+/// that need it. An id only a turned-off jar provides isn't listed (see the top of this file).
+pub fn missing(jars: &[Jar], loader: LoaderType) -> BTreeMap<String, Vec<String>> {
+    let have: BTreeSet<String> = jars.iter().flat_map(|j| j.links.ids.iter()).map(|i| same_id(i)).collect();
+    let connector = have.contains("connector");
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for j in jars.iter().filter(|j| j.enabled) {
-        for n in j.links.needs.iter().filter(|n| !have.contains(n) && !moddeps::builtin(n)) {
+        let Some(needs) = j.links.needs_for(loader, connector) else { continue };
+        for n in needs.iter().filter(|n| !have.contains(&same_id(n)) && !moddeps::builtin(n)) {
             let by = out.entry(n.clone()).or_default();
             if !by.contains(&j.name) {
                 by.push(j.name.clone());
@@ -335,7 +343,7 @@ pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
     for _round in 0..4 {
         let d = dir.clone();
         let jars = tokio::task::spawn_blocking(move || read_folder(&d)).await?;
-        let wanted: Vec<(String, Vec<String>)> = missing(&jars).into_iter().filter(|(id, _)| !tried.contains(id)).collect();
+        let wanted: Vec<(String, Vec<String>)> = missing(&jars, inst.loader).into_iter().filter(|(id, _)| !tried.contains(id)).collect();
         if wanted.is_empty() {
             break;
         }
@@ -346,7 +354,7 @@ pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
         let mut now_have: BTreeSet<String> = BTreeSet::new();
         for (id, by) in wanted {
             tried.insert(id.clone());
-            if now_have.contains(&id) {
+            if now_have.contains(&same_id(&id)) {
                 continue;
             }
             task.update(tr!("autodeps.finding", "Looking for {id} (needed by {by})", id = id.clone(), by = by.join(", ")), None);
@@ -377,7 +385,7 @@ pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
                             let own = super::jarmeta::read_jar(&dir.join(f)).ids.into_iter().next().or_else(|| links.ids.iter().next().cloned()).unwrap_or_else(|| name.clone());
                             extras.push(Need { name, id: own, needed_by: Vec::new() });
                         }
-                        now_have.extend(links.ids);
+                        now_have.extend(links.ids.iter().map(|i| same_id(i)));
                     }
                     let main = main.unwrap_or_else(|| Need { name: id.clone(), id: id.clone(), needed_by: by.clone() });
                     for mut e in extras {
@@ -428,7 +436,8 @@ async fn check(id: &str, force: bool) -> Result<Outcome> {
     }
     // Nothing missing: no task in the dock, nothing online.
     let d = dir.clone();
-    let any = tokio::task::spawn_blocking(move || !missing(&read_folder(&d)).is_empty()).await?;
+    let loader = inst.loader;
+    let any = tokio::task::spawn_blocking(move || !missing(&read_folder(&d), loader).is_empty()).await?;
     let outcome = if any {
         let inst2 = inst.clone();
         Task::run(tr!("autodeps.title", "Adding mods that other mods need"), Some(id.to_string()), move |task| async move { fill(&inst2, &task).await }).await?
@@ -494,7 +503,7 @@ mod tests {
             file: file.into(),
             enabled,
             name: ids.first().map_or(file.to_string(), |s| s.to_string()),
-            links: Links { ids: ids.iter().map(|s| s.to_string()).collect(), needs: needs.iter().map(|s| s.to_string()).collect() },
+            links: Links { ids: ids.iter().map(|s| s.to_string()).collect(), needs: needs.iter().map(|s| s.to_string()).collect(), ..Default::default() },
         }
     }
 
@@ -508,10 +517,33 @@ mod tests {
             jar("lib.jar.disabled", false, &["cloth-config"], &[]),
             jar("uses-lib.jar", true, &["uses"], &["cloth-config"]),
         ];
-        let m = missing(&jars);
+        let m = missing(&jars, LoaderType::Fabric);
         // cloth-config is in a turned-off jar: left alone, not installed twice. A turned-off jar's needs don't count.
         assert_eq!(m.keys().cloned().collect::<Vec<_>>(), ["sodium"]);
         assert_eq!(m["sodium"], ["sodium-extra", "iris"]);
+    }
+
+    #[test]
+    fn reads_only_what_the_loader_reads() {
+        use super::moddeps::Meta;
+        let set = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<BTreeSet<String>>();
+        // Incendium and Build Guide ship one jar for Fabric, Quilt and NeoForge: on NeoForge only its neoforge.mods.toml counts.
+        let mut multi = jar("Incendium.jar", true, &["incendium"], &["fabric-api-base", "quilt_resource_loader", "lithostitched"]);
+        multi.links.by_meta = vec![
+            (Meta::Fabric, set(&["fabric-api-base", "lithostitched"])),
+            (Meta::Quilt, set(&["quilt_resource_loader", "lithostitched"])),
+            (Meta::NeoToml, set(&["lithostitched"])),
+        ];
+        let jars = vec![multi.clone(), jar("lithostitched.jar", true, &["lithostitched"], &[])];
+        assert!(missing(&jars, LoaderType::Neoforge).is_empty());
+        assert_eq!(missing(&jars, LoaderType::Fabric).keys().cloned().collect::<Vec<_>>(), ["fabric-api-base"]);
+        assert_eq!(missing(&jars, LoaderType::Quilt).keys().cloned().collect::<Vec<_>>(), ["quilt_resource_loader"]);
+        // A Fabric-only jar on NeoForge counts only with Sinytra Connector, whose Forgified Fabric API names its modules with `_`.
+        let mut fabric_only = jar("BuildGuide.jar", true, &["buildguide"], &["fabric-key-binding-api-v1"]);
+        fabric_only.links.by_meta = vec![(Meta::Fabric, set(&["fabric-key-binding-api-v1"]))];
+        assert!(missing(&[fabric_only.clone()], LoaderType::Neoforge).is_empty());
+        let with_connector = vec![fabric_only, jar("connector.jar", true, &["connector"], &[]), jar("ffapi.jar", true, &["fabric_key_binding_api_v1"], &[])];
+        assert!(missing(&with_connector, LoaderType::Neoforge).is_empty());
     }
 
     #[test]

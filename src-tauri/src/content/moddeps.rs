@@ -11,13 +11,48 @@ use serde_json::Value;
 
 use super::index::{folder_of, open_zip, read_zip_text};
 use crate::core::instances;
-use crate::core::types::ContentKind;
+use crate::core::types::{ContentKind, LoaderType};
 
 /// A jar's mod ids (with what it provides and the mods bundled inside it) and the mod ids it can't run without.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Links {
     pub ids: BTreeSet<String>,
+    /// Everything any of its metadata files needs (all loaders together).
     pub needs: BTreeSet<String>,
+    /// What each metadata file needs on its own. A jar made for several loaders carries one file per loader, and
+    /// only the one the instance's loader reads counts (`needs_for`).
+    pub by_meta: Vec<(Meta, BTreeSet<String>)>,
+}
+
+/// The metadata file a loader reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Meta {
+    Fabric,
+    Quilt,
+    ModsToml,
+    NeoToml,
+}
+
+impl Links {
+    fn of(&self, meta: Meta) -> Option<&BTreeSet<String>> {
+        self.by_meta.iter().find(|(m, _)| *m == meta).map(|(_, n)| n)
+    }
+
+    /// What the jar needs where `loader` plays it: from the metadata file that loader reads (Quilt falls back to
+    /// fabric.mod.json, NeoForge to mods.toml). None when the jar has no file that loader reads. With `connector`
+    /// (Sinytra Connector on Forge or NeoForge), a Fabric-only jar's fabric.mod.json counts too.
+    pub fn needs_for(&self, loader: LoaderType, connector: bool) -> Option<&BTreeSet<String>> {
+        if self.by_meta.is_empty() {
+            return Some(&self.needs);
+        }
+        match loader {
+            LoaderType::Fabric | LoaderType::Legacyfabric | LoaderType::Ornithe => self.of(Meta::Fabric),
+            LoaderType::Quilt => self.of(Meta::Quilt).or_else(|| self.of(Meta::Fabric)),
+            LoaderType::Neoforge => self.of(Meta::NeoToml).or_else(|| self.of(Meta::ModsToml)).or_else(|| connector.then(|| self.of(Meta::Fabric)).flatten()),
+            LoaderType::Forge => self.of(Meta::ModsToml).or_else(|| connector.then(|| self.of(Meta::Fabric)).flatten()),
+            _ => None,
+        }
+    }
 }
 
 /// Ids every game has, never a mod file of its own.
@@ -109,14 +144,18 @@ pub(crate) fn mods_toml(text: &str, out: &mut Links) {
 /// A jar's links from an open zip; the jars bundled in it (Fabric's `jars`, META-INF/jars and jarjar) add their ids.
 fn links_in<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, depth: u8) -> Links {
     let mut out = Links::default();
-    for (file, read) in [
-        ("fabric.mod.json", fabric as fn(&str, &mut Links)),
-        ("quilt.mod.json", quilt),
-        ("META-INF/mods.toml", mods_toml),
-        ("META-INF/neoforge.mods.toml", mods_toml),
+    for (file, meta, read) in [
+        ("fabric.mod.json", Meta::Fabric, fabric as fn(&str, &mut Links)),
+        ("quilt.mod.json", Meta::Quilt, quilt),
+        ("META-INF/mods.toml", Meta::ModsToml, mods_toml),
+        ("META-INF/neoforge.mods.toml", Meta::NeoToml, mods_toml),
     ] {
         if let Ok(Some(text)) = read_zip_text(zip, file) {
-            read(&text, &mut out);
+            let mut one = Links::default();
+            read(&text, &mut one);
+            out.ids.extend(one.ids);
+            out.needs.extend(one.needs.iter().cloned());
+            out.by_meta.push((meta, one.needs));
         }
     }
     if depth == 0 {
@@ -135,6 +174,9 @@ fn links_in<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, depth: u8) -> Links {
     // What it bundles doesn't count as needed.
     let ids = out.ids.clone();
     out.needs.retain(|n| !builtin(n) && !ids.contains(n));
+    for (_, needs) in out.by_meta.iter_mut() {
+        needs.retain(|n| !builtin(n) && !ids.contains(n));
+    }
     out
 }
 
@@ -218,7 +260,7 @@ mod tests {
     use super::*;
 
     fn links(ids: &[&str], needs: &[&str]) -> Links {
-        Links { ids: ids.iter().map(|s| s.to_string()).collect(), needs: needs.iter().map(|s| s.to_string()).collect() }
+        Links { ids: ids.iter().map(|s| s.to_string()).collect(), needs: needs.iter().map(|s| s.to_string()).collect(), ..Default::default() }
     }
 
     #[test]

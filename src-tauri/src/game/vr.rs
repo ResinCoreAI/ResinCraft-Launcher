@@ -633,7 +633,7 @@ mod tests {
     fn mods_that_need_vivecraft() {
         use crate::content::moddeps::Links;
         let set = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<std::collections::BTreeSet<_>>();
-        let jar = |f: &str, ids: &[&str], needs: &[&str]| (f.to_string(), Links { ids: set(ids), needs: set(needs) });
+        let jar = |f: &str, ids: &[&str], needs: &[&str]| (f.to_string(), Links { ids: set(ids), needs: set(needs), ..Default::default() });
         let mods = vec![
             // Named like Vivecraft, but an add-on: its metadata needs it.
             jar("vivecraft-addon-1.0.jar", &["vrextras"], &["vivecraft", "fabric-api"]),
