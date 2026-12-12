@@ -9,6 +9,7 @@ import resinacc from './resinacc/th'
 import streaming from './streaming/th'
 import fmchlink from './fmchlink/th'
 import commfiles from './commfiles/th'
+import devmods from './devmods/th'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -29,6 +30,8 @@ const dict: Dict = {
   ...fmchlink,
   // Posting several files at once (./commfiles).
   ...commfiles,
+  // Dev mods on the Admin page (./devmods).
+  ...devmods,
   // common
   'common.cancel': 'ยกเลิก',
   'common.save': 'บันทึก',

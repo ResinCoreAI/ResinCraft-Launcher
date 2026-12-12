@@ -164,7 +164,7 @@ impl Hash {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct DownloadItem {
     pub url: String,
     pub dest: PathBuf,
@@ -172,11 +172,31 @@ pub struct DownloadItem {
     pub size: Option<u64>,
     /// Skip hashing existing files whose size matches (content-addressed assets).
     pub trust_size: bool,
+    /// Sent as `Authorization: Bearer …` with the download (the relay's Dev mods want the relay session).
+    pub bearer: Option<String>,
+}
+
+/// Like a derived Debug, without the bearer token.
+impl std::fmt::Debug for DownloadItem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DownloadItem")
+            .field("url", &self.url)
+            .field("dest", &self.dest)
+            .field("hash", &self.hash)
+            .field("size", &self.size)
+            .field("trust_size", &self.trust_size)
+            .field("bearer", &self.bearer.as_ref().map(|_| "…"))
+            .finish()
+    }
 }
 
 impl DownloadItem {
     pub fn new(url: impl Into<String>, dest: impl Into<PathBuf>) -> Self {
-        DownloadItem { url: url.into(), dest: dest.into(), hash: None, size: None, trust_size: false }
+        DownloadItem { url: url.into(), dest: dest.into(), hash: None, size: None, trust_size: false, bearer: None }
+    }
+    pub fn bearer(mut self, token: Option<String>) -> Self {
+        self.bearer = token;
+        self
     }
     pub fn hash(mut self, h: Option<Hash>) -> Self {
         self.hash = h;
@@ -559,7 +579,8 @@ async fn download_file_now(item: &DownloadItem) -> Result<()> {
         match try_download(item, &tmp, have).await {
             Ok(()) => return Ok(()),
             Err(e) => {
-                let not_found = status_of(&e) == Some(404);
+                // Signed out or not allowed (a download that needs a sign-in) doesn't get better by trying again.
+                let not_found = status_of(&e) == Some(404) || (item.bearer.is_some() && matches!(status_of(&e), Some(401 | 403)));
                 last = Some(e);
                 if not_found {
                     let _ = tokio::fs::remove_file(&tmp).await;
@@ -593,6 +614,9 @@ const WHOLE_IN_MEMORY: u64 = 256 * 1024;
 async fn try_download(item: &DownloadItem, tmp: &Path, have: u64) -> Result<()> {
     use std::io::Write;
     let mut request = http().get(&item.url);
+    if let Some(token) = &item.bearer {
+        request = request.bearer_auth(token);
+    }
     if have > 0 {
         request = request.header(reqwest::header::RANGE, format!("bytes={have}-")).header(reqwest::header::ACCEPT_ENCODING, "identity");
     }

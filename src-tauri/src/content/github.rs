@@ -3,6 +3,10 @@
 //! allows 10 searches a minute and 60 other requests an hour, so answers are kept for 10 minutes and hitting the
 //! limit is reported plainly. Project ids are "gh:owner/repo". Hosted servers use it through server/plugins.rs;
 //! instances (mods only) through the functions at the end.
+//!
+//! For instances, our own mods (`gh:ResinCoreAI/<repo>`) also have their Dev build from the relay (devmods.rs) when
+//! the account has the Dev build: a pre-release tagged `dev-<version>` listed first, downloaded with the relay
+//! session, and a stand-in repository when the mod isn't on GitHub yet.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -119,6 +123,9 @@ pub struct Asset {
     /// "sha256:<hex>" on assets uploaded since mid-2025.
     #[serde(default)]
     digest: Option<String>,
+    /// A Dev mod's jar on the relay (downloaded with the relay session).
+    #[serde(skip)]
+    dev: bool,
 }
 
 impl Asset {
@@ -172,7 +179,8 @@ impl Release {
             .iter()
             .filter(|a| {
                 let n = a.name.to_lowercase();
-                n.ends_with(".jar") && !["-sources", "-javadoc", "-api", "-dev", "-plain", "-slim"].iter().any(|x| n.contains(x))
+                // A Dev mod's jars are all the mod itself (its version may say "-dev").
+                n.ends_with(".jar") && (a.dev || !["-sources", "-javadoc", "-api", "-dev", "-plain", "-slim"].iter().any(|x| n.contains(x)))
             })
             .collect()
     }
@@ -253,6 +261,81 @@ pub async fn repo(id: &str) -> Result<Repo> {
 pub async fn releases(id: &str) -> Result<Vec<Release>> {
     let list: Vec<Release> = get(&format!("/repos/{}/releases?per_page=30", repo_of(id)?)).await?;
     Ok(list.into_iter().filter(|r| !r.draft && !r.jars().is_empty()).collect())
+}
+
+/// The tag of a Dev mod's stand-in release.
+const DEV_TAG: &str = "dev-";
+
+/// A Dev mod as a pre-release of `full` ("ResinCoreAI/ResinHUD").
+fn dev_release(full: &str, m: &super::devmods::DevMod) -> Release {
+    Release {
+        tag_name: format!("{DEV_TAG}{}", m.version),
+        name: Some(format!("{} (Dev)", m.version)),
+        published_at: chrono::DateTime::from_timestamp(m.uploaded_at as i64, 0).map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
+        prerelease: true,
+        draft: false,
+        html_url: format!("https://github.com/{full}"),
+        assets: m
+            .files
+            .iter()
+            .map(|f| Asset { name: f.name.clone(), url: f.url.clone(), size: f.size, download_count: 0, digest: Some(format!("sha256:{}", f.sha256)).filter(|_| !f.sha256.is_empty()), dev: true })
+            .collect(),
+        body: Some(m.notes.clone()).filter(|n| !n.trim().is_empty()),
+    }
+}
+
+/// A stand-in for one of our mods that has a Dev build but no GitHub repository yet.
+fn dev_repo(full: &str, m: &super::devmods::DevMod) -> Repo {
+    let name = full.split_once('/').map_or(m.id.as_str(), |(_, n)| n).to_string();
+    Repo {
+        full_name: format!("{OWN}/{name}"),
+        name,
+        description: Some(m.notes.lines().next().unwrap_or_default().to_string()).filter(|d| !d.trim().is_empty()),
+        owner: Owner { login: OWN.to_string(), avatar_url: Some(format!("https://avatars.githubusercontent.com/{OWN}")) },
+        stargazers_count: 0,
+        html_url: format!("https://github.com/{OWN}/{}", m.id),
+        topics: Vec::new(),
+        pushed_at: chrono::DateTime::from_timestamp(m.uploaded_at as i64, 0).map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
+        homepage: None,
+        license: None,
+        fork: false,
+        archived: false,
+    }
+}
+
+/// An instance's view of a project's releases: its Dev build first (for accounts with the Dev build), then GitHub's.
+/// A mod with a Dev build and no GitHub releases (or no repository yet) has just the Dev build.
+async fn mod_releases(id: &str) -> Result<Vec<Release>> {
+    let full = repo_of(id)?;
+    let (dev, github) = tokio::join!(super::devmods::find(full), releases(full));
+    match (dev, github) {
+        (Some(m), Ok(mut list)) => {
+            list.insert(0, dev_release(full, &m));
+            Ok(list)
+        }
+        (Some(m), Err(_)) => Ok(vec![dev_release(full, &m)]),
+        (None, list) => list,
+    }
+}
+
+/// The repository, or a stand-in for one of our mods with a Dev build that isn't on GitHub yet.
+async fn mod_repo(id: &str) -> Result<Repo> {
+    let full = repo_of(id)?;
+    match repo(full).await {
+        Ok(r) => Ok(r),
+        Err(e) => super::devmods::find(full).await.map(|m| dev_repo(full, &m)).ok_or(e),
+    }
+}
+
+/// A release by its tag, a Dev build's included (`dev-<version>`; whatever version the Dev build is now).
+async fn mod_release(id: &str, tag: &str) -> Result<Release> {
+    if tag.starts_with(DEV_TAG) {
+        let full = repo_of(id)?;
+        if let Some(m) = super::devmods::find(full).await {
+            return Ok(dev_release(full, &m));
+        }
+    }
+    release(id, tag).await
 }
 
 /// The published releases of a repository ("owner/name"), whatever they hold, newest first (server software).
@@ -370,11 +453,16 @@ pub async fn own_mods(q: &SearchQuery) -> Result<Vec<ProjectHit>> {
     let repos: Vec<Repo> = get(&format!("/users/{OWN}/repos?type=owner&sort=pushed&per_page=100")).await?;
     let words = q.query.trim().to_lowercase();
     let mc = q.game_version.as_deref().filter(|v| !v.is_empty());
-    let picked: Vec<Repo> = repos
-        .into_iter()
-        .filter(|r| r.own_mod() && (words.is_empty() || format!("{} {}", r.name, r.description()).to_lowercase().contains(&words)))
+    let said = |r: &Repo| words.is_empty() || format!("{} {}", r.name, r.description()).to_lowercase().contains(&words);
+    // Dev players: our mods with a Dev build that aren't on GitHub yet too.
+    let dev = super::devmods::list().await;
+    let extra: Vec<Repo> = dev
+        .iter()
+        .filter(|m| !repos.iter().any(|r| r.name.eq_ignore_ascii_case(&m.id)))
+        .map(|m| dev_repo(&format!("{OWN}/{}", m.id), m))
         .collect();
-    let found = futures::future::join_all(picked.iter().map(|r| releases(&r.full_name))).await;
+    let picked: Vec<Repo> = repos.into_iter().filter(|r| r.own_mod()).chain(extra).filter(|r| said(r)).collect();
+    let found = futures::future::join_all(picked.iter().map(|r| mod_releases(&r.full_name))).await;
     Ok(picked
         .into_iter()
         .zip(found)
@@ -419,7 +507,7 @@ pub async fn details(project_id: &str) -> Result<ProjectDetails> {
         download_url: Option<String>,
     }
     let full = repo_of(project_id)?;
-    let r = repo(project_id).await?;
+    let r = mod_repo(project_id).await?;
     // Not every repository has a README.
     let readme: Option<Readme> = get(&format!("/repos/{full}/readme")).await.ok();
     let dir = |u: String| u.rfind('/').map(|i| u[..=i].to_string());
@@ -432,6 +520,8 @@ pub async fn details(project_id: &str) -> Result<ProjectDetails> {
             Some(details::absolutize(&details::markdown(&text, false), &page, &raw))
         })
         .unwrap_or_default();
+    // A Dev mod that isn't on GitHub yet: its notes.
+    let body = if body.is_empty() { super::devmods::find(full).await.map(|m| details::markdown(&m.notes, false)).unwrap_or_default() } else { body };
     // GitHub calls licenses it doesn't recognise "Other" (NOASSERTION), which tells nothing.
     let license = r.license.as_ref().and_then(|l| l.spdx_id.clone().filter(|id| id != "NOASSERTION")).filter(|l| !l.is_empty());
     Ok(ProjectDetails {
@@ -447,7 +537,7 @@ pub async fn details(project_id: &str) -> Result<ProjectDetails> {
 
 pub async fn version_info(project_id: &str, tag: &str) -> Result<VersionInfo> {
     let full = repo_of(project_id)?;
-    let r = release(project_id, tag).await?;
+    let r = mod_release(project_id, tag).await?;
     let notes = r.body.filter(|b| !b.trim().is_empty()).map(|b| {
         details::absolutize(&details::markdown(&b, false), &format!("https://github.com/{full}/blob/HEAD/"), &format!("https://raw.githubusercontent.com/{full}/HEAD/"))
     });
@@ -472,7 +562,7 @@ pub async fn versions_for(project_id: &str, instance_id: Option<&str>) -> Result
     };
     let loaders = inst.as_ref().map(loader_names).unwrap_or_default();
     let loaders: Vec<&str> = loaders.iter().map(String::as_str).collect();
-    Ok(releases(project_id)
+    Ok(mod_releases(project_id)
         .await?
         .into_iter()
         .map(|r| {
@@ -485,7 +575,13 @@ pub async fn versions_for(project_id: &str, instance_id: Option<&str>) -> Result
                 version_number: r.title(),
                 game_versions: fit.as_ref().map(|(i, _)| vec![i.mc_version.clone()]).unwrap_or(mc),
                 loaders: fit.as_ref().map(|(i, _)| vec![i.loader.as_str().to_string()]).unwrap_or(named),
-                kind: if r.prerelease { "beta".into() } else { "release".into() },
+                kind: if r.tag_name.starts_with(DEV_TAG) {
+                    "alpha".into()
+                } else if r.prerelease {
+                    "beta".into()
+                } else {
+                    "release".into()
+                },
                 published: r.published_at.clone().unwrap_or_default(),
                 downloads: r.downloads(),
             }
@@ -493,26 +589,28 @@ pub async fn versions_for(project_id: &str, instance_id: Option<&str>) -> Result
         .collect())
 }
 
-/// The release and file to install into an instance: `tag`, else the newest full release with a file that fits
-/// (else the newest pre-release that has one).
+/// The release and file to install into an instance: `tag`, else the Dev build when the account has one with a file
+/// that fits, else the newest full release with a file that fits (else the newest pre-release that has one).
 async fn choose(inst: &Instance, project_id: &str, tag: Option<&str>) -> Result<(Repo, Release, Asset)> {
-    let repo = repo(project_id).await?;
+    let repo = mod_repo(project_id).await?;
     let loaders = loader_names(inst);
     let loaders: Vec<&str> = loaders.iter().map(String::as_str).collect();
     let target = format!("{} {}", inst.loader.label(), inst.mc_version);
     let found = match tag {
         Some(tag) => {
-            let r = release(project_id, tag).await?;
+            let r = mod_release(project_id, tag).await?;
             let a = pick(&r, &inst.mc_version, &loaders).or_else(|| r.jars().into_iter().min_by_key(|a| a.name.len())).cloned();
             a.map(|a| (r, a))
         }
         None => {
-            let list = releases(project_id).await?;
+            let list = mod_releases(project_id).await?;
             if list.is_empty() {
                 bail_tr!("hostAddon.noReleases", "{name} doesn't publish its files as GitHub releases. Get it from its page: {link}", name = repo.name, link = repo.html_url);
             }
-            let fit = |pre: bool| list.iter().filter(|r| r.prerelease == pre).find_map(|r| pick(r, &inst.mc_version, &loaders).map(|a| (r.clone(), a.clone())));
-            fit(false).or_else(|| fit(true))
+            let fits = |r: &Release| pick(r, &inst.mc_version, &loaders).map(|a| (r.clone(), a.clone()));
+            let dev = list.iter().filter(|r| r.tag_name.starts_with(DEV_TAG)).find_map(fits);
+            let fit = |pre: bool| list.iter().filter(|r| r.prerelease == pre && !r.tag_name.starts_with(DEV_TAG)).find_map(fits);
+            dev.or_else(|| fit(false)).or_else(|| fit(true))
         }
     };
     let (release, asset) = found.ok_or_else(|| err_tr!("hostAddon.noVersion", "{name} has no version for {target}", name = repo.name, target = target))?;
@@ -530,7 +628,19 @@ pub(crate) async fn install_into(inst: &Instance, task: &Task, idx: &mut Content
     tokio::fs::create_dir_all(&folder).await?;
     remove_project_files(inst, kind, &repo.id(), idx).await?;
     let dest = safe_join(&folder, safe_name(&asset.name)?)?;
-    download_file(&DownloadItem::new(&asset.url, &dest).hash(asset.sha256().map(Hash::sha256)).size(Some(asset.size).filter(|s| *s > 0))).await?;
+    let item = DownloadItem::new(&asset.url, &dest).hash(asset.sha256().map(Hash::sha256)).size(Some(asset.size).filter(|s| *s > 0));
+    if asset.dev {
+        // A Dev mod's jar comes with the relay session; when that ran out (401), it signs in again, once.
+        let first = download_file(&item.clone().bearer(super::devmods::session().await)).await;
+        if first.as_ref().is_err_and(|e| crate::core::net::status_of(e) == Some(401)) {
+            super::devmods::forget().await;
+            download_file(&item.bearer(super::devmods::session().await)).await?;
+        } else {
+            first?;
+        }
+    } else {
+        download_file(&item).await?;
+    }
     idx.insert(
         index_key(kind, &asset.name),
         IndexEntry {
@@ -738,6 +848,35 @@ mod tests {
         assert_eq!(picked("1.20.5", &["forge"]), None);
         assert_eq!(picked("1.20.2", &["neoforge"]), None);
         assert_eq!(picked("1.17.1", &["fabric"]), None);
+    }
+
+    /// A Dev mod from the relay: a pre-release of its own, first, its jars all counted (even with "-dev" in the version).
+    #[test]
+    fn dev_mods_are_a_pre_release_of_their_own() {
+        use crate::content::devmods::{DevMod, DevModFile};
+        let file = |name: &str| DevModFile { name: name.into(), mc: Vec::new(), loaders: Vec::new(), size: 10, sha256: "ab".repeat(32), url: format!("https://relay.example/dev/mods/ResinHUD/{name}") };
+        let m = DevMod {
+            id: "ResinHUD".into(),
+            version: "0.2.0-dev.3".into(),
+            notes: "Armor widget\nMore".into(),
+            uploaded_at: 1_795_361_400,
+            files: vec![file("ResinHUD-0.2.0-dev.3-fabric-1.21.6-1.21.7-1.21.8.jar"), file("ResinHUD-0.2.0-dev.3-legacyfabric-1.8.9.jar")],
+        };
+        let r = dev_release("ResinCoreAI/ResinHUD", &m);
+        assert_eq!((r.tag_name.as_str(), r.title(), r.prerelease), ("dev-0.2.0-dev.3", "0.2.0-dev.3 (Dev)".to_string(), true));
+        assert_eq!(r.published_at.as_deref(), Some("2026-11-22T15:30:00Z"));
+        assert_eq!(r.jars().len(), 2);
+        let a = pick(&r, "1.21.7", &["fabric"]).unwrap();
+        assert_eq!(a.name, "ResinHUD-0.2.0-dev.3-fabric-1.21.6-1.21.7-1.21.8.jar");
+        assert!(a.dev);
+        assert_eq!(a.sha256(), Some("ab".repeat(32)));
+        assert_eq!(pick(&r, "1.8.9", &["legacyfabric", "fabric"]).map(|a| a.name.as_str()), Some("ResinHUD-0.2.0-dev.3-legacyfabric-1.8.9.jar"));
+        assert!(pick(&r, "1.21.1", &["fabric"]).is_none());
+        // Not on GitHub yet: a stand-in repository with the id Resin Boost uses.
+        let repo = dev_repo("ResinCoreAI/ResinHUD", &m);
+        assert_eq!((repo.id(), repo.owner(), repo.description()), ("gh:ResinCoreAI/ResinHUD".to_string(), OWN.to_string(), "Armor widget".to_string()));
+        // GitHub's own "-dev" jars still aren't the mod.
+        assert!(rel(&["Mod-1.0-dev.jar"]).jars().is_empty());
     }
 
     #[test]

@@ -9,6 +9,7 @@ pub mod clash;
 pub mod community;
 pub mod curseforge;
 pub mod details;
+pub mod devmods;
 pub mod dupes;
 pub mod fileinfo;
 pub mod export;

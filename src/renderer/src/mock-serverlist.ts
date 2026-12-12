@@ -188,6 +188,12 @@ let devBuild: { version: string; notes: string; uploadedAt: number; platforms: {
   uploadedAt: now() - 5400,
   platforms: [{ target: 'windows-x86_64', size: 14_200_000, uploadedAt: now() - 5400 }]
 }
+// Our mods' Dev builds (relay devmods.rs, uploaded by release-dev-mod.bat); Resin Controller is half uploaded.
+let devMods = [
+  { id: 'ResinHUD', version: '0.2.0', notes: 'Armor and potion widgets', uploadedAt: now() - 3 * 3600, files: 5, ready: 5, size: 1_840_000 },
+  { id: 'ResinSkyblock', version: '0.1.0', notes: '', uploadedAt: now() - 86400 * 2, files: 4, ready: 4, size: 2_310_000 },
+  { id: 'ResinController', version: '0.1.1', notes: 'Rumble on Forge', uploadedAt: now() - 600, files: 19, ready: 12, size: 7_420_000 }
+]
 function devMock(method: string, p: string, b: Record<string, any>, admin = true): unknown { // eslint-disable-line @typescript-eslint/no-explicit-any
   const by = admin ? 'Admin Puirkle_Gamer' : 'Developer Puirkle'
   if (method === 'POST' && p === '/api/devs/add') {
@@ -201,7 +207,8 @@ function devMock(method: string, p: string, b: Record<string, any>, admin = true
     if (!admin) throw new Error('The relay refused: only an admin can make a developer')
     devInvites = devInvites.map((a) => (a.uuid === b.uuid ? { ...a, developer: !!b.on } : a))
   } else if (method === 'POST' && p === '/api/devs/build/remove') devBuild = null
-  return { invites: devInvites, build: devBuild, uploads: true, ...(admin ? {} : { you: { uuid: '8667ba71-b85a-4004-af54-457a9734eed7', name: 'Puirkle' } }) }
+  else if (method === 'POST' && p === '/api/devs/mods/remove') devMods = devMods.filter((m) => m.id !== b.id)
+  return { invites: devInvites, build: devBuild, uploads: true, mods: devMods, ...(admin ? {} : { you: { uuid: '8667ba71-b85a-4004-af54-457a9734eed7', name: 'Puirkle' } }) }
 }
 
 function relayMock(method: string, path: string, b: Record<string, any>): unknown { // eslint-disable-line @typescript-eslint/no-explicit-any

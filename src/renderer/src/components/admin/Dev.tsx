@@ -4,8 +4,10 @@
 // - Testers (a developer or an admin invites them) get the Test build.
 // Builds are uploaded here, on the relay's Dev page, or by release-dev.bat. Admins use it over the admin connection;
 // developers get only this screen, over their relay session, and may not add or remove developers.
+// Dev mods (relay-server's devmods.rs) are our own mods' jars uploaded by release-dev-mod.bat; they're listed here
+// with Remove, like on the relay's Dev page.
 import { useState } from 'react'
-import { Code2, FileUp, FlaskConical, Loader2, TestTube2, Trash2, Upload, UserPlus } from 'lucide-react'
+import { Code2, FileUp, FlaskConical, Loader2, Package, TestTube2, Trash2, Upload, UserPlus } from 'lucide-react'
 import type { DevBuildFile } from '@shared/types'
 import { api } from '../../api'
 import { useStore } from '../../store'
@@ -56,6 +58,17 @@ interface Build {
   uploadedAt: number
   platforms: { target: string; size: number; uploadedAt: number }[]
 }
+/** One of our mods' Dev build. */
+interface DevMod {
+  id: string
+  version: string
+  notes: string
+  uploadedAt: number
+  /** How many jars it has, and how many finished uploading. */
+  files: number
+  ready: number
+  size: number
+}
 interface DevData {
   developers?: DevInvite[]
   testers?: DevInvite[]
@@ -65,6 +78,8 @@ interface DevData {
   testBuild?: Build | null
   /** `[dev_builds] upload_tokens` is set, so release-dev.bat can upload. */
   uploads: boolean
+  /** Our mods' Dev builds (a relay from before Dev mods doesn't send it). */
+  mods?: DevMod[]
   /** A developer's own account (their calls only). */
   you?: { uuid: string; name: string }
 }
@@ -78,6 +93,7 @@ export function DevAdmin({ developer = false }: { developer?: boolean }) {
   const { data, error, reload } = useAdmin<DevData>('/api/devs', undefined, caller)
   const act = useAct(reload, caller)
   const [removing, setRemoving] = useState<Lane | null>(null)
+  const [removingMod, setRemovingMod] = useState<DevMod | null>(null)
   const { toast } = useStore()
   const [file, setFile] = useState<DevBuildFile | null>(null)
   const [lane, setLane] = useState<Lane>('dev')
@@ -156,6 +172,40 @@ export function DevAdmin({ developer = false }: { developer?: boolean }) {
             </div>
           ))}
       </div>
+
+      {data.mods && (
+        <div className="settings-section">
+          <h3>
+            <Package className="inline" /> {t('servers.admin.dev.mods.title', { count: data.mods.length })}
+          </h3>
+          <p className="hint">{t('servers.admin.dev.mods.lead')}</p>
+          {data.mods.length === 0 ? (
+            <p className="hint">{t('servers.admin.dev.mods.none')}</p>
+          ) : (
+            <div className="card admin-items">
+              {data.mods.map((m) => (
+                <div key={m.id} className="setting">
+                  <div className="text">
+                    <b>
+                      {m.id} {m.version}
+                    </b>
+                    <span>
+                      {m.ready === m.files
+                        ? t('servers.admin.dev.mods.files', { count: m.files })
+                        : t('servers.admin.dev.mods.partly', { ready: m.ready, count: m.files })}{' '}
+                      · {size(m.size)} · {t('servers.admin.dev.uploaded', { when: ago(m.uploadedAt) })}
+                    </span>
+                    {m.notes && <div className="hint">{m.notes}</div>}
+                  </div>
+                  <button className="btn sm danger" onClick={() => setRemovingMod(m)}>
+                    <Trash2 /> {t('servers.admin.dev.mods.remove')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="settings-section">
         <h3>{t('servers.admin.dev.upload')}</h3>
@@ -269,6 +319,15 @@ export function DevAdmin({ developer = false }: { developer?: boolean }) {
             ))
           }
           onClose={() => setRemoving(null)}
+        />
+      )}
+      {removingMod && (
+        <ConfirmModal
+          title={t('servers.admin.dev.mods.removeTitle')}
+          body={t('servers.admin.dev.mods.removeConfirm', { name: removingMod.id, version: removingMod.version })}
+          confirm={t('servers.admin.dev.mods.remove')}
+          onConfirm={async () => void (await act('/api/devs/mods/remove', { id: removingMod.id }, 'servers.admin.dev.mods.removed', { name: removingMod.id }))}
+          onClose={() => setRemovingMod(null)}
         />
       )}
     </>

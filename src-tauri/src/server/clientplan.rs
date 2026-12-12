@@ -400,7 +400,7 @@ async fn put_files(instance_id: &str, plan: &Plan, files: &[PlanFile], base: &st
         if dest.is_file() && crate::core::net::hash_file(&dest, HashAlgo::Sha1).await.is_ok_and(|h| h.eq_ignore_ascii_case(&f.sha1)) {
             continue;
         }
-        items.push(DownloadItem { url, dest, hash: Some(Hash::sha1(f.sha1.clone())), size: Some(f.size), trust_size: false });
+        items.push(DownloadItem { url, dest, hash: Some(Hash::sha1(f.sha1.clone())), size: Some(f.size), trust_size: false, bearer: None });
     }
     if !items.is_empty() {
         let task_name = tr!("clientPack.installing", "Installing {name}'s files", name = plan.name.clone());
