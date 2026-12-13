@@ -203,16 +203,28 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
     }
 }
 
+/// How long `fmch:status` waits for the relay before showing the last known link.
+const STATUS_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
 /// `fmch:status` with the relay: whether it has FMCH, and this account's link there (kept here to show offline).
 async fn relay_status() -> Result<Value> {
     let Ok(owner) = owner(Mode::Relay).await else {
         return json(jv!({ "enabled": true, "mock": false, "available": true, "addons": false, "signedIn": false, "canCreate": false, "linked": null, "features": Features::FMCH_NOW }));
     };
-    let (available, can_create, linked, features) = match RelayClient.status().await {
+    // Capped, so the Servers page isn't left waiting on a slow relay: past that it counts as unreachable for now.
+    let answer = match tokio::time::timeout(STATUS_WAIT, RelayClient.status()).await {
+        Ok(r) => r,
+        Err(_) => Err(FmchError::Unreachable),
+    };
+    let (available, can_create, linked, features) = match answer {
         Ok(st) => {
-            match &st.account {
-                Some(a) => keep(&owner.key, "", a).await?,
-                None => forget(&owner.key).await?,
+            // Remembering the link here is only for showing it offline: failing to save it doesn't fail the status.
+            let saved = match &st.account {
+                Some(a) => keep(&owner.key, "", a).await,
+                None => forget(&owner.key).await,
+            };
+            if let Err(e) = saved {
+                eprintln!("[fmch] couldn't save the link locally: {e:#}");
             }
             (st.configured, st.can_create, st.account, st.features)
         }

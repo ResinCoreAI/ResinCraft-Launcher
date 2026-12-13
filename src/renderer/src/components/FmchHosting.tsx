@@ -39,7 +39,7 @@ const STATE: Record<FmchServer['status'], string> = { creating: 'starting', offl
 const busy = (s: FmchServer) => s.status === 'creating' || s.status === 'starting' || s.status === 'stopping'
 
 export default function FmchHosting() {
-  const { toast } = useStore()
+  const { toast, settings } = useStore()
   const [status, setStatus] = useState<FmchStatus>()
   const [servers, setServers] = useState<FmchServer[]>()
   const [credits, setCredits] = useState<FmchCredits>()
@@ -126,7 +126,31 @@ export default function FmchHosting() {
     return () => window.clearInterval(id)
   }, [runningKey, banned, failed, toast])
 
-  if (!status?.enabled) return null
+  // With the switch on, the section always shows: while the relay answers (it can take a while), and with the error
+  // and Try again when it couldn't, rather than staying hidden.
+  if (!status) {
+    if (!settings?.fmchPreview) return null
+    return (
+      <div className="settings-section fmch">
+        <h3>
+          {t('servers.fmch.title')} <span className="fmch-badge">{t('servers.fmch.preview')}</span>
+        </h3>
+        {loadError ? (
+          <>
+            <p className="hint">{loadError}</p>
+            <button className="btn sm" onClick={() => void load()}>
+              <RefreshCw /> {t('common.retry')}
+            </button>
+          </>
+        ) : (
+          <p className="hint">
+            <Loader2 className="spin" /> {t('common.loading')}
+          </p>
+        )}
+      </div>
+    )
+  }
+  if (!status.enabled) return null
   if (status.available === false)
     return (
       <div className="settings-section fmch">
