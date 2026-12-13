@@ -1043,8 +1043,9 @@ a svg.inline {
 .sv-sum b {
   color: var(--text);
 }
-/* Three columns need the room. */
-.modal.wide:has(.sv-one) {
+/* Three columns need the room (and Create a server keeps it while it asks where the server runs). */
+.modal.wide:has(.sv-one),
+.modal.wide:has(.sv-where) {
   width: min(1080px, 100%);
 }
 /* In the rail the search box is one row, not a filler. */
@@ -1120,6 +1121,376 @@ a svg.inline {
   width: 20px;
   height: 20px;
   color: var(--danger);
+}
+
+/* FreeMcHosting in the one server list, the Create window and its server page (Settings → FreeMcHosting preview). */
+.sv-filter {
+  display: flex;
+  margin: 0 0 4px;
+}
+.sv-filter .segmented {
+  display: inline-flex;
+}
+.sv-filter em {
+  font-style: normal;
+  color: var(--text-faint);
+  margin-left: 6px;
+  font-size: 12px;
+}
+.sv-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+.sv-group-head > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-dim);
+  flex: none;
+}
+.sv-group-head > b {
+  font: 600 14px var(--font-display);
+  color: var(--text);
+}
+.sv-group-head .hint {
+  font-size: 12.5px;
+}
+.sv-group-head .spacer {
+  flex: 1;
+}
+.sv-none {
+  padding: 12px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.fmch-mock-hint {
+  margin: -2px 0 8px;
+}
+.fmch-acct {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.fmch-acct-text {
+  min-width: 220px;
+}
+.fmch-acct-text p {
+  margin: 2px 0 0;
+}
+.fmch-acct-note {
+  margin: -4px 0 12px;
+}
+.fmch-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  background: var(--surface-3);
+  color: var(--data);
+  flex: none;
+}
+.fmch-logo svg {
+  width: 18px;
+  height: 18px;
+}
+.fmch-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--data);
+  font-family: var(--mono);
+}
+.fmch-credit svg,
+.fmch-mark svg,
+.fmch-chip svg {
+  width: 14px;
+  height: 14px;
+}
+.fmch-load-error {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.fmch-icon {
+  position: relative;
+  overflow: visible;
+}
+.fmch-icon .block-art {
+  border-radius: inherit;
+}
+.fmch-icon-mark {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--data);
+}
+.fmch-icon-mark svg {
+  width: 12px;
+  height: 12px;
+}
+.fmch-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--data);
+}
+.fmch-tab-off {
+  display: inline-flex;
+}
+.fmch-tab-off button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.fmch-not-yet {
+  margin: -6px 0 14px;
+}
+.fmch-value {
+  color: var(--text);
+}
+.fmch-address-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Create a server: where it runs. */
+.sv-where {
+  margin-bottom: 14px;
+}
+.sv-where-q {
+  display: block;
+  margin-bottom: 8px;
+  font: 600 13px var(--font-display);
+  color: var(--text);
+}
+.sv-where.need .sv-where-q {
+  color: var(--accent);
+}
+.sv-where-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.sv-where-opt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.sv-where-opt:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.sv-where.need .sv-where-opt:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+.sv-where-opt.on {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft);
+}
+.sv-where-opt:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sv-where-opt > svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--text-dim);
+  flex: none;
+}
+.sv-where-opt.on > svg {
+  color: var(--accent);
+}
+.sv-where-opt b {
+  display: block;
+  font-size: 13.5px;
+}
+.sv-where-opt small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 12px;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.sv-sum-need {
+  color: var(--accent);
+}
+
+/* Create a server on FreeMcHosting: FMCH's options, the balance and the price. */
+.fmch-res {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fmch-res-head b {
+  display: block;
+  font: 600 14px var(--font-display);
+  color: var(--text);
+}
+.fmch-res-head .hint {
+  display: block;
+  margin-top: 2px;
+}
+.fmch-soft-note {
+  margin: 0;
+}
+.fmch-res-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.fmch-res-grid.fmch-place {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.fmch-res-grid .field {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fmch-unit {
+  display: flex;
+  align-items: stretch;
+}
+.fmch-unit .input {
+  flex: 1;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.fmch-unit > span {
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-left: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font: 600 11.5px var(--font-display);
+}
+.fmch-unit.bad .input,
+.fmch-unit.bad > span {
+  border-color: var(--danger);
+}
+.fmch-bad {
+  color: var(--danger) !important;
+}
+.fmch-price {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, auto)) 1fr;
+  gap: 6px 28px;
+  align-items: end;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.fmch-price > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fmch-price b {
+  font-size: 18px;
+  color: var(--text);
+  line-height: 1.1;
+}
+.fmch-price small {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+.fmch-price p {
+  margin: 0;
+  text-align: right;
+  font-size: 12px;
+  grid-column: -2;
+}
+.fmch-low {
+  margin: 0;
+  align-items: center;
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+/* Earn credits: FMCH's earn page opens in the browser. */
+.fmch-earn-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.fmch-earn-bar > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--data);
+}
+.fmch-earn-bar b {
+  color: var(--text);
+}
+.fmch-earn-page {
+  margin-top: 12px;
+  padding: 24px 18px;
+  min-height: 220px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.fmch-earn-page p {
+  margin: 0;
+  max-width: 420px;
+}
+.fmch-earn-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+  background: var(--surface-3);
+  color: var(--data);
+}
+.fmch-earn-ico svg {
+  width: 22px;
+  height: 22px;
+}
+.fmch-oauth-gets {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-dim);
 }
 
 /* FreeMcHosting mods and plugins (FmchAddons.tsx) */

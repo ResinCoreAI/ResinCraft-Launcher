@@ -10,7 +10,7 @@ import { bytes, compact } from '../util'
 import { t, type Key } from '../i18n'
 import { ADDON_SOURCE_LABEL } from './AddonBrowser'
 import { Modal, Segmented, TaskBar } from './ui'
-import { fmchMessage } from './FmchHosting'
+import { fmchMessage } from '../fmchState'
 
 /** "mods", "plugins", or null for a server that takes neither (vanilla). */
 export const fmchAddonKind = (s: FmchServer): 'mods' | 'plugins' | null =>

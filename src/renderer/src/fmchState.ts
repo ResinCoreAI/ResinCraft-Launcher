@@ -1,0 +1,138 @@
+// FreeMcHosting's state for the Servers page: one copy shared by the server list, the Create window and an FMCH
+// server's page (components/FmchHosting.tsx, FmchServerPage.tsx). Loaded when the Servers page opens with Settings'
+// fmchPreview on; a banned IP (fmch:bannedIp) stops every further call.
+import { useCallback, useSyncExternalStore } from 'react'
+import type { FmchCreateOptions, FmchCreateRequest, FmchCredits, FmchFeatures, FmchJob, FmchServer, FmchStatus } from '@shared/types'
+import { api } from './api'
+import { useStore } from './store'
+import { t, type Key } from './i18n'
+
+export interface FmchState {
+  status?: FmchStatus
+  servers?: FmchServer[]
+  credits?: FmchCredits
+  banned: boolean
+  /** Why loading failed (FMCH unreachable, …), shown with Try again instead of a skeleton that never ends. */
+  loadError?: string
+  /** Features the relay answered notAvailableYet for since the page opened (on top of status.features). */
+  notYet: FmchFeatures
+  /** Each server's latest mod/plugin job, followed while it runs. */
+  jobs: Record<string, FmchJob>
+}
+
+let state: FmchState = { banned: false, notYet: {}, jobs: {} }
+const listeners = new Set<() => void>()
+const subscribe = (cb: () => void) => (listeners.add(cb), () => void listeners.delete(cb))
+
+export function setFmch(p: Partial<FmchState> | ((s: FmchState) => Partial<FmchState>)): void {
+  state = { ...state, ...(typeof p === 'function' ? p(state) : p) }
+  listeners.forEach((l) => l())
+}
+
+/** FMCH's dashboard: where players make their FMCH account and earn credits. */
+export const FMCH_DASHBOARD = 'https://dash.freemchosting.com'
+
+/** `fmch:<code>[:detail]` from the engine, as the player's words. */
+export function fmchMessage(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e)
+  const m = /^fmch:([a-zA-Z]+)(?::(.*))?$/s.exec(msg.trim())
+  if (!m) return msg
+  const [, code, detail = ''] = m
+  if (code === 'rateLimited') return t('servers.fmch.error.rateLimited', { seconds: detail || '30' })
+  if (code === 'api') return t('servers.fmch.error.api', { message: detail.replace(/^[^:]*:\s*/, '') })
+  return t(`servers.fmch.error.${code}` as Key)
+}
+
+export const isBanned = (e: unknown) => e instanceof Error && e.message.startsWith('fmch:bannedIp')
+export const isFmchCode = (e: unknown, code: string) => e instanceof Error && e.message.startsWith(`fmch:${code}`)
+/** The feature a `fmch:notAvailableYet:<feature>` answer names ('' for one that doesn't say), or undefined. */
+const notYetFeature = (e: unknown) => {
+  const m = e instanceof Error ? /^fmch:notAvailableYet(?::(\w*))?/.exec(e.message) : null
+  return m ? (m[1] ?? '') : undefined
+}
+
+/** Features newer than the relay's list: off until the relay says `true` (the older ones count as on when missing). */
+const NEWER: (keyof FmchFeatures)[] = ['players', 'properties', 'files']
+
+/** Whether FMCH offers this through the relay. */
+export function fmchHas(s: FmchState, k: keyof FmchFeatures): boolean {
+  const said = s.status?.features?.[k]
+  if (NEWER.includes(k)) return said === true && s.notYet[k] !== false
+  return said !== false && s.notYet[k] !== false
+}
+
+/** Where FMCH stands for this player, in the order the Servers page checks it. */
+export type FmchReadiness = 'loading' | 'error' | 'off' | 'banned' | 'unavailable' | 'signIn' | 'notLinked' | 'ready'
+export function fmchReadiness(s: FmchState): FmchReadiness {
+  if (s.banned) return 'banned'
+  if (!s.status) return s.loadError ? 'error' : 'loading'
+  if (!s.status.enabled) return 'off'
+  if (s.status.available === false) return 'unavailable'
+  if (!s.status.signedIn) return 'signIn'
+  if (!s.status.linked) return 'notLinked'
+  return 'ready'
+}
+
+/** A credit amount as FMCH counts it: whole numbers plain, parts of a credit to three places. */
+export const fmtCredits = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 }))
+
+/** Memory or disk in MB, as GB once it's a whole or half GB. */
+export const fmtMb = (mb: number) => (mb >= 1024 && mb % 512 === 0 ? t('servers.fmch.gb', { value: String(mb / 1024) }) : t('servers.fmch.mb', { value: String(mb) }))
+
+/** What a server with these resources costs, when FMCH's options say (nothing is guessed when they don't). */
+export function fmchPrice(o: FmchCreateOptions | null | undefined, v: Pick<FmchCreateRequest, 'memoryMb' | 'diskMb' | 'cpu' | 'databases' | 'backups'>): { day: number; days: number; now: number } | undefined {
+  const p = o?.price
+  if (!p) return undefined
+  const day = (p.base ?? 0) + (v.memoryMb / 1024) * (p.memoryGb ?? 0) + (v.diskMb / 1024) * (p.diskGb ?? 0) + v.cpu * (p.cpuPercent ?? 0) + v.databases * (p.database ?? 0) + v.backups * (p.backup ?? 0)
+  if (!Number.isFinite(day)) return undefined
+  // FMCH charges a server's first days when it's made and renews it every few days (3 when it doesn't say).
+  const days = p.renewDays ?? 3
+  return { day, days, now: day * days }
+}
+
+let loading: Promise<void> | undefined
+
+/** FMCH's state plus what changes it; failures go through `fail` (a banned IP ends all further calls). */
+export function useFmch() {
+  const s = useSyncExternalStore(subscribe, () => state)
+  const { toast } = useStore()
+
+  const fail = useCallback(
+    (e: unknown) => {
+      const feature = notYetFeature(e)
+      if (feature) setFmch((x) => ({ notYet: { ...x.notYet, [feature]: false } }))
+      if (isBanned(e)) setFmch({ banned: true })
+      else toast(fmchMessage(e), 'error')
+    },
+    [toast]
+  )
+
+  const load = useCallback((): Promise<void> => {
+    if (loading) return loading
+    if (state.banned) return Promise.resolve()
+    setFmch({ loadError: undefined })
+    loading = (async () => {
+      try {
+        const st = await api.fmch.status()
+        setFmch({ status: st })
+        if (!st.enabled || !st.linked) return setFmch({ servers: undefined, credits: undefined })
+        const [list, cr] = await Promise.all([api.fmch.servers(), api.fmch.credits()])
+        setFmch({ servers: list, credits: cr })
+      } catch (e) {
+        fail(e)
+        if (!isBanned(e)) setFmch({ loadError: fmchMessage(e) })
+        // A link FMCH dropped is forgotten by the engine: show Link again.
+        if (isFmchCode(e, 'notLinked')) setFmch((x) => ({ status: x.status ? { ...x.status, linked: null } : x.status }))
+      } finally {
+        loading = undefined
+      }
+    })()
+    return loading
+  }, [fail])
+
+  const refreshServers = useCallback(() => api.fmch.servers().then((servers) => setFmch({ servers }), fail), [fail])
+  const refreshCredits = useCallback(() => api.fmch.credits().then((credits) => setFmch({ credits }), fail), [fail])
+  const has = useCallback((k: keyof FmchFeatures) => fmchHas(s, k), [s])
+
+  return { ...s, ready: fmchReadiness(s), has, fail, load, refreshServers, refreshCredits }
+}

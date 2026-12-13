@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Blocks, Combine, Cpu, Fish, FileArchive, FlaskConical, Glasses, Hammer, Layers, Leaf, Loader2, Network, Package, Pickaxe, Plug, Puzzle, Search, Server, Smartphone, Sparkles, Star, Sunrise } from 'lucide-react'
+import { Blocks, Cloud, Combine, Cpu, Fish, FileArchive, FlaskConical, Glasses, Hammer, Layers, Leaf, Loader2, Network, Package, Pickaxe, Plug, Puzzle, Search, Server, Smartphone, Sparkles, Star, Sunrise } from 'lucide-react'
 import type {
   ContentSource,
   Instance,
@@ -20,6 +20,8 @@ import { BlockArt, Modal, Segmented } from './ui'
 import { canHostBedrock } from '../platform'
 import { useRemotePc } from './RemotePcs'
 import { remoteInstances } from '../remotePc'
+import { FmchCreatePanel, FmchWhere, type FmchDraft, type Place } from './FmchHosting'
+import { fmchMessage, fmtCredits, isBanned, setFmch, useFmch } from '../fmchState'
 
 type Mode = 'software' | 'modpack' | 'instance' | 'file'
 
@@ -183,14 +185,26 @@ const PACK_SOURCES: { value: ContentSource; label: string }[] = [
 
 export default function NewServerModal({
   fromInstance,
+  fmch = false,
+  place: startPlace,
   onClose,
   onCreated
 }: {
   fromInstance?: string
+  /** FreeMcHosting is on (Settings → fmchPreview, on this PC): the window asks where the server runs first. */
+  fmch?: boolean
+  /** Where it runs, when that's picked already (New here in a group of the server list). */
+  place?: Place
   onClose: () => void
   onCreated: (r: ServerCreated) => void
 }) {
-  const { instances: here, info, toast } = useStore()
+  const { instances: here, info, toast, go } = useStore()
+  // Where it runs: without FreeMcHosting always this PC (or the other PC that's open).
+  const [place, setPlace] = useState<Place | null>(fmch ? (startPlace ?? null) : 'pc')
+  const onFmch = place === 'fmch'
+  const fmchState = useFmch()
+  const [draft, setDraft] = useState<FmchDraft>({})
+  const [sending, setSending] = useState(false)
   // On another PC the server is made there: from its instances, and not from a file on this PC.
   const pc = useRemotePc()
   const [there, setThere] = useState<Instance[]>()
@@ -366,6 +380,24 @@ export default function NewServerModal({
   // modpack or instance becomes a mod server, mostly. The engine says so plainly when the server can't have it.
   const vrPossible = mode !== 'software' || ['fabric', 'quilt', 'forge', 'neoforge', 'paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit'].includes(serverKind)
 
+  // On FreeMcHosting the window waits for FMCH's answer (not enough credits, a name it refuses, …) and says it here.
+  const createFmch = async () => {
+    if (!draft.req) return
+    setSending(true)
+    setError(undefined)
+    try {
+      const s = await api.fmch.create(draft.req)
+      toast(t('servers.fmch.created', { name: s.name }))
+      onClose()
+      await fmchState.load()
+      go({ page: 'servers', id: `fmch:${s.id}` })
+    } catch (e) {
+      setSending(false)
+      if (isBanned(e)) setFmch({ banned: true })
+      setError(fmchMessage(e))
+    }
+  }
+
   // The dialog closes right away: downloading and installing goes on in the background, shown at the bottom right.
   const create = () => {
     let source: ServerSource | undefined
@@ -396,11 +428,34 @@ export default function NewServerModal({
   return (
     <Modal
       title={t('servers.create.title')}
-      subtitle={pc ? t('servers.create.subtitleOn', { pc: pc.name }) : t('servers.create.subtitle')}
+      subtitle={
+        pc
+          ? t('servers.create.subtitleOn', { pc: pc.name })
+          : !fmch
+            ? t('servers.create.subtitle')
+            : t(place === 'pc' ? 'servers.place.subPc' : place === 'fmch' ? 'servers.place.subFmch' : 'servers.place.subPick')
+      }
       onClose={onClose}
       wide
       footer={
+        onFmch ? (
+          <>
+            <span className="sv-sum" style={{ marginRight: 'auto' }}>
+              <b>{t('servers.place.onFmch')}</b>
+              {draft.now != null && ` · ${t('servers.place.creditsNow', { count: fmtCredits(draft.now) })}`}
+            </span>
+            <button className="btn ghost" onClick={onClose}>
+              {t('common.cancel')}
+            </button>
+            <button className="btn primary" disabled={!draft.req || sending} onClick={() => void createFmch()}>
+              {sending ? <Loader2 className="spin" /> : <Cloud />} {t('servers.create.create')}
+            </button>
+          </>
+        ) : (
         <>
+          {fmch && !place && (
+            <span className="sv-sum sv-sum-need">{t('servers.place.pickFirst')}</span>
+          )}
           {mode === 'software' && mc && (
             <span className="sv-sum">
               <b>
@@ -418,12 +473,25 @@ export default function NewServerModal({
           <button className="btn ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={!ready} onClick={create}>
+          <button className="btn primary" disabled={!ready || !place} onClick={create}>
             {mode === 'file' ? t('servers.create.chooseAndCreate') : t('servers.create.create')}
           </button>
         </>
+        )
       }
     >
+      {fmch && (
+        <FmchWhere
+          place={place}
+          onPlace={(p) => {
+            setPlace(p)
+            setError(undefined)
+          }}
+        />
+      )}
+      {onFmch && <FmchCreatePanel onDraft={setDraft} />}
+      {!onFmch && (
+      <>
       <div className="sv-modes">
           <Segmented<Mode>
             value={mode}
@@ -718,6 +786,9 @@ export default function NewServerModal({
           <FileArchive />
           <span>{t('servers.create.fileHint')}</span>
         </div>
+      )}
+
+      </>
       )}
 
       {error && <div className="callout danger">{error}</div>}

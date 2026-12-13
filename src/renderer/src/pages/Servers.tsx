@@ -19,6 +19,7 @@ import {
   ImagePlus,
   Info,
   Loader2,
+  Monitor,
   MoreHorizontal,
   Play,
   Plus,
@@ -67,7 +68,9 @@ import { RestoreModal } from '../components/BackupRestore'
 import { ServerOriginChips, ServerPackSettings } from '../components/ServerPacks'
 import { PackUpdateBadge } from '../components/PackUpdates'
 import RelayNames from '../components/RelayNames'
-import FmchHosting from '../components/FmchHosting'
+import { FmchGroup, SvGroupHead, useFmchFollow, useFmchOn, type Place } from '../components/FmchHosting'
+import FmchServerPage from '../components/FmchServerPage'
+import { useFmch } from '../fmchState'
 import { StoreLink } from '../components/StoreLink'
 import { ServerPriority } from '../components/RelayPlan'
 import { RelayNotes, RelayOutOfData, RelaySessionBanner, RelaySettings, useRelayInfo } from '../components/ServerRelay'
@@ -150,7 +153,11 @@ export default function Servers({ id, fromInstance }: { id?: string; fromInstanc
   const [allServers, setServers] = useState<ServerInfo[]>()
   const removingNow = useRemoving()
   const servers = useMemo(() => allServers?.filter((s) => !removing.has(s.id)), [allServers, removingNow])
-  const [creating, setCreating] = useState(!!fromInstance)
+  // true, or where it runs when that's picked already (New here in a group of the list, with FreeMcHosting on).
+  const [creating, setCreating] = useState<boolean | Place>(!!fromInstance)
+  // FreeMcHosting (Settings → fmchPreview): its servers in this list, and a place to make one.
+  const fmchOn = useFmchOn()
+  useFmchFollow(fmchOn)
   const [importing, setImporting] = useState(false)
   const [created, setCreated] = useState<ServerCreated>()
   const [eulaFor, setEulaFor] = useState<ServerInfo>()
@@ -201,7 +208,9 @@ export default function Servers({ id, fromInstance }: { id?: string; fromInstanc
   return (
     <div className="page">
       <RemotePcBanner />
-      {id ? (
+      {id?.startsWith('fmch:') && fmchOn ? (
+        <FmchServerPage key={id} id={id.slice('fmch:'.length)} />
+      ) : id ? (
         servers && !server ? (
           <Empty
             icon={<Server />}
@@ -216,12 +225,14 @@ export default function Servers({ id, fromInstance }: { id?: string; fromInstanc
           <ServerDetail key={server.id} server={server} reload={load} onStart={start} onStop={stop} />
         ) : null
       ) : (
-        <ServerList servers={servers} onCreate={() => setCreating(true)} onImport={() => setImporting(true)} onStart={start} onStop={stop} reload={load} />
+        <ServerList servers={servers} fmchOn={fmchOn} onCreate={(place) => setCreating(place ?? true)} onImport={() => setImporting(true)} onStart={start} onStop={stop} reload={load} />
       )}
 
       {creating && (
         <NewServerModal
           fromInstance={fromInstance}
+          fmch={fmchOn}
+          place={typeof creating === 'string' ? creating : fromInstance ? 'pc' : undefined}
           onClose={() => setCreating(false)}
           onCreated={async (r) => {
             setCreating(false)
@@ -385,6 +396,7 @@ async function restart(s: ServerInfo, onStart: (s: ServerInfo) => void, onStop: 
 
 function ServerList({
   servers,
+  fmchOn,
   onCreate,
   onImport,
   onStart,
@@ -392,7 +404,9 @@ function ServerList({
   reload
 }: {
   servers?: ServerInfo[]
-  onCreate: () => void
+  /** FreeMcHosting is on: this PC's and FMCH's servers in groups, with filters. */
+  fmchOn: boolean
+  onCreate: (place?: Place) => void
   onImport: () => void
   onStart: (s: ServerInfo) => void
   onStop: (s: ServerInfo) => void
@@ -404,6 +418,8 @@ function ServerList({
   // Another PC's servers: its folders aren't here. On your own PCs you can make and import servers there too.
   const pc = useRemotePc()
   const canMake = !pc?.shared
+  const fmch = useFmch()
+  const [filter, setFilter] = useState<'all' | Place>('all')
 
   const menuFor = (s: ServerInfo): ContextEntry[] => {
     const up = s.state === 'starting' || s.state === 'running'
@@ -425,12 +441,74 @@ function ServerList({
     ]
   }
 
+  const pcList = !servers ? (
+      <div className="results">
+        <div className="skeleton" style={{ height: 76 }} />
+        <div className="skeleton" style={{ height: 76 }} />
+      </div>
+    ) : servers.length === 0 ? (
+      <Empty
+        icon={<Server />}
+        art={<RackArt />}
+        title={t('servers.empty.title')}
+        action={
+          !canMake ? undefined : (
+            <div className="row" style={{ justifyContent: 'center' }}>
+              <button className="btn primary" onClick={() => onCreate()}>
+                <Plus /> {t('servers.create.button')}
+              </button>
+              <button data-pc-only className="btn" onClick={onImport}>
+                <FolderInput /> {t('migrate.serverButton')}
+              </button>
+            </div>
+          )
+        }
+      >
+        {t('servers.empty.body')}
+      </Empty>
+    ) : (
+      <div className="sv-list">
+        {servers.map((s) => (
+          <div
+            key={s.id}
+            className={`sv-row ${s.state}`}
+            onClick={() => go({ page: 'servers', id: s.id })}
+            onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && go({ page: 'servers', id: s.id })}
+            onContextMenu={(e) => openContextMenu(e, menuFor(s))}
+            role="button"
+            tabIndex={0}
+          >
+            <ServerIcon s={s} />
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="name ellipsis">{s.name}</div>
+              <div className="sub">
+                <span className="data">{describeServer(s)}</span>
+                {s.modpack && <span className="ellipsis">{s.modpack.name}</span>}
+                <PackUpdateBadge target="server" id={s.id} />
+                <span>{t('servers.portShort', { port: String(s.port) })}</span>
+                <span>{s.lastStarted ? t('servers.lastStarted', { when: timeAgo(s.lastStarted, true) }) : t('servers.neverStarted')}</span>
+              </div>
+            </div>
+            {live(s) && (
+              <span className="sv-players" title={s.players.join(', ')}>
+                <Users /> {onlineCount(s)}
+              </span>
+            )}
+            <StatePill s={s} />
+            <div onClick={(e) => e.stopPropagation()}>
+              <StartStop s={s} onStart={onStart} onStop={onStop} />
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+
   return (
     <>
       <div className="page-head">
         <div>
           <h1>{t('servers.title')}</h1>
-          <p>{t('servers.subtitle')}</p>
+          <p>{t(fmchOn ? 'servers.place.subtitle' : 'servers.subtitle')}</p>
         </div>
         <div className="spacer" />
         <RemotePcPicker />
@@ -446,76 +524,38 @@ function ServerList({
           </button>
         )}
         {canMake && (
-          <button className="btn primary lg" onClick={onCreate}>
+          <button className="btn primary lg" onClick={() => onCreate()}>
             <Plus /> {t('servers.create.button')}
           </button>
         )}
       </div>
       {!pc && <WebConsoleTip />}
 
-      {!servers ? (
-        <div className="results">
-          <div className="skeleton" style={{ height: 76 }} />
-          <div className="skeleton" style={{ height: 76 }} />
-        </div>
-      ) : servers.length === 0 ? (
-        <Empty
-          icon={<Server />}
-          art={<RackArt />}
-          title={t('servers.empty.title')}
-          action={
-            !canMake ? undefined : (
-              <div className="row" style={{ justifyContent: 'center' }}>
-                <button className="btn primary" onClick={onCreate}>
-                  <Plus /> {t('servers.create.button')}
-                </button>
-                <button data-pc-only className="btn" onClick={onImport}>
-                  <FolderInput /> {t('migrate.serverButton')}
-                </button>
-              </div>
-            )
-          }
-        >
-          {t('servers.empty.body')}
-        </Empty>
+      {fmchOn ? (
+        <>
+          <div className="sv-filter">
+            <Segmented<'all' | Place>
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: 'all', label: <>{t('servers.place.all')}<em>{(servers?.length ?? 0) + (fmch.servers?.length ?? 0)}</em></> },
+                { value: 'pc', label: <>{t('servers.remote.thisPc')}<em>{servers?.length ?? 0}</em></> },
+                { value: 'fmch', label: <>{t('servers.fmch.title')}<em>{fmch.servers?.length ?? 0}</em></> }
+              ]}
+            />
+          </div>
+          {filter !== 'fmch' && (
+            <>
+              <SvGroupHead icon={<Monitor />} title={t('servers.remote.thisPc')} hint={t('servers.place.pcHint')} onNew={canMake ? () => onCreate('pc') : undefined} />
+              {servers?.length === 0 ? <div className="sv-none">{t('servers.place.pcEmpty')}</div> : pcList}
+            </>
+          )}
+          {filter !== 'pc' && <FmchGroup onCreate={() => onCreate('fmch')} />}
+        </>
       ) : (
-        <div className="sv-list">
-          {servers.map((s) => (
-            <div
-              key={s.id}
-              className={`sv-row ${s.state}`}
-              onClick={() => go({ page: 'servers', id: s.id })}
-              onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && go({ page: 'servers', id: s.id })}
-              onContextMenu={(e) => openContextMenu(e, menuFor(s))}
-              role="button"
-              tabIndex={0}
-            >
-              <ServerIcon s={s} />
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="name ellipsis">{s.name}</div>
-                <div className="sub">
-                  <span className="data">{describeServer(s)}</span>
-                  {s.modpack && <span className="ellipsis">{s.modpack.name}</span>}
-                  <PackUpdateBadge target="server" id={s.id} />
-                  <span>{t('servers.portShort', { port: String(s.port) })}</span>
-                  <span>{s.lastStarted ? t('servers.lastStarted', { when: timeAgo(s.lastStarted, true) }) : t('servers.neverStarted')}</span>
-                </div>
-              </div>
-              {live(s) && (
-                <span className="sv-players" title={s.players.join(', ')}>
-                  <Users /> {onlineCount(s)}
-                </span>
-              )}
-              <StatePill s={s} />
-              <div onClick={(e) => e.stopPropagation()}>
-                <StartStop s={s} onStart={onStart} onStop={onStop} />
-              </div>
-            </div>
-          ))}
-        </div>
+        pcList
       )}
       {!pc && !isConsole && <RelayNames reload={reload} />}
-      {!pc && !isConsole && <FmchHosting />}
       {!pc && !isConsole && <ServerPriority />}
       {!pc && !isConsole && <StoreLink />}
       {deleting && (

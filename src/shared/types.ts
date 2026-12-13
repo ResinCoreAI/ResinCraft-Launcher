@@ -4928,6 +4928,10 @@ export interface FmchFeatures {
   power?: boolean
   earnLink?: boolean
   createAccount?: boolean
+  /** Newer ones, for an FMCH server's tabs: off unless the relay says `true` (FMCH's partner API has none of them yet). */
+  players?: boolean
+  properties?: boolean
+  files?: boolean
 }
 
 /** One create field: FMCH's choices, or its range (each missing when FMCH didn't say). */
@@ -4950,6 +4954,21 @@ export interface FmchCreateOptions {
   cpu: FmchOptionRange
   databases: FmchOptionRange
   backups: FmchOptionRange
+  /** What a server costs, when FMCH says (it doesn't yet, and the engine passes nothing on until the relay sends it). */
+  price?: FmchPrice | null
+}
+
+/** Credits a day for each part of a server (missing: free), and how many days FMCH charges at a time (3 if missing). */
+export interface FmchPrice {
+  base?: number
+  /** Per 1024 MB of memory, per 1024 MB of disk, per 1 % of CPU, per database, per backup. */
+  memoryGb?: number
+  diskGb?: number
+  cpuPercent?: number
+  database?: number
+  backup?: number
+  /** Charged when the server is made and at each renewal. */
+  renewDays?: number
 }
 
 export interface FmchCreateRequest {

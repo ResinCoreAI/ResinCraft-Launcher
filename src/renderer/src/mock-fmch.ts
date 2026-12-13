@@ -2,7 +2,9 @@
 // ?fmch (or ?fmch=banned, ?fmch=token, ?fmch=down, ?fmch=offline for an account that isn't a Microsoft one,
 // ?fmch=sendfail for a mod install that fails while sending, ?fmch=relay for linking as through ResinCraft Relay,
 // ?fmch=unavailable for a relay without FMCH, ?fmch=nooptions for FMCH's create options that can't be read,
-// ?fmch=allfeatures for a relay where FMCH offers start/stop and the console). Like FMCH's partner API today, start/stop,
+// ?fmch=allfeatures for a relay where FMCH offers start/stop and the console, ?fmch=linked for an account linked from the
+// start with a few servers, ?fmch=price for create options that say what a server costs, ?fmch=low for that with too few
+// credits; several go together with commas, e.g. ?fmch=linked,allfeatures). Like FMCH's partner API today, start/stop,
 // the console, the earn link and accounts made for players are off, and each account has a server made on FMCH's
 // dashboard that can't be deleted here. Pretend data only; nothing is sent anywhere.
 import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchCreateOptions, FmchFeatures, FmchJob, FmchPlan, FmchPlanFile, FmchServer, ResinApi } from '@shared/types'
@@ -42,6 +44,8 @@ const CATALOG: Record<'mods' | 'plugins', Item[]> = {
 }
 /** What FMCH's partner API offers today (the relay's `features`). */
 const FMCH_NOW: FmchFeatures = { createServer: true, deleteServer: true, console: false, command: false, power: false, earnLink: false, createAccount: false }
+/** Test rates in credits a day, giving FMCH's own example (0.25 GB RAM, 0.25 GB disk, 25% CPU = 0.275 a day). */
+const PRICE = { memoryGb: 0.5, diskGb: 0.1, cpuPercent: 0.005, renewDays: 3 }
 const OPTIONS: FmchCreateOptions = {
   known: true,
   pool: 'free',
@@ -59,11 +63,14 @@ const fileOf = (x: Item) => `${x.id}-${x.version}.jar`
 export function mockFmch(): Pick<ResinApi, 'fmch'> {
   const params = new URLSearchParams(location.search)
   const on = params.has('fmch')
-  const kase = params.get('fmch') ?? ''
-  let linked: FmchAccount | null = null
+  const cases = new Set((params.get('fmch') ?? '').split(','))
+  const kase = (k: string) => cases.has(k)
+  const priced = kase('price') || kase('low')
+  let linked: FmchAccount | null = kase('linked') || priced ? { id: 'acc_mock', name: 'Puirkle' } : null
+  let balance = kase('low') ? 1 : 120
   let relayChecks = 0
   let n = 0
-  const features = kase === 'allfeatures' ? { ...FMCH_NOW, console: true, command: true, power: true } : FMCH_NOW
+  const features = kase('allfeatures') ? { ...FMCH_NOW, console: true, command: true, power: true } : FMCH_NOW
   const notYet = (feature: keyof FmchFeatures) => (features[feature] ? null : fail(`notAvailableYet:${feature}`))
   const servers: { s: FmchServer; since: number; log: FmchConsoleLine[]; addons: FmchAddon[]; dashboard?: boolean }[] = [
     {
@@ -72,12 +79,34 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
       log: [],
       addons: [],
       dashboard: true
-    }
+    },
+    // ?fmch=linked: two made in ResinCraft as well, one running and one stopped.
+    ...(linked
+      ? [
+          {
+            s: { id: '101', name: 'Puirkle SMP', status: 'online' as const, address: 'free.fmch.invalid', port: 25571, joinAddress: 'free.fmch.invalid:25571', minecraftVersion: '1.21.4', software: 'paper', tier: 'free', playersOnline: 2, maxPlayers: 10, memoryMb: 1024, diskMb: 2048, cpu: 100 },
+            since: Date.now(),
+            log: [
+              { seq: 1, text: '[12:03:10 INFO]: Starting minecraft server version 1.21.4' },
+              { seq: 2, text: '[12:03:16 INFO]: Done (5.812s)! For help, type "help"' },
+              { seq: 3, text: '[12:04:51 INFO]: Steve joined the game' }
+            ],
+            addons: []
+          },
+          {
+            s: { id: '102', name: 'Modded with Sam', status: 'offline' as const, address: 'free.fmch.invalid', port: 25584, joinAddress: 'free.fmch.invalid:25584', minecraftVersion: '1.21.1', software: 'fabric', tier: 'free', playersOnline: 0, maxPlayers: 10, memoryMb: 2048, diskMb: 4096, cpu: 100 },
+            since: Date.now(),
+            log: [],
+            addons: []
+          }
+        ]
+      : [])
   ]
+  n = servers.length
   const jobs = new Map<string, { job: FmchJob; plan: FmchPlan; since: number; restart: boolean }>()
   const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))
   const fail = (code: string) => Promise.reject(new Error(`fmch:${code}`))
-  const gate = () => (kase === 'banned' ? fail('bannedIp') : kase === 'down' ? fail('unreachable') : linked ? null : fail('notLinked'))
+  const gate = () => (kase('banned') ? fail('bannedIp') : kase('down') ? fail('unreachable') : linked ? null : fail('notLinked'))
   const push = (x: (typeof servers)[number], text: string) => x.log.push({ seq: (x.log.at(-1)?.seq ?? 0) + 1, text })
   const settle = () => {
     for (const x of servers) {
@@ -140,7 +169,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
     for (let i = 0; i < j.plan.add.length; i++) {
       const f = j.plan.add[i]
       const ms = Math.max(350, f.size / 6000)
-      if (kase === 'sendfail' && i === 1) return set({ stage: 'failed', error: 'relaySend', done: i, bytes, current: f.file })
+      if (kase('sendfail') && i === 1) return set({ stage: 'failed', error: 'relaySend', done: i, bytes, current: f.file })
       if (t < ms) return set({ stage: 'sending', done: i, bytes: bytes + Math.round((f.size * t) / ms), current: f.file })
       t -= ms
       bytes += f.size
@@ -168,27 +197,27 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
       status: () =>
         wait(
           on
-            ? kase === 'unavailable'
+            ? kase('unavailable')
               ? { enabled: true, mock: false, available: false }
-              : { enabled: true, mock: kase !== 'relay', available: true, addons: kase !== 'relay', signedIn: true, canCreate: false, linked, features }
+              : { enabled: true, mock: !kase('relay'), available: true, addons: !kase('relay'), signedIn: true, canCreate: false, linked, features }
             : { enabled: false },
           50
         ),
       createAccount: () => {
         const no = notYet('createAccount')
         if (no) return no
-        if (kase === 'banned') return fail('bannedIp')
+        if (kase('banned')) return fail('bannedIp')
         linked = { id: 'acc_mock', name: 'Puirkle' }
         return wait(linked, 400)
       },
       linkStart: () =>
-        kase === 'banned'
+        kase('banned')
           ? fail('bannedIp')
-          : wait(kase === 'token' ? { method: 'token' as const, url: 'https://fmch.invalid/account/link', state: '' } : { method: 'authorize' as const, url: 'https://fmch.invalid/authorize', state: 'mock' }),
+          : wait(kase('token') ? { method: 'token' as const, url: 'https://fmch.invalid/account/link', state: '' } : { method: 'authorize' as const, url: 'https://fmch.invalid/authorize', state: 'mock' }),
       linkFinish: (code) => {
-        if (kase === 'token' && code.trim().length < 6) return fail("api:invalidLink: That link code isn't valid or has expired.")
+        if (kase('token') && code.trim().length < 6) return fail("api:invalidLink: That link code isn't valid or has expired.")
         // ?fmch=relay: as through ResinCraft Relay, the player approves in the browser a few seconds later.
-        if (kase === 'relay' && ++relayChecks < 3) return fail('pending')
+        if (kase('relay') && ++relayChecks < 3) return fail('pending')
         linked = { id: 'acc_mock', name: 'MockPlayer' }
         return wait(linked)
       },
@@ -197,11 +226,16 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         return wait(undefined)
       },
       servers: () => gate() ?? (settle(), wait(servers.map((x) => x.s))),
-      options: (pool = 'free') => gate() ?? (kase === 'nooptions' ? fail('api:badAnswer: FreeMcHosting answered something unreadable') : wait({ ...OPTIONS, pool }, 300)),
+      options: (pool = 'free') => gate() ?? (kase('nooptions') ? fail('api:badAnswer: FreeMcHosting answered something unreadable') : wait({ ...OPTIONS, pool, price: priced ? PRICE : null }, 300)),
       create: (req) => {
         const g = gate()
         if (g) return g
-        if (servers.filter((x) => !x.dashboard).length >= 2) return fail('notEnoughCredits')
+        if (servers.filter((x) => !x.dashboard).length >= 4) return fail('notEnoughCredits')
+        if (priced) {
+          const now = ((req.memoryMb / 1024) * PRICE.memoryGb + (req.diskMb / 1024) * PRICE.diskGb + req.cpu * PRICE.cpuPercent) * PRICE.renewDays
+          if (now > balance) return fail('notEnoughCredits')
+          balance = Math.round((balance - now) * 1000) / 1000
+        }
         n += 1
         const port = 25565 + n
         // Paper, so the stand-in's plugin installs have something to show.
@@ -249,7 +283,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         if (x) push(x, `> ${command}`)
         return gate() ?? wait(undefined)
       },
-      credits: () => gate() ?? wait({ balance: 120 }),
+      credits: () => gate() ?? wait({ balance }),
       earn: () => notYet('earnLink') ?? gate() ?? wait('https://fmch.invalid/rewards?login=mock'),
       addons: (id) => gate() ?? wait(find(id)?.addons ?? []),
       addonSearch: (id, query) => {
