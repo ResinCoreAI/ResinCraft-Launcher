@@ -4890,6 +4890,9 @@ export type FmchErrorCode =
   | 'pending'
   | 'linkExpired'
   | 'linkCancelled'
+  | 'notAvailableYet'
+  | 'notOurs'
+  | 'nameMismatch'
   | 'api'
 
 export interface FmchAccount {
@@ -4911,6 +4914,52 @@ export interface FmchStatus {
   /** It's a Microsoft account, so FMCH can make an account for it (createAccount); others link their own. */
   canCreate?: boolean
   linked?: FmchAccount | null
+  /** Which of FMCH's features work through the relay; missing ones count as on (a relay from before the list). */
+  features?: FmchFeatures
+}
+
+/** FMCH's features through the relay. Off: FMCH doesn't offer it to ResinCraft yet (the relay answers
+ * `fmch:notAvailableYet:<feature>`). */
+export interface FmchFeatures {
+  createServer?: boolean
+  deleteServer?: boolean
+  console?: boolean
+  command?: boolean
+  power?: boolean
+  earnLink?: boolean
+  createAccount?: boolean
+}
+
+/** One create field: FMCH's choices, or its range (each missing when FMCH didn't say). */
+export interface FmchOptionRange {
+  min?: number | null
+  max?: number | null
+  default?: number | null
+  step?: number | null
+  choices: number[]
+}
+
+/** The create form, as the relay reads FMCH's `GET /servers/options`. `known` false: FMCH's answer couldn't be read. */
+export interface FmchCreateOptions {
+  known: boolean
+  pool: string
+  pools: { id: string; name: string }[]
+  nameMax: number
+  memoryMb: FmchOptionRange
+  diskMb: FmchOptionRange
+  cpu: FmchOptionRange
+  databases: FmchOptionRange
+  backups: FmchOptionRange
+}
+
+export interface FmchCreateRequest {
+  name: string
+  poolType: string
+  memoryMb: number
+  diskMb: number
+  cpu: number
+  databases: number
+  backups: number
 }
 
 /** FMCH decides: an authorize page the player approves, or a token copied from FMCH's site. */
@@ -4937,6 +4986,9 @@ export interface FmchServer {
   tier: string
   playersOnline: number
   maxPlayers: number
+  memoryMb?: number | null
+  diskMb?: number | null
+  cpu?: number | null
 }
 
 export interface FmchConsoleLine {
@@ -4958,7 +5010,12 @@ export interface FmchApi {
   linkFinish(stateOrToken: string): Promise<FmchAccount>
   unlink(): Promise<void>
   servers(): Promise<FmchServer[]>
-  create(req: { name: string; software: string; minecraftVersion: string }): Promise<FmchServer>
+  /** What the create form offers for a pool ('free' when left out). */
+  options(pool?: string): Promise<FmchCreateOptions>
+  create(req: FmchCreateRequest): Promise<FmchServer>
+  /** `confirmName`: the name the player typed, which must be the server's. FMCH deletes only servers made in ResinCraft
+   * (`fmch:notOurs`). */
+  delete(id: string, confirmName: string): Promise<void>
   start(id: string): Promise<void>
   stop(id: string): Promise<void>
   /** Lines after `after` (0 = recent ones). */

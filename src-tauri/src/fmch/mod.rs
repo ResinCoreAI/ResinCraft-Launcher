@@ -1,5 +1,7 @@
-//! FreeMcHosting (FMCH) in the launcher: link an FMCH account to the ResinCraft account, list, create, start and stop
-//! FMCH servers, see their console and the credit balance. Behind the `fmchPreview` setting (off by default).
+//! FreeMcHosting (FMCH) in the launcher: link an FMCH account to the ResinCraft account, list, create and delete FMCH
+//! servers and see the credit balance. Behind the `fmchPreview` setting (off by default). Start/stop, the console, a
+//! signed-in earn-credits link and accounts made for Microsoft players stay off until FMCH offers them (the relay's
+//! `features`; the UI greys them out).
 //!
 //! Every call goes through ResinCraft Relay (`RelayClient`, relay.rs): the relay is FMCH's OAuth client and holds the
 //! partner key and players' FMCH tokens, so this open-source launcher never has any of them. The relay knows the
@@ -8,7 +10,7 @@
 //! unavailable. `MockClient` stands in only in dev builds without a relay, or with `RESIN_FMCH_MOCK` set.
 //!
 //! `fmch-links.json` keeps only which FMCH account is linked to which account (id, name, when), to show while the
-//! relay can't be reached; never a token. Credits are earned on FMCH's own site, opened already signed in.
+//! relay can't be reached; never a token. Credits are earned on FMCH's own site (its dashboard).
 
 pub mod addons;
 pub mod client;
@@ -27,7 +29,7 @@ use crate::core::paths;
 use crate::core::router::{done, json, Args};
 use crate::player::accounts;
 
-use client::{CreateServer, FmchAccount, FmchClient, FmchError, FmchServer};
+use client::{CreateServer, Features, FmchAccount, FmchClient, FmchError, FmchServer};
 use mock::MockClient;
 use relay::RelayClient;
 
@@ -204,19 +206,19 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
 /// `fmch:status` with the relay: whether it has FMCH, and this account's link there (kept here to show offline).
 async fn relay_status() -> Result<Value> {
     let Ok(owner) = owner(Mode::Relay).await else {
-        return json(jv!({ "enabled": true, "mock": false, "available": true, "addons": false, "signedIn": false, "canCreate": false, "linked": null }));
+        return json(jv!({ "enabled": true, "mock": false, "available": true, "addons": false, "signedIn": false, "canCreate": false, "linked": null, "features": Features::FMCH_NOW }));
     };
-    let (available, can_create, linked) = match RelayClient.status().await {
+    let (available, can_create, linked, features) = match RelayClient.status().await {
         Ok(st) => {
             match &st.account {
                 Some(a) => keep(&owner.key, "", a).await?,
                 None => forget(&owner.key).await?,
             }
-            (st.configured, st.can_create, st.account)
+            (st.configured, st.can_create, st.account, st.features)
         }
-        Err(FmchError::Unavailable) => (false, false, None),
+        Err(FmchError::Unavailable) => (false, false, None, Features::FMCH_NOW),
         // The relay can't be reached now: what was linked last, and the calls will say what's wrong.
-        Err(_) => (true, owner.microsoft, stored(&owner.key).await.map(|l| l.account)),
+        Err(_) => (true, false, stored(&owner.key).await.map(|l| l.account), Features::FMCH_NOW),
     };
     json(jv!({
         "enabled": true,
@@ -225,8 +227,9 @@ async fn relay_status() -> Result<Value> {
         // Mods and plugins through the relay don't exist yet (the stand-in only).
         "addons": false,
         "signedIn": true,
-        "canCreate": available && can_create && owner.microsoft,
-        "linked": linked
+        "canCreate": available && can_create && features.create_account && owner.microsoft,
+        "linked": linked,
+        "features": features
     }))
 }
 
@@ -245,8 +248,9 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
                 "available": true,
                 "addons": true,
                 "signedIn": owner.is_some(),
-                "canCreate": owner.as_ref().is_some_and(|o| o.microsoft),
-                "linked": linked
+                "canCreate": Features::FMCH_NOW.create_account && owner.as_ref().is_some_and(|o| o.microsoft),
+                "linked": linked,
+                "features": Features::FMCH_NOW
             }))
         }
         "fmch:createAccount" => {
@@ -291,6 +295,23 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
             let req: CreateServer = args.get(0)?;
             match c.create_server(&tok, &req).await {
                 Ok(s) => json(view(s)),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:options" => {
+            let (owner, tok) = token(mode).await?;
+            let pool: Option<String> = args.get(0)?;
+            match c.options(&tok, pool.as_deref().unwrap_or("free")).await {
+                Ok(o) => json(o),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:delete" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let confirm_name: String = args.get(1)?;
+            match c.delete_server(&tok, &id, &confirm_name).await {
+                Ok(()) => done(),
                 Err(e) => Err(fail(&owner, e).await),
             }
         }

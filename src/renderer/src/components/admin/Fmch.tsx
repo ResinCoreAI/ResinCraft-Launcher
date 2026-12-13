@@ -1,8 +1,9 @@
 // Admin → FreeMcHosting: players' FMCH links on the relay (relay fmch.rs), as on the dashboard's FreeMcHosting page:
-// whether it's set up (never a secret), linked accounts, calls to FMCH today, recent errors, and Unlink.
+// whether it's set up (never a secret), FMCH's partner API and which of its features work, linked accounts, calls to
+// FMCH today, recent errors, Unlink, and the key names of FMCH's latest answers.
 import { useState } from 'react'
 import { Unlink } from 'lucide-react'
-import { t } from '../../i18n'
+import { t, type Key } from '../../i18n'
 import { ConfirmModal, useCopy } from '../ui'
 import { ago, Loading, shortId, Stat, useAct, useAdmin, when } from './common'
 
@@ -20,8 +21,21 @@ interface FmchErrorRow {
   name: string
   what: string
 }
+interface FmchShapeRow {
+  call: string
+  at: number
+  status: number
+  /** Key names only, never values. */
+  shape: string
+}
 interface FmchAdminData {
   configured: boolean
+  /** FMCH's partner API base the relay uses; apiBaseFixed: relay.toml's api_base ended in /api and got /partner/v1. */
+  apiBase?: string
+  apiBaseFixed?: boolean
+  /** Which of FMCH's features work (fmch_api.rs HAS_* on the relay). */
+  features?: Record<string, boolean>
+  shapes?: FmchShapeRow[]
   partnerReady: boolean
   /** relay.toml [fmch] keys still empty (names only). */
   missing: string[]
@@ -46,13 +60,34 @@ export function FmchAdmin() {
     <>
       <p className="hint">{t('servers.admin.fmch.lead')}</p>
       {!data.configured && <p className="hint bad">{t('servers.admin.fmch.notSetUp', { keys: linkKeys.join(', ') || '[fmch]' })}</p>}
-      {!data.partnerReady && <p className="hint">{t('servers.admin.fmch.noPartner')}</p>}
+      {data.apiBase && <p className="hint">{t('servers.admin.fmch.api', { url: data.apiBase })}</p>}
+      {data.apiBaseFixed && data.apiBase && <p className="hint bad">{t('servers.admin.fmch.apiFixed', { url: data.apiBase })}</p>}
+      {data.features?.createAccount && !data.partnerReady && <p className="hint">{t('servers.admin.fmch.noPartner')}</p>}
       <p className="hint">{t('servers.admin.fmch.callback', { url: data.redirectUrl })}</p>
       <div className="stats admin-stats">
         <Stat label={t('servers.admin.fmch.linked')} value={data.linked} />
         <Stat label={t('servers.admin.fmch.calls')} value={data.callsToday} />
         <Stat label={t('servers.admin.fmch.errors')} value={data.errors.length} tone={data.errors.length ? 'warn' : 'ok'} />
       </div>
+
+      {data.features && (
+        <div className="settings-section">
+          <h3>{t('servers.admin.fmch.features')}</h3>
+          <div className="list">
+            {Object.entries(data.features).map(([k, on]) => {
+              const key = `servers.admin.fmch.feature.${k}` as Key
+              return (
+                <div className="list-row" key={k}>
+                  <div className="grow">
+                    <div className="title">{t(key) === key ? k : t(key)}</div>
+                  </div>
+                  <span className={`chip compact ${on ? 'success' : ''}`}>{t(on ? 'servers.admin.fmch.on' : 'servers.admin.fmch.off')}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="settings-section">
         <h3>{t('servers.admin.fmch.players')}</h3>
@@ -102,6 +137,32 @@ export function FmchAdmin() {
           </div>
         )}
       </div>
+
+      {data.shapes && (
+        <div className="settings-section">
+          <h3>{t('servers.admin.fmch.shapes')}</h3>
+          <p className="hint">{t('servers.admin.fmch.shapesLead')}</p>
+          {data.shapes.length === 0 ? (
+            <p className="hint">{t('servers.admin.fmch.noShapes')}</p>
+          ) : (
+            <div className="list">
+              {data.shapes.map((x) => (
+                <div className="list-row" key={x.call}>
+                  <div className="grow">
+                    <div className="title">
+                      <span className="mono">{x.call}</span>{' '}
+                      <span className="hint" title={when(x.at)}>
+                        {x.status} · {ago(x.at)}
+                      </span>
+                    </div>
+                    <div className="file mono">{x.shape}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {unlinking && (
         <ConfirmModal

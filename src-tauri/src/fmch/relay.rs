@@ -32,6 +32,8 @@ pub struct RelayStatus {
     /// The relay can make an FMCH account for this (Microsoft) account.
     pub can_create: bool,
     pub account: Option<FmchAccount>,
+    /// Which of FMCH's features work (absent from a relay from before: all on).
+    pub features: Features,
 }
 
 /// The relay's error answer as the UI's code. `status` is the HTTP status, `retry_after` the Retry-After header.
@@ -49,6 +51,9 @@ pub fn map_error(status: u16, retry_after: Option<u64>, v: &Value) -> FmchError 
         "linkExpired" => FmchError::LinkExpired,
         "linkCancelled" => FmchError::LinkCancelled,
         "needsMicrosoft" => FmchError::NeedsMicrosoft,
+        "notAvailableYet" => FmchError::NotAvailableYet(v.get("feature").and_then(Value::as_str).unwrap_or_default().chars().filter(char::is_ascii_alphanumeric).take(32).collect()),
+        "notOurs" => FmchError::NotOurs,
+        "nameMismatch" => FmchError::NameMismatch,
         "api" => FmchError::Api { code: v.get("fmchCode").and_then(Value::as_str).unwrap_or("api").to_string(), message },
         // No code: by the HTTP status alone.
         "" => match status {
@@ -57,6 +62,7 @@ pub fn map_error(status: u16, retry_after: Option<u64>, v: &Value) -> FmchError 
             403 => FmchError::BannedIp,
             // The route isn't there: a relay from before FMCH.
             404 | 405 | 503 => FmchError::Unavailable,
+            501 => FmchError::NotAvailableYet(String::new()),
             429 => FmchError::RateLimited(retry()),
             502 | 504 => FmchError::Unreachable,
             _ => FmchError::Api { code: format!("http{status}"), message },
@@ -83,7 +89,11 @@ async fn call(method: &str, path: &str, body: Option<Value>) -> FmchResult<Value
     for retry in [false, true] {
         let (session, domain) = relay::session_token(&account).await.map_err(|_| FmchError::Unreachable)?;
         let url = format!("https://{domain}/api/fmch/{path}");
-        let rb = if method == "POST" { http().post(&url).json(&body.clone().unwrap_or_else(|| json!({}))) } else { http().get(&url) };
+        let rb = match method {
+            "POST" => http().post(&url).json(&body.clone().unwrap_or_else(|| json!({}))),
+            "DELETE" => http().delete(&url).json(&body.clone().unwrap_or_else(|| json!({}))),
+            _ => http().get(&url),
+        };
         let res = rb.bearer_auth(&session).timeout(TIMEOUT).send().await.map_err(|_| FmchError::Unreachable)?;
         let status = res.status().as_u16();
         let retry_after = res.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|s| s.trim().parse().ok());
@@ -159,8 +169,18 @@ impl FmchClient for RelayClient {
         field(call("GET", &format!("servers/{id}"), None).await?, "server")
     }
 
+    async fn options(&self, _token: &str, pool: &str) -> FmchResult<CreateOptions> {
+        let pool = if !pool.is_empty() && pool.len() <= 32 && pool.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') { pool } else { "free" };
+        field(call("GET", &format!("servers/options?pool={pool}"), None).await?, "options")
+    }
+
     async fn create_server(&self, _token: &str, req: &CreateServer) -> FmchResult<FmchServer> {
         field(call("POST", "servers", Some(json!(req))).await?, "server")
+    }
+
+    async fn delete_server(&self, _token: &str, id: &str, confirm_name: &str) -> FmchResult<()> {
+        id_ok(id)?;
+        call("DELETE", &format!("servers/{id}"), Some(json!({ "confirmName": confirm_name }))).await.map(|_| ())
     }
 
     async fn start(&self, _token: &str, id: &str) -> FmchResult<()> {
@@ -227,6 +247,11 @@ mod tests {
         assert_eq!(e(504, Value::Null), FmchError::Unreachable);
         assert_eq!(e(500, json!({ "error": "boom" })), FmchError::Api { code: "http500".into(), message: "boom".into() });
         assert!(!e(403, json!({ "code": "bannedIp" })).retryable(), "a banned IP is never retried");
+        // What FMCH doesn't offer yet, and its delete refusals.
+        assert_eq!(e(501, json!({ "code": "notAvailableYet", "feature": "console", "error": "FreeMcHosting doesn't offer this in ResinCraft yet" })), FmchError::NotAvailableYet("console".into()));
+        assert_eq!(e(501, Value::Null), FmchError::NotAvailableYet(String::new()));
+        assert_eq!(e(403, json!({ "code": "notOurs", "error": "Only servers made in ResinCraft can be deleted here" })), FmchError::NotOurs);
+        assert_eq!(e(400, json!({ "code": "nameMismatch" })), FmchError::NameMismatch);
     }
 
     #[test]
@@ -236,6 +261,11 @@ mod tests {
         assert_eq!((list[0].status, list[0].join_address().as_deref()), (ServerStatus::Online, Some("free.fmch.example:25570")));
         let st: RelayStatus = serde_json::from_value(json!({ "configured": true, "canCreate": false, "linked": true, "account": { "id": "fm-1", "name": "PuirkleFM" } })).unwrap();
         assert_eq!((st.configured, st.can_create, st.account.map(|a| a.name)), (true, false, Some("PuirkleFM".to_string())));
+        assert!(st.features.power, "a relay that doesn't list features: all on");
+        let st: RelayStatus = serde_json::from_value(json!({ "configured": true, "features": { "console": false, "command": false, "power": false, "earnLink": false, "createAccount": false, "createServer": true, "deleteServer": true } })).unwrap();
+        assert_eq!(st.features, Features::FMCH_NOW);
+        let o: CreateOptions = field(json!({ "options": { "known": false, "pool": "free", "pools": [], "nameMax": 32, "memoryMb": { "min": null, "max": null, "default": null, "step": null, "choices": [] } } }), "options").unwrap();
+        assert_eq!((o.known, o.name_max, o.memory_mb.default), (false, 32, None));
         let lines: Vec<ConsoleLine> = field(json!({ "lines": [{ "seq": 3, "text": "Done" }] }), "lines").unwrap();
         assert_eq!(lines[0].seq, 3);
         assert!(field::<Vec<FmchServer>>(json!({}), "servers").is_err());

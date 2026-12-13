@@ -1,6 +1,9 @@
-//! A stand-in for FMCH's API until it exists: the launcher's FMCH screens are built and tested against this. State is
-//! kept in memory only (a restart starts fresh), servers move through their states on a timer, and addresses use the
-//! reserved `.invalid` domain so nothing ever connects anywhere.
+//! A stand-in for FMCH (through the relay) in dev builds without a relay: the launcher's FMCH screens are built and
+//! tested against this. State is kept in memory only (a restart starts fresh), servers move through their states on a
+//! timer, and addresses use the reserved `.invalid` domain so nothing ever connects anywhere. Like FMCH's partner API,
+//! it offers create options and deletes only servers made here (each account also has one "made on FMCH's dashboard"
+//! that it refuses to delete); its console and start/stop still work, but the UI keeps them off as FMCH does
+//! (`Features::FMCH_NOW`).
 //!
 //! `RESIN_FMCH_MOCK` picks a case to try: `banned` (this IP is banned on FMCH's network), `token` (link with a
 //! pasted token instead of an authorize page), `down` (FMCH unreachable), `sendfail` (a mod install fails while
@@ -26,6 +29,8 @@ struct Server {
     info: FmchServer,
     since: Instant,
     log: Vec<ConsoleLine>,
+    /// Made on FMCH's dashboard, not in ResinCraft: FMCH won't let the launcher delete it.
+    dashboard: bool,
 }
 
 #[derive(Default)]
@@ -391,6 +396,44 @@ fn find<'a>(st: &'a mut State, acc: &FmchAccount, id: &str) -> FmchResult<&'a mu
     Ok(s)
 }
 
+/// An account's servers, starting with one "made on FMCH's dashboard" (which the launcher can't delete).
+fn seeded<'a>(st: &'a mut State, account: &str) -> &'a mut Vec<Server> {
+    st.servers.entry(account.to_string()).or_insert_with(|| {
+        let info = FmchServer {
+            id: "9001".into(),
+            name: "Dashboard SMP".into(),
+            status: ServerStatus::Unknown,
+            address: Some("free.fmch.invalid".into()),
+            port: Some(25601),
+            minecraft_version: String::new(),
+            software: String::new(),
+            tier: "free".into(),
+            players_online: 0,
+            max_players: 0,
+            memory_mb: Some(1024),
+            disk_mb: Some(2048),
+            cpu: Some(100),
+        };
+        vec![Server { info, since: Instant::now(), log: Vec::new(), dashboard: true }]
+    })
+}
+
+/// The stand-in's create options, shaped like the relay's reading of FMCH's `GET /servers/options`.
+fn mock_options(pool: &str) -> CreateOptions {
+    let r = |min, max, default, step, choices: &[i64]| OptionRange { min, max, default, step, choices: choices.to_vec() };
+    CreateOptions {
+        known: true,
+        pool: pool.to_string(),
+        pools: vec![Pool { id: "free".into(), name: "Free".into() }],
+        name_max: 32,
+        memory_mb: r(None, None, Some(1024), None, &[512, 1024, 2048]),
+        disk_mb: r(Some(1024), Some(4096), Some(2048), Some(512), &[]),
+        cpu: r(None, None, Some(100), None, &[50, 100]),
+        databases: r(Some(0), Some(1), Some(0), Some(1), &[]),
+        backups: r(Some(0), Some(1), Some(0), Some(1), &[]),
+    }
+}
+
 impl FmchClient for MockClient {
     async fn create_account(&self, resincraft_id: &str, name: &str) -> FmchResult<Linked> {
         self.gate()?;
@@ -443,7 +486,7 @@ impl FmchClient for MockClient {
 
     async fn servers(&self, token: &str) -> FmchResult<Vec<FmchServer>> {
         self.with(token, |st, acc| {
-            let list = st.servers.entry(acc.id.clone()).or_default();
+            let list = seeded(st, &acc.id);
             Ok(list
                 .iter_mut()
                 .map(|s| {
@@ -458,13 +501,22 @@ impl FmchClient for MockClient {
         self.with(token, |st, acc| Ok(find(st, acc, id)?.info.clone()))
     }
 
+    async fn options(&self, token: &str, pool: &str) -> FmchResult<CreateOptions> {
+        self.with(token, |_, _| Ok(mock_options(pool)))
+    }
+
     async fn create_server(&self, token: &str, req: &CreateServer) -> FmchResult<FmchServer> {
         self.with(token, |st, acc| {
             let name = req.name.trim();
             if name.is_empty() || name.len() > 32 {
                 return Err(FmchError::Api { code: "invalidName".into(), message: "A server name is 1 to 32 characters.".into() });
             }
-            if st.servers.get(&acc.id).map_or(0, |v| v.len()) >= FREE_SERVERS {
+            let o = mock_options(&req.pool_type);
+            let fits = |r: &OptionRange, v: i64| if r.choices.is_empty() { r.min.is_none_or(|m| v >= m) && r.max.is_none_or(|m| v <= m) } else { r.choices.contains(&v) };
+            if req.pool_type != "free" || !(fits(&o.memory_mb, req.memory_mb) && fits(&o.disk_mb, req.disk_mb) && fits(&o.cpu, req.cpu) && fits(&o.databases, req.databases) && fits(&o.backups, req.backups)) {
+                return Err(FmchError::Api { code: "badRequest".into(), message: "That isn't one of FreeMcHosting's choices.".into() });
+            }
+            if st.servers.get(&acc.id).map_or(0, |v| v.iter().filter(|s| !s.dashboard).count()) >= FREE_SERVERS {
                 return Err(FmchError::NotEnoughCredits);
             }
             st.next += 1;
@@ -475,16 +527,36 @@ impl FmchClient for MockClient {
                 status: ServerStatus::Creating,
                 address: Some("free.fmch.invalid".into()),
                 port: Some(25565 + (n % 100) as u16),
-                minecraft_version: req.minecraft_version.clone(),
-                software: req.software.clone(),
-                tier: "free".into(),
+                // The stand-in's mod installs (addons.rs) need a loader: its servers are Fabric.
+                minecraft_version: "1.21.1".into(),
+                software: "fabric".into(),
+                tier: req.pool_type.clone(),
                 players_online: 0,
                 max_players: 10,
+                memory_mb: Some(req.memory_mb),
+                disk_mb: Some(req.disk_mb),
+                cpu: Some(req.cpu),
             };
-            let mut s = Server { info: info.clone(), since: Instant::now(), log: Vec::new() };
+            let mut s = Server { info: info.clone(), since: Instant::now(), log: Vec::new(), dashboard: false };
             push(&mut s, "[FMCH] Creating server…");
-            st.servers.entry(acc.id.clone()).or_default().push(s);
+            seeded(st, &acc.id).push(s);
             Ok(info)
+        })
+    }
+
+    async fn delete_server(&self, token: &str, id: &str, confirm_name: &str) -> FmchResult<()> {
+        self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            if s.info.name.trim() != confirm_name.trim() {
+                return Err(FmchError::NameMismatch);
+            }
+            if s.dashboard {
+                return Err(FmchError::NotOurs);
+            }
+            if let Some(list) = st.servers.get_mut(&acc.id) {
+                list.retain(|s| s.info.id != id);
+            }
+            Ok(())
         })
     }
 
@@ -544,6 +616,26 @@ impl FmchClient for MockClient {
 mod tests {
     use super::*;
 
+    fn req(name: &str) -> CreateServer {
+        CreateServer { name: name.into(), pool_type: "free".into(), memory_mb: 1024, disk_mb: 2048, cpu: 100, databases: 0, backups: 0 }
+    }
+
+    #[tokio::test]
+    async fn options_create_and_delete_like_fmch() {
+        let c = MockClient::with_case("");
+        let tok = linked(&c).await;
+        let o = c.options(&tok, "free").await.unwrap();
+        assert_eq!((o.memory_mb.choices.clone(), o.disk_mb.max), (vec![512, 1024, 2048], Some(4096)));
+        assert!(c.create_server(&tok, &CreateServer { memory_mb: 1500, ..req("X") }).await.is_err(), "not one of the choices");
+        let s = c.create_server(&tok, &req("Mine")).await.unwrap();
+        assert_eq!(s.memory_mb, Some(1024));
+        let dash = c.servers(&tok).await.unwrap().into_iter().find(|s| s.name == "Dashboard SMP").unwrap();
+        assert_eq!(c.delete_server(&tok, &dash.id, "Dashboard SMP").await.unwrap_err(), FmchError::NotOurs);
+        assert_eq!(c.delete_server(&tok, &s.id, "mine").await.unwrap_err(), FmchError::NameMismatch);
+        c.delete_server(&tok, &s.id, "Mine").await.unwrap();
+        assert_eq!(c.servers(&tok).await.unwrap().len(), 1, "only the dashboard's server is left");
+    }
+
     async fn linked(c: &MockClient) -> String {
         let start = c.start_link().await.unwrap();
         c.finish_link(&start.state).await.unwrap().token
@@ -553,7 +645,7 @@ mod tests {
     async fn link_create_start_and_stop() {
         let c = MockClient::with_case("");
         let tok = linked(&c).await;
-        let s = c.create_server(&tok, &CreateServer { name: "Test".into(), software: "paper".into(), minecraft_version: "1.21.1".into() }).await.unwrap();
+        let s = c.create_server(&tok, &req("Test")).await.unwrap();
         assert_eq!(s.status, ServerStatus::Creating);
         assert!(s.join_address().unwrap().ends_with(".invalid") || s.join_address().unwrap().contains(".invalid:"));
         // Creating finishes on a timer: let it pass without sleeping by moving the clock back.
@@ -580,7 +672,7 @@ mod tests {
     async fn free_servers_are_limited() {
         let c = MockClient::with_case("");
         let tok = linked(&c).await;
-        let req = CreateServer { name: "A".into(), software: "vanilla".into(), minecraft_version: "1.21.1".into() };
+        let req = req("A");
         c.create_server(&tok, &req).await.unwrap();
         c.create_server(&tok, &req).await.unwrap();
         assert_eq!(c.create_server(&tok, &req).await.unwrap_err(), FmchError::NotEnoughCredits);
@@ -606,7 +698,7 @@ mod tests {
     async fn a_mod_install_picks_dependencies_and_finishes() {
         let c = MockClient::with_case("");
         let tok = linked(&c).await;
-        let s = c.create_server(&tok, &CreateServer { name: "F".into(), software: "fabric".into(), minecraft_version: "1.21.1".into() }).await.unwrap();
+        let s = c.create_server(&tok, &req("F")).await.unwrap();
         let add = vec!["chunky".to_string(), "sodium".to_string()];
         let plan = c.plan(&tok, &s.id, &add, &[]).unwrap();
         let ids: Vec<&str> = plan.add.iter().map(|f| f.project_id.as_str()).collect();

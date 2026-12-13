@@ -1,8 +1,11 @@
 // FreeMcHosting in the browser preview, like the engine's own stand-in (fmch/mock.rs): open the Servers page with
 // ?fmch (or ?fmch=banned, ?fmch=token, ?fmch=down, ?fmch=offline for an account that isn't a Microsoft one,
 // ?fmch=sendfail for a mod install that fails while sending, ?fmch=relay for linking as through ResinCraft Relay,
-// ?fmch=unavailable for a relay without FMCH). Pretend data only; nothing is sent anywhere.
-import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchJob, FmchPlan, FmchPlanFile, FmchServer, ResinApi } from '@shared/types'
+// ?fmch=unavailable for a relay without FMCH, ?fmch=nooptions for FMCH's create options that can't be read,
+// ?fmch=allfeatures for a relay where FMCH offers start/stop and the console). Like FMCH's partner API today, start/stop,
+// the console, the earn link and accounts made for players are off, and each account has a server made on FMCH's
+// dashboard that can't be deleted here. Pretend data only; nothing is sent anywhere.
+import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchCreateOptions, FmchFeatures, FmchJob, FmchPlan, FmchPlanFile, FmchServer, ResinApi } from '@shared/types'
 
 interface Item {
   id: string
@@ -37,6 +40,19 @@ const CATALOG: Record<'mods' | 'plugins', Item[]> = {
     { id: 'floodgate', title: 'Floodgate', description: 'Bedrock players join without a Java account.', author: 'GeyserMC', downloads: 8_000_000, source: 'geysermc', version: '2.2.4', size: 3_000_000, needs: ['geyser'] }
   ]
 }
+/** What FMCH's partner API offers today (the relay's `features`). */
+const FMCH_NOW: FmchFeatures = { createServer: true, deleteServer: true, console: false, command: false, power: false, earnLink: false, createAccount: false }
+const OPTIONS: FmchCreateOptions = {
+  known: true,
+  pool: 'free',
+  pools: [{ id: 'free', name: 'Free' }],
+  nameMax: 32,
+  memoryMb: { choices: [512, 1024, 2048], default: 1024 },
+  diskMb: { min: 1024, max: 4096, default: 2048, step: 512, choices: [] },
+  cpu: { choices: [50, 100], default: 100 },
+  databases: { min: 0, max: 1, default: 0, choices: [] },
+  backups: { min: 0, max: 1, default: 0, choices: [] }
+}
 const kindOf = (s?: FmchServer) => (s?.software === 'paper' ? 'plugins' : s && s.software !== 'vanilla' ? 'mods' : null)
 const fileOf = (x: Item) => `${x.id}-${x.version}.jar`
 
@@ -47,7 +63,17 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   let linked: FmchAccount | null = null
   let relayChecks = 0
   let n = 0
-  const servers: { s: FmchServer; since: number; log: FmchConsoleLine[]; addons: FmchAddon[] }[] = []
+  const features = kase === 'allfeatures' ? { ...FMCH_NOW, console: true, command: true, power: true } : FMCH_NOW
+  const notYet = (feature: keyof FmchFeatures) => (features[feature] ? null : fail(`notAvailableYet:${feature}`))
+  const servers: { s: FmchServer; since: number; log: FmchConsoleLine[]; addons: FmchAddon[]; dashboard?: boolean }[] = [
+    {
+      s: { id: '9001', name: 'Dashboard SMP', status: 'unknown', address: 'free.fmch.invalid', port: 25601, joinAddress: 'free.fmch.invalid:25601', minecraftVersion: '', software: '', tier: 'free', playersOnline: 0, maxPlayers: 0, memoryMb: 1024, diskMb: 2048, cpu: 100 },
+      since: Date.now(),
+      log: [],
+      addons: [],
+      dashboard: true
+    }
+  ]
   const jobs = new Map<string, { job: FmchJob; plan: FmchPlan; since: number; restart: boolean }>()
   const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))
   const fail = (code: string) => Promise.reject(new Error(`fmch:${code}`))
@@ -144,11 +170,13 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
           on
             ? kase === 'unavailable'
               ? { enabled: true, mock: false, available: false }
-              : { enabled: true, mock: kase !== 'relay', available: true, addons: kase !== 'relay', signedIn: true, canCreate: kase !== 'offline', linked }
+              : { enabled: true, mock: kase !== 'relay', available: true, addons: kase !== 'relay', signedIn: true, canCreate: false, linked, features }
             : { enabled: false },
           50
         ),
       createAccount: () => {
+        const no = notYet('createAccount')
+        if (no) return no
         if (kase === 'banned') return fail('bannedIp')
         linked = { id: 'acc_mock', name: 'Puirkle' }
         return wait(linked, 400)
@@ -169,17 +197,31 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         return wait(undefined)
       },
       servers: () => gate() ?? (settle(), wait(servers.map((x) => x.s))),
+      options: (pool = 'free') => gate() ?? (kase === 'nooptions' ? fail('api:badAnswer: FreeMcHosting answered something unreadable') : wait({ ...OPTIONS, pool }, 300)),
       create: (req) => {
         const g = gate()
         if (g) return g
-        if (servers.length >= 2) return fail('notEnoughCredits')
+        if (servers.filter((x) => !x.dashboard).length >= 2) return fail('notEnoughCredits')
         n += 1
         const port = 25565 + n
-        const s: FmchServer = { id: `srv_mock${n}`, name: req.name, status: 'creating', address: 'free.fmch.invalid', port, joinAddress: `free.fmch.invalid:${port}`, minecraftVersion: req.minecraftVersion, software: req.software, tier: 'free', playersOnline: 0, maxPlayers: 10 }
+        // Paper, so the stand-in's plugin installs have something to show.
+        const s: FmchServer = { id: String(100 + n), name: req.name, status: 'creating', address: 'free.fmch.invalid', port, joinAddress: `free.fmch.invalid:${port}`, minecraftVersion: '1.21.1', software: 'paper', tier: req.poolType, playersOnline: 0, maxPlayers: 10, memoryMb: req.memoryMb, diskMb: req.diskMb, cpu: req.cpu }
         servers.push({ s, since: Date.now(), log: [{ seq: 1, text: '[FMCH] Creating server…' }], addons: [] })
         return wait(s, 400)
       },
+      delete: (id, confirmName) => {
+        const g = gate()
+        if (g) return g
+        const x = find(id)
+        if (!x) return fail('notFound')
+        if (x.s.name !== confirmName.trim()) return fail('nameMismatch')
+        if (x.dashboard) return fail('notOurs')
+        servers.splice(servers.indexOf(x), 1)
+        return wait(undefined, 300)
+      },
       start: (id) => {
+        const no = notYet('power')
+        if (no) return no
         const x = find(id)
         if (x?.s.status === 'offline') {
           x.s = { ...x.s, status: 'starting' }
@@ -189,6 +231,8 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         return gate() ?? wait(undefined)
       },
       stop: (id) => {
+        const no = notYet('power')
+        if (no) return no
         const x = find(id)
         if (x && (x.s.status === 'online' || x.s.status === 'starting')) {
           x.s = { ...x.s, status: 'stopping' }
@@ -197,14 +241,16 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         }
         return gate() ?? wait(undefined)
       },
-      console: (id, after = 0) => gate() ?? (settle(), wait((find(id)?.log ?? []).filter((l) => l.seq > after), 80)),
+      console: (id, after = 0) => notYet('console') ?? gate() ?? (settle(), wait((find(id)?.log ?? []).filter((l) => l.seq > after), 80)),
       command: (id, command) => {
+        const no = notYet('command')
+        if (no) return no
         const x = find(id)
         if (x) push(x, `> ${command}`)
         return gate() ?? wait(undefined)
       },
       credits: () => gate() ?? wait({ balance: 120 }),
-      earn: () => gate() ?? wait('https://fmch.invalid/rewards?login=mock'),
+      earn: () => notYet('earnLink') ?? gate() ?? wait('https://fmch.invalid/rewards?login=mock'),
       addons: (id) => gate() ?? wait(find(id)?.addons ?? []),
       addonSearch: (id, query) => {
         const g = gate()
@@ -242,9 +288,18 @@ let fmchAdmin = {
   missing: ['api_key', 'partner_id'],
   apiHost: 'api.rscraft.resincore.tech',
   redirectUrl: 'https://api.rscraft.resincore.tech/api/fmch/callback',
+  apiBase: 'https://dash.freemchosting.com/api/partner/v1',
+  apiBaseFixed: true,
+  features: { account: true, credits: true, servers: true, createServer: true, deleteServer: true, console: false, command: false, power: false, earnLink: false, createAccount: false } as Record<string, boolean>,
+  shapes: [
+    { call: 'GET /me', at: nowSecs() - 90, status: 200, shape: '{data:{email,id,username}}' },
+    { call: 'GET /servers', at: nowSecs() - 90, status: 200, shape: '{data:[{cpu,disk_mb,id,memory_mb,name,pool_type,status}]}' },
+    { call: 'GET /servers/options', at: nowSecs() - 300, status: 200, shape: '{data:{cpu:{options:[value]},disk_mb:{max,min},limits:{backups,databases},memory_mb:[value],pools:[{name,type}]}}' },
+    { call: 'DELETE /servers/{id}', at: nowSecs() - 600, status: 403, shape: '{error,error_code}' }
+  ],
   callsToday: 1284,
   errors: [
-    { at: nowSecs() - 600, uuid: '1f2e3d4c5b6a49788796a5b4c3d2e1f0', name: 'SteveMines', what: 'POST /servers/s7/start: 403 this IP address is banned on FreeMcHosting\'s network' },
+    { at: nowSecs() - 600, uuid: '1f2e3d4c5b6a49788796a5b4c3d2e1f0', name: 'SteveMines', what: 'GET /servers: 403 this IP address is banned on FreeMcHosting\'s network' },
     { at: nowSecs() - 5400, uuid: '', name: '', what: 'refresh: FreeMcHosting didn\'t answer' }
   ],
   accounts: [
