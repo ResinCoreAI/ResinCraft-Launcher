@@ -109,6 +109,7 @@ pub fn run() {
             std::fs::create_dir_all(&data_dir)?;
             core::ctx::init(data_dir, Some(app.handle().clone()));
             openfile::at_start();
+            updater::clean_moved_aside();
             // Servers that an update stopped start again by themselves.
             tauri::async_runtime::spawn(server::runtime::resume_after_update());
             // resincraft:// links open this copy. Installed builds only: a test build would take them over.
