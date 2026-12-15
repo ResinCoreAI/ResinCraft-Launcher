@@ -211,7 +211,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Senin paylaştıkların ({count})',
   'sharedInst.manager.joined': 'Seninle paylaşılanlar ({count})',
   'sharedInst.manager.noneMine': 'Henüz bir kurulum paylaşmadın. Paylaşmak için bir kurulumun Paylaş sekmesini aç.',
-  'engine.sharedInst.copyHere': 'Bu paylaşılan kurulum, bu bilgisayarda zaten başka bir kurulum olarak var.'
+  'engine.sharedInst.copyHere': 'Bu paylaşılan kurulum, bu bilgisayarda zaten başka bir kurulum olarak var.',
+
+  'sharedInst.sync.synced': 'Eşitlendi',
+  'sharedInst.sync.hint': 'Burada eklediğin, kaldırdığın, güncellediğin ya da kapattığın modlar, paketler, gölgelendiriciler ve ayarlar birkaç saniye sonra kendiliğinden herkese gider.',
+  'sharedInst.sync.syncing': '{what} eşitleniyor…',
+  'sharedInst.sync.syncingAll': 'Eşitleniyor…',
+  'sharedInst.sync.mods': { one: '{count} mod', other: '{count} mod' },
+  'sharedInst.sync.packs': { one: '{count} paket', other: '{count} paket' },
+  'sharedInst.sync.other': { one: '{count} diğer dosya', other: '{count} diğer dosya' },
+  'sharedInst.sync.waiting': 'Değişikliklerin oyun kapanınca herkese gider.',
+  'sharedInst.sync.error': 'Eşitlenemedi: {error}. Birazdan yeniden denenecek.',
+  'sharedInst.kept.title': { one: 'Yalnızca bu bilgisayarda {count} değişiklik', other: 'Yalnızca bu bilgisayarda {count} değişiklik' },
+  'sharedInst.kept.hintEditor': 'Rolün bunları herkes için değiştiremez, bu yüzden bu bilgisayarda kalır.',
+  'sharedInst.worlds.changed': 'Paylaşıldı · o zamandan beri burada oynandı',
+  'sharedInst.worlds.send': 'İlerlememi gönder',
+  'sharedInst.worlds.sending': '“{name}” herkese gönderiliyor…',
+
+  'sharedInst.admin.nav': 'Paylaşılan profiller',
+  'sharedInst.admin.statShares': 'Paylaşılan profiller',
+  'sharedInst.admin.statStored': 'Relay\'de saklanan',
+  'sharedInst.admin.statFiles': 'Saklanan dosyalar',
+  'sharedInst.admin.statCaps': 'Sınırlar (profil · dosya)',
+  'sharedInst.admin.hint': 'Burada yalnızca Modrinth ya da CurseForge\'da olmayan dosyalar yer kaplar, kaç profilde olursa olsun her biri bir kez. Gerisini her oyuncu o sitelerden indirir.',
+  'sharedInst.admin.none': 'Henüz paylaşılan profil yok.',
+  'sharedInst.admin.owner': 'Sahibi {name}',
+  'sharedInst.admin.stored': { one: '{count} dosyada {size}', other: '{count} dosyada {size}' },
+  'sharedInst.admin.hasCode': 'Katılma kodu açık',
+  'sharedInst.admin.deleteConfirm': '{name} (ID {id}, sahibi {owner}) herkes için silinsin mi? Artık kimse indiremez ve başka bir profil tutmuyorsa dosyaları relay\'den silinir. Bilgisayarlardaki kopyalar normal profil olarak kalır.'
 }
 
 export default dict

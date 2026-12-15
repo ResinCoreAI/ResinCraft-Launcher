@@ -1,0 +1,76 @@
+// Admin → Shared instances: every share on the relay with its owner, members and the storage its custom files take
+// (relay-server's instshare.rs, the relay's Shares page). Files Modrinth or CurseForge host take none: each player
+// downloads those from there. Delete removes a share for everyone, like its owner deleting it.
+import { useState } from 'react'
+import { Trash2, Users } from 'lucide-react'
+import { t } from '../../i18n'
+import { ConfirmModal } from '../ui'
+import { ago, Loading, shortId, size, Stat, useAct, useAdmin } from './common'
+
+interface ShareRow {
+  id: string
+  name: string
+  owner: string
+  ownerName?: string | null
+  rev: number
+  members: number
+  blobs: number
+  bytes: number
+  created: number
+  updated: number
+  code: boolean
+}
+interface SharesAnswer {
+  shares: ShareRow[]
+  totals: { shares: number; blobs: number; bytes: number }
+  caps: { shareBytes: number; fileBytes: number }
+}
+
+export function SharesAdmin() {
+  const { data, error, reload } = useAdmin<SharesAnswer>('/api/shares')
+  const act = useAct(reload)
+  const [deleting, setDeleting] = useState<ShareRow>()
+  if (!data) return <Loading error={error} />
+  return (
+    <>
+      <div className="stats admin-stats">
+        <Stat label={t('sharedInst.admin.statShares')} value={data.totals.shares} />
+        <Stat label={t('sharedInst.admin.statStored')} value={size(data.totals.bytes)} />
+        <Stat label={t('sharedInst.admin.statFiles')} value={data.totals.blobs} />
+        <Stat label={t('sharedInst.admin.statCaps')} value={`${size(data.caps.shareBytes)} · ${size(data.caps.fileBytes)}`} />
+      </div>
+      <p className="hint">{t('sharedInst.admin.hint')}</p>
+      <div className="card admin-items">
+        {data.shares.length === 0 && <div className="setting muted">{t('sharedInst.admin.none')}</div>}
+        {data.shares.map((s) => (
+          <div key={s.id} className="setting">
+            <Users />
+            <div className="text">
+              <b>{s.name}</b>
+              <span>
+                <span className="mono">{s.id}</span> · {t('sharedInst.admin.owner', { name: s.ownerName || shortId(s.owner) })} · {t('sharedInst.members.title', { count: s.members })} ·{' '}
+                {t('sharedInst.manager.rev', { rev: s.rev })} · {t('sharedInst.admin.stored', { size: size(s.bytes), count: s.blobs })} · {ago(s.updated)}
+                {s.code && ` · ${t('sharedInst.admin.hasCode')}`}
+              </span>
+            </div>
+            <button className="btn sm danger" onClick={() => setDeleting(s)}>
+              <Trash2 /> {t('sharedInst.manager.delete')}
+            </button>
+          </div>
+        ))}
+      </div>
+      {deleting && (
+        <ConfirmModal
+          title={t('sharedInst.manager.delete')}
+          body={t('sharedInst.admin.deleteConfirm', { name: deleting.name, id: deleting.id, owner: deleting.ownerName || shortId(deleting.owner) })}
+          confirm={t('sharedInst.manager.delete')}
+          onClose={() => setDeleting(undefined)}
+          onConfirm={async () => {
+            await act('/api/shares/delete', { id: deleting.id }, 'sharedInst.manager.deleted', { name: deleting.name })
+            setDeleting(undefined)
+          }}
+        />
+      )}
+    </>
+  )
+}

@@ -210,7 +210,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': '你共享的（{count}）',
   'sharedInst.manager.joined': '共享给你的（{count}）',
   'sharedInst.manager.noneMine': '你还没有共享任何实例。打开实例的共享标签页即可共享。',
-  'engine.sharedInst.copyHere': '这个共享实例已作为另一个实例在这台电脑上。'
+  'engine.sharedInst.copyHere': '这个共享实例已作为另一个实例在这台电脑上。',
+
+  'sharedInst.sync.synced': '已同步',
+  'sharedInst.sync.hint': '你在这里添加、移除、更新或关闭的模组、资源包、光影和配置，几秒后会自动同步给所有人。',
+  'sharedInst.sync.syncing': '正在同步 {what}…',
+  'sharedInst.sync.syncingAll': '正在同步…',
+  'sharedInst.sync.mods': { other: '{count} 个模组' },
+  'sharedInst.sync.packs': { other: '{count} 个资源包' },
+  'sharedInst.sync.other': { other: '{count} 个其他文件' },
+  'sharedInst.sync.waiting': '游戏关闭后，你的更改会发送给所有人。',
+  'sharedInst.sync.error': '同步失败：{error}。稍后会重试。',
+  'sharedInst.kept.title': { other: '{count} 项更改只在这台电脑上' },
+  'sharedInst.kept.hintEditor': '你的角色不能为所有人更改这些，所以它们留在这台电脑上。',
+  'sharedInst.worlds.changed': '已共享 · 之后在这里玩过',
+  'sharedInst.worlds.send': '发送我的进度',
+  'sharedInst.worlds.sending': '正在把 {name} 发送给所有人…',
+
+  'sharedInst.admin.nav': '共享实例',
+  'sharedInst.admin.statShares': '共享实例',
+  'sharedInst.admin.statStored': '存储在中继上',
+  'sharedInst.admin.statFiles': '已存文件',
+  'sharedInst.admin.statCaps': '上限（实例 · 文件）',
+  'sharedInst.admin.hint': '只有 Modrinth 或 CurseForge 上没有的文件才会占用这里的空间，无论多少实例都有，每个文件只存一次。其余文件由每位玩家从这些网站下载。',
+  'sharedInst.admin.none': '还没有共享的实例。',
+  'sharedInst.admin.owner': '所有者 {name}',
+  'sharedInst.admin.stored': { other: '{count} 个文件，共 {size}' },
+  'sharedInst.admin.hasCode': '已开启加入码',
+  'sharedInst.admin.deleteConfirm': '要为所有人删除 {name}（ID {id}，所有者 {owner}）吗？之后没人能再下载，它的文件会从中继删除，除非其他实例也在用。电脑上已有的副本会保留为普通实例。'
 }
 
 export default dict

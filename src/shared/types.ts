@@ -4784,6 +4784,20 @@ export interface SharedLink {
   removed: boolean
   /** Files the last update put aside (changed here and in the shared copy). */
   conflicts: string[]
+  /** Live sync of this copy's own changes (null until first looked at). */
+  sync?: SharedSync | null
+}
+/** Live sync: this copy's own changes go to everyone on their own, no Publish button. */
+export interface SharedSync {
+  /** `waiting`: the game runs, they go once it closes; `viewer`: this role changes nothing, its changes stay here. */
+  state: 'synced' | 'syncing' | 'waiting' | 'error' | 'viewer'
+  /** Being sent, by kind (while `syncing`). */
+  mods: number
+  packs: number
+  other: number
+  error?: string
+  /** Unix seconds. */
+  at: number
 }
 export interface SharedMember {
   uuid: string
@@ -4862,6 +4876,8 @@ export interface SharedWorld {
   shared: boolean
   /** Picked here to share with the next publish. */
   picked: boolean
+  /** Shared, and played here since: picking it again sends this copy's progress. */
+  changed: boolean
 }
 export interface SharedInfo {
   link: SharedLink
@@ -4870,6 +4886,8 @@ export interface SharedInfo {
   error: string | null
   /** This copy's own changes against the shared copy. */
   local: SharedDiff
+  /** The paths of `local` that live sync doesn't send (the role may not make them): they stay on this PC. */
+  kept: string[]
   /** The shared copy has a newer revision. */
   behind: boolean
   remoteRev: number
@@ -4968,6 +4986,10 @@ export interface SharedInstApi {
   /** The Share manager: leaves a share by its id. */
   leaveShare(shareId: string): Promise<void>
   openConflicts(instanceId: string): Promise<void>
+  /** Live sync: look at this copy now (after an error, say) instead of on the next round. */
+  syncNow(instanceId: string): Promise<void>
+  /** Live sync's state of a copy changed. */
+  syncChanged(cb: (e: { instanceId: string; sync: SharedSync }) => void): () => void
   /** The chat sync's `shares`: copies behind it update now. Returns the instances that updated. */
   onRelay(revs: Record<string, number>): Promise<string[]>
   /** A shared copy changed (updated, published, its share changed). */

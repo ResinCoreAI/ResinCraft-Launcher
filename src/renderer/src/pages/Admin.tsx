@@ -65,6 +65,7 @@ import { ResinAccountsAdmin } from '../components/admin/ResinAccounts'
 import { DriveAdmin } from '../components/admin/Drive'
 import { StreamingAdmin } from '../components/admin/Streaming'
 import { FmchAdmin } from '../components/admin/Fmch'
+import { SharesAdmin } from '../components/admin/Shares'
 import '../serverlist.css'
 
 type Promo = { kind: 'recommended' | 'sponsored'; until?: number | null; order?: number; since?: number; active?: boolean }
@@ -130,12 +131,13 @@ type Tab = 'pending' | 'listings' | 'reports' | 'bans' | 'settings' | 'add'
 const when = (secs?: number | null) => (secs ? new Date(secs * 1000).toLocaleString() : '')
 
 /** The relay's screens, in the dashboard's order. */
-type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'chat' | 'resin' | 'stream' | 'fmch' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
+type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'shares' | 'chat' | 'resin' | 'stream' | 'fmch' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
 const SECTIONS: { id: Section; label: Key; icon: ReactNode }[] = [
   { id: 'status', label: 'servers.admin.nav.status', icon: <Activity size={16} /> },
   { id: 'mail', label: 'servers.admin.nav.mail', icon: <Mail size={16} /> },
   { id: 'mailbox', label: 'servers.admin.nav.mailbox', icon: <MailOpen size={16} /> },
   { id: 'community', label: 'servers.admin.nav.community', icon: <PackageCheck size={16} /> },
+  { id: 'shares', label: 'sharedInst.admin.nav', icon: <Users size={16} /> },
   { id: 'chat', label: 'servers.admin.nav.chat', icon: <MessageCircle size={16} /> },
   { id: 'resin', label: 'servers.admin.nav.resin', icon: <IdCard size={16} /> },
   { id: 'stream', label: 'servers.admin.nav.stream', icon: <MonitorPlay size={16} /> },
@@ -378,6 +380,8 @@ export default function Admin() {
             <MailboxAdmin />
           ) : section === 'community' ? (
             <CommunityAdmin />
+          ) : section === 'shares' ? (
+            <SharesAdmin />
           ) : section === 'chat' ? (
             <ChatAdmin />
           ) : section === 'resin' ? (

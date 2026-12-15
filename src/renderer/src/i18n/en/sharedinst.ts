@@ -198,5 +198,32 @@ export default {
   'sharedInst.manager.deleted': '{name} was deleted.',
   'sharedInst.manager.mine': 'Shared by you ({count})',
   'sharedInst.manager.joined': 'Shared with you ({count})',
-  'sharedInst.manager.noneMine': 'You haven\'t shared an instance yet. Open an instance\'s Share tab to share it.'
+  'sharedInst.manager.noneMine': 'You haven\'t shared an instance yet. Open an instance\'s Share tab to share it.',
+
+  'sharedInst.sync.synced': 'Synced',
+  'sharedInst.sync.hint': 'Mods, packs, shaders and configs you add, remove, update or turn off here go to everyone on their own a few seconds later.',
+  'sharedInst.sync.syncing': 'Syncing {what}…',
+  'sharedInst.sync.syncingAll': 'Syncing…',
+  'sharedInst.sync.mods': { one: '{count} mod', other: '{count} mods' },
+  'sharedInst.sync.packs': { one: '{count} pack', other: '{count} packs' },
+  'sharedInst.sync.other': { one: '{count} other file', other: '{count} other files' },
+  'sharedInst.sync.waiting': 'Your changes go to everyone once the game closes.',
+  'sharedInst.sync.error': 'Couldn\'t sync: {error}. Trying again soon.',
+  'sharedInst.kept.title': { one: '{count} change only on this PC', other: '{count} changes only on this PC' },
+  'sharedInst.kept.hintEditor': 'Your role can\'t change these for everyone, so they stay on this PC.',
+  'sharedInst.worlds.changed': 'Shared · played here since',
+  'sharedInst.worlds.send': 'Send my progress',
+  'sharedInst.worlds.sending': 'Sending {name} to everyone…',
+
+  'sharedInst.admin.nav': 'Shared instances',
+  'sharedInst.admin.statShares': 'Shared instances',
+  'sharedInst.admin.statStored': 'Stored on the relay',
+  'sharedInst.admin.statFiles': 'Stored files',
+  'sharedInst.admin.statCaps': 'Caps (share · file)',
+  'sharedInst.admin.hint': 'Only files Modrinth or CurseForge don\'t host take room here, once each however many shares hold them. The rest each player downloads from those sites.',
+  'sharedInst.admin.none': 'No instance is shared yet.',
+  'sharedInst.admin.owner': 'Owner {name}',
+  'sharedInst.admin.stored': { one: '{size} in {count} file', other: '{size} in {count} files' },
+  'sharedInst.admin.hasCode': 'Join code on',
+  'sharedInst.admin.deleteConfirm': 'Delete {name} (ID {id}, owner {owner}) for everyone? Nobody can download it any more, and its files are deleted from the relay unless another share holds them. Copies already on PCs stay as normal instances.'
 }

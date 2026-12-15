@@ -210,7 +210,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'あなたが共有（{count}）',
   'sharedInst.manager.joined': 'あなたと共有（{count}）',
   'sharedInst.manager.noneMine': 'まだインスタンスを共有していません。インスタンスの共有タブを開いて共有しましょう。',
-  'engine.sharedInst.copyHere': 'この共有インスタンスは、別のインスタンスとしてすでにこのPCにあります。'
+  'engine.sharedInst.copyHere': 'この共有インスタンスは、別のインスタンスとしてすでにこのPCにあります。',
+
+  'sharedInst.sync.synced': '同期済み',
+  'sharedInst.sync.hint': 'ここで追加・削除・更新・無効化したMOD、パック、シェーダー、設定は、数秒後に自動で全員に届きます。',
+  'sharedInst.sync.syncing': '{what}を同期中…',
+  'sharedInst.sync.syncingAll': '同期中…',
+  'sharedInst.sync.mods': { other: 'MOD {count} 個' },
+  'sharedInst.sync.packs': { other: 'パック {count} 個' },
+  'sharedInst.sync.other': { other: 'その他のファイル {count} 個' },
+  'sharedInst.sync.waiting': '変更はゲームを閉じたら全員に送られます。',
+  'sharedInst.sync.error': '同期できませんでした: {error}。まもなく再試行します。',
+  'sharedInst.kept.title': { other: 'このPCだけの変更 {count} 件' },
+  'sharedInst.kept.hintEditor': 'あなたのロールでは全員分を変更できないため、このPCに残ります。',
+  'sharedInst.worlds.changed': '共有済み · その後ここでプレイ',
+  'sharedInst.worlds.send': '自分の進行を送る',
+  'sharedInst.worlds.sending': '{name}を全員に送信中…',
+
+  'sharedInst.admin.nav': '共有インスタンス',
+  'sharedInst.admin.statShares': '共有インスタンス',
+  'sharedInst.admin.statStored': 'リレーに保存',
+  'sharedInst.admin.statFiles': '保存ファイル',
+  'sharedInst.admin.statCaps': '上限（インスタンス · ファイル）',
+  'sharedInst.admin.hint': 'ModrinthやCurseForgeにないファイルだけがここに保存されます。複数のインスタンスにあっても1回だけです。それ以外は各プレイヤーがそのサイトからダウンロードします。',
+  'sharedInst.admin.none': '共有されたインスタンスはまだありません。',
+  'sharedInst.admin.owner': 'オーナー {name}',
+  'sharedInst.admin.stored': { other: '{size}（{count} ファイル）' },
+  'sharedInst.admin.hasCode': '参加コードあり',
+  'sharedInst.admin.deleteConfirm': '{name}（ID {id}、オーナー {owner}）を全員分削除しますか？誰もダウンロードできなくなり、他のインスタンスが使っていないファイルはリレーから削除されます。PCにあるコピーは通常のインスタンスとして残ります。'
 }
 
 export default dict

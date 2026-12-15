@@ -2,7 +2,7 @@
 // SteveMines's share with you as an editor and a couple of changes of your own; Alex_Builds has invited you to
 // another one (Library page). 25 seconds after the Share tab first opens, Steve publishes an update, which the
 // preview takes in at once like a launcher that's online would.
-import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedWorld } from '@shared/types'
+import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedSync, SharedWorld } from '@shared/types'
 
 const ME = '8667ba71b85a4004af54457a9734eed7'
 const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
@@ -135,8 +135,8 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
         ]
       },
       worlds: [
-        { name: 'Factory Island', shared: true, picked: false },
-        { name: 'Test World', shared: false, picked: false }
+        { name: 'Factory Island', shared: true, picked: false, changed: true },
+        { name: 'Test World', shared: false, picked: false, changed: false }
       ],
       base: '1.20.1 quilt 0.27.1',
       files: 96
@@ -157,14 +157,16 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
     s.events.unshift({ at: now(), by: ME, byName: NAMES[ME], kind, target, targetName: NAMES[target] ?? '', detail })
   }
 
-  /** Steve publishes revision 7 a while after the Share tab opens; the copy takes it in at once. */
+  /** Steve publishes the next revision a while after the Share tab opens; the copy takes it in at once. */
+  let steveDone = false
   const scheduleUpdate = () => {
-    if (updateTimer || shares.tech.rev > 6) return
+    if (updateTimer || steveDone) return
     updateTimer = setTimeout(() => {
+      steveDone = true
       const s = shares.tech
-      s.rev = 7
-      s.revisions.unshift({ rev: 7, by: STEVE, byName: 'SteveMines', at: now(), note: 'Added Sophisticated Backpacks', added: 2, removed: 0, changed: 1, base: false })
-      diffs.tech[7] = {
+      const rev = ++s.rev
+      s.revisions.unshift({ rev, by: STEVE, byName: 'SteveMines', at: now(), note: 'Added Sophisticated Backpacks', added: 2, removed: 0, changed: 1, base: false })
+      diffs.tech[rev] = {
         files: [
           { path: 'mods/sophisticatedbackpacks-1.20.1-3.20.5.jar', kind: 'added', category: 'mods', title: 'Sophisticated Backpacks', to: '3.20.5' },
           { path: 'mods/sophisticatedcore-1.20.1-0.6.22.jar', kind: 'added', category: 'mods', title: 'Sophisticated Core', to: '0.6.22' },
@@ -173,7 +175,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       }
       const c = copies.create
       if (c) {
-        c.link.rev = 7
+        c.link.rev = rev
         c.files += 2
       }
       changed('create')
@@ -189,15 +191,39 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       s.perms = permsOf(s.role, s.roles) ?? []
       c.link.role = s.role
     }
-    return { link: { ...c.link }, share: s ? structuredClone(s) : null, error: null, local: structuredClone(c.local), behind: !!s && s.rev > c.link.rev, remoteRev: s?.rev ?? c.link.rev, running: false, worlds: structuredClone(c.worlds), base: c.base, files: c.files }
+    const kept = c.local.files.filter((f) => !s || !can(s, PERM_OF[f.category])).map((f) => f.path)
+    return { link: { ...c.link, sync: syncs[id] ?? null }, share: s ? structuredClone(s) : null, error: null, local: structuredClone(c.local), kept, behind: !!s && s.rev > c.link.rev, remoteRev: s?.rev ?? c.link.rev, running: false, worlds: structuredClone(c.worlds), base: c.base, files: c.files }
   }
 
-  return {
+  // Live sync: a copy's own changes its role may make go to everyone a moment after the Share tab opens.
+  const PERM_OF: Record<string, SharedPerm> = { mods: 'mods', resourcepacks: 'packs', shaders: 'packs', configs: 'configs', worlds: 'worlds' }
+  const syncs: Record<string, SharedSync> = {}
+  const syncListeners = new Set<(e: { instanceId: string; sync: SharedSync }) => void>()
+  const setSync = (id: string, sync: Omit<SharedSync, 'at'>) => {
+    syncs[id] = { ...sync, at: now() }
+    syncListeners.forEach((f) => f({ instanceId: id, sync: syncs[id] }))
+  }
+  const liveSync = (id: string) => {
+    const c = copies[id]
+    const s = c && shares[c.link.share]
+    if (!c || !s) return
+    if (!(['mods', 'packs', 'configs', 'worlds'] as SharedPerm[]).some((p) => can(s, p))) return setSync(id, { state: 'viewer', mods: 0, packs: 0, other: 0 })
+    const go = c.local.files.filter((f) => can(s, PERM_OF[f.category]))
+    if (!go.length) return setSync(id, { state: 'synced', mods: 0, packs: 0, other: 0 })
+    const n = (cats: string[]) => go.filter((f) => cats.includes(f.category)).length
+    setSync(id, { state: 'syncing', mods: n(['mods']), packs: n(['resourcepacks', 'shaders']), other: n(['configs', 'worlds']) })
+    setTimeout(() => {
+      void self.publish(id, go.map((f) => f.path), can(s, 'version'), '').then(() => setSync(id, { state: 'synced', mods: 0, packs: 0, other: 0 }))
+    }, 3000)
+  }
+
+  const self: SharedInstApi = {
     list: () => wait({ me: ME, shares: Object.values(shares).map((s) => ({ id: s.id, name: s.name, owner: s.owner, ownerName: s.ownerName, rev: s.rev, mc: '1.20.1', loader: s.id === 'tech' ? 'quilt' : 'fabric', role: myRole(s), roleName: roleName(myRole(s), s.roles), perms: permsOf(myRole(s), s.roles) ?? [], members: s.members.length, created: s.revisions.at(-1)?.at, updated: s.revisions[0]?.at })), invites: structuredClone(invites), links: Object.values(copies).map((c) => ({ ...c.link })) }),
-    links: () => wait(Object.values(copies).map((c) => ({ ...c.link })), 50),
+    links: () => wait(Object.values(copies).map((c) => ({ ...c.link, sync: syncs[c.link.instanceId] ?? null })), 50),
     async info(id) {
       await copyOf(id)
       if (id === 'create') scheduleUpdate()
+      if (!syncs[id]) setTimeout(() => liveSync(id), 800)
       return wait(info(id), 300)
     },
     async create(id, name) {
@@ -224,7 +250,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
         events: []
       }
       diffs[sid] = { 2: { files: [{ path: 'mods/sodium.jar', kind: 'added', category: 'mods', title: 'Sodium', to: '0.6.5' }] } }
-      copies[id] = { link: { instanceId: id, share: sid, name: label, role: 'owner', rev: 2, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [{ name: 'New World', shared: false, picked: false }], base: `${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?? ''}`.trim(), files: 41 }
+      copies[id] = { link: { instanceId: id, share: sid, name: label, role: 'owner', rev: 2, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [{ name: 'New World', shared: false, picked: false, changed: false }], base: `${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?? ''}`.trim(), files: 41 }
       changed(id)
       return wait({ ...copies[id].link }, 1200)
     },
@@ -257,7 +283,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
         ],
         events: [{ at: now(), by: ME, byName: NAMES[ME], kind: 'joined', target: '', targetName: '', detail: '' }]
       }
-      copies[inst.id] = { link: { instanceId: inst.id, share: inv.id, name: inv.name, role: inv.role, rev: inv.rev, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [{ name: 'Skyblock', shared: true, picked: false }], base: '1.20.1 fabric 0.16.10', files: 30 }
+      copies[inst.id] = { link: { instanceId: inst.id, share: inv.id, name: inv.name, role: inv.role, rev: inv.rev, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [{ name: 'Skyblock', shared: true, picked: false, changed: false }], base: '1.20.1 fabric 0.16.10', files: 30 }
       return wait(inst, 1500)
     },
     async publish(id, paths, withVersion, note) {
@@ -276,7 +302,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       c.link.rev = s.rev
       c.link.conflicts = []
       c.files += sent.files.filter((f) => f.kind === 'added').length - sent.files.filter((f) => f.kind === 'removed').length
-      for (const w of c.worlds) if (w.picked) Object.assign(w, { shared: true, picked: false })
+      for (const w of c.worlds) if (w.picked) Object.assign(w, { shared: true, picked: false, changed: false })
       changed(id)
       return wait({ rev: s.rev, changes: sent }, 900)
     },
@@ -299,6 +325,14 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       const s = shareOf(id)
       return wait(diffs[s.id]?.[rev] ?? { files: [] }, 300)
     },
+    async syncNow(id) {
+      liveSync(id)
+      return wait(undefined)
+    },
+    syncChanged(cb) {
+      syncListeners.add(cb)
+      return () => syncListeners.delete(cb)
+    },
     async pickWorld(id, world, on) {
       const c = await copyOf(id)
       const w = c.worlds.find((x) => x.name === world)
@@ -306,9 +340,10 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
         w.picked = on
         const path = `saves/${world}`
         c.local.files = c.local.files.filter((f) => f.path !== path)
-        if (on) c.local.files.push({ path, kind: 'added', category: 'worlds', title: world, to: 'e3b0c442' })
+        if (on) c.local.files.push({ path, kind: w.shared ? 'changed' : 'added', category: 'worlds', title: world, from: w.shared ? '9c1f20aa' : undefined, to: 'e3b0c442' })
       }
       changed(id)
+      if (on) setTimeout(() => liveSync(id), 300)
       return wait(undefined, 100)
     },
     async invite(id, who, role) {
@@ -485,5 +520,27 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       listeners.add(cb)
       return () => listeners.delete(cb)
     }
+  }
+  return self
+}
+
+/** Admin → Shared instances (`/api/shares…` over adminCall), as the relay's instshare.rs answers. */
+const ADMIN_SHARES = [
+  { id: 'a41c09e7b2d35f86', name: 'Tech & Automation', owner: STEVE, ownerName: 'SteveMines', rev: 7, members: 3, blobs: 14, bytes: 48_211_903, created: Math.floor(Date.now() / 1000) - 86400 * 12, updated: Math.floor(Date.now() / 1000) - 3600 * 5, code: true },
+  { id: '3f9c2a17d04b6e81', name: 'Cozy Farming', owner: ME, ownerName: 'Puirkle', rev: 4, members: 2, blobs: 3, bytes: 6_402_118, created: Math.floor(Date.now() / 1000) - 86400 * 20, updated: Math.floor(Date.now() / 1000) - 86400 * 2, code: false },
+  { id: '78c14f82992f6a69', name: '1.20.1', owner: ALEX, ownerName: 'Alex_Builds', rev: 1, members: 2, blobs: 0, bytes: 0, created: Math.floor(Date.now() / 1000) - 3600, updated: Math.floor(Date.now() / 1000) - 3600, code: false }
+]
+export function mockSharesAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
+  if (method === 'POST' && path === '/api/shares/delete') {
+    const i = ADMIN_SHARES.findIndex((s) => s.id === b.id)
+    if (i < 0) throw new Error("The relay refused: there's no such shared instance")
+    ADMIN_SHARES.splice(i, 1)
+    return { ok: true }
+  }
+  const sorted = [...ADMIN_SHARES].sort((a, b) => b.bytes - a.bytes)
+  return {
+    shares: sorted,
+    totals: { shares: sorted.length, blobs: sorted.reduce((n, s) => n + s.blobs, 0), bytes: sorted.reduce((n, s) => n + s.bytes, 0) },
+    caps: { shareBytes: 4 * 1024 ** 3, fileBytes: 500 * 1024 ** 2 }
   }
 }

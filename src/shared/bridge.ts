@@ -581,6 +581,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       leaveShare: fn('sharedInst:leaveShare'),
       openConflicts: fn('sharedInst:openConflicts'),
       onRelay: fn('sharedInst:onRelay'),
+      syncNow: fn('sharedInst:syncNow'),
+      syncChanged: on('sharedInst:sync'),
       changed: on('sharedInst:changed')
     },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },

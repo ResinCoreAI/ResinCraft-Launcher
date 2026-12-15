@@ -51,6 +51,11 @@ function start() {
   started = true
   void refreshShared()
   api.sharedInst.changed(() => void refreshShared())
+  // Live sync's state lands on the copy at once (the library's badge and the Share tab).
+  api.sharedInst.syncChanged(({ instanceId, sync }) => {
+    const l = view.links[instanceId]
+    if (l) set({ links: { ...view.links, [instanceId]: { ...l, sync } } })
+  })
   api.on.listChanged((what) => {
     if (what === 'instances') void refreshShared()
   })

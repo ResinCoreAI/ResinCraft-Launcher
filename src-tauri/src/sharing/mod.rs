@@ -16,7 +16,7 @@
 
 pub mod model;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -47,6 +47,8 @@ pub struct Link {
     /// The relay account (plain UUID) that joined or made it.
     pub account: String,
     pub role: String,
+    /// What that role may do (from the relay; custom roles have their own), for live sync.
+    pub perms: Vec<String>,
     /// The revision this copy has.
     pub rev: i64,
     /// That revision's manifest.
@@ -73,6 +75,8 @@ pub struct LinkInfo {
     pub pending: bool,
     pub removed: bool,
     pub conflicts: Vec<String>,
+    /// Live sync of this copy's own changes (None: not checked yet).
+    pub sync: Option<SyncState>,
 }
 
 fn link_file(id: &str) -> PathBuf {
@@ -88,7 +92,17 @@ async fn save_link(id: &str, l: &Link) -> Result<()> {
 }
 
 fn info_of(id: &str, l: &Link) -> LinkInfo {
-    LinkInfo { instance_id: id.to_string(), share: l.share.clone(), name: l.name.clone(), role: l.role.clone(), rev: l.rev, pending: l.pending.is_some(), removed: l.removed, conflicts: l.conflicts.clone() }
+    LinkInfo {
+        instance_id: id.to_string(),
+        share: l.share.clone(),
+        name: l.name.clone(),
+        role: l.role.clone(),
+        rev: l.rev,
+        pending: l.pending.is_some(),
+        removed: l.removed,
+        conflicts: l.conflicts.clone(),
+        sync: sync_of(id),
+    }
 }
 
 async fn need_link(id: &str) -> Result<Link> {
@@ -97,6 +111,7 @@ async fn need_link(id: &str) -> Result<Link> {
 
 /// Every shared copy on this PC.
 pub async fn links() -> Result<Vec<LinkInfo>> {
+    start_live_sync();
     let mut out = Vec::new();
     for inst in instances::list().await? {
         if let Some(l) = link_of(&inst.id).await {
@@ -351,7 +366,27 @@ pub async fn publish(id: &str, picked: Vec<String>, with_version: bool, note: St
                 for e in next.files.values_mut() {
                     if let Some(h) = hits.get(&e.sha1).filter(|h| model::url_ok(&h.url)) {
                         e.url = Some(h.url.clone());
+                        e.source = Some("modrinth".into());
                     }
+                }
+            }
+        }
+        // The rest that CurseForge has (and lets launchers download): its address, project and file id.
+        let ask: Vec<(String, PathBuf)> = next
+            .files
+            .iter()
+            .filter(|(p, e)| e.url.is_none() && !e.world && e.sha1 != model::EMPTY_SHA1 && matches!(model::category(p), "mods" | "resourcepacks" | "shaders"))
+            .map(|(p, _)| (p.clone(), game.join(p)))
+            .collect();
+        if !ask.is_empty() {
+            let hits = curseforge_refs(ask.iter().map(|(_, f)| f.clone()).collect()).await;
+            for (path, file) in ask {
+                let (Some(hit), Some(e)) = (hits.get(&file), next.files.get_mut(&path)) else { continue };
+                if hit.sha1.eq_ignore_ascii_case(&e.sha1) {
+                    e.url = Some(hit.url.clone());
+                    e.source = Some("curseforge".into());
+                    e.project = Some(format!("cf:{}", hit.project));
+                    e.version = Some(hit.file.to_string());
                 }
             }
         }
@@ -385,9 +420,221 @@ pub async fn publish(id: &str, picked: Vec<String>, with_version: bool, note: St
     link.rev = new_rev;
     link.base = next;
     link.conflicts.clear();
+    // A world picked to share went with this revision: its later changes wait until it's picked again.
+    link.worlds.retain(|w| !picked.contains(&format!("saves/{w}")));
     save_link(id, &link).await?;
     events::emit("sharedInst:changed", json!({ "instanceId": id }));
     Ok(Published { rev: new_rev, changes })
+}
+
+// ---------- CurseForge ----------
+
+/// A file CurseForge has, and lets launchers download.
+#[derive(Debug, Clone)]
+struct CfRef {
+    project: u64,
+    file: u64,
+    url: String,
+    sha1: String,
+}
+
+/// Which of these files CurseForge knows (by its fingerprint), with the address it gives launchers. Files whose
+/// author allows downloads only from CurseForge's website have none: those go through the relay like custom files.
+/// Anything that fails (no key, CurseForge down) just leaves them to the relay.
+async fn curseforge_refs(files: Vec<PathBuf>) -> HashMap<PathBuf, CfRef> {
+    let mut out = HashMap::new();
+    let prints = tokio::task::spawn_blocking(move || {
+        files
+            .into_iter()
+            .filter_map(|p| {
+                let meta = std::fs::metadata(&p).ok()?;
+                let print = match net::known_fingerprint(&p, &meta) {
+                    Some(k) => k,
+                    None => {
+                        let f = crate::content::curseforge::fingerprint_file(&p).ok()?;
+                        net::learn_fingerprint(&p, &meta, f);
+                        f
+                    }
+                };
+                Some((print, p))
+            })
+            .collect::<HashMap<u32, PathBuf>>()
+    })
+    .await
+    .unwrap_or_default();
+    let all: Vec<u32> = prints.keys().copied().collect();
+    for chunk in all.chunks(2000) {
+        let Ok(v) = crate::content::curseforge::cf::<Value>("/fingerprints/432", Some(json!({ "fingerprints": chunk }))).await else { break };
+        for m in v["exactMatches"].as_array().into_iter().flatten() {
+            let f = &m["file"];
+            let Some(path) = f["fileFingerprint"].as_u64().and_then(|fp| prints.get(&(fp as u32))) else { continue };
+            let url = f["downloadUrl"].as_str().unwrap_or("").replace(' ', "%20");
+            let sha1 = f["hashes"].as_array().into_iter().flatten().find(|h| h["algo"].as_u64() == Some(1)).and_then(|h| h["value"].as_str()).unwrap_or("");
+            if model::url_ok(&url) && sha1.len() == 40 {
+                out.insert(path.clone(), CfRef { project: m["id"].as_u64().unwrap_or(0), file: f["id"].as_u64().unwrap_or(0), url, sha1: sha1.to_ascii_lowercase() });
+            }
+        }
+    }
+    out
+}
+
+// ---------- Live sync ----------
+
+/// Where live sync of a copy's own changes stands, for the Share tab and the library.
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncState {
+    /// "synced", "syncing", "waiting" (the game runs: after it closes), "error" (tried again soon) or "viewer"
+    /// (this role changes nothing: its own changes stay on this PC).
+    pub state: String,
+    /// What is being sent, by kind.
+    pub mods: usize,
+    pub packs: usize,
+    pub other: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// Unix seconds of the last change of state.
+    pub at: i64,
+}
+
+static SYNC: std::sync::Mutex<BTreeMap<String, SyncState>> = std::sync::Mutex::new(BTreeMap::new());
+/// Copies to look at on the next round whatever their files say (a world picked, Sync now).
+static NUDGED: std::sync::Mutex<BTreeSet<String>> = std::sync::Mutex::new(BTreeSet::new());
+static LIVE: std::sync::Once = std::sync::Once::new();
+/// How often copies are looked at; a change goes once its files stood still for one round (a mod being copied in,
+/// several mods added one after another, go as one revision).
+const ROUND: std::time::Duration = std::time::Duration::from_secs(4);
+const RETRY: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn sync_of(id: &str) -> Option<SyncState> {
+    SYNC.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+}
+
+fn set_sync(id: &str, state: &str, counts: (usize, usize, usize), error: Option<String>) {
+    let mut all = SYNC.lock().unwrap_or_else(|e| e.into_inner());
+    let old = all.get(id);
+    if old.is_some_and(|o| o.state == state && (o.mods, o.packs, o.other) == counts && o.error == error) {
+        return;
+    }
+    let next = SyncState { state: state.into(), mods: counts.0, packs: counts.1, other: counts.2, error, at: chrono::Utc::now().timestamp() };
+    all.insert(id.to_string(), next.clone());
+    drop(all);
+    events::emit("sharedInst:sync", json!({ "instanceId": id, "sync": next }));
+}
+
+fn nudge(id: &str) {
+    NUDGED.lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_string());
+}
+
+/// What this copy's role may change.
+fn perms_of_link(l: &Link) -> BTreeSet<String> {
+    if !l.perms.is_empty() {
+        return l.perms.iter().cloned().collect();
+    }
+    model::perms_of(&l.role, &[]).unwrap_or_default()
+}
+
+fn perms_from(v: &Value) -> Vec<String> {
+    v["perms"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
+}
+
+/// The shared folders' files by path, size and time changed: cheap enough to take every round, so only a copy whose
+/// files moved is hashed again.
+fn quick_print(game: &Path) -> u64 {
+    use std::hash::{Hash as _, Hasher};
+    let mut files = Vec::new();
+    for top in model::SHARED_TOP {
+        walk(&game.join(top), &mut files);
+    }
+    files.sort();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for f in files {
+        f.hash(&mut h);
+        if let Ok(m) = f.metadata() {
+            m.len().hash(&mut h);
+            m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis()).hash(&mut h);
+        }
+    }
+    h.finish()
+}
+
+/// Starts live sync (once): every few seconds each shared copy on this PC is looked at. Its own changes that its role
+/// may make go to everyone at once (no Publish button: adding, removing, updating or turning off a mod, a pack, a
+/// shader or a config is enough), and an update that waited for the game to close lands once it has. Members who are
+/// online get each new revision through the chat sync right away (`on_relay`); those who were offline at their
+/// launcher's next start.
+pub fn start_live_sync() {
+    LIVE.call_once(|| {
+        tokio::spawn(async {
+            let mut seen: HashMap<String, u64> = HashMap::new();
+            let mut synced: HashMap<String, u64> = HashMap::new();
+            let mut retry_at: HashMap<String, std::time::Instant> = HashMap::new();
+            loop {
+                tokio::time::sleep(ROUND).await;
+                let Ok(list) = instances::list().await else { continue };
+                for inst in list {
+                    let id = inst.id;
+                    let Some(link) = link_of(&id).await.filter(|l| !l.removed) else { continue };
+                    let game_running = running(&id);
+                    if link.pending.is_some() && !game_running {
+                        if let Err(e) = pull(&id).await {
+                            set_sync(&id, "error", (0, 0, 0), Some(format!("{e:#}")));
+                        }
+                        continue;
+                    }
+                    let perms = perms_of_link(&link);
+                    if !model::EDITOR.iter().any(|p| perms.contains(*p)) {
+                        set_sync(&id, "viewer", (0, 0, 0), None);
+                        continue;
+                    }
+                    let game = paths::game_dir(&id);
+                    let print = tokio::task::spawn_blocking(move || quick_print(&game)).await.unwrap_or_default();
+                    let before = seen.insert(id.clone(), print);
+                    let nudged = NUDGED.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+                    if !nudged {
+                        // Unchanged since the last check, still changing, or waiting to try again.
+                        if synced.get(&id) == Some(&print) || before != Some(print) || retry_at.get(&id).is_some_and(|t| *t > std::time::Instant::now()) {
+                            continue;
+                        }
+                    }
+                    if game_running {
+                        set_sync(&id, "waiting", (0, 0, 0), None);
+                        continue;
+                    }
+                    match sync_once(&id).await {
+                        Ok(()) => {
+                            synced.insert(id.clone(), print);
+                            retry_at.remove(&id);
+                        }
+                        Err(e) => {
+                            set_sync(&id, "error", (0, 0, 0), Some(format!("{e:#}")));
+                            retry_at.insert(id.clone(), std::time::Instant::now() + RETRY);
+                        }
+                    }
+                }
+            }
+        });
+    });
+}
+
+/// One round of live sync for a copy: the newest shared state first (so nothing of anyone else's is undone), then
+/// this copy's own changes that its role may make.
+async fn sync_once(id: &str) -> Result<()> {
+    pull(id).await?;
+    let link = need_link(id).await?;
+    let perms = perms_of_link(&link);
+    let local = local_manifest(id, &link).await?;
+    let (picked, with_version) = model::auto_pick(&link.base, &local, &perms, &link.worlds);
+    if picked.is_empty() && !with_version {
+        set_sync(id, "synced", (0, 0, 0), None);
+        return Ok(());
+    }
+    let count = |c: &[&str]| picked.iter().filter(|p| c.contains(&model::category(p))).count();
+    let counts = (count(&["mods"]), count(&["resourcepacks", "shaders"]), count(&["configs", "worlds"]));
+    set_sync(id, "syncing", counts, None);
+    publish(id, picked.into_iter().collect(), with_version, String::new()).await?;
+    set_sync(id, "synced", (0, 0, 0), None);
+    Ok(())
 }
 
 // ---------- Update ----------
@@ -633,7 +880,7 @@ pub async fn create(id: &str, name: Option<String>) -> Result<LinkInfo> {
     let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| inst.name.clone());
     let me = relay("GET", "/api/chat/shares", None).await?["me"].as_str().unwrap_or("").to_string();
     let made = relay("POST", "/api/chat/shares/create", Some(json!({ "name": name, "manifest": header }))).await?;
-    let link = Link { share: made["id"].as_str().unwrap_or("").to_string(), name, account: me, role: "owner".into(), rev: made["rev"].as_i64().unwrap_or(1), base: header, ..Default::default() };
+    let link = Link { share: made["id"].as_str().unwrap_or("").to_string(), name, account: me, role: "owner".into(), perms: model::PERMS.iter().map(|p| p.to_string()).collect(), rev: made["rev"].as_i64().unwrap_or(1), base: header, ..Default::default() };
     save_link(id, &link).await?;
     first_publish(id).await
 }
@@ -712,6 +959,7 @@ pub async fn relink(id: &str, share: &str) -> Result<LinkInfo> {
         name: v["name"].as_str().unwrap_or(&inst.name).to_string(),
         account: me,
         role: v["role"].as_str().unwrap_or("").to_string(),
+        perms: perms_from(&v),
         rev: 0,
         base: remote.header(),
         ..Default::default()
@@ -775,6 +1023,7 @@ async fn refresh_role(id: &str) {
         if let Ok(v) = relay("GET", &format!("/api/chat/shares/get?id={}", q(&l.share)), None).await {
             l.role = v["role"].as_str().unwrap_or("").to_string();
             l.name = v["name"].as_str().unwrap_or(&l.name).to_string();
+            l.perms = perms_from(&v);
             let _ = save_link(id, &l).await;
         }
     }
@@ -787,6 +1036,8 @@ pub struct WorldInfo {
     pub shared: bool,
     /// Picked here, not published yet.
     pub picked: bool,
+    /// Shared, and played here since: picking it again sends this copy's progress to everyone.
+    pub changed: bool,
 }
 
 /// What the Share panel shows: the share (from the relay), this copy's own changes, and its worlds.
@@ -799,9 +1050,11 @@ pub async fn info(id: &str) -> Result<Value> {
     if share.is_object() {
         let role = share["role"].as_str().unwrap_or("").to_string();
         let name = share["name"].as_str().unwrap_or(&link.name).to_string();
-        if role != link.role || name != link.name || link.removed {
+        let perms = perms_from(&share);
+        if role != link.role || name != link.name || perms != link.perms || link.removed {
             link.role = role;
             link.name = name;
+            link.perms = perms;
             link.removed = false;
             save_link(id, &link).await?;
         }
@@ -811,6 +1064,7 @@ pub async fn info(id: &str) -> Result<Value> {
     }
     let local = local_manifest(id, &link).await?;
     let mine = model::diff(&link.base, &local);
+    let (sending, _) = model::auto_pick(&link.base, &local, &perms_of_link(&link), &link.worlds);
     let game = paths::game_dir(id);
     let mut worlds = Vec::new();
     if let Ok(mut rd) = tokio::fs::read_dir(game.join("saves")).await {
@@ -819,7 +1073,8 @@ pub async fn info(id: &str) -> Result<Value> {
             if n.starts_with('.') || !e.file_type().await.map(|t| t.is_dir()).unwrap_or(false) {
                 continue;
             }
-            worlds.push(WorldInfo { shared: link.base.files.contains_key(&format!("saves/{n}")), picked: link.worlds.contains(&n), name: n });
+            let path = format!("saves/{n}");
+            worlds.push(WorldInfo { shared: link.base.files.contains_key(&path), picked: link.worlds.contains(&n), changed: mine.files.iter().any(|f| f.path == path), name: n });
         }
     }
     worlds.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
@@ -829,6 +1084,9 @@ pub async fn info(id: &str) -> Result<Value> {
         "share": share,
         "error": error,
         "local": mine,
+        // This copy's own changes that live sync doesn't send (its role may not make them, or a shared world played
+        // here): they stay on this PC.
+        "kept": mine.files.iter().map(|f| f.path.clone()).filter(|p| !sending.contains(p)).collect::<Vec<_>>(),
         "behind": remote_rev > link.rev,
         "remoteRev": remote_rev,
         "running": running(id),
@@ -856,7 +1114,10 @@ pub async fn pick_world(id: &str, world: &str, on: bool) -> Result<()> {
     if on {
         link.worlds.push(world.to_string());
     }
-    save_link(id, &link).await
+    save_link(id, &link).await?;
+    // Live sync sends it now (a shared world picked again: its progress here).
+    nudge(id);
+    Ok(())
 }
 
 /// Calls one of the share's own actions on the relay (invite, kick, role, …) with the share's id filled in.
@@ -958,6 +1219,13 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             let dir = paths::instance_dir(&args.get::<String>(0)?).join(CONFLICTS);
             tokio::fs::create_dir_all(&dir).await?;
             shell::open_path(&dir)?;
+            done()
+        }
+        "sharedInst:syncNow" => {
+            let id = args.get::<String>(0)?;
+            need_link(&id).await?;
+            start_live_sync();
+            nudge(&id);
             done()
         }
         "sharedInst:onRelay" => json(on_relay(args.get::<BTreeMap<String, i64>>(0)?).await?),

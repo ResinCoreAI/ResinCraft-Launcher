@@ -211,7 +211,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Compartidas por ti ({count})',
   'sharedInst.manager.joined': 'Compartidas contigo ({count})',
   'sharedInst.manager.noneMine': 'Aún no has compartido ninguna instancia. Abre la pestaña Compartir de una instancia para compartirla.',
-  'engine.sharedInst.copyHere': 'Esta instancia compartida ya está en este PC como otra instancia.'
+  'engine.sharedInst.copyHere': 'Esta instancia compartida ya está en este PC como otra instancia.',
+
+  'sharedInst.sync.synced': 'Sincronizado',
+  'sharedInst.sync.hint': 'Los mods, paquetes, shaders y configs que añadas, quites, actualices o desactives aquí llegan a todos solos unos segundos después.',
+  'sharedInst.sync.syncing': 'Sincronizando {what}…',
+  'sharedInst.sync.syncingAll': 'Sincronizando…',
+  'sharedInst.sync.mods': { one: '{count} mod', other: '{count} mods' },
+  'sharedInst.sync.packs': { one: '{count} paquete', other: '{count} paquetes' },
+  'sharedInst.sync.other': { one: '{count} archivo más', other: '{count} archivos más' },
+  'sharedInst.sync.waiting': 'Tus cambios llegan a todos cuando se cierre el juego.',
+  'sharedInst.sync.error': 'No se pudo sincronizar: {error}. Se reintentará pronto.',
+  'sharedInst.kept.title': { one: '{count} cambio solo en este PC', other: '{count} cambios solo en este PC' },
+  'sharedInst.kept.hintEditor': 'Tu rol no puede cambiar esto para todos, así que se queda en este PC.',
+  'sharedInst.worlds.changed': 'Compartido · jugado aquí desde entonces',
+  'sharedInst.worlds.send': 'Enviar mi progreso',
+  'sharedInst.worlds.sending': 'Enviando {name} a todos…',
+
+  'sharedInst.admin.nav': 'Instancias compartidas',
+  'sharedInst.admin.statShares': 'Instancias compartidas',
+  'sharedInst.admin.statStored': 'Guardado en el relay',
+  'sharedInst.admin.statFiles': 'Archivos guardados',
+  'sharedInst.admin.statCaps': 'Límites (instancia · archivo)',
+  'sharedInst.admin.hint': 'Solo ocupan espacio aquí los archivos que Modrinth o CurseForge no alojan, una vez cada uno aunque los tengan varias instancias. El resto cada jugador lo descarga de esos sitios.',
+  'sharedInst.admin.none': 'Todavía no hay instancias compartidas.',
+  'sharedInst.admin.owner': 'Dueño: {name}',
+  'sharedInst.admin.stored': { one: '{size} en {count} archivo', other: '{size} en {count} archivos' },
+  'sharedInst.admin.hasCode': 'Código para unirse activo',
+  'sharedInst.admin.deleteConfirm': '¿Eliminar {name} (ID {id}, dueño {owner}) para todos? Nadie podrá descargarla, y sus archivos se borran del relay salvo que otra instancia los tenga. Las copias en PCs quedan como instancias normales.'
 }
 
 export default dict

@@ -1,7 +1,7 @@
 // Shared instances (src-tauri/src/sharing): the instance page's Share tab (members, roles, invites, this copy's own
 // changes and publishing them, history), the library's badge, and invites waiting on the Library page.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Crown, Download, Earth, ExternalLink, FolderOpen, History, KeyRound, Link2, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock, Copy, Crown, Download, Earth, ExternalLink, FolderOpen, History, KeyRound, Link2, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
 import type { Instance, SharedCategory, SharedCustomRole, SharedDiff, SharedInfo, SharedInvite, SharedListEntry, SharedMember, SharedPerm, SharedRole } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -462,6 +462,7 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
             </span>
           )}
         </div>
+        <SyncLine inst={inst} info={info} run={run} />
         {link.pending && <div className="si-note">{t('sharedInst.status.pending')}</div>}
         {info.error && (
           <div className="si-note warn">
@@ -485,7 +486,7 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
         )}
       </div>
 
-      <LocalChanges inst={inst} info={info} role={role} custom={custom} busy={busy} run={run} onReset={() => setConfirm('reset')} />
+      <LocalChanges info={info} role={role} custom={custom} busy={busy} onReset={() => setConfirm('reset')} />
 
       <Worlds inst={inst} info={info} role={role} custom={custom} run={run} />
 
@@ -543,35 +544,66 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
 
 type Run = (what: string, f: () => Promise<unknown>, done?: string) => Promise<void>
 
-function LocalChanges({ inst, info, role, custom, busy, run, onReset }: { inst: Instance; info: SharedInfo; role: SharedRole; custom: SharedCustomRole[]; busy: string | null; run: Run; onReset: () => void }) {
-  const allowed = useCallback((c: SharedCategory) => can(role, PERM_OF[c], custom), [role, custom])
-  const canVersion = can(role, 'version', custom)
+/** Live sync's line: this copy's own changes go to everyone on their own (no Publish button). */
+function SyncLine({ inst, info, run }: { inst: Instance; info: SharedInfo; run: Run }) {
+  const { links } = useShared()
+  const sync = links[inst.id]?.sync ?? info.link.sync
+  if (!sync || sync.state === 'viewer') return null
+  if (sync.state === 'error') {
+    return (
+      <div className="si-sync error">
+        <AlertTriangle /> <span className="grow">{t('sharedInst.sync.error', { error: sync.error ?? '?' })}</span>
+        <button className="btn sm" onClick={() => void run('sync', () => api.sharedInst.syncNow(inst.id))}>
+          <RefreshCw /> {t('sharedInst.retry')}
+        </button>
+      </div>
+    )
+  }
+  if (sync.state === 'syncing') {
+    const parts = [
+      sync.mods && t('sharedInst.sync.mods', { count: sync.mods }),
+      sync.packs && t('sharedInst.sync.packs', { count: sync.packs }),
+      sync.other && t('sharedInst.sync.other', { count: sync.other })
+    ].filter(Boolean)
+    return (
+      <div className="si-sync busy">
+        <Loader2 className="spin" /> {parts.length ? t('sharedInst.sync.syncing', { what: parts.join(', ') }) : t('sharedInst.sync.syncingAll')}
+      </div>
+    )
+  }
+  if (sync.state === 'waiting') {
+    return (
+      <div className="si-sync">
+        <Clock /> {t('sharedInst.sync.waiting')}
+      </div>
+    )
+  }
+  return (
+    <div className="si-sync ok" title={t('sharedInst.sync.hint')}>
+      <Check /> {t('sharedInst.sync.synced')}
+    </div>
+  )
+}
+
+/** This copy's own changes that live sync doesn't send: a viewer's, or ones the role may not make. They stay here. */
+function LocalChanges({ info, role, custom, busy, onReset }: { info: SharedInfo; role: SharedRole; custom: SharedCustomRole[]; busy: string | null; onReset: () => void }) {
   const editor = EDITOR.some((p) => can(role, p, custom))
-  const files = info.local.files
-  const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [withVersion, setWithVersion] = useState(true)
-  const [note, setNote] = useState('')
+  const kept = useMemo(() => new Set(info.kept ?? info.local.files.map((f) => f.path)), [info])
+  const files = info.local.files.filter((f) => kept.has(f.path))
   const [hidden, setHidden] = useState(() => localStorage.getItem('resin.sharedInst.hideChanges') === '1')
   const hide = (h: boolean) => {
     setHidden(h)
     localStorage.setItem('resin.sharedInst.hideChanges', h ? '1' : '0')
   }
-  useEffect(() => setPicked(new Set(files.filter((f) => allowed(f.category)).map((f) => f.path))), [info, allowed]) // eslint-disable-line react-hooks/exhaustive-deps
-  const count = files.length + (info.local.base ? 1 : 0)
-  if (!count) {
-    return (
-      <div className="card pad si-clean">
-        <Check /> {t('sharedInst.local.none')}
-      </div>
-    )
-  }
-  const sending = picked.size + (info.local.base && canVersion && withVersion ? 1 : 0)
+  const version = info.local.base && !can(role, 'version', custom) ? info.local.base : undefined
+  const count = files.length + (version ? 1 : 0)
+  if (!count) return null
   return (
     <div className="card si-local">
       <div className="setting">
         <div className="text">
-          <b>{t('sharedInst.local.title', { count })}</b>
-          <span>{editor ? t('sharedInst.local.hintEditor') : t('sharedInst.local.hintViewer')}</span>
+          <b>{t('sharedInst.kept.title', { count })}</b>
+          <span>{editor ? t('sharedInst.kept.hintEditor') : t('sharedInst.local.hintViewer')}</span>
         </div>
         <button className="btn ghost" aria-expanded={!hidden} onClick={() => hide(!hidden)}>
           {hidden ? <ChevronRight /> : <ChevronDown />} {hidden ? t('sharedInst.local.show') : t('sharedInst.local.hide')}
@@ -580,60 +612,7 @@ function LocalChanges({ inst, info, role, custom, busy, run, onReset }: { inst: 
           <Undo2 /> {t('sharedInst.reset.button')}
         </button>
       </div>
-      {!hidden && (
-      <DiffList
-        diff={{ files, base: undefined }}
-        picked={editor ? picked : undefined}
-        onPick={(p, on) =>
-          setPicked((s) => {
-            const n = new Set(s)
-            if (on) n.add(p)
-            else n.delete(p)
-            return n
-          })
-        }
-        onPickAll={(paths, on) =>
-          setPicked((s) => {
-            const n = new Set(s)
-            for (const p of paths) {
-              if (on) n.add(p)
-              else n.delete(p)
-            }
-            return n
-          })
-        }
-        allowed={allowed}
-      />
-      )}
-      {!hidden && info.local.base && (
-        <label className={`si-change ${canVersion ? '' : 'locked'}`}>
-          {editor && <input type="checkbox" disabled={!canVersion} checked={canVersion && withVersion} onChange={(e) => setWithVersion(e.target.checked)} />}
-          <span className="si-kind changed">{t('sharedInst.kind.version')}</span>
-          <span className="grow ellipsis">
-            {game(info.local.base.from)} → <b>{game(info.local.base.to)}</b>
-          </span>
-        </label>
-      )}
-      {editor && (
-        <div className="setting si-publish">
-          <input className="input grow" value={note} maxLength={500} placeholder={t('sharedInst.publish.note')} onChange={(e) => setNote(e.target.value)} />
-          <button
-            className="btn primary"
-            disabled={!!busy || !sending || info.behind}
-            title={info.behind ? t('sharedInst.publish.behind') : undefined}
-            onClick={() =>
-              void run(
-                'publish',
-                () => api.sharedInst.publish(inst.id, [...picked], !!info.local.base && canVersion && withVersion, note).then(() => setNote('')),
-                t('sharedInst.publish.done', { count: sending })
-              )
-            }
-          >
-            {busy === 'publish' ? <Loader2 className="spin" /> : <Upload />} {t('sharedInst.publish.button', { count: sending })}
-          </button>
-        </div>
-      )}
-      {editor && info.behind && <div className="si-note warn">{t('sharedInst.publish.behind')}</div>}
+      {!hidden && <DiffList diff={{ files, base: version }} />}
     </div>
   )
 }
@@ -659,8 +638,13 @@ function Worlds({ inst, info, role, custom, run }: { inst: Instance; info: Share
           <div className="setting" key={w.name}>
             <div className="text">
               <b>{w.name}</b>
-              <span>{w.shared ? t('sharedInst.worlds.shared') : w.picked ? t('sharedInst.worlds.picked') : t('sharedInst.worlds.local')}</span>
+              <span>{w.shared ? (w.changed ? t('sharedInst.worlds.changed') : t('sharedInst.worlds.shared')) : w.picked ? t('sharedInst.worlds.picked') : t('sharedInst.worlds.local')}</span>
             </div>
+            {w.shared && w.changed && mayShare && !w.picked && (
+              <button className="btn sm" onClick={() => void run('world', () => api.sharedInst.pickWorld(inst.id, w.name, true), t('sharedInst.worlds.sending', { name: w.name }))}>
+                <Upload /> {t('sharedInst.worlds.send')}
+              </button>
+            )}
             {!w.shared && (
               <button className="btn sm" disabled={!mayShare} title={mayShare ? undefined : t('sharedInst.local.notAllowed', { what: t('sharedInst.cat.worlds') })} onClick={() => void run('world', () => api.sharedInst.pickWorld(inst.id, w.name, !w.picked))}>
                 {w.picked ? t('sharedInst.worlds.unpick') : t('sharedInst.worlds.pick')}

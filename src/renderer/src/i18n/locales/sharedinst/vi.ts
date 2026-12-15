@@ -210,7 +210,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Bạn chia sẻ ({count})',
   'sharedInst.manager.joined': 'Được chia sẻ với bạn ({count})',
   'sharedInst.manager.noneMine': 'Bạn chưa chia sẻ bản cài nào. Mở thẻ Chia sẻ của một bản cài để chia sẻ.',
-  'engine.sharedInst.copyHere': 'Bản cài chia sẻ này đã có trên máy này dưới dạng một bản cài khác.'
+  'engine.sharedInst.copyHere': 'Bản cài chia sẻ này đã có trên máy này dưới dạng một bản cài khác.',
+
+  'sharedInst.sync.synced': 'Đã đồng bộ',
+  'sharedInst.sync.hint': 'Mod, gói, shader và cấu hình bạn thêm, xóa, cập nhật hay tắt ở đây sẽ tự đến mọi người vài giây sau.',
+  'sharedInst.sync.syncing': 'Đang đồng bộ {what}…',
+  'sharedInst.sync.syncingAll': 'Đang đồng bộ…',
+  'sharedInst.sync.mods': { other: '{count} mod' },
+  'sharedInst.sync.packs': { other: '{count} gói' },
+  'sharedInst.sync.other': { other: '{count} tệp khác' },
+  'sharedInst.sync.waiting': 'Thay đổi của bạn sẽ đến mọi người khi game đóng.',
+  'sharedInst.sync.error': 'Không đồng bộ được: {error}. Sẽ thử lại sớm.',
+  'sharedInst.kept.title': { other: '{count} thay đổi chỉ có trên máy này' },
+  'sharedInst.kept.hintEditor': 'Vai trò của bạn không thể đổi điều này cho mọi người, nên nó ở lại trên máy này.',
+  'sharedInst.worlds.changed': 'Đã chia sẻ · đã chơi ở đây kể từ đó',
+  'sharedInst.worlds.send': 'Gửi tiến trình của tôi',
+  'sharedInst.worlds.sending': 'Đang gửi {name} cho mọi người…',
+
+  'sharedInst.admin.nav': 'Bản cài đặt chia sẻ',
+  'sharedInst.admin.statShares': 'Bản cài đặt chia sẻ',
+  'sharedInst.admin.statStored': 'Lưu trên relay',
+  'sharedInst.admin.statFiles': 'Tệp đã lưu',
+  'sharedInst.admin.statCaps': 'Giới hạn (bản cài · tệp)',
+  'sharedInst.admin.hint': 'Chỉ những tệp Modrinth hay CurseForge không có mới chiếm chỗ ở đây, mỗi tệp một lần dù bao nhiêu bản cài có nó. Phần còn lại mỗi người chơi tải từ các trang đó.',
+  'sharedInst.admin.none': 'Chưa có bản cài đặt nào được chia sẻ.',
+  'sharedInst.admin.owner': 'Chủ {name}',
+  'sharedInst.admin.stored': { other: '{size} trong {count} tệp' },
+  'sharedInst.admin.hasCode': 'Đang bật mã tham gia',
+  'sharedInst.admin.deleteConfirm': 'Xóa {name} (ID {id}, chủ {owner}) cho mọi người? Không ai tải được nữa, và các tệp của nó bị xóa khỏi relay trừ khi bản cài khác đang giữ. Bản sao trên máy vẫn là bản cài bình thường.'
 }
 
 export default dict

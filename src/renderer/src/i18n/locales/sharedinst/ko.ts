@@ -210,7 +210,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': '내가 공유함 ({count})',
   'sharedInst.manager.joined': '나와 공유됨 ({count})',
   'sharedInst.manager.noneMine': '아직 공유한 인스턴스가 없어요. 인스턴스의 공유 탭을 열어 공유해 보세요.',
-  'engine.sharedInst.copyHere': '이 공유 인스턴스는 이미 다른 인스턴스로 이 PC에 있어요.'
+  'engine.sharedInst.copyHere': '이 공유 인스턴스는 이미 다른 인스턴스로 이 PC에 있어요.',
+
+  'sharedInst.sync.synced': '동기화됨',
+  'sharedInst.sync.hint': '여기서 추가, 제거, 업데이트하거나 끈 모드, 팩, 셰이더, 설정은 몇 초 뒤 자동으로 모두에게 전달돼요.',
+  'sharedInst.sync.syncing': '{what} 동기화 중…',
+  'sharedInst.sync.syncingAll': '동기화 중…',
+  'sharedInst.sync.mods': { other: '모드 {count}개' },
+  'sharedInst.sync.packs': { other: '팩 {count}개' },
+  'sharedInst.sync.other': { other: '기타 파일 {count}개' },
+  'sharedInst.sync.waiting': '변경 사항은 게임을 닫으면 모두에게 전달돼요.',
+  'sharedInst.sync.error': '동기화하지 못했어요: {error}. 곧 다시 시도해요.',
+  'sharedInst.kept.title': { other: '이 PC에만 있는 변경 {count}개' },
+  'sharedInst.kept.hintEditor': '내 역할로는 모두에게 바꿀 수 없어서 이 PC에 남아요.',
+  'sharedInst.worlds.changed': '공유됨 · 이후 여기서 플레이함',
+  'sharedInst.worlds.send': '내 진행 상황 보내기',
+  'sharedInst.worlds.sending': '{name}을(를) 모두에게 보내는 중…',
+
+  'sharedInst.admin.nav': '공유 인스턴스',
+  'sharedInst.admin.statShares': '공유 인스턴스',
+  'sharedInst.admin.statStored': '릴레이에 저장됨',
+  'sharedInst.admin.statFiles': '저장된 파일',
+  'sharedInst.admin.statCaps': '한도 (인스턴스 · 파일)',
+  'sharedInst.admin.hint': 'Modrinth나 CurseForge에 없는 파일만 여기 공간을 차지하고, 여러 인스턴스에 있어도 한 번만 저장돼요. 나머지는 각 플레이어가 그 사이트에서 받아요.',
+  'sharedInst.admin.none': '아직 공유된 인스턴스가 없어요.',
+  'sharedInst.admin.owner': '소유자 {name}',
+  'sharedInst.admin.stored': { other: '{size}, 파일 {count}개' },
+  'sharedInst.admin.hasCode': '참여 코드 켜짐',
+  'sharedInst.admin.deleteConfirm': '{name}(ID {id}, 소유자 {owner})을(를) 모두에게서 삭제할까요? 더 이상 아무도 받을 수 없고, 다른 인스턴스가 쓰지 않는 파일은 릴레이에서 삭제돼요. PC에 있는 사본은 일반 인스턴스로 남아요.'
 }
 
 export default dict

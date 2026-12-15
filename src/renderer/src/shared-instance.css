@@ -494,3 +494,31 @@
   font-size: 13px;
   color: var(--text-dim);
 }
+
+/* Live sync's line in the Share tab's head: this copy's own changes go to everyone on their own. */
+.si-sync {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.si-sync svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.si-sync.ok svg {
+  color: var(--success);
+}
+.si-sync.busy svg {
+  color: var(--accent);
+}
+.si-sync.error {
+  color: var(--text);
+}
+.si-sync.error > svg {
+  color: var(--warning);
+}

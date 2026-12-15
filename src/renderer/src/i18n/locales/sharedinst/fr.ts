@@ -211,7 +211,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Partagées par vous ({count})',
   'sharedInst.manager.joined': 'Partagées avec vous ({count})',
   'sharedInst.manager.noneMine': 'Vous n’avez encore partagé aucune instance. Ouvrez l’onglet Partager d’une instance pour la partager.',
-  'engine.sharedInst.copyHere': 'Cette instance partagée est déjà sur ce PC sous une autre instance.'
+  'engine.sharedInst.copyHere': 'Cette instance partagée est déjà sur ce PC sous une autre instance.',
+
+  'sharedInst.sync.synced': 'Synchronisé',
+  'sharedInst.sync.hint': 'Les mods, packs, shaders et configs que vous ajoutez, retirez, mettez à jour ou désactivez ici arrivent chez tout le monde d’eux-mêmes quelques secondes plus tard.',
+  'sharedInst.sync.syncing': 'Synchronisation de {what}…',
+  'sharedInst.sync.syncingAll': 'Synchronisation…',
+  'sharedInst.sync.mods': { one: '{count} mod', other: '{count} mods' },
+  'sharedInst.sync.packs': { one: '{count} pack', other: '{count} packs' },
+  'sharedInst.sync.other': { one: '{count} autre fichier', other: '{count} autres fichiers' },
+  'sharedInst.sync.waiting': 'Vos modifications partent chez tout le monde dès que le jeu se ferme.',
+  'sharedInst.sync.error': 'Synchronisation impossible : {error}. Nouvel essai bientôt.',
+  'sharedInst.kept.title': { one: '{count} modification seulement sur ce PC', other: '{count} modifications seulement sur ce PC' },
+  'sharedInst.kept.hintEditor': 'Votre rôle ne peut pas changer cela pour tout le monde : cela reste sur ce PC.',
+  'sharedInst.worlds.changed': 'Partagé · joué ici depuis',
+  'sharedInst.worlds.send': 'Envoyer ma progression',
+  'sharedInst.worlds.sending': 'Envoi de {name} à tout le monde…',
+
+  'sharedInst.admin.nav': 'Instances partagées',
+  'sharedInst.admin.statShares': 'Instances partagées',
+  'sharedInst.admin.statStored': 'Stocké sur le relais',
+  'sharedInst.admin.statFiles': 'Fichiers stockés',
+  'sharedInst.admin.statCaps': 'Limites (instance · fichier)',
+  'sharedInst.admin.hint': 'Seuls les fichiers que Modrinth ou CurseForge n’hébergent pas prennent de la place ici, une fois chacun quel que soit le nombre d’instances qui les ont. Le reste, chaque joueur le télécharge depuis ces sites.',
+  'sharedInst.admin.none': 'Aucune instance partagée pour l’instant.',
+  'sharedInst.admin.owner': 'Propriétaire : {name}',
+  'sharedInst.admin.stored': { one: '{size} en {count} fichier', other: '{size} en {count} fichiers' },
+  'sharedInst.admin.hasCode': 'Code d’accès actif',
+  'sharedInst.admin.deleteConfirm': 'Supprimer {name} (ID {id}, propriétaire {owner}) pour tout le monde ? Plus personne ne pourra la télécharger, et ses fichiers sont supprimés du relais sauf si une autre instance les a. Les copies sur les PC restent des instances normales.'
 }
 
 export default dict

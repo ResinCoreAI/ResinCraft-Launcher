@@ -243,7 +243,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Udostępnione przez ciebie ({count})',
   'sharedInst.manager.joined': 'Udostępnione tobie ({count})',
   'sharedInst.manager.noneMine': 'Nie udostępniono jeszcze żadnej instancji. Otwórz kartę Udostępnij instancji, aby ją udostępnić.',
-  'engine.sharedInst.copyHere': 'Ta udostępniona instancja jest już na tym komputerze jako inna instancja.'
+  'engine.sharedInst.copyHere': 'Ta udostępniona instancja jest już na tym komputerze jako inna instancja.',
+
+  'sharedInst.sync.synced': 'Zsynchronizowano',
+  'sharedInst.sync.hint': 'Mody, paczki, shadery i konfiguracje, które tu dodasz, usuniesz, zaktualizujesz lub wyłączysz, trafią do wszystkich same po kilku sekundach.',
+  'sharedInst.sync.syncing': 'Synchronizowanie: {what}…',
+  'sharedInst.sync.syncingAll': 'Synchronizowanie…',
+  'sharedInst.sync.mods': { one: '{count} mod', few: '{count} mody', many: '{count} modów', other: '{count} moda' },
+  'sharedInst.sync.packs': { one: '{count} paczka', few: '{count} paczki', many: '{count} paczek', other: '{count} paczki' },
+  'sharedInst.sync.other': { one: '{count} inny plik', few: '{count} inne pliki', many: '{count} innych plików', other: '{count} innego pliku' },
+  'sharedInst.sync.waiting': 'Twoje zmiany trafią do wszystkich po zamknięciu gry.',
+  'sharedInst.sync.error': 'Nie udało się zsynchronizować: {error}. Wkrótce kolejna próba.',
+  'sharedInst.kept.title': { one: '{count} zmiana tylko na tym komputerze', few: '{count} zmiany tylko na tym komputerze', many: '{count} zmian tylko na tym komputerze', other: '{count} zmiany tylko na tym komputerze' },
+  'sharedInst.kept.hintEditor': 'Twoja rola nie może tego zmienić dla wszystkich, więc zostaje to na tym komputerze.',
+  'sharedInst.worlds.changed': 'Udostępniony · od tego czasu grany tutaj',
+  'sharedInst.worlds.send': 'Wyślij mój postęp',
+  'sharedInst.worlds.sending': 'Wysyłanie {name} do wszystkich…',
+
+  'sharedInst.admin.nav': 'Udostępnione instancje',
+  'sharedInst.admin.statShares': 'Udostępnione instancje',
+  'sharedInst.admin.statStored': 'Zapisane na relayu',
+  'sharedInst.admin.statFiles': 'Zapisane pliki',
+  'sharedInst.admin.statCaps': 'Limity (instancja · plik)',
+  'sharedInst.admin.hint': 'Miejsce zajmują tu tylko pliki, których nie ma na Modrinth ani CurseForge, każdy raz, niezależnie od liczby instancji. Resztę każdy gracz pobiera z tych stron.',
+  'sharedInst.admin.none': 'Nie udostępniono jeszcze żadnej instancji.',
+  'sharedInst.admin.owner': 'Właściciel {name}',
+  'sharedInst.admin.stored': { one: '{size} w {count} pliku', few: '{size} w {count} plikach', many: '{size} w {count} plikach', other: '{size} w {count} pliku' },
+  'sharedInst.admin.hasCode': 'Kod dołączenia włączony',
+  'sharedInst.admin.deleteConfirm': 'Usunąć {name} (ID {id}, właściciel {owner}) dla wszystkich? Nikt nie będzie mógł jej pobrać, a jej pliki zostaną usunięte z relaya, chyba że ma je inna instancja. Kopie na komputerach zostaną zwykłymi instancjami.'
 }
 
 export default dict

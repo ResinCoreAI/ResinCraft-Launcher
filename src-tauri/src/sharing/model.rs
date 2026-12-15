@@ -131,9 +131,13 @@ pub fn may_edit_roles(actor: &str, old: &[CustomRole], new: &[CustomRole]) -> Re
 pub struct FileEntry {
     pub sha1: String,
     pub size: u64,
-    /// Modrinth's address for this exact file; without it the file comes from the relay's storage.
+    /// Modrinth's or CurseForge's address for this exact file (each player downloads it from there, checked by
+    /// SHA-1); without it the file is a custom one and comes from the relay's storage.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// Where `url` is: "modrinth" or "curseforge" (with `project` and `version` its project and file ids).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     /// A world folder (`saves/<name>`), zipped; its sha1 covers the files inside.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub world: bool,
@@ -216,9 +220,28 @@ pub fn perm_of_path(path: &str) -> &'static str {
     }
 }
 
-/// Only Modrinth's file addresses are taken from a manifest (anything else comes through the relay).
+/// The download addresses a manifest may name: Modrinth's and CurseForge's file servers (anything else comes
+/// through the relay). The relay checks the same.
+pub const URL_HOSTS: [&str; 3] = ["https://cdn.modrinth.com/data/", "https://edge.forgecdn.net/files/", "https://mediafilez.forgecdn.net/files/"];
+
 pub fn url_ok(url: &str) -> bool {
-    url.starts_with("https://cdn.modrinth.com/data/") && !url.contains("..") && !url.contains(['\\', ' ', '"'])
+    URL_HOSTS.iter().any(|h| url.starts_with(h)) && !url.contains("..") && !url.contains(['\\', ' ', '"'])
+}
+
+/// Which of this copy's own changes go to everyone on their own (live sync), for someone with `perms`: every changed
+/// file their role may change, but a world only once it's picked to share (`worlds`: picked here, not published
+/// yet), since worlds change all the time while played. The game version goes too when the role may change it.
+/// Returns the paths and whether the version goes.
+pub fn auto_pick(base: &Manifest, local: &Manifest, perms: &BTreeSet<String>, worlds: &[String]) -> (BTreeSet<String>, bool) {
+    let d = diff(base, local);
+    let picked = d
+        .files
+        .iter()
+        .filter(|f| perms.contains(perm_of_path(&f.path)))
+        .filter(|f| f.category != "worlds" || f.path.strip_prefix("saves/").is_some_and(|w| worlds.iter().any(|x| x == w)))
+        .map(|f| f.path.clone())
+        .collect();
+    (picked, d.base.is_some() && perms.contains("version"))
 }
 
 // ---------- What changed ----------
@@ -386,6 +409,7 @@ pub fn carry_meta(entry: &mut FileEntry, known: Option<&FileEntry>) {
     if let Some(k) = known.filter(|k| k.sha1 == entry.sha1) {
         if entry.url.is_none() {
             entry.url = k.url.clone();
+            entry.source = k.source.clone();
         }
         for (mine, theirs) in [(&mut entry.project, &k.project), (&mut entry.version, &k.version), (&mut entry.version_number, &k.version_number), (&mut entry.title, &k.title), (&mut entry.icon_url, &k.icon_url)] {
             if mine.is_none() {
@@ -407,7 +431,7 @@ pub fn check(m: &Manifest) -> Result<(), String> {
             return Err(format!("{p}: bad sha1"));
         }
         if e.url.as_deref().is_some_and(|u| !url_ok(u)) {
-            return Err(format!("{p}: not a Modrinth address"));
+            return Err(format!("{p}: not a Modrinth or CurseForge address"));
         }
     }
     Ok(())
@@ -546,6 +570,36 @@ mod tests {
         let p = merge(&remote.header(), &remote.header(), &remote);
         assert_eq!(p.apply.len(), 2);
         assert!(p.conflicts.is_empty() && p.local_only.is_empty());
+    }
+
+    #[test]
+    fn curseforge_and_modrinth_addresses_only() {
+        assert!(url_ok("https://cdn.modrinth.com/data/AANobbMI/versions/abc/sodium.jar"));
+        assert!(url_ok("https://edge.forgecdn.net/files/4589/123/jei-1.20.1.jar"));
+        assert!(url_ok("https://mediafilez.forgecdn.net/files/4589/123/jei-1.20.1.jar"));
+        assert!(!url_ok("https://example.com/files/x.jar"));
+        assert!(!url_ok("https://edge.forgecdn.net/files/../x.jar"));
+        assert!(!url_ok("http://edge.forgecdn.net/files/1/2/x.jar"));
+    }
+
+    #[test]
+    fn live_sync_sends_what_the_role_may_change() {
+        let base = m(&[("mods/a.jar", 'a'), ("config/c.toml", 'c')]);
+        let mut local = m(&[("mods/a.jar", 'b'), ("config/c.toml", 'x'), ("resourcepacks/p.zip", 'p')]);
+        local.files.insert("saves/Picked".into(), FileEntry { sha1: h('w'), world: true, ..Default::default() });
+        local.files.insert("saves/Mine".into(), FileEntry { sha1: h('v'), world: true, ..Default::default() });
+        local.loader_version = Some("0.17.0".into());
+        let set = |p: &[&str]| p.iter().map(|x| x.to_string()).collect::<BTreeSet<String>>();
+        // The owner: everything changed, the version, and only the world picked to share.
+        let (all, version) = auto_pick(&base, &local, &set(&PERMS), &["Picked".to_string()]);
+        assert_eq!(all, set(&["config/c.toml", "mods/a.jar", "resourcepacks/p.zip", "saves/Picked"]));
+        assert!(version);
+        // A custom role with mods only: the mod, nothing else, no version.
+        let (mods, version) = auto_pick(&base, &local, &set(&["mods"]), &[]);
+        assert_eq!(mods, set(&["mods/a.jar"]));
+        assert!(!version);
+        // A viewer sends nothing.
+        assert_eq!(auto_pick(&base, &local, &BTreeSet::new(), &[]), (BTreeSet::new(), false));
     }
 
     #[test]

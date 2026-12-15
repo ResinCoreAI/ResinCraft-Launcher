@@ -210,7 +210,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'คุณแชร์ ({count})',
   'sharedInst.manager.joined': 'แชร์กับคุณ ({count})',
   'sharedInst.manager.noneMine': 'คุณยังไม่ได้แชร์อินสแตนซ์ เปิดแท็บแชร์ของอินสแตนซ์เพื่อแชร์',
-  'engine.sharedInst.copyHere': 'อินสแตนซ์ที่แชร์นี้อยู่ในพีซีเครื่องนี้แล้วในชื่ออินสแตนซ์อื่น'
+  'engine.sharedInst.copyHere': 'อินสแตนซ์ที่แชร์นี้อยู่ในพีซีเครื่องนี้แล้วในชื่ออินสแตนซ์อื่น',
+
+  'sharedInst.sync.synced': 'ซิงก์แล้ว',
+  'sharedInst.sync.hint': 'ม็อด แพ็ก เชเดอร์ และคอนฟิกที่คุณเพิ่ม ลบ อัปเดต หรือปิดที่นี่ จะไปถึงทุกคนเองในไม่กี่วินาที',
+  'sharedInst.sync.syncing': 'กำลังซิงก์ {what}…',
+  'sharedInst.sync.syncingAll': 'กำลังซิงก์…',
+  'sharedInst.sync.mods': { other: 'ม็อด {count} รายการ' },
+  'sharedInst.sync.packs': { other: 'แพ็ก {count} รายการ' },
+  'sharedInst.sync.other': { other: 'ไฟล์อื่น {count} ไฟล์' },
+  'sharedInst.sync.waiting': 'การเปลี่ยนแปลงของคุณจะส่งถึงทุกคนเมื่อปิดเกม',
+  'sharedInst.sync.error': 'ซิงก์ไม่สำเร็จ: {error} จะลองใหม่เร็ว ๆ นี้',
+  'sharedInst.kept.title': { other: 'การเปลี่ยนแปลงที่อยู่แค่ในพีซีนี้ {count} รายการ' },
+  'sharedInst.kept.hintEditor': 'บทบาทของคุณเปลี่ยนสิ่งนี้ให้ทุกคนไม่ได้ จึงอยู่แค่ในพีซีนี้',
+  'sharedInst.worlds.changed': 'แชร์แล้ว · เล่นที่นี่หลังจากนั้น',
+  'sharedInst.worlds.send': 'ส่งความคืบหน้าของฉัน',
+  'sharedInst.worlds.sending': 'กำลังส่ง {name} ให้ทุกคน…',
+
+  'sharedInst.admin.nav': 'อินสแตนซ์ที่แชร์',
+  'sharedInst.admin.statShares': 'อินสแตนซ์ที่แชร์',
+  'sharedInst.admin.statStored': 'เก็บบนรีเลย์',
+  'sharedInst.admin.statFiles': 'ไฟล์ที่เก็บ',
+  'sharedInst.admin.statCaps': 'ขีดจำกัด (อินสแตนซ์ · ไฟล์)',
+  'sharedInst.admin.hint': 'เฉพาะไฟล์ที่ Modrinth หรือ CurseForge ไม่มีเท่านั้นที่ใช้พื้นที่ที่นี่ และเก็บไฟล์ละครั้งเดียวไม่ว่าจะมีกี่อินสแตนซ์ ที่เหลือผู้เล่นแต่ละคนดาวน์โหลดจากเว็บเหล่านั้น',
+  'sharedInst.admin.none': 'ยังไม่มีอินสแตนซ์ที่แชร์',
+  'sharedInst.admin.owner': 'เจ้าของ {name}',
+  'sharedInst.admin.stored': { other: '{size} ใน {count} ไฟล์' },
+  'sharedInst.admin.hasCode': 'เปิดรหัสเข้าร่วมอยู่',
+  'sharedInst.admin.deleteConfirm': 'ลบ {name} (ID {id}, เจ้าของ {owner}) สำหรับทุกคนไหม? จะไม่มีใครดาวน์โหลดได้อีก และไฟล์ของมันจะถูกลบจากรีเลย์ ยกเว้นอินสแตนซ์อื่นยังใช้อยู่ สำเนาบนพีซีจะยังเป็นอินสแตนซ์ปกติ'
 }
 
 export default dict

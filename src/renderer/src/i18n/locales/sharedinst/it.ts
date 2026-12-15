@@ -211,7 +211,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Condivise da te ({count})',
   'sharedInst.manager.joined': 'Condivise con te ({count})',
   'sharedInst.manager.noneMine': 'Non hai ancora condiviso nessuna istanza. Apri la scheda Condividi di un’istanza per condividerla.',
-  'engine.sharedInst.copyHere': 'Questa istanza condivisa è già su questo PC come un’altra istanza.'
+  'engine.sharedInst.copyHere': 'Questa istanza condivisa è già su questo PC come un’altra istanza.',
+
+  'sharedInst.sync.synced': 'Sincronizzato',
+  'sharedInst.sync.hint': 'Mod, pacchetti, shader e config che aggiungi, rimuovi, aggiorni o disattivi qui arrivano a tutti da soli pochi secondi dopo.',
+  'sharedInst.sync.syncing': 'Sincronizzazione di {what}…',
+  'sharedInst.sync.syncingAll': 'Sincronizzazione…',
+  'sharedInst.sync.mods': { one: '{count} mod', other: '{count} mod' },
+  'sharedInst.sync.packs': { one: '{count} pacchetto', other: '{count} pacchetti' },
+  'sharedInst.sync.other': { one: '{count} altro file', other: '{count} altri file' },
+  'sharedInst.sync.waiting': 'Le tue modifiche vanno a tutti quando il gioco si chiude.',
+  'sharedInst.sync.error': 'Sincronizzazione non riuscita: {error}. Nuovo tentativo a breve.',
+  'sharedInst.kept.title': { one: '{count} modifica solo su questo PC', other: '{count} modifiche solo su questo PC' },
+  'sharedInst.kept.hintEditor': 'Il tuo ruolo non può cambiarle per tutti, quindi restano su questo PC.',
+  'sharedInst.worlds.changed': 'Condiviso · giocato qui da allora',
+  'sharedInst.worlds.send': 'Invia i miei progressi',
+  'sharedInst.worlds.sending': 'Invio di {name} a tutti…',
+
+  'sharedInst.admin.nav': 'Istanze condivise',
+  'sharedInst.admin.statShares': 'Istanze condivise',
+  'sharedInst.admin.statStored': 'Salvato sul relay',
+  'sharedInst.admin.statFiles': 'File salvati',
+  'sharedInst.admin.statCaps': 'Limiti (istanza · file)',
+  'sharedInst.admin.hint': 'Occupano spazio qui solo i file che Modrinth o CurseForge non ospitano, una volta ciascuno anche se li hanno più istanze. Il resto ogni giocatore lo scarica da quei siti.',
+  'sharedInst.admin.none': 'Ancora nessuna istanza condivisa.',
+  'sharedInst.admin.owner': 'Proprietario {name}',
+  'sharedInst.admin.stored': { one: '{size} in {count} file', other: '{size} in {count} file' },
+  'sharedInst.admin.hasCode': 'Codice di accesso attivo',
+  'sharedInst.admin.deleteConfirm': 'Eliminare {name} (ID {id}, proprietario {owner}) per tutti? Nessuno potrà più scaricarla, e i suoi file vengono eliminati dal relay a meno che un\'altra istanza li abbia. Le copie sui PC restano istanze normali.'
 }
 
 export default dict

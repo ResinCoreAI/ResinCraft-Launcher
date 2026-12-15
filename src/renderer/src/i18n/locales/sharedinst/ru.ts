@@ -248,7 +248,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Ты поделился ({count})',
   'sharedInst.manager.joined': 'С тобой поделились ({count})',
   'sharedInst.manager.noneMine': 'Ты ещё не поделился ни одной сборкой. Открой вкладку «Поделиться» у сборки, чтобы поделиться ею.',
-  'engine.sharedInst.copyHere': 'Эта общая сборка уже есть на этом ПК как другая сборка.'
+  'engine.sharedInst.copyHere': 'Эта общая сборка уже есть на этом ПК как другая сборка.',
+
+  'sharedInst.sync.synced': 'Синхронизировано',
+  'sharedInst.sync.hint': 'Моды, паки, шейдеры и конфиги, которые ты здесь добавишь, удалишь, обновишь или отключишь, сами уйдут всем через несколько секунд.',
+  'sharedInst.sync.syncing': 'Синхронизация: {what}…',
+  'sharedInst.sync.syncingAll': 'Синхронизация…',
+  'sharedInst.sync.mods': { one: '{count} мод', few: '{count} мода', many: '{count} модов', other: '{count} мода' },
+  'sharedInst.sync.packs': { one: '{count} пак', few: '{count} пака', many: '{count} паков', other: '{count} пака' },
+  'sharedInst.sync.other': { one: '{count} другой файл', few: '{count} других файла', many: '{count} других файлов', other: '{count} другого файла' },
+  'sharedInst.sync.waiting': 'Твои изменения уйдут всем, как только игра закроется.',
+  'sharedInst.sync.error': 'Не удалось синхронизировать: {error}. Скоро попробуем снова.',
+  'sharedInst.kept.title': { one: '{count} изменение только на этом ПК', few: '{count} изменения только на этом ПК', many: '{count} изменений только на этом ПК', other: '{count} изменения только на этом ПК' },
+  'sharedInst.kept.hintEditor': 'Твоя роль не может менять это для всех, поэтому оно остаётся на этом ПК.',
+  'sharedInst.worlds.changed': 'Общий · с тех пор играли здесь',
+  'sharedInst.worlds.send': 'Отправить мой прогресс',
+  'sharedInst.worlds.sending': 'Отправка «{name}» всем…',
+
+  'sharedInst.admin.nav': 'Общие сборки',
+  'sharedInst.admin.statShares': 'Общие сборки',
+  'sharedInst.admin.statStored': 'Хранится на релее',
+  'sharedInst.admin.statFiles': 'Файлов хранится',
+  'sharedInst.admin.statCaps': 'Лимиты (сборка · файл)',
+  'sharedInst.admin.hint': 'Место здесь занимают только файлы, которых нет на Modrinth или CurseForge, каждый один раз, сколько бы сборок его ни держало. Остальное каждый игрок скачивает с этих сайтов.',
+  'sharedInst.admin.none': 'Общих сборок пока нет.',
+  'sharedInst.admin.owner': 'Владелец {name}',
+  'sharedInst.admin.stored': { one: '{size} в {count} файле', few: '{size} в {count} файлах', many: '{size} в {count} файлах', other: '{size} в {count} файла' },
+  'sharedInst.admin.hasCode': 'Код входа включён',
+  'sharedInst.admin.deleteConfirm': 'Удалить «{name}» (ID {id}, владелец {owner}) для всех? Её больше никто не скачает, а её файлы удалятся с релея, если их не держит другая сборка. Копии на ПК останутся обычными сборками.'
 }
 
 export default dict

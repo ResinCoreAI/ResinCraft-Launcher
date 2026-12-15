@@ -210,7 +210,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Dibagikan oleh Anda ({count})',
   'sharedInst.manager.joined': 'Dibagikan dengan Anda ({count})',
   'sharedInst.manager.noneMine': 'Anda belum membagikan instalasi. Buka tab Bagikan pada sebuah instalasi untuk membagikannya.',
-  'engine.sharedInst.copyHere': 'Instalasi bersama ini sudah ada di PC ini sebagai instalasi lain.'
+  'engine.sharedInst.copyHere': 'Instalasi bersama ini sudah ada di PC ini sebagai instalasi lain.',
+
+  'sharedInst.sync.synced': 'Tersinkron',
+  'sharedInst.sync.hint': 'Mod, paket, shader, dan config yang Anda tambah, hapus, perbarui, atau matikan di sini sampai ke semua orang dengan sendirinya beberapa detik kemudian.',
+  'sharedInst.sync.syncing': 'Menyinkronkan {what}…',
+  'sharedInst.sync.syncingAll': 'Menyinkronkan…',
+  'sharedInst.sync.mods': { other: '{count} mod' },
+  'sharedInst.sync.packs': { other: '{count} paket' },
+  'sharedInst.sync.other': { other: '{count} file lain' },
+  'sharedInst.sync.waiting': 'Perubahan Anda dikirim ke semua orang setelah game ditutup.',
+  'sharedInst.sync.error': 'Gagal sinkron: {error}. Akan dicoba lagi sebentar lagi.',
+  'sharedInst.kept.title': { other: '{count} perubahan hanya di PC ini' },
+  'sharedInst.kept.hintEditor': 'Peran Anda tidak bisa mengubah ini untuk semua orang, jadi tetap di PC ini.',
+  'sharedInst.worlds.changed': 'Dibagikan · dimainkan di sini sejak itu',
+  'sharedInst.worlds.send': 'Kirim progres saya',
+  'sharedInst.worlds.sending': 'Mengirim {name} ke semua orang…',
+
+  'sharedInst.admin.nav': 'Instance yang dibagikan',
+  'sharedInst.admin.statShares': 'Instance yang dibagikan',
+  'sharedInst.admin.statStored': 'Tersimpan di relay',
+  'sharedInst.admin.statFiles': 'File tersimpan',
+  'sharedInst.admin.statCaps': 'Batas (instance · file)',
+  'sharedInst.admin.hint': 'Hanya file yang tidak ada di Modrinth atau CurseForge yang memakai ruang di sini, masing-masing sekali berapa pun instance yang memilikinya. Sisanya diunduh setiap pemain dari situs itu.',
+  'sharedInst.admin.none': 'Belum ada instance yang dibagikan.',
+  'sharedInst.admin.owner': 'Pemilik {name}',
+  'sharedInst.admin.stored': { other: '{size} dalam {count} file' },
+  'sharedInst.admin.hasCode': 'Kode gabung aktif',
+  'sharedInst.admin.deleteConfirm': 'Hapus {name} (ID {id}, pemilik {owner}) untuk semua orang? Tidak ada yang bisa mengunduhnya lagi, dan file-nya dihapus dari relay kecuali instance lain memilikinya. Salinan di PC tetap menjadi instance biasa.'
 }
 
 export default dict

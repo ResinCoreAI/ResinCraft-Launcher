@@ -211,7 +211,34 @@ const dict: SharedInstStrings = {
   'sharedInst.manager.mine': 'Von dir geteilt ({count})',
   'sharedInst.manager.joined': 'Mit dir geteilt ({count})',
   'sharedInst.manager.noneMine': 'Du hast noch keine Instanz geteilt. Öffne den Teilen-Tab einer Instanz, um sie zu teilen.',
-  'engine.sharedInst.copyHere': 'Diese geteilte Instanz ist schon als andere Instanz auf diesem PC.'
+  'engine.sharedInst.copyHere': 'Diese geteilte Instanz ist schon als andere Instanz auf diesem PC.',
+
+  'sharedInst.sync.synced': 'Synchronisiert',
+  'sharedInst.sync.hint': 'Mods, Pakete, Shader und Configs, die du hier hinzufügst, entfernst, aktualisierst oder abschaltest, gehen ein paar Sekunden später von selbst an alle.',
+  'sharedInst.sync.syncing': '{what} wird synchronisiert…',
+  'sharedInst.sync.syncingAll': 'Wird synchronisiert…',
+  'sharedInst.sync.mods': { one: '{count} Mod', other: '{count} Mods' },
+  'sharedInst.sync.packs': { one: '{count} Paket', other: '{count} Pakete' },
+  'sharedInst.sync.other': { one: '{count} andere Datei', other: '{count} andere Dateien' },
+  'sharedInst.sync.waiting': 'Deine Änderungen gehen an alle, sobald das Spiel geschlossen ist.',
+  'sharedInst.sync.error': 'Synchronisieren fehlgeschlagen: {error}. Gleich nochmal.',
+  'sharedInst.kept.title': { one: '{count} Änderung nur auf diesem PC', other: '{count} Änderungen nur auf diesem PC' },
+  'sharedInst.kept.hintEditor': 'Deine Rolle darf das nicht für alle ändern, also bleibt es auf diesem PC.',
+  'sharedInst.worlds.changed': 'Geteilt · seitdem hier gespielt',
+  'sharedInst.worlds.send': 'Meinen Fortschritt senden',
+  'sharedInst.worlds.sending': '{name} wird an alle gesendet…',
+
+  'sharedInst.admin.nav': 'Geteilte Instanzen',
+  'sharedInst.admin.statShares': 'Geteilte Instanzen',
+  'sharedInst.admin.statStored': 'Auf dem Relay gespeichert',
+  'sharedInst.admin.statFiles': 'Gespeicherte Dateien',
+  'sharedInst.admin.statCaps': 'Grenzen (Instanz · Datei)',
+  'sharedInst.admin.hint': 'Nur Dateien, die Modrinth oder CurseForge nicht anbieten, belegen hier Platz, jede nur einmal, egal wie viele Instanzen sie haben. Den Rest lädt jeder Spieler von dort.',
+  'sharedInst.admin.none': 'Noch keine Instanz geteilt.',
+  'sharedInst.admin.owner': 'Besitzer {name}',
+  'sharedInst.admin.stored': { one: '{size} in {count} Datei', other: '{size} in {count} Dateien' },
+  'sharedInst.admin.hasCode': 'Beitrittscode an',
+  'sharedInst.admin.deleteConfirm': '{name} (ID {id}, Besitzer {owner}) für alle löschen? Niemand kann sie mehr herunterladen, und ihre Dateien werden vom Relay gelöscht, außer eine andere Instanz nutzt sie. Kopien auf PCs bleiben normale Instanzen.'
 }
 
 export default dict
