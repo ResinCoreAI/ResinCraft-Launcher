@@ -1,0 +1,292 @@
+/* Crash reports to an owner and locked files (components/OwnerReports.tsx). */
+.or-card .setting .text b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.or-card .setting .text b svg {
+  width: 15px;
+  height: 15px;
+}
+.or-loading {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  color: var(--text-faint);
+}
+.or-empty {
+  padding: 12px 16px;
+  margin: 0;
+}
+.or-filter {
+  margin: 10px 16px 0;
+  width: calc(100% - 32px);
+}
+.or-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 420px;
+  overflow: auto;
+}
+.or-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 16px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.or-row:first-child {
+  border-top: 0;
+}
+.or-row:not(.static):hover {
+  background: var(--surface-2);
+}
+.or-row.static {
+  cursor: default;
+}
+.or-row.unread b::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+.or-row > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.or-row .or-lock {
+  color: var(--warning);
+}
+.or-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.or-n {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.or-n.muted {
+  background: var(--surface-3);
+}
+
+/* The send window and one report. */
+.or-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.or-privacy svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--success);
+}
+.or-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.or-field textarea {
+  resize: vertical;
+}
+.or-h {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.or-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.or-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.or-facts dt {
+  font-size: 11px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.or-facts dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.or-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.or-findings ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.or-fold {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.or-fold-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.or-fold-head svg {
+  width: 14px;
+  height: 14px;
+}
+.or-fold-body {
+  border-top: 1px solid var(--border);
+  max-height: 340px;
+  overflow: auto;
+}
+.or-text {
+  position: relative;
+}
+.or-text pre {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-dim);
+}
+.or-copy {
+  position: sticky;
+  top: 6px;
+  float: right;
+  margin: 6px;
+}
+.or-mods {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.or-mods td {
+  padding: 4px 10px;
+  border-top: 1px solid var(--border);
+  max-width: 260px;
+}
+.or-mods tr:first-child td {
+  border-top: 0;
+}
+.or-mods tr.off td:first-child {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+.or-status-line {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.or-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.or-msg {
+  display: flex;
+  gap: 8px;
+}
+.or-msg p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.or-msg-head {
+  font-size: 12.5px;
+}
+.or-reply {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.or-reply textarea {
+  flex: 1;
+  resize: vertical;
+}
+
+/* The lock window. */
+.or-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 10px 0;
+}
+.or-pick > b {
+  width: 100%;
+  font-size: 13px;
+}
+.or-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* The Inbox's rows. */
+.or-ib-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  flex: none;
+}
+.or-ib-mark svg {
+  width: 18px;
+  height: 18px;
+}

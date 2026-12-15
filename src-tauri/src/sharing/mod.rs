@@ -14,7 +14,9 @@
 //! changes are never sent), and files changed on both sides take the shared one, with this copy's saved under
 //! `shared-conflicts/` in the instance folder.
 
+pub mod locks;
 pub mod model;
+pub mod ownerreports;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Write;
@@ -66,6 +68,10 @@ pub struct Link {
     pub on_leave: String,
     /// Out of the share with "remove": the copy is deleted once its game closes (why: left, kicked, deleted).
     pub out: Option<String>,
+    /// This copy's own files at paths of locked files it doesn't get (locks.rs): the relay won't take them, so live
+    /// sync doesn't send them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub locked_out: Vec<String>,
 }
 
 /// What the library and the instance page show of a shared copy.
@@ -428,6 +434,8 @@ pub async fn publish(id: &str, picked: Vec<String>, with_version: bool, note: St
     .await?;
     let answer = relay("POST", "/api/chat/shares/push", Some(json!({ "id": link.share, "base": link.rev, "manifest": next, "note": note.trim() }))).await?;
     let new_rev = answer["rev"].as_i64().unwrap_or(link.rev);
+    let mut next = next;
+    locks::note_locked_out(&mut link, &answer, &mut next);
     link.rev = new_rev;
     link.base = next;
     link.conflicts.clear();
@@ -649,7 +657,8 @@ async fn sync_once(id: &str) -> Result<()> {
     let link = need_link(id).await?;
     let perms = perms_of_link(&link);
     let local = local_manifest(id, &link).await?;
-    let (picked, with_version) = model::auto_pick(&link.base, &local, &perms, &link.worlds);
+    let (mut picked, with_version) = model::auto_pick(&link.base, &local, &perms, &link.worlds);
+    picked.retain(|p| !link.locked_out.contains(p));
     if picked.is_empty() && !with_version {
         set_sync(id, "synced", (0, 0, 0), None);
         return Ok(());
@@ -913,6 +922,8 @@ async fn pull_locked(id: &str) -> Result<Pulled> {
     link.pending = None;
     link.worlds.retain(|w| !link.base.files.contains_key(&format!("saves/{w}")));
     link.conflicts = plan.conflicts.clone();
+    // A locked file this copy now gets is the shared one again.
+    link.locked_out.retain(|p| !link.base.files.contains_key(p));
     save_link(id, &link).await?;
     events::list_changed("instances");
     events::emit("sharedInst:changed", json!({ "instanceId": id }));

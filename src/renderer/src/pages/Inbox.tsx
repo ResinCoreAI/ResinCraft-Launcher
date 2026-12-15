@@ -27,6 +27,8 @@ import FriendsHome from '../components/chat/FriendsHome'
 import FriendsActivity from '../components/chat/FriendsActivity'
 import { closeRow as closeStoredRow, toggleRowPin, useClosedRows, usePinnedRows } from '../inboxPins'
 import '../inbox.css'
+import { ReportNoticeRow, useReportNotices } from '../components/OwnerReports'
+import type { ReportNotice } from '@shared/types'
 
 const CATEGORY: Record<Exclude<InboxMessage['category'], ''>, Key> = {
   news: 'inbox.category.news',
@@ -294,6 +296,7 @@ type Row =
   | { kind: 'team'; key: string; at: number; unread: number; th: TeamThread }
   | { kind: 'dm'; key: string; at: number; unread: number; p: ChatPerson; conv: string; last?: ChatMessage }
   | { kind: 'group'; key: string; at: number; unread: number; g: ChatGroup; last?: ChatMessage }
+  | { kind: 'report'; key: string; at: number; unread: boolean; n: ReportNotice }
 
 /** "Today", "Yesterday", or earlier. */
 function bucketOf(secs: number): 'today' | 'yesterday' | 'earlier' {
@@ -533,11 +536,14 @@ export default function InboxPage() {
   ]
 
   // ----- The one list -----
+  const reportNotices = useReportNotices()
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
     const out: Row[] = []
     if (filter === 'all' || filter === 'mail')
       for (const m of data?.messages ?? []) out.push({ kind: 'mail', key: `m:${m.id}`, at: m.sentAt, unread: !m.read, m })
+    // Crash reports: new ones for an owner, an owner's answer for the player who sent one.
+    if (filter === 'all' || filter === 'mail') for (const n of reportNotices) out.push({ kind: 'report', key: `r:${n.id}`, at: n.at, unread: !n.read, n })
     if (filter === 'all' || filter === 'team') for (const th of team?.threads ?? []) out.push({ kind: 'team', key: `t:${th.id}`, at: th.lastAt, unread: th.unread, th })
     if (chatOn && (filter === 'all' || filter === 'friends'))
       for (const p of v.friends.friends) {
@@ -553,15 +559,17 @@ export default function InboxPage() {
         out.push({ kind: 'group', key: g.conv, at: last?.at ?? g.created, unread: v.unread[g.conv] ?? 0, g, last })
       }
     const text = (r: Row) =>
-      r.kind === 'mail'
+      r.kind === 'report'
+        ? `${r.n.title}\n${r.n.byName}\n${r.n.targetName}\n${r.n.text ?? ''}`
+        : r.kind === 'mail'
         ? `${r.m.from}\n${r.m.subject}\n${r.m.body}`
         : r.kind === 'team'
           ? `${r.th.subject}\n${r.th.messages.map((m) => m.body).join('\n')}`
           : r.kind === 'dm' ? `${r.p.name}\n${displayName(r.conv, r.p.uuid)}` : r.g.name
     // A closed chat or ticket stays out of the list until something newer comes (a search still finds it).
-    const shown = (r: Row) => (q ? text(r).toLowerCase().includes(q) : r.kind === 'mail' || !(closed[r.key] >= r.at))
+    const shown = (r: Row) => (q ? text(r).toLowerCase().includes(q) : r.kind === 'mail' || r.kind === 'report' || !(closed[r.key] >= r.at))
     return out.filter(shown).sort((a, b) => b.at - a.at)
-  }, [data, team, v.friends.friends, v.groups, v.convs, v.unread, filter, query, chatOn, closed])
+  }, [data, team, v.friends.friends, v.groups, v.convs, v.unread, filter, query, chatOn, closed, reportNotices])
 
   const mailUnread = data?.unread ?? 0
   const teamOn = !!team && (team.on || team.threads.length > 0)
@@ -684,6 +692,7 @@ export default function InboxPage() {
   )
   const pinMark = (key: string) => pins.includes(key) && <Pin className="ib2-pin" aria-label={t('inbox.pin.pinned')} />
   const rowEl = (r: Row) => {
+    if (r.kind === 'report') return <ReportNoticeRow key={r.key} n={r.n} />
     if (r.kind === 'team') {
       const th = r.th
       const last = th.messages[th.messages.length - 1]

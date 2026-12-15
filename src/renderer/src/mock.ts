@@ -29,6 +29,7 @@ import { mockOverlay } from './mock-overlay'
 import { mockFmch } from './mock-fmch'
 import { mockShare } from './mock-send'
 import { mockSharedInst } from './mock-sharedinst'
+import { mockOwnerReports } from './mock-ownerreports'
 import { mockStream } from './mock-stream'
 import { mockMsLogin, mockResinAccounts } from './mock-resin'
 import { engineError } from './i18n'
@@ -1050,6 +1051,8 @@ export function mockApi(): ResinApi {
         instances = instances.filter((i) => i.id !== id)
       }
     ),
+    // Crash reports to an owner, locked files and the tray (mock-ownerreports.ts), over the shares above.
+    ...mockOwnerReports(() => import('./api').then((m) => m.api.sharedInst.links())),
     on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: (cb) => {
         modDepsListeners.add(cb)
         return () => void modDepsListeners.delete(cb)

@@ -5,6 +5,7 @@ import { api } from '../api'
 import { useStore } from '../store'
 import { t, tx } from '../i18n'
 import { Modal } from './ui'
+import { SendReportButton } from './OwnerReports'
 
 /** What a Fix button will do, in words: shown before anything changes. */
 function fixLabel(f: CrashFix): string {
@@ -188,6 +189,12 @@ export default function CrashFixer() {
           >
             <Bug /> {t('crash.report')}
           </button>
+          {/* A shared instance's or a pack server's owner: the crash goes to them only when the player sends it. */}
+          <SendReportButton
+            instanceId={crash.instanceId}
+            findings={[...crash.problems.map((p) => ({ title: p.title.text, detail: p.detail?.text ?? '' })), ...(crash.explanation ? [{ title: crash.explanation.text, detail: '' }] : [])]}
+            crashReport={crash.crashReport ?? null}
+          />
           <span className="grow" />
           <button className="btn" onClick={close}>
             {t('common.close')}

@@ -32,6 +32,7 @@ import extras from './extras'
 import voice from './voice'
 import overlay from './overlay'
 import sharedinst from './sharedinst'
+import ownerreports from './ownerreports'
 import modsettings from './modsettings'
 import streaming from './streaming'
 import fmchlink from './fmchlink'
@@ -78,6 +79,7 @@ const en = {
   ...voice,
   ...overlay,
   ...sharedinst,
+  ...ownerreports,
   ...modsettings,
   ...streaming,
   ...fmchlink,

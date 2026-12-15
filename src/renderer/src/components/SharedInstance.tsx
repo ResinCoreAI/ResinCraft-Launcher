@@ -11,13 +11,14 @@ import { useChat } from '../chatState'
 import { markSeen, refreshShared, useShared } from '../sharedState'
 import { ConfirmModal, Modal, Segmented, useCopy } from './ui'
 import PlayerHead from './PlayerHead'
+import { LocksCard, ReportsCard } from './OwnerReports'
 import '../shared-instance.css'
 
 export const ShareTabIcon = Users
 
 // ---------- The rules (the engine's sharing/model.rs and the relay check the same) ----------
 
-export const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles']
+export const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles', 'reports']
 const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
 const MODERATOR: SharedPerm[] = ['invite', 'kick']
 /** The roles every share has, before the ones its owner makes. */
@@ -507,6 +508,10 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
       {share && <Members inst={inst} info={info} run={run} busy={busy} />}
 
       {share && (role === 'owner' || can(role, 'roles', custom)) && <Roles inst={inst} role={role} custom={custom} run={run} />}
+
+      {share && <LocksCard inst={inst} role={role} perms={share.perms} rev={link.rev} />}
+
+      {share && (role === 'owner' || can(role, 'reports', custom)) && <ReportsCard kind="share" id={share.id} />}
 
       {share && <HistoryList inst={inst} info={info} />}
 
@@ -1245,9 +1250,11 @@ function HistoryList({ inst, info }: { inst: Instance; info: SharedInfo }) {
               <span className="grow ellipsis">
                 {it.rev.rev === 1
                   ? t('sharedInst.history.created', { name: it.rev.byName || '?' })
-                  : t('sharedInst.history.published', { name: it.rev.byName || '?', added: it.rev.added, removed: it.rev.removed, changed: it.rev.changed })}
+                  : it.rev.note === 'access'
+                    ? t('shareLocks.history.access', { name: it.rev.byName || '?' })
+                    : t('sharedInst.history.published', { name: it.rev.byName || '?', added: it.rev.added, removed: it.rev.removed, changed: it.rev.changed })}
                 {it.rev.rev > 1 && it.rev.base && ` · ${t('sharedInst.kind.version')}`}
-                {it.rev.rev > 1 && it.rev.note && <i className="faint"> “{it.rev.note}”</i>}
+                {it.rev.rev > 1 && it.rev.note && it.rev.note !== 'access' && <i className="faint"> “{it.rev.note}”</i>}
               </span>
               <span className="faint">
                 #{it.rev.rev} · {timeAgo(it.rev.at * 1000)}

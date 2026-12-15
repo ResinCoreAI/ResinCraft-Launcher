@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-/// Every permission a role can have.
-pub const PERMS: [&str; 8] = ["mods", "packs", "configs", "version", "worlds", "invite", "kick", "roles"];
+/// Every permission a role can have ("reports": reads the crash reports players send, ownerreports.rs).
+pub const PERMS: [&str; 9] = ["mods", "packs", "configs", "version", "worlds", "invite", "kick", "roles", "reports"];
 /// What an editor has: the content and the version, not the members.
 pub const EDITOR: [&str; 5] = ["mods", "packs", "configs", "version", "worlds"];
 /// What a moderator has: the members, not the content.
@@ -152,6 +152,32 @@ pub struct FileEntry {
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon_url: Option<String>,
+    /// Locked to some roles and players (locks.rs): who gets it besides the owner, as the relay says. Only on files
+    /// this copy gets; the relay ignores it in what's sent back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub only: Option<Only>,
+}
+
+/// Who gets a locked file besides the owner.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Only {
+    pub roles: Vec<OnlyRole>,
+    pub members: Vec<OnlyMember>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct OnlyRole {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct OnlyMember {
+    pub uuid: String,
+    pub name: String,
 }
 
 /// A shared instance's state: the game it runs and every shared file by path (forward slashes, from the game folder).

@@ -11,6 +11,7 @@ import { bytes } from '../util'
 import { currentLanguage, t, tx, type Key } from '../i18n'
 import { Empty, Modal, MoreButton, openMenuBelow, Switch, useCopy, type ContextEntry } from './ui'
 import '../serverlist.css'
+import { ServerReports } from './OwnerReports'
 
 export const CATEGORIES = ['smp', 'survival', 'pvp', 'minigames', 'creative', 'modded', 'skyblock', 'anarchy', 'roleplay', 'economy', 'factions', 'prison', 'parkour', 'hardcore', 'vanilla', 'towny', 'lifesteal', 'bedwars']
 export const REGIONS = ['na', 'sa', 'eu', 'asia', 'oceania', 'africa', 'me']
@@ -1541,6 +1542,8 @@ export function ClientPackSettings({ s }: { s: ServerInfo }) {
             <Switch on={required} disabled={!!busy || (!required && !!requiredBlocker)} label={t('servers.clientPack.required')} onChange={(on) => void setRequired(on)} />
           </div>
         )}
+        {/* Players on the owner's pack send their crashes here (OwnerReports.tsx). */}
+        {listing && required && s.relayName && <ServerReports listingId={`rc-${s.relayName}`} />}
       </div>
     </div>
   )

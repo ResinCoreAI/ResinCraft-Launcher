@@ -1,7 +1,9 @@
 // Types shared by the main process, preload bridge and renderer UI.
 import type { MigrateApi } from './migrate'
 import type { StreamApi } from './stream'
+import type { OwnerReportsApi, ShareLocksApi, TrayApi } from './ownerreports'
 export type * from './stream'
+export type * from './ownerreports'
 
 export type LoaderType = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge' | 'liteloader' | 'horizon' | 'legacyfabric' | 'ornithe'
 /** `world`: a map from CurseForge's Worlds, unpacked into saves/ (see `content.installWorld`). */
@@ -4693,6 +4695,12 @@ export interface ResinApi {
   migrate: MigrateApi
   /** Shared instances kept the same between friends, with roles (src-tauri/src/sharing). */
   sharedInst: SharedInstApi
+  /** Files of a shared instance only some roles or players get (sharing/locks.rs). */
+  shareLocks: ShareLocksApi
+  /** Crash reports to a shared instance's or a pack server's owner (sharing/ownerreports.rs). */
+  ownerReports: OwnerReportsApi
+  /** The tray menu's recent games (tray.rs). */
+  tray: TrayApi
   /** FreeMcHosting servers (fmch/), behind Settings' fmchPreview. Errors are `fmch:<code>` (see FmchErrorCode). */
   fmch: FmchApi
   /** Streamers' Twitch and YouTube chat and alerts over the game and in OBS (src-tauri/src/stream). */
@@ -4762,7 +4770,7 @@ export interface ResinApi {
 
 /** What a role may do: content (mods, packs = resource packs and shaders, configs, version = Minecraft and loader,
  * worlds) and members (invite, kick, roles = change roles and make custom ones). */
-export type SharedPerm = 'mods' | 'packs' | 'configs' | 'version' | 'worlds' | 'invite' | 'kick' | 'roles'
+export type SharedPerm = 'mods' | 'packs' | 'configs' | 'version' | 'worlds' | 'invite' | 'kick' | 'roles' | 'reports'
 /** "owner", "editor", "viewer" or a custom role's id (`c-…`). */
 export type SharedRole = string
 export interface SharedCustomRole {

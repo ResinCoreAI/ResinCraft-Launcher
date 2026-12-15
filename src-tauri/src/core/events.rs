@@ -92,6 +92,9 @@ pub fn emit<S: Serialize + Clone>(channel: &str, payload: S) {
 /// fetches the list again.
 pub fn list_changed(what: &'static str) {
     emit("listChanged", what);
+    if what == "instances" {
+        crate::tray::refresh_soon();
+    }
 }
 
 /// A long-running job shown in the UI's task dock. Progress updates are throttled to ~10/s.

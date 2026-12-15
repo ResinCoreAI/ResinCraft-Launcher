@@ -57,11 +57,19 @@ export function setTeamUnread(n: number): void {
   listeners.forEach((cb) => cb())
 }
 
+/** Crash reports' notices (new reports for owners, answers for players; components/OwnerReports.tsx). */
+let reportUnread = 0
+export function setReportUnread(n: number): void {
+  if (n === reportUnread) return
+  reportUnread = n
+  listeners.forEach((cb) => cb())
+}
+
 /** Chat's unread messages and friend requests (chatState.ts), counted on the same badge. */
 let chatBadge = { count: 0, on: false }
 let badge: State = state
 const badgeOf = (): State => {
-  const unread = state.unread + teamUnread + chatBadge.count
+  const unread = state.unread + teamUnread + reportUnread + chatBadge.count
   const available = state.available || chatBadge.on
   if (badge.unread !== unread || badge.available !== available) badge = { unread, available }
   return badge

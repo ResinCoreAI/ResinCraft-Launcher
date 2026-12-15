@@ -1,6 +1,7 @@
 // Tiếng Việt. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts vi
 import type { Dict } from '..'
 import sharedinst from './sharedinst/vi'
+import ownerreports from './ownerreports/vi'
 import modsettings from './modsettings/vi'
 import crashfix from './crashfix/vi'
 import safety from './safety/vi'
@@ -17,6 +18,8 @@ import gamelib from './gamelib/vi'
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // Crash reports to an owner and locked files (./ownerreports).
+  ...ownerreports,
   // Mod settings (./modsettings).
   ...modsettings,
   // The crash fixer's new parts (./crashfix).

@@ -1464,6 +1464,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         });
     }
     let _ = instances::update(id, json!({ "lastPlayed": now_ms() })).await;
+    // The tray menu's recent games (tray.rs).
+    crate::tray::refresh_soon();
 
     let id = id.to_string();
     let on_exit = hooks.on_exit;
@@ -1545,6 +1547,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         let mut by = now.map(|i| i.playtime_by).unwrap_or_default();
         *by.entry(run.username.clone()).or_insert(0) += secs;
         let _ = instances::update(&id, json!({ "playtime": playtime + secs, "playtimeBy": by })).await;
+        crate::tray::refresh_soon();
         let code = if signal { None } else { code };
         game_event(&run, if crashed { "crashed" } else { "stopped" }, code, None);
         if crashed && !crash_shown.load(std::sync::atomic::Ordering::SeqCst) {

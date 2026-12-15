@@ -1,6 +1,7 @@
 // Русский. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts ru
 import type { Dict } from '..'
 import sharedinst from './sharedinst/ru'
+import ownerreports from './ownerreports/ru'
 import modsettings from './modsettings/ru'
 import crashfix from './crashfix/ru'
 import safety from './safety/ru'
@@ -17,6 +18,8 @@ import gamelib from './gamelib/ru'
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // Crash reports to an owner and locked files (./ownerreports).
+  ...ownerreports,
   // Mod settings (./modsettings).
   ...modsettings,
   // The crash fixer's new parts (./crashfix).

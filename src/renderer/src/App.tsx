@@ -18,6 +18,7 @@ import {
   Zap
 } from 'lucide-react'
 import { OpenLinks } from './components/OpenLinks'
+import { OwnerReportsHost } from './components/OwnerReports'
 import { useGamepad } from './gamepad'
 import { bigScreenPrefs, setBigScreen, toggleBigScreen, useBigScreen } from './bigScreen'
 import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
@@ -420,6 +421,7 @@ export default function App() {
       <LibraryChooserHost />
       <OpenFiles />
       <OpenLinks />
+      <OwnerReportsHost />
       {isTauri ? (
         <WindowControls />
       ) : import.meta.env.DEV ? (

@@ -66,6 +66,12 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("community", _) => crate::content::community::handle(channel, args).await,
         // Shared instances kept the same between friends, with roles (sharing/).
         ("sharedInst", _) => crate::sharing::handle(channel, args).await,
+        // Files of a shared instance only some roles or players get (sharing/locks.rs).
+        ("shareLocks", _) => crate::sharing::locks::handle(channel, args).await,
+        // Crash reports to a shared instance's or a pack server's owner (sharing/ownerreports.rs).
+        ("ownerReports", _) => crate::sharing::ownerreports::handle(channel, args).await,
+        // The tray menu's recent games (tray.rs).
+        ("tray", _) => crate::tray::handle(channel, args).await,
         // The in-game mod store over a running game (overlay.rs).
         ("overlay", _) => crate::overlay::handle(channel, args).await,
         // Streamers' Twitch and YouTube chat and alerts (stream/).

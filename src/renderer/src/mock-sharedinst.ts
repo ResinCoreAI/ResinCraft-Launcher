@@ -11,7 +11,7 @@ const NAMES: Record<string, string> = { [ME]: 'Puirkle', [STEVE]: 'SteveMines', 
 /** Friend codes in the preview: Alex's, typed as ALEX-CODE would be ABCD-EF23. */
 const FRIEND_CODES: Record<string, string> = { ABCDEF23: ALEX }
 const cleanCode = (typed: string) => typed.replace(/^[sS]-/, '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
-const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles']
+const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles', 'reports']
 const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
 
 const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))

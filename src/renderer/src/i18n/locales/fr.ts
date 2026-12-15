@@ -2,6 +2,7 @@
 // French typography: U+00A0 non-breaking spaces before : ; ? ! and inside « » (also between numbers and units).
 import type { Dict } from '..'
 import sharedinst from './sharedinst/fr'
+import ownerreports from './ownerreports/fr'
 import modsettings from './modsettings/fr'
 import crashfix from './crashfix/fr'
 import safety from './safety/fr'
@@ -18,6 +19,8 @@ import gamelib from './gamelib/fr'
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // Crash reports to an owner and locked files (./ownerreports).
+  ...ownerreports,
   // Mod settings (./modsettings).
   ...modsettings,
   // The crash fixer's new parts (./crashfix).

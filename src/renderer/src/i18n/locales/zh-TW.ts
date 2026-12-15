@@ -1,6 +1,7 @@
 // 繁體中文（台灣）. Keys, {placeholders} and <tags> must match ../en — check with: npx tsx tools/check-i18n.ts zh-TW
 import type { Dict } from '..'
 import sharedinst from './sharedinst/zh-TW'
+import ownerreports from './ownerreports/zh-TW'
 import modsettings from './modsettings/zh-TW'
 import crashfix from './crashfix/zh-TW'
 import safety from './safety/zh-TW'
@@ -17,6 +18,8 @@ import gamelib from './gamelib/zh-TW'
 const dict: Dict = {
   // Shared instances (./sharedinst).
   ...sharedinst,
+  // Crash reports to an owner and locked files (./ownerreports).
+  ...ownerreports,
   // Mod settings (./modsettings).
   ...modsettings,
   // The crash fixer's new parts (./crashfix).
