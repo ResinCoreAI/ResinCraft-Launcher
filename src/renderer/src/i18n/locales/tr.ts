@@ -6579,6 +6579,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "GIF'i kırpmadan, hareketli haliyle kullanır",
   "chat.embed.modLink": "Bir mod veya mod paketi",
   "chat.embed.openMod": "Aç",
+  "chat.embed.showAll": "{n} tanesinin hepsini göster",
+  "chat.embed.addAll": "{n} tanesinin hepsini bir kuruluma ekle",
   "chat.embed.downloads": "{n} indirme",
   "chat.gifts.title": "Hediyeler",
   "chat.gifts.rail": "Hediyeler",

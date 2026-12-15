@@ -6566,6 +6566,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "Dùng GIF nguyên bản, vẫn chuyển động, không cắt",
   "chat.embed.modLink": "Một mod hoặc modpack",
   "chat.embed.openMod": "Mở",
+  "chat.embed.showAll": "Hiện tất cả {n}",
+  "chat.embed.addAll": "Thêm cả {n} vào một bản cài",
   "chat.embed.downloads": "{n} lượt tải",
   "chat.gifts.title": "Quà tặng",
   "chat.gifts.rail": "Quà",

@@ -6569,6 +6569,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "Memakai GIF apa adanya, tetap bergerak, tanpa dipotong",
   "chat.embed.modLink": "Sebuah mod atau modpack",
   "chat.embed.openMod": "Buka",
+  "chat.embed.showAll": "Tampilkan semua {n}",
+  "chat.embed.addAll": "Tambahkan semua {n} ke instance",
   "chat.embed.downloads": "{n} unduhan",
   "chat.gifts.title": "Hadiah",
   "chat.gifts.rail": "Hadiah",

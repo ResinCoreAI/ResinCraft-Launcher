@@ -1717,3 +1717,10 @@
   border-style: dashed;
   color: var(--text-faint);
 }
+
+/* "Show all" and "Add all to an instance" under a message's mod cards (Embeds.tsx). */
+.chat-embed-more {
+  display: flex;
+  gap: 8px;
+  max-width: 520px;
+}

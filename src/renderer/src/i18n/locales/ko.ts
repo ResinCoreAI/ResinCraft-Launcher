@@ -6561,6 +6561,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "GIF를 자르지 않고 움직이는 그대로 사용합니다",
   "chat.embed.modLink": "모드 또는 모드팩",
   "chat.embed.openMod": "열기",
+  "chat.embed.showAll": "{n}개 모두 보기",
+  "chat.embed.addAll": "{n}개 모두 인스턴스에 추가",
   "chat.embed.downloads": "다운로드 {n}회",
   "chat.gifts.title": "선물",
   "chat.gifts.rail": "선물",

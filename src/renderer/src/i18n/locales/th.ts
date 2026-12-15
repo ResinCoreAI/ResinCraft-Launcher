@@ -6622,6 +6622,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "ใช้ GIF ตามเดิม ยังขยับได้ ไม่ครอบตัด",
   "chat.embed.modLink": "ม็อดหรือม็อดแพ็ก",
   "chat.embed.openMod": "เปิด",
+  "chat.embed.showAll": "แสดงทั้งหมด {n} รายการ",
+  "chat.embed.addAll": "เพิ่มทั้ง {n} รายการลงอินสแตนซ์",
   "chat.embed.downloads": "ดาวน์โหลด {n} ครั้ง",
   "chat.gifts.title": "ของขวัญ",
   "chat.gifts.rail": "ของขวัญ",

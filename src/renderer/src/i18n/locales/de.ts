@@ -6598,6 +6598,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "Nimmt das GIF so, wie es ist, bewegt und ohne Zuschnitt",
   "chat.embed.modLink": "Eine Mod oder ein Modpack",
   "chat.embed.openMod": "Öffnen",
+  "chat.embed.showAll": "Alle {n} anzeigen",
+  "chat.embed.addAll": "Alle {n} zu einer Instanz hinzufügen",
   "chat.embed.downloads": "{n} Downloads",
   "chat.gifts.title": "Geschenke",
   "chat.gifts.rail": "Geschenke",

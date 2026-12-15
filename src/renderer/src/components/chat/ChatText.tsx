@@ -6,8 +6,10 @@
 // shows them big.
 import { useState, type ReactNode } from 'react'
 import { api } from '../../api'
+import { useStore } from '../../store'
 import { currentLanguage } from '../../i18n'
 import { FileImage } from './ChatMedia'
+import { modLinkOf } from './Embeds'
 import { EMOJI_TOKEN_AT } from './chatEmoji'
 
 type Emoji = Map<string, string>
@@ -37,13 +39,17 @@ function Spoiler({ children }: { children: ReactNode }) {
 }
 
 function Link({ href, children }: { href: string; children: ReactNode }) {
+  const { go } = useStore()
   return (
     <a
       href={href}
       title={href}
       onClick={(e) => {
         e.preventDefault()
-        void api.app.openExternal(href)
+        // A mod's share link opens its page here in the launcher, not the website in a browser.
+        const mod = modLinkOf(href)
+        if (mod) go({ page: 'discover', project: mod.id })
+        else void api.app.openExternal(href)
       }}
     >
       {children}

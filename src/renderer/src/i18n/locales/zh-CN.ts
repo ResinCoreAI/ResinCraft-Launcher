@@ -6556,6 +6556,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "按原样使用 GIF，保持动画，不裁剪",
   "chat.embed.modLink": "模组或整合包",
   "chat.embed.openMod": "打开",
+  "chat.embed.showAll": "显示全部 {n} 个",
+  "chat.embed.addAll": "将 {n} 个全部添加到实例",
   "chat.embed.downloads": "{n} 次下载",
   "chat.gifts.title": "礼物",
   "chat.gifts.rail": "礼物",

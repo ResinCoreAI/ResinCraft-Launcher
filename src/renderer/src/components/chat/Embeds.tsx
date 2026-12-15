@@ -14,6 +14,18 @@ const SERVER = /\b([a-z0-9][a-z0-9-]{0,62})\.rscraft\.resincore\.tech(?::\d{2,5}
 const IMAGE = /https?:\/\/[^\s<>"]+?\.(?:png|jpe?g|gif|webp)(?:\?[^\s<>"]*)?(?=[\s)>\]]|$)/gi
 /** A share link for a mod or modpack: the relay's page (https://rscraft.resincore.tech/mod/<id>) or resincraft://mod/<id>. */
 const MOD = /(?:https?:\/\/(?:[a-z0-9-]+\.)*rscraft\.resincore\.tech\/mod\/|resincraft:\/\/mod\/)([^\s<>"?#]+)(?:\?v=([^\s<>"#&]+))?/gi
+/** Cards shown before "Show all". */
+const MODS_SHOWN = 6
+
+/** The mod a link is for (the whole link, as a chat link's href), or undefined when it's another kind of link. */
+export function modLinkOf(href: string): { id: string; version?: string } | undefined {
+  MOD.lastIndex = 0
+  const x = MOD.exec(href.trim())
+  MOD.lastIndex = 0
+  if (!x || x.index !== 0) return undefined
+  const id = decodeURIComponent(x[1]).replace(/[).,!]+$/, '')
+  return id ? { id, version: x[2] ? decodeURIComponent(x[2]).replace(/[).,!]+$/, '') : undefined } : undefined
+}
 
 /** Projects looked up for cards, kept while the launcher runs (each link asks once). */
 const projects = new Map<string, Promise<ProjectHit | null>>()
@@ -159,6 +171,9 @@ function StoreCard({ e }: { e: ChatEmbed }) {
 }
 
 export default function Embeds({ m }: { m: ChatMessage }) {
+  const { instances } = useStore()
+  const [allMods, setAllMods] = useState(false)
+  const [addingAll, setAddingAll] = useState(false)
   if (m.deleted) return null
   const shared = m.data && 'embed' in m.data ? m.data.embed : null
   const text = m.body.replace(/```[\s\S]*?```/g, ' ')
@@ -168,14 +183,31 @@ export default function Embeds({ m }: { m: ChatMessage }) {
   const mods = [...text.matchAll(MOD)]
     .map((x) => ({ id: decodeURIComponent(x[1]).replace(/[).,!]+$/, ''), version: x[2] ? decodeURIComponent(x[2]).replace(/[).,!]+$/, '') : undefined }))
     .filter((m) => m.id && !seen.has(`${m.id}@${m.version ?? ''}`) && seen.add(`${m.id}@${m.version ?? ''}`))
-    .slice(0, 6)
+    .slice(0, 100)
+  // Mods sent from an instance carry their exact versions: all of them can go into one instance at once.
+  const exact = mods.filter((x) => x.version)
   if (!shared && !servers.length && !images.length && !mods.length) return null
   return (
     <div className="chat-embeds">
       {shared?.type === 'store' && <StoreCard e={shared} />}
-      {mods.map((m) => (
+      {exact.length > 1 && instances.length > 0 && (
+        <div className="chat-embed-more">
+          <button className="btn sm primary" onClick={() => setAddingAll(true)}>
+            <Package /> {t('chat.embed.addAll', { n: String(exact.length) })}
+          </button>
+        </div>
+      )}
+      {(allMods ? mods : mods.slice(0, MODS_SHOWN)).map((m) => (
         <ModCard key={`${m.id}@${m.version ?? ''}`} id={m.id} version={m.version} />
       ))}
+      {!allMods && mods.length > MODS_SHOWN && (
+        <div className="chat-embed-more">
+          <button className="btn sm" onClick={() => setAllMods(true)}>
+            {t('chat.embed.showAll', { n: String(mods.length) })}
+          </button>
+        </div>
+      )}
+      {addingAll && <ReceiveModal sources={exact.map((x) => ({ link: { projectId: x.id, versionId: x.version! } }))} onClose={() => setAddingAll(false)} />}
       {servers.map((a) => (
         <ServerCard key={a} address={a} />
       ))}

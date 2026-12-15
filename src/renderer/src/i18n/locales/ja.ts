@@ -6565,6 +6565,8 @@ const dict: Dict = {
   "chat.emoji.keepGifHint": "GIF を切り抜かずに、動くままで使います",
   "chat.embed.modLink": "Mod またはモッドパック",
   "chat.embed.openMod": "開く",
+  "chat.embed.showAll": "{n} 件すべて表示",
+  "chat.embed.addAll": "{n} 件すべてをインスタンスに追加",
   "chat.embed.downloads": "{n} ダウンロード",
   "chat.gifts.title": "ギフト",
   "chat.gifts.rail": "ギフト",

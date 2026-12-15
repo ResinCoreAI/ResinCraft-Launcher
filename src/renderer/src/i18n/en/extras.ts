@@ -1970,6 +1970,8 @@ export default {
   "chat.emoji.keepGifHint": "Uses the GIF as it is, moving, without cropping",
   "chat.embed.modLink": "A mod or modpack",
   "chat.embed.openMod": "Open",
+  "chat.embed.showAll": "Show all {n}",
+  "chat.embed.addAll": "Add all {n} to an instance",
   "chat.embed.downloads": "{n} downloads",
   "chat.gifts.title": "Gifts",
   "chat.gifts.rail": "Gifts",
