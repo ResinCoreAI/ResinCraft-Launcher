@@ -8428,3 +8428,46 @@ button.island-toggle:focus-visible {
 .sync-add-member { width: auto; min-width: 180px; height: 28px; font-size: 12.5px; }
 .sync-group .setting { padding: 10px 0 0; border-top: 1px solid var(--border); }
 .sync-add { align-self: flex-start; }
+
+/* Back to top (components/ToTop.tsx): long pages, bottom right, under the toasts and tasks (.dock, 97). */
+.to-top {
+  position: fixed;
+  right: 22px;
+  bottom: calc(var(--float-bottom) + 4px);
+  z-index: 90;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  animation: to-top-in 0.16s ease-out;
+}
+.to-top:hover {
+  background: var(--surface-3, var(--surface-2));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.to-top:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.to-top svg {
+  width: 18px;
+  height: 18px;
+}
+@keyframes to-top-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .to-top {
+    animation: none;
+  }
+}

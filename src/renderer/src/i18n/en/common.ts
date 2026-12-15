@@ -2,6 +2,7 @@
 export default {
   'common.cancel': 'Cancel',
   'common.save': 'Save',
+  'common.toTop': 'Back to top',
   'common.close': 'Close',
   'common.remove': 'Remove',
   'common.delete': 'Delete',

@@ -29,6 +29,7 @@ import OpenFiles from './components/OpenFiles'
 import WindowControls from './components/WindowControls'
 import QuickSearch from './components/QuickSearch'
 import InstanceDock from './components/InstanceDock'
+import { ToTop } from './components/ToTop'
 import LaunchScreen from './components/LaunchScreen'
 import PageGuide from './components/PageGuide'
 import HeaderNav from './components/HeaderNav'
@@ -390,6 +391,7 @@ export default function App() {
       <Celebrate />
       <LaunchScreen />
       <InstanceDock />
+      <ToTop page={route.page === 'instance' ? `instance:${route.id}` : route.page} />
       <Dock />
       <PageGuide />
       <UpdateBanner />

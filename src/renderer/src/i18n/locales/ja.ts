@@ -44,6 +44,7 @@ const dict: Dict = {
   // common
   'common.cancel': 'キャンセル',
   'common.save': '保存',
+  'common.toTop': 'トップへ戻る',
   'common.close': '閉じる',
   'common.remove': '削除',
   'common.delete': '削除',

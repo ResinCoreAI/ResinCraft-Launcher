@@ -44,6 +44,7 @@ const dict: Dict = {
   // common
   'common.cancel': '取消',
   'common.save': '儲存',
+  'common.toTop': '回到頂端',
   'common.close': '關閉',
   'common.remove': '移除',
   'common.delete': '刪除',

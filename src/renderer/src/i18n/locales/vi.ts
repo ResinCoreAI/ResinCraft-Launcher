@@ -44,6 +44,7 @@ const dict: Dict = {
   // common
   'common.cancel': 'Hủy',
   'common.save': 'Lưu',
+  'common.toTop': 'Lên đầu trang',
   'common.close': 'Đóng',
   'common.remove': 'Gỡ',
   'common.delete': 'Xóa',

@@ -44,6 +44,7 @@ const dict: Dict = {
   // common
   'common.cancel': 'Abbrechen',
   'common.save': 'Speichern',
+  'common.toTop': 'Nach oben',
   'common.close': 'Schließen',
   'common.remove': 'Entfernen',
   'common.delete': 'Löschen',

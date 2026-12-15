@@ -44,6 +44,7 @@ const dict: Dict = {
   // common
   'common.cancel': 'ยกเลิก',
   'common.save': 'บันทึก',
+  'common.toTop': 'กลับขึ้นด้านบน',
   'common.close': 'ปิด',
   'common.remove': 'นำออก',
   'common.delete': 'ลบ',

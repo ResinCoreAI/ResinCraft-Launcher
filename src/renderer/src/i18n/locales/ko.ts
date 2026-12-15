@@ -44,6 +44,7 @@ const dict: Dict = {
   // common
   'common.cancel': '취소',
   'common.save': '저장',
+  'common.toTop': '맨 위로',
   'common.close': '닫기',
   'common.remove': '제거',
   'common.delete': '삭제',
