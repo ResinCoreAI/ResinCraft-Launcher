@@ -68,6 +68,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("storage", _) => crate::core::storage::handle(channel, args).await,
         ("accounts" | "skins" | "notes" | "worlds" | "servers" | "quickjoin" | "screenshots", _) => crate::player::handle(channel, args).await,
         ("bedrock", _) => crate::player::bedrock::handle(channel, args).await,
+        // Custom capes on ResinCraft Relay, for Accounts → Manage → Cape (player/capes.rs).
+        ("capes", _) => crate::player::capes::handle(channel, args).await,
         ("friends", _) => crate::friends::handle(channel, args).await,
         ("mail", _) => crate::mail::handle(channel, args).await,
         ("chat", _) => crate::chat::handle(channel, args).await,

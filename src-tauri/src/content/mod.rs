@@ -7,6 +7,7 @@ pub mod autodeps;
 pub mod boost;
 pub mod clash;
 pub mod community;
+pub mod cosmetics;
 pub mod curseforge;
 pub mod details;
 pub mod devmods;

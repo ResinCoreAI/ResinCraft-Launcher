@@ -5,6 +5,7 @@ import { api } from '../api'
 import { accountKindLong, accountKindShort, Avatar, ConfirmModal, Empty, Modal, openContextMenu, useCopy } from '../components/ui'
 import { useStore } from '../store'
 import ProfileManager from '../components/ProfileManager'
+import { CapesModal } from '../components/CustomCapes'
 import EmailAddress from '../components/EmailAddress'
 import { ResinAccountModal, useResinInfo } from '../components/ResinAccounts'
 import { useInboxBadge } from '../inboxState'
@@ -20,6 +21,7 @@ export default function Accounts() {
   const resinInfo = useResinInfo()
   const [removing, setRemoving] = useState<string>()
   const [managing, setManaging] = useState<AccountView>()
+  const [caping, setCaping] = useState<AccountView>()
   const copy = useCopy()
   const mail = useInboxBadge()
   // The inbox's email belongs to the account in use: a Microsoft account or a Resin Account.
@@ -88,6 +90,7 @@ export default function Accounts() {
                     }
                   },
                   a.type === 'msa' && { label: t('menu.account.manage'), icon: <Shirt />, onSelect: () => setManaging(a) },
+                  a.type === 'resin' && { label: t('capes.manage'), icon: <Shirt />, onSelect: () => setCaping(a) },
                   a.type === 'resin' && !accountKindShort(a).endsWith('Signin') && { label: t('resinAcc.linkTo'), icon: <Link2 />, onSelect: () => go({ page: 'settings', section: 'resin-accounts' }) },
                   '-',
                   { label: t('menu.account.copyName'), icon: <Copy />, onSelect: () => void copy(a.username) },
@@ -105,6 +108,11 @@ export default function Accounts() {
               {a.type === 'msa' && (
                 <button className="btn sm" onClick={() => setManaging(a)}>
                   <Shirt /> {t('accounts.manage')}
+                </button>
+              )}
+              {a.type === 'resin' && (
+                <button className="btn sm" onClick={() => setCaping(a)}>
+                  <Shirt /> {t('capes.manage')}
                 </button>
               )}
               {a.active ? (
@@ -150,6 +158,7 @@ export default function Accounts() {
       {offline && <OfflineModal onClose={() => setOffline(false)} />}
       {resin && <ResinAccountModal onClose={() => setResin(false)} />}
       {managing && <ProfileManager account={managing} onClose={() => setManaging(undefined)} />}
+      {caping && <CapesModal account={caping} onClose={() => setCaping(undefined)} />}
       {removing && (
         <ConfirmModal
           title={t('accounts.remove.title')}

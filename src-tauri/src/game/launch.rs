@@ -1200,6 +1200,10 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             Err(e) => push(LogLine { text: format!("Live mods: Fabric API couldn't be added ({e}); mods added while the game runs will need a restart"), level: "warn" }),
         }
     }
+    // Resin Cosmetics (custom capes): added unless the instance's switch is off; quietly nothing until it has a release.
+    if let Some((text, warn)) = crate::content::cosmetics::before_launch(&inst).await {
+        push(LogLine { text, level: if warn { "warn" } else { "info" } });
+    }
     // VR mode (Settings → Game): VR follows the headset, added or turned on while a VR runtime runs, off without one.
     // Without it, only one VR mod stays on (a Vivecraft the player added, or the one picked in Instance → Settings).
     if !vanilla_vr {

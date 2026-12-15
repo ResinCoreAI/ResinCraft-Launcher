@@ -89,6 +89,7 @@ import { Rocket, Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
 import { playSound } from '../sounds'
 import { InstanceLibrarySetting } from '../components/GameLibraries'
+import { CosmeticsSetting } from '../components/CosmeticsSetting'
 
 // Loaded with the Files tab, so the editor and file browser stay out of the startup bundle.
 const FileManager = lazy(() => import('../components/FileManager'))
@@ -1486,6 +1487,7 @@ function SettingsTab({ inst }: { inst: Instance }) {
           <MemorySetting inst={inst} save={save} />
           <LowEndSetting inst={inst} />
           <LiveModsSettings inst={inst} save={save} />
+          <CosmeticsSetting inst={inst} save={save} />
           <SafetySetting inst={inst} save={save} />
           <div className="setting">
             <div className="text">

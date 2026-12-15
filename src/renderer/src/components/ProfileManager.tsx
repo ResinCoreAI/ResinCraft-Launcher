@@ -7,6 +7,7 @@ import { useStore } from '../store'
 import { FindSkins, SkinShelf, type Peek } from './SkinLibrary'
 import { blankSkin, CapeView, guessVariant, readSkinFile, SkinView } from './SkinPreview'
 import type { SkinEditorHandle } from './SkinEditor'
+import CustomCapes from './CustomCapes'
 
 // three.js is big: the 3D figure loads only when the skin manager opens.
 const Skin3D = lazy(() => import('./Skin3D'))
@@ -157,7 +158,10 @@ export default function ProfileManager({ account, onClose }: { account: AccountV
   const cape = profile?.capes.find((c) => c.active)
   const skinUrl = peek ? peek.url : (edited ?? profile?.skin?.url)
   const showVariant = peek ? peek.variant : variant
-  const editing = tab === 'edit' && !!profile
+  // The custom cape worn on ResinCraft (shown on the figure over the Minecraft one), and the cape designer being open.
+  const [custom, setCustom] = useState<string>()
+  const [designing, setDesigning] = useState(false)
+  const editing = (tab === 'edit' || (tab === 'cape' && designing)) && !!profile
 
   return (
     <Modal title={t('profile.title', { name: profile?.name ?? account.username })} subtitle={t('profile.subtitle')} onClose={onClose} wide>
@@ -179,7 +183,7 @@ export default function ProfileManager({ account, onClose }: { account: AccountV
           {!editing && (
           <div className="pm-figure">
             <Suspense fallback={<SkinView url={skinUrl} variant={showVariant} side="front" scale={8} label={t('profile.skinFront')} />}>
-              <Skin3D url={skinUrl} variant={showVariant} capeUrl={cape?.url} label={t('profile.skin3d', { name: profile.name })} />
+              <Skin3D url={skinUrl} variant={showVariant} capeUrl={custom ?? cape?.url} label={t('profile.skin3d', { name: profile.name })} />
             </Suspense>
             <b className="pm-name">{profile.name}</b>
             <span className="hint">
@@ -300,6 +304,9 @@ export default function ProfileManager({ account, onClose }: { account: AccountV
 
             {tab === 'cape' && (
               <div className="pm-section">
+                {!designing && (
+                <>
+                <h3 className="pm-subhead">{t('capes.mojang')}</h3>
                 <p className="muted">{profile.capes.length ? t('profile.cape.count', { count: profile.capes.length }) : t('profile.cape.empty')}</p>
                 <div className="pm-capes">
                   <button
@@ -340,6 +347,10 @@ export default function ProfileManager({ account, onClose }: { account: AccountV
                     <Loader2 className="spin" size={14} /> {t('common.working')}
                   </div>
                 )}
+                <p className="hint">{t('capes.mojangLead')}</p>
+                </>
+                )}
+                <CustomCapes account={account} skinUrl={skinUrl} variant={showVariant} onWorn={(c) => setCustom(c?.url)} onDesigning={setDesigning} />
               </div>
             )}
 

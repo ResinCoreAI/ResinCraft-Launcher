@@ -48,6 +48,7 @@ import sounds from './sounds'
 import resinacc from './resinacc'
 import safety from './safety'
 import gamelib from './gamelib'
+import capes from './capes'
 
 const en = {
   ...common,
@@ -97,6 +98,7 @@ const en = {
   ...resinacc,
   ...safety,
   ...gamelib,
+  ...capes,
   ...engine
 }
 export default en

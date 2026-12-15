@@ -3,6 +3,7 @@
 
 pub mod accounts;
 pub mod bedrock;
+pub mod capes;
 pub mod bedrock_backup;
 pub mod bedrock_store;
 pub mod bedrock_switch;

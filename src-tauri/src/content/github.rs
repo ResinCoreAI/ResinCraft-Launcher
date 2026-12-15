@@ -617,6 +617,12 @@ async fn choose(inst: &Instance, project_id: &str, tag: Option<&str>) -> Result<
     Ok((repo, release, asset))
 }
 
+/// Whether a GitHub mod has a file for this instance (a release, or the account's Dev build), asked without a task
+/// in the dock: for mods the launcher adds by itself, which skip quietly when there's none (content/cosmetics.rs).
+pub(crate) async fn has_mod_file(inst: &Instance, project_id: &str) -> bool {
+    choose(inst, project_id, None).await.is_ok()
+}
+
 /// Installs a GitHub mod into an instance, recording it in `idx` (an older copy of it is replaced).
 pub(crate) async fn install_into(inst: &Instance, task: &Task, idx: &mut ContentIndex, project_id: &str, kind: ContentKind, tag: Option<String>) -> Result<()> {
     if kind != ContentKind::Mod {

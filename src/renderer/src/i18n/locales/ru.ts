@@ -16,6 +16,7 @@ import fmchtools from './fmchtools/ru'
 import commfiles from './commfiles/ru'
 import devmods from './devmods/ru'
 import gamelib from './gamelib/ru'
+import capes from './capes/ru'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -50,6 +51,8 @@ const dict: Dict = {
   ...devmods,
   // Game libraries on other disks (./gamelib).
   ...gamelib,
+  // Custom capes (./capes).
+  ...capes,
   // common
   'common.cancel': 'Отмена',
   'common.save': 'Сохранить',

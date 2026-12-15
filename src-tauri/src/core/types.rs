@@ -214,6 +214,9 @@ pub struct Instance {
     /// Live mixin mods (beta) for this instance; None follows Settings. Needs live mods on for it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live_mixins: Option<bool>,
+    /// Resin Cosmetics, our mod that shows custom capes (content/cosmetics.rs): None is on, false keeps it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resin_cosmetics: Option<bool>,
     /// Safety Mode's sandbox (game/sandbox) for this instance; None follows Settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox: Option<bool>,

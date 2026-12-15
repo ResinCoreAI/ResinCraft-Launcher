@@ -1,0 +1,246 @@
+/* Custom capes: "Your capes" in Accounts → Manage → Cape (components/CustomCapes.tsx) and the cape designer
+   (components/CapeDesigner.tsx, which also uses the skin editor's .se-* pieces from profile.css). */
+
+/* ---------- Your capes ---------- */
+.cc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.cc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cc-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.cc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+.cc-cape {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  min-width: 0;
+}
+.cc-cape.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.cc-cape.off {
+  opacity: 0.65;
+}
+.cc-art {
+  display: grid;
+  place-items: center;
+  height: 76px;
+  border-radius: 5px;
+  background: var(--surface-2);
+}
+.cc-art canvas,
+.cc-art img {
+  image-rendering: pixelated;
+}
+.cc-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.cc-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cc-cape .pm-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.cc-actions {
+  display: flex;
+  gap: 4px;
+}
+.cc-actions .btn:first-child {
+  flex: 1;
+}
+.cc-chip {
+  align-self: flex-start;
+}
+.cc-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 140px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+}
+.cc-new:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.cc-new:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.cc-report {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(160px, 2fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.cc-modal {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 16px;
+}
+.cc-modal.designing {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- The designer ---------- */
+.cd {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.cd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cd-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cd-name .input {
+  width: 160px;
+}
+.cd-body {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.cd-body .se-rail {
+  flex: none;
+}
+.cd-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.cd-flat-view {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.cd-flat-scroll {
+  max-width: 100%;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #0d0d10;
+}
+.cd-flat-wrap {
+  position: relative;
+}
+.se-flat.cd-flat {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+.cd-label {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  pointer-events: none;
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  opacity: 0.9;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.04em;
+}
+.cd-3d {
+  width: 260px;
+  height: 340px;
+}
+.cd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.cd-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cd-legend-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.cd-actions .btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pm-subhead {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+/* ---------- Admin → Capes ---------- */
+.cc-admin-text > span {
+  display: block;
+}
+.cape-img {
+  display: block;
+  flex: none;
+  width: 128px;
+  height: 64px;
+  image-rendering: pixelated;
+  border-radius: 4px;
+  background: var(--surface-2);
+}

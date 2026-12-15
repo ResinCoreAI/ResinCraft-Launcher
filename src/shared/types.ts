@@ -1,5 +1,6 @@
 // Types shared by the main process, preload bridge and renderer UI.
 import type { MigrateApi } from './migrate'
+import type { CapesApi } from './capes'
 import type { StreamApi } from './stream'
 import type { OwnerReportsApi, ShareLocksApi, TrayApi } from './ownerreports'
 import type { ShareLinksApi } from './sharelinks'
@@ -191,6 +192,8 @@ export interface Instance {
   liveMods?: boolean
   /** Live mixin mods (beta) for this instance; unset follows Settings. */
   liveMixins?: boolean
+  /** Resin Cosmetics (custom capes in game) for this instance; unset is on. */
+  resinCosmetics?: boolean
   /** Safety Mode's sandbox for this instance; unset follows Settings. */
   sandbox?: boolean
   /** Folders this instance's sandboxed game may use besides its own ("Allow this folder"). */
@@ -384,6 +387,8 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   liveMods?: boolean | null
   /** `null` follows Settings again. */
   liveMixins?: boolean | null
+  /** `null` goes back to on (the default). */
+  resinCosmetics?: boolean | null
   /** `null` follows Settings again. */
   sandbox?: boolean | null
   sandboxFolders?: string[]
@@ -4705,6 +4710,8 @@ export interface ResinApi {
   shareLinks: ShareLinksApi
   /** Crash reports to a shared instance's or a pack server's owner (sharing/ownerreports.rs). */
   ownerReports: OwnerReportsApi
+  /** Custom capes on ResinCraft Relay for Accounts → Manage → Cape (player/capes.rs). */
+  capes: CapesApi
   /** The tray menu's recent games (tray.rs). */
   tray: TrayApi
   /** A shared instance's server page, news, the public instances list and owner tools (sharing/page.rs). */

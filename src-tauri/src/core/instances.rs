@@ -121,6 +121,7 @@ pub async fn create(data: NewInstance, extra: impl FnOnce(&mut Instance)) -> Res
         use_zgc: None,
         live_mods: None,
         live_mixins: None,
+        resin_cosmetics: None,
         sandbox: None,
         sandbox_folders: Vec::new(),
         modpack: None,
