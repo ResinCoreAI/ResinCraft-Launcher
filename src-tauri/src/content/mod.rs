@@ -218,10 +218,12 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "content:exportModpack" => {
             let id: String = args.get(0)?;
             let opts: ExportOptions = args.get(1)?;
-            let mrpack = opts.format == "mrpack";
-            let ext = if mrpack { "mrpack" } else { "zip" };
+            let (ext, filter_name) = match opts.format.as_str() {
+                "mrpack" => ("mrpack", "Modrinth modpack"),
+                "resinpack" => ("resinpack", "ResinCraft instance"),
+                _ => ("zip", "CurseForge modpack"),
+            };
             let default = shell::downloads_dir().join(export::pack_file_name(&opts));
-            let filter_name = if mrpack { "Modrinth modpack" } else { "CurseForge modpack" };
             match shell::save_file("Export modpack", &default, &[(filter_name, &[ext])]).await? {
                 Some(dest) => json(export::export_modpack(&id, opts, &dest).await?),
                 None => done(),

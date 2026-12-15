@@ -1298,7 +1298,7 @@ export interface LoaderFixed {
   result: InstallManyResult
 }
 
-export type PackFormat = 'mrpack' | 'curseforge'
+export type PackFormat = 'mrpack' | 'curseforge' | 'resinpack'
 
 /** A top-level file or folder in an instance that can be bundled into an exported pack. */
 export interface ExportEntry {

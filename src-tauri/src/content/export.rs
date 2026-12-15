@@ -355,7 +355,11 @@ async fn remember_export(instance_id: &str, opts: &ExportOptions) -> Result<()> 
 
 /// The file name an export suggests: "<pack-name>-<version>.mrpack" (or .zip for CurseForge).
 pub fn pack_file_name(opts: &ExportOptions) -> String {
-    let ext = if opts.format == "mrpack" { "mrpack" } else { "zip" };
+    let ext = match opts.format.as_str() {
+        "mrpack" => "mrpack",
+        "resinpack" => "resinpack",
+        _ => "zip",
+    };
     let version = if opts.version.is_empty() { "1.0.0" } else { opts.version.as_str() };
     format!("{}-{version}.{ext}", crate::core::fsutil::slugify(&opts.name))
 }
@@ -376,6 +380,9 @@ pub fn free_path(dir: &Path, name: &str) -> PathBuf {
 
 /// Writes `instance_id` as a Modrinth .mrpack or CurseForge .zip to `dest`.
 pub async fn export_modpack(instance_id: &str, opts: ExportOptions, dest: &Path) -> Result<ExportResult> {
+    if opts.format == "resinpack" {
+        return export_resinpack(instance_id, opts.include.iter().any(|n| n == "saves"), dest).await;
+    }
     let inst = instances::get(instance_id).await?;
     let dest = dest.to_path_buf();
     Task::run_to_end(tr!("export.exporting", "Exporting {name}", name = opts.name), Some(instance_id.to_string()), move |task| async move {
@@ -403,6 +410,31 @@ pub async fn export_modpack(instance_id: &str, opts: ExportOptions, dest: &Path)
         Ok(ExportResult { path: dest.to_string_lossy().into_owned(), linked, bundled: bundled_names, skipped_disabled, size })
     })
     .await
+}
+
+/// A ResinCraft instance file (`.resinpack`, packed small with PRAR): the same file chat sends, with the instance's own
+/// mods, resource packs, shaders and configs, and its worlds when `worlds`. Only ResinCraft opens it, and it needs no
+/// downloads there (everything is inside).
+async fn export_resinpack(instance_id: &str, worlds: bool, dest: &Path) -> Result<ExportResult> {
+    use crate::content::send::{instance_contents, Category};
+    let contents = instance_contents(instance_id).await?;
+    let mut sel = contents.defaults.clone();
+    if worlds {
+        for i in contents.items.iter().filter(|i| i.category == Category::Worlds) {
+            sel.entry(i.category).or_default().push(i.key.clone());
+        }
+    }
+    let made = crate::core::backup::share_instance(instance_id.to_string(), Some(sel)).await?;
+    let from = PathBuf::from(&made.path);
+    // The save dialog already asked before replacing a file that's there.
+    let _ = tokio::fs::remove_file(dest).await;
+    if tokio::fs::rename(&from, dest).await.is_err() {
+        // Another disk: copy, then drop the packed file from the cache.
+        let copied = tokio::fs::copy(&from, dest).await;
+        let _ = tokio::fs::remove_file(&from).await;
+        copied?;
+    }
+    Ok(ExportResult { path: dest.to_string_lossy().into_owned(), linked: 0, bundled: Vec::new(), skipped_disabled: 0, size: made.bytes })
 }
 
 #[cfg(test)]

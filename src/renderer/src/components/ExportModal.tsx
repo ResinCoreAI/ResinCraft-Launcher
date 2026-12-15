@@ -7,7 +7,7 @@ import { Modal, Segmented, Switch } from './ui'
 import { nextExportVersion } from './OwnPack'
 import { rich, t } from '../i18n'
 
-/** Exports an instance as a Modrinth .mrpack or CurseForge .zip. The player's own modpack starts from its saved details. */
+/** Exports an instance as a Modrinth .mrpack, a CurseForge .zip or a ResinCraft .resinpack (everything inside). The player's own modpack starts from its saved details. */
 export default function ExportModal({ inst, onClose }: { inst: Instance; onClose: () => void }) {
   const { activeAccount, settings, toast, info, refreshInstances } = useStore()
   const own = inst.ownPack
@@ -60,6 +60,9 @@ export default function ExportModal({ inst, onClose }: { inst: Instance; onClose
   }
 
   const site = format === 'mrpack' ? 'Modrinth' : 'CurseForge'
+  const resin = format === 'resinpack'
+  // A .resinpack carries the instance's mods, packs, shaders and configs; of the other files only worlds are a choice.
+  const shown = resin ? entries?.filter((e) => e.name === 'saves') : entries
 
   if (result)
     return (
@@ -79,9 +82,15 @@ export default function ExportModal({ inst, onClose }: { inst: Instance; onClose
         }
       >
         <ul className="export-summary">
-          <li>
-            <Check /> {rich('export.linked', { b: (s) => <b>{s}</b> }, { count: result.linked, site })}
-          </li>
+          {resin ? (
+            <li>
+              <Check /> {t('export.resinpackDone')}
+            </li>
+          ) : (
+            <li>
+              <Check /> {rich('export.linked', { b: (s) => <b>{s}</b> }, { count: result.linked, site })}
+            </li>
+          )}
           {result.bundled.length > 0 && (
             <li>
               <Info /> {rich('export.bundled', { b: (s) => <b>{s}</b> }, { count: result.bundled.length, site })}
@@ -124,11 +133,12 @@ export default function ExportModal({ inst, onClose }: { inst: Instance; onClose
           onChange={setFormat}
           options={[
             { value: 'mrpack', label: 'Modrinth (.mrpack)' },
-            { value: 'curseforge', label: 'CurseForge (.zip)' }
+            { value: 'curseforge', label: 'CurseForge (.zip)' },
+            { value: 'resinpack', label: 'ResinCraft (.resinpack)' }
           ]}
         />
         <span className="hint">
-          {format === 'mrpack' ? t('export.mrpackHint') : info?.curseforge ? t('export.curseforgeHint') : t('export.curseforgeOffline')}
+          {format === 'mrpack' ? t('export.mrpackHint') : resin ? t('export.resinpackHint') : info?.curseforge ? t('export.curseforgeHint') : t('export.curseforgeOffline')}
         </span>
       </div>
 
@@ -141,7 +151,7 @@ export default function ExportModal({ inst, onClose }: { inst: Instance; onClose
           <label htmlFor="ex-ver">{t('export.version')}</label>
           <input id="ex-ver" className="input mono" value={version} onChange={(e) => setVersion(e.target.value)} />
         </div>
-        {format === 'curseforge' ? (
+        {resin ? null : format === 'curseforge' ? (
           <div className="field">
             <label htmlFor="ex-author">{t('export.author')}</label>
             <input id="ex-author" className="input" value={author} onChange={(e) => setAuthor(e.target.value)} />
@@ -168,14 +178,14 @@ export default function ExportModal({ inst, onClose }: { inst: Instance; onClose
 
       <div className="field">
         <label>{t('export.alsoInclude')}</label>
-        <span className="hint">{t('export.alsoIncludeHint')}</span>
-        {!entries ? (
+        <span className="hint">{resin ? t('export.resinpackIncludeHint') : t('export.alsoIncludeHint')}</span>
+        {!shown ? (
           <Loader2 className="spin" />
-        ) : entries.length === 0 ? (
+        ) : shown.length === 0 ? (
           <span className="hint">{t('export.nothingElse')}</span>
         ) : (
           <div className="include-list">
-            {entries.map((e) => (
+            {shown.map((e) => (
               <label key={e.name} className={`include-row ${include.has(e.name) ? 'on' : ''}`}>
                 <input type="checkbox" checked={include.has(e.name)} onChange={() => toggle(e.name)} />
                 {e.isDir ? <Folder size={15} /> : <FileText size={15} />}
