@@ -2,14 +2,14 @@
 // changes and publishing them, history), the library's badge, and invites waiting on the Library page.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock, Copy, Crown, Download, Earth, ExternalLink, FolderOpen, History, KeyRound, Link2, Loader2, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2, Undo2, Upload, UserPlus, Users, X } from 'lucide-react'
-import type { Instance, SharedCategory, SharedCustomRole, SharedDiff, SharedInfo, SharedInvite, SharedListEntry, SharedMember, SharedPerm, SharedRole } from '@shared/types'
+import type { Instance, SharedCategory, SharedCustomRole, SharedDiff, SharedInfo, SharedInvite, SharedListEntry, SharedMember, SharedOnLeave, SharedPerm, SharedRole } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t, type Key } from '../i18n'
 import { timeAgo } from '../util'
 import { useChat } from '../chatState'
 import { markSeen, refreshShared, useShared } from '../sharedState'
-import { ConfirmModal, Modal, useCopy } from './ui'
+import { ConfirmModal, Modal, Segmented, useCopy } from './ui'
 import PlayerHead from './PlayerHead'
 import '../shared-instance.css'
 
@@ -398,6 +398,7 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
   const custom = share?.roles ?? []
   const [busy, setBusy] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<null | 'leave' | 'delete' | 'reset'>(null)
+  const { go, refreshInstances } = useStore()
   const run = async (what: string, f: () => Promise<unknown>, done?: string) => {
     setBusy(what)
     try {
@@ -412,6 +413,17 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
     }
   }
 
+  if (link.removed && link.removing) {
+    // Out of it, and its owner chose to remove copies: it goes once the game closes.
+    return (
+      <div className="card pad si-removed">
+        <h3>
+          <Clock /> {t('sharedInst.removed.removingTitle')}
+        </h3>
+        <p className="muted">{t('sharedInst.removed.removing', { name: link.name })}</p>
+      </div>
+    )
+  }
   if (link.removed) {
     return (
       <div className="card pad si-removed">
@@ -435,6 +447,8 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
     })
 
   const latest = share?.revisions[0]
+  // The owner's choice for members' copies when they're out (the relay's, else the last one seen here).
+  const onLeave: SharedOnLeave = share?.onLeave ?? link.onLeave ?? 'keep'
   return (
     <div className="si-panel">
       <div className="card si-head">
@@ -502,8 +516,22 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
             <Rename inst={inst} name={share?.name ?? link.name} run={run} />
             <div className="setting">
               <div className="text">
+                <b>{t('sharedInst.onLeave.title')}</b>
+                <span>{t('sharedInst.onLeave.hint')}</span>
+              </div>
+              <Segmented<SharedOnLeave>
+                value={onLeave}
+                options={[
+                  { value: 'keep', label: t('sharedInst.onLeave.keep'), disabled: !!busy || !share },
+                  { value: 'remove', label: t('sharedInst.onLeave.remove'), disabled: !!busy || !share }
+                ]}
+                onChange={(v) => v !== onLeave && void run('onLeave', () => api.sharedInst.setOnLeave(inst.id, v))}
+              />
+            </div>
+            <div className="setting">
+              <div className="text">
                 <b>{t('sharedInst.delete.title')}</b>
-                <span>{t('sharedInst.delete.hint')}</span>
+                <span>{onLeave === 'remove' ? t('sharedInst.delete.hintRemove') : t('sharedInst.delete.hint')}</span>
               </div>
               <button className="btn danger" onClick={() => setConfirm('delete')}>
                 <Trash2 /> {t('sharedInst.delete.button')}
@@ -514,7 +542,7 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
           <div className="setting">
             <div className="text">
               <b>{t('sharedInst.leave.title')}</b>
-              <span>{t('sharedInst.leave.hint')}</span>
+              <span>{onLeave === 'remove' ? t('sharedInst.leave.hintRemove') : t('sharedInst.leave.hint')}</span>
             </div>
             <button className="btn danger" onClick={() => setConfirm('leave')}>
               <LogOut /> {t('sharedInst.leave.button')}
@@ -524,10 +552,39 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
       </div>
 
       {confirm === 'leave' && (
-        <ConfirmModal title={t('sharedInst.leave.title')} body={t('sharedInst.leave.confirm', { name: link.name })} confirm={t('sharedInst.leave.button')} onClose={() => setConfirm(null)} onConfirm={() => run('leave', () => api.sharedInst.leave(inst.id))} />
+        <ConfirmModal
+          title={t('sharedInst.leave.title')}
+          body={onLeave === 'remove' ? t('sharedInst.leave.confirmRemove', { name: link.name, instance: inst.name }) : t('sharedInst.leave.confirm', { name: link.name })}
+          confirm={t('sharedInst.leave.button')}
+          onClose={() => setConfirm(null)}
+          onConfirm={async () => {
+            setBusy('leave')
+            try {
+              await api.sharedInst.leave(inst.id)
+              void refreshShared()
+              // Removed as the owner chose (not while the game runs): back to the library; a toast says where its own files went.
+              if (!(await api.instances.list()).some((i) => i.id === inst.id)) {
+                await refreshInstances()
+                go({ page: 'library' })
+                return
+              }
+              await reload()
+            } catch (e) {
+              toast(bad(e), 'error')
+            } finally {
+              setBusy(null)
+            }
+          }}
+        />
       )}
       {confirm === 'delete' && (
-        <ConfirmModal title={t('sharedInst.delete.title')} body={t('sharedInst.delete.confirm', { name: link.name })} confirm={t('sharedInst.delete.button')} onClose={() => setConfirm(null)} onConfirm={() => run('delete', () => api.sharedInst.delete(inst.id))} />
+        <ConfirmModal
+          title={t('sharedInst.delete.title')}
+          body={onLeave === 'remove' ? t('sharedInst.delete.confirmRemove', { name: link.name }) : t('sharedInst.delete.confirm', { name: link.name })}
+          confirm={t('sharedInst.delete.button')}
+          onClose={() => setConfirm(null)}
+          onConfirm={() => run('delete', () => api.sharedInst.delete(inst.id))}
+        />
       )}
       {confirm === 'reset' && (
         <ConfirmModal
@@ -664,6 +721,7 @@ function Members({ inst, info, run, busy }: { inst: Instance; info: SharedInfo; 
   const [who, setWho] = useState('')
   const [inviteRole, setInviteRole] = useState<SharedRole>('viewer')
   const [transfer, setTransfer] = useState<SharedMember | null>(null)
+  const [kicking, setKicking] = useState<SharedMember | null>(null)
   const roleChoices = (actor: SharedRole) => ['editor', 'moderator', 'viewer', ...custom.map((r) => r.id)].filter((r) => within(actor, r, custom))
   const inside = new Set([...share.members.map((m) => m.uuid), ...share.invites.map((i) => i.uuid)].map((u) => u.replace(/-/g, '')))
   const friends = chat.friends.friends.filter((f) => !inside.has(f.uuid.replace(/-/g, '')))
@@ -709,7 +767,7 @@ function Members({ inst, info, run, busy }: { inst: Instance; info: SharedInfo; 
               </button>
             )}
             {mayKick && (
-              <button className="btn ghost icon sm" title={t('sharedInst.members.kick')} aria-label={t('sharedInst.members.kick')} disabled={!!busy} onClick={() => void run('kick', () => api.sharedInst.kick(inst.id, m.uuid), t('sharedInst.members.kicked', { name: m.name }))}>
+              <button className="btn ghost icon sm" title={t('sharedInst.members.kick')} aria-label={t('sharedInst.members.kick')} disabled={!!busy} onClick={() => setKicking(m)}>
                 <X />
               </button>
             )}
@@ -759,6 +817,15 @@ function Members({ inst, info, run, busy }: { inst: Instance; info: SharedInfo; 
         </div>
       )}
       {mayInvite && <ShareCode inst={inst} info={info} run={run} busy={busy} choices={roleChoices(me)} />}
+      {kicking && (
+        <ConfirmModal
+          title={t('sharedInst.members.kick')}
+          body={t(share.onLeave === 'remove' ? 'sharedInst.members.kickConfirmRemove' : 'sharedInst.members.kickConfirmKeep', { name: kicking.name || kicking.uuid.slice(0, 8) })}
+          confirm={t('sharedInst.members.kickButton')}
+          onClose={() => setKicking(null)}
+          onConfirm={() => run('kick', () => api.sharedInst.kick(inst.id, kicking.uuid), t('sharedInst.members.kicked', { name: kicking.name })).then(() => setKicking(null))}
+        />
+      )}
       {transfer && (
         <ConfirmModal
           title={t('sharedInst.transfer.button')}
@@ -880,7 +947,7 @@ export function JoinByCode() {
  *  under its owner's account when a copy is deleted, so from here it downloads again (still owned, not a second
  *  share), updates, opens, or is deleted for everyone (left, for a member). */
 export function ShareManager() {
-  const { toast, go, refreshInstances } = useStore()
+  const { toast, go, refreshInstances, instances } = useStore()
   const { links } = useShared()
   const copy = useCopy()
   const [open, setOpen] = useState(false)
@@ -1027,7 +1094,7 @@ export function ShareManager() {
       {confirm?.kind === 'delete' && (
         <ConfirmModal
           title={t('sharedInst.manager.delete')}
-          body={t('sharedInst.manager.deleteConfirm', { name: confirm.share.name, id: confirm.share.id })}
+          body={t(confirm.share.onLeave === 'remove' ? 'sharedInst.manager.deleteConfirmRemove' : 'sharedInst.manager.deleteConfirm', { name: confirm.share.name, id: confirm.share.id })}
           confirm={t('sharedInst.manager.delete')}
           onClose={() => setConfirm(null)}
           onConfirm={() => run(`del:${confirm.share.id}`, () => api.sharedInst.deleteShare(confirm.share.id), t('sharedInst.manager.deleted', { name: confirm.share.name })).then(() => setConfirm(null))}
@@ -1036,7 +1103,11 @@ export function ShareManager() {
       {confirm?.kind === 'leave' && (
         <ConfirmModal
           title={t('sharedInst.leave.title')}
-          body={t('sharedInst.leave.confirm', { name: confirm.share.name })}
+          body={
+            confirm.share.onLeave === 'remove' && here[confirm.share.id]
+              ? t('sharedInst.leave.confirmRemove', { name: confirm.share.name, instance: instances.find((i) => i.id === here[confirm.share.id])?.name ?? confirm.share.name })
+              : t('sharedInst.leave.confirm', { name: confirm.share.name })
+          }
           confirm={t('sharedInst.leave.button')}
           onClose={() => setConfirm(null)}
           onConfirm={() => run(`leave:${confirm.share.id}`, () => api.sharedInst.leaveShare(confirm.share.id)).then(() => setConfirm(null))}
@@ -1201,7 +1272,9 @@ function HistoryList({ inst, info }: { inst: Instance; info: SharedInfo }) {
                 ? t('sharedInst.event.codeOff', { name: it.event.byName || '?' })
                 : it.event.kind === 'joined' && it.event.detail === 'code'
                   ? t('sharedInst.event.joinedCode', { name: it.event.byName || '?' })
-                  : t(`sharedInst.event.${it.event.kind}`, { name: it.event.byName || '?', target: it.event.targetName || '?', detail: it.event.detail })}
+                  : it.event.kind === 'settings'
+                    ? t(it.event.detail === 'onLeave=remove' ? 'sharedInst.event.onLeaveRemove' : 'sharedInst.event.onLeaveKeep', { name: it.event.byName || '?' })
+                    : t(`sharedInst.event.${it.event.kind}`, { name: it.event.byName || '?', target: it.event.targetName || '?', detail: it.event.detail })}
             </span>
             <span className="faint">{timeAgo(it.event.at * 1000)}</span>
           </div>

@@ -270,7 +270,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Właściciel {name}',
   'sharedInst.admin.stored': { one: '{size} w {count} pliku', few: '{size} w {count} plikach', many: '{size} w {count} plikach', other: '{size} w {count} pliku' },
   'sharedInst.admin.hasCode': 'Kod dołączenia włączony',
-  'sharedInst.admin.deleteConfirm': 'Usunąć {name} (ID {id}, właściciel {owner}) dla wszystkich? Nikt nie będzie mógł jej pobrać, a jej pliki zostaną usunięte z relaya, chyba że ma je inna instancja. Kopie na komputerach zostaną zwykłymi instancjami.'
+  'sharedInst.admin.deleteConfirm': 'Usunąć {name} (ID {id}, właściciel {owner}) dla wszystkich? Nikt nie będzie mógł jej pobrać, a jej pliki zostaną usunięte z relaya, chyba że ma je inna instancja. Kopie na komputerach zostaną zwykłymi instancjami.',
+
+  'sharedInst.removed.removingTitle': 'Ta kopia jest usuwana',
+  'sharedInst.removed.removing': 'Nie jesteś już w {name}, a właściciel wybrał usuwanie kopii. Ta kopia zostanie usunięta z tego komputera po zamknięciu gry. Twoje własne światy, zrzuty ekranu i ustawienia zostaną zachowane w folderze.',
+  'sharedInst.onLeave.title': 'Gdy ktoś odchodzi',
+  'sharedInst.onLeave.hint': 'Także gdy kogoś usuwasz lub przestajesz udostępniać. Ich własne światy, zrzuty ekranu i ustawienia są zawsze zachowywane.',
+  'sharedInst.onLeave.keep': 'Zachowują kopię',
+  'sharedInst.onLeave.remove': 'Kopia jest usuwana',
+  'sharedInst.delete.hintRemove': 'Usuwa udostępnioną instancję dla wszystkich. Kopie innych graczy zostaną usunięte z ich komputerów; Twoja zostanie zwykłą instancją.',
+  'sharedInst.delete.confirmRemove': 'Przestać udostępniać {name} wszystkim? Kopie innych graczy zostaną usunięte z ich komputerów, tak jak wybrałeś (ich własne światy, zrzuty ekranu i ustawienia zostaną zachowane). Twoja kopia zostanie zwykłą instancją, a udostępnione pliki zostaną usunięte z relaya.',
+  'sharedInst.leave.hintRemove': 'Właściciel wybrał usuwanie kopii: gdy odejdziesz, zostaniesz usunięty lub instancja zostanie usunięta, Twoja kopia zniknie z tego komputera. Twoje własne światy, zrzuty ekranu i ustawienia zostaną zachowane w folderze.',
+  'sharedInst.leave.confirmRemove': 'Opuścić {name}? Twoja kopia {instance} zostanie usunięta z tego komputera, tak jak wybrał właściciel. Twoje własne światy, zrzuty ekranu i ustawienia zostaną zachowane w folderze.',
+  'sharedInst.members.kickConfirmKeep': 'Usunąć {name} z udostępnionej instancji? Zachowa swoją kopię jako zwykłą instancję.',
+  'sharedInst.members.kickConfirmRemove': 'Usunąć {name} z udostępnionej instancji? Jego kopia zostanie usunięta z jego komputera, tak jak wybrałeś. Jego własne światy, zrzuty ekranu i ustawienia zostaną zachowane.',
+  'sharedInst.members.kickButton': 'Usuń',
+  'sharedInst.manager.deleteConfirmRemove': 'Usunąć {name} (ID {id}) dla wszystkich? Kopie innych graczy zostaną usunięte z ich komputerów, tak jak wybrałeś (ich własne światy, zrzuty ekranu i ustawienia zostaną zachowane). Kopie na Twoich komputerach zostaną zwykłymi instancjami, a pliki zostaną usunięte z relaya.',
+  'sharedInst.removedCopy.left': 'Opuściłeś {share}, więc {instance} usunięto z tego komputera, tak jak wybrał właściciel.',
+  'sharedInst.removedCopy.kicked': 'Usunięto Cię z {share}, więc {instance} usunięto z tego komputera, tak jak wybrał właściciel.',
+  'sharedInst.removedCopy.deleted': '{share} usunięto, więc {instance} usunięto z tego komputera, tak jak wybrał właściciel.',
+  'sharedInst.removedCopy.stayed': 'Nie jesteś już w {share}, którego właściciel usuwa kopie, ale nie udało się usunąć {instance}, więc zostaje zwykłą instancją: {error}',
+  'sharedInst.removedCopy.kept': 'Twoje własne światy, zrzuty ekranu i ustawienia są w osobnym folderze.',
+  'sharedInst.removedCopy.notRecycled': 'Nie ma jej w Koszu, więc mogła zostać usunięta na zawsze.',
+  'sharedInst.removedCopy.open': 'Otwórz zachowane pliki',
+  'sharedInst.admin.removesCopies': 'kopie usuwane po odejściu',
+  'sharedInst.event.onLeaveKeep': '{name} wybrał: członkowie zachowują kopie po odejściu',
+  'sharedInst.event.onLeaveRemove': '{name} wybrał: kopie członków są usuwane po odejściu'
 }
 
 export default dict

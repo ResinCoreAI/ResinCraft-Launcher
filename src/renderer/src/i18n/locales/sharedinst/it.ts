@@ -238,7 +238,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Proprietario {name}',
   'sharedInst.admin.stored': { one: '{size} in {count} file', other: '{size} in {count} file' },
   'sharedInst.admin.hasCode': 'Codice di accesso attivo',
-  'sharedInst.admin.deleteConfirm': 'Eliminare {name} (ID {id}, proprietario {owner}) per tutti? Nessuno potrà più scaricarla, e i suoi file vengono eliminati dal relay a meno che un\'altra istanza li abbia. Le copie sui PC restano istanze normali.'
+  'sharedInst.admin.deleteConfirm': 'Eliminare {name} (ID {id}, proprietario {owner}) per tutti? Nessuno potrà più scaricarla, e i suoi file vengono eliminati dal relay a meno che un\'altra istanza li abbia. Le copie sui PC restano istanze normali.',
+
+  'sharedInst.removed.removingTitle': 'Questa copia sta per essere rimossa',
+  'sharedInst.removed.removing': 'Non sei più in {name} e il proprietario ha scelto di rimuovere le copie. Questa copia viene rimossa da questo PC quando il gioco si chiude. I tuoi mondi, screenshot e impostazioni vengono conservati in una cartella.',
+  'sharedInst.onLeave.title': 'Quando qualcuno esce',
+  'sharedInst.onLeave.hint': 'Anche quando rimuovi qualcuno o smetti di condividere. I loro mondi, screenshot e impostazioni vengono sempre conservati.',
+  'sharedInst.onLeave.keep': 'Tengono la copia',
+  'sharedInst.onLeave.remove': 'La copia viene rimossa',
+  'sharedInst.delete.hintRemove': 'Elimina l’istanza condivisa per tutti. Le copie degli altri giocatori vengono rimosse dai loro PC; la tua resta un’istanza normale.',
+  'sharedInst.delete.confirmRemove': 'Smettere di condividere {name} per tutti? Le copie degli altri vengono rimosse dai loro PC, come hai scelto (i loro mondi, screenshot e impostazioni vengono conservati). La tua copia resta un’istanza normale e i file condivisi vengono eliminati dal relay.',
+  'sharedInst.leave.hintRemove': 'Il proprietario ha scelto di rimuovere le copie: se esci, vieni rimosso o l’istanza viene eliminata, la tua copia sparisce da questo PC. I tuoi mondi, screenshot e impostazioni vengono conservati in una cartella.',
+  'sharedInst.leave.confirmRemove': 'Uscire da {name}? La tua copia {instance} verrà rimossa da questo PC, come ha scelto il proprietario. I tuoi mondi, screenshot e impostazioni vengono conservati in una cartella.',
+  'sharedInst.members.kickConfirmKeep': 'Rimuovere {name} dall’istanza condivisa? Terrà la sua copia come istanza normale.',
+  'sharedInst.members.kickConfirmRemove': 'Rimuovere {name} dall’istanza condivisa? La sua copia verrà rimossa dal suo PC, come hai scelto. I suoi mondi, screenshot e impostazioni vengono conservati.',
+  'sharedInst.members.kickButton': 'Rimuovi',
+  'sharedInst.manager.deleteConfirmRemove': 'Eliminare {name} (ID {id}) per tutti? Le copie degli altri vengono rimosse dai loro PC, come hai scelto (i loro mondi, screenshot e impostazioni vengono conservati). Le copie sui tuoi PC restano istanze normali e i file vengono eliminati dal relay.',
+  'sharedInst.removedCopy.left': 'Sei uscito da {share}, quindi {instance} è stata rimossa da questo PC, come ha scelto il proprietario.',
+  'sharedInst.removedCopy.kicked': 'Sei stato rimosso da {share}, quindi {instance} è stata rimossa da questo PC, come ha scelto il proprietario.',
+  'sharedInst.removedCopy.deleted': '{share} è stata eliminata, quindi {instance} è stata rimossa da questo PC, come ha scelto il proprietario.',
+  'sharedInst.removedCopy.stayed': 'Non sei più in {share}, il cui proprietario rimuove le copie, ma {instance} non è stata rimossa e resta un’istanza normale: {error}',
+  'sharedInst.removedCopy.kept': 'I tuoi mondi, screenshot e impostazioni sono in una cartella a parte.',
+  'sharedInst.removedCopy.notRecycled': 'Non è nel Cestino, quindi potrebbe essere eliminata per sempre.',
+  'sharedInst.removedCopy.open': 'Apri i file conservati',
+  'sharedInst.admin.removesCopies': 'copie rimosse all’uscita',
+  'sharedInst.event.onLeaveKeep': '{name} ha scelto: i membri tengono la copia quando escono',
+  'sharedInst.event.onLeaveRemove': '{name} ha scelto: le copie dei membri vengono rimosse quando escono'
 }
 
 export default dict

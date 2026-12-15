@@ -2,8 +2,9 @@
 // waiting, and which copies updated on their own since the player last looked (a dot until their Share tab opens).
 // The chat sync (chatState.ts) hands over each share's newest revision, and copies behind it update at once.
 import { useSyncExternalStore } from 'react'
-import type { SharedLink } from '@shared/types'
+import type { SharedLink, SharedRemovedCopy } from '@shared/types'
 import { api } from './api'
+import { t } from './i18n'
 import { playSound } from './sounds'
 
 interface SharedView {
@@ -77,6 +78,34 @@ export function markSeen(instanceId: string) {
 }
 
 let pulling = false
+const goneAsked = new Set<string>()
+
+/** What a copy removed because its owner chose so says to its player (a toast, with the folder its own files went to). */
+export function removedCopyText(n: SharedRemovedCopy): string {
+  if (n.stayed) return t('sharedInst.removedCopy.stayed', { share: n.share, instance: n.instance, error: n.error ?? '?' })
+  const why = n.why === 'left' ? 'left' : n.why === 'deleted' ? 'deleted' : 'kicked'
+  return [
+    t(`sharedInst.removedCopy.${why}`, { share: n.share, instance: n.instance }),
+    n.kept ? t('sharedInst.removedCopy.kept') : '',
+    n.recycled ? '' : t('sharedInst.removedCopy.notRecycled')
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** Copies deleted because their owner chose so: each shown once, also the next start if the launcher was closed. */
+export function watchRemovedCopies(show: (n: SharedRemovedCopy) => void): () => void {
+  const drain = () =>
+    api.sharedInst
+      .removedCopies()
+      .then((list) => list.forEach(show))
+      .catch(() => {})
+  void drain()
+  return api.sharedInst.copyRemoved(() => {
+    void drain()
+    void refreshShared()
+  })
+}
 /** From each chat sync: the shares' newest revisions and the invites waiting. */
 export async function onRelaySync(revs: Record<string, number> | undefined, invites: number | undefined) {
   start()
@@ -87,7 +116,11 @@ export async function onRelaySync(revs: Record<string, number> | undefined, invi
   if (!revs || pulling) return
   if (!loaded) await refreshShared()
   const behind = Object.values(view.links).some((l) => revs[l.share] != null && (revs[l.share] > l.rev || l.pending))
-  if (!behind) return
+  // A copy whose share this account isn't in any more (left on another PC, removed, deleted): the engine reads what its
+  // owner chose for it. Once per share and start, so another account's copy doesn't ask on every sync.
+  const gone = Object.values(view.links).filter((l) => !l.removed && revs[l.share] == null && !goneAsked.has(l.share))
+  gone.forEach((l) => goneAsked.add(l.share))
+  if (!behind && !gone.length) return
   pulling = true
   try {
     const updated = await api.sharedInst.onRelay(revs)

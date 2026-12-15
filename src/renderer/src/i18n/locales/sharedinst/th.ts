@@ -237,7 +237,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'เจ้าของ {name}',
   'sharedInst.admin.stored': { other: '{size} ใน {count} ไฟล์' },
   'sharedInst.admin.hasCode': 'เปิดรหัสเข้าร่วมอยู่',
-  'sharedInst.admin.deleteConfirm': 'ลบ {name} (ID {id}, เจ้าของ {owner}) สำหรับทุกคนไหม? จะไม่มีใครดาวน์โหลดได้อีก และไฟล์ของมันจะถูกลบจากรีเลย์ ยกเว้นอินสแตนซ์อื่นยังใช้อยู่ สำเนาบนพีซีจะยังเป็นอินสแตนซ์ปกติ'
+  'sharedInst.admin.deleteConfirm': 'ลบ {name} (ID {id}, เจ้าของ {owner}) สำหรับทุกคนไหม? จะไม่มีใครดาวน์โหลดได้อีก และไฟล์ของมันจะถูกลบจากรีเลย์ ยกเว้นอินสแตนซ์อื่นยังใช้อยู่ สำเนาบนพีซีจะยังเป็นอินสแตนซ์ปกติ',
+
+  'sharedInst.removed.removingTitle': 'กำลังลบสำเนานี้',
+  'sharedInst.removed.removing': 'คุณไม่ได้อยู่ใน {name} แล้ว และเจ้าของเลือกให้ลบสำเนา สำเนานี้จะถูกลบจากพีซีนี้เมื่อปิดเกม โลก ภาพหน้าจอ และการตั้งค่าของคุณเองจะเก็บไว้ในโฟลเดอร์',
+  'sharedInst.onLeave.title': 'เมื่อมีคนออก',
+  'sharedInst.onLeave.hint': 'รวมถึงเมื่อคุณเอาใครออกหรือเลิกแชร์ โลก ภาพหน้าจอ และการตั้งค่าของเขาเองจะเก็บไว้เสมอ',
+  'sharedInst.onLeave.keep': 'เก็บสำเนาไว้',
+  'sharedInst.onLeave.remove': 'ลบสำเนา',
+  'sharedInst.delete.hintRemove': 'ลบอินสแตนซ์ที่แชร์สำหรับทุกคน สำเนาของผู้เล่นคนอื่นจะถูกลบจากพีซีของเขา ส่วนของคุณยังเป็นอินสแตนซ์ปกติ',
+  'sharedInst.delete.confirmRemove': 'เลิกแชร์ {name} สำหรับทุกคนไหม? สำเนาของผู้เล่นคนอื่นจะถูกลบจากพีซีของเขาตามที่คุณเลือก (โลก ภาพหน้าจอ และการตั้งค่าของเขาเองจะเก็บไว้) สำเนาของคุณยังเป็นอินสแตนซ์ปกติ และไฟล์ที่แชร์จะถูกลบจากรีเลย์',
+  'sharedInst.leave.hintRemove': 'เจ้าของเลือกให้ลบสำเนา: ถ้าคุณออก ถูกเอาออก หรืออินสแตนซ์ถูกลบ สำเนาของคุณจะหายจากพีซีนี้ โลก ภาพหน้าจอ และการตั้งค่าของคุณเองจะเก็บไว้ในโฟลเดอร์',
+  'sharedInst.leave.confirmRemove': 'ออกจาก {name} ไหม? สำเนา {instance} ของคุณจะถูกลบจากพีซีนี้ตามที่เจ้าของเลือก โลก ภาพหน้าจอ และการตั้งค่าของคุณเองจะเก็บไว้ในโฟลเดอร์',
+  'sharedInst.members.kickConfirmKeep': 'เอา {name} ออกจากอินสแตนซ์ที่แชร์ไหม? เขายังเก็บสำเนาไว้เป็นอินสแตนซ์ปกติ',
+  'sharedInst.members.kickConfirmRemove': 'เอา {name} ออกจากอินสแตนซ์ที่แชร์ไหม? สำเนาของเขาจะถูกลบจากพีซีของเขาตามที่คุณเลือก โลก ภาพหน้าจอ และการตั้งค่าของเขาเองจะเก็บไว้',
+  'sharedInst.members.kickButton': 'เอาออก',
+  'sharedInst.manager.deleteConfirmRemove': 'ลบ {name} (ID {id}) สำหรับทุกคนไหม? สำเนาของผู้เล่นคนอื่นจะถูกลบจากพีซีของเขาตามที่คุณเลือก (โลก ภาพหน้าจอ และการตั้งค่าของเขาเองจะเก็บไว้) สำเนาบนพีซีของคุณยังเป็นอินสแตนซ์ปกติ และไฟล์จะถูกลบจากรีเลย์',
+  'sharedInst.removedCopy.left': 'คุณออกจาก {share} แล้ว จึงลบ {instance} จากพีซีนี้ตามที่เจ้าของเลือก',
+  'sharedInst.removedCopy.kicked': 'คุณถูกเอาออกจาก {share} จึงลบ {instance} จากพีซีนี้ตามที่เจ้าของเลือก',
+  'sharedInst.removedCopy.deleted': '{share} ถูกลบแล้ว จึงลบ {instance} จากพีซีนี้ตามที่เจ้าของเลือก',
+  'sharedInst.removedCopy.stayed': 'คุณไม่ได้อยู่ใน {share} แล้ว (เจ้าของเลือกลบสำเนา) แต่ลบ {instance} ไม่ได้ จึงยังเป็นอินสแตนซ์ปกติ: {error}',
+  'sharedInst.removedCopy.kept': 'โลก ภาพหน้าจอ และการตั้งค่าของคุณเองอยู่ในโฟลเดอร์แยก',
+  'sharedInst.removedCopy.notRecycled': 'ไม่อยู่ในถังรีไซเคิล จึงอาจถูกลบถาวรแล้ว',
+  'sharedInst.removedCopy.open': 'เปิดไฟล์ที่เก็บไว้',
+  'sharedInst.admin.removesCopies': 'ลบสำเนาเมื่อออก',
+  'sharedInst.event.onLeaveKeep': '{name} เลือก: สมาชิกเก็บสำเนาไว้เมื่อออก',
+  'sharedInst.event.onLeaveRemove': '{name} เลือก: ลบสำเนาของสมาชิกเมื่อออก'
 }
 
 export default dict

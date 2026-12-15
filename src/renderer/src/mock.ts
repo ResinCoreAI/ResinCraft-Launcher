@@ -1045,6 +1045,9 @@ export function mockApi(): ResinApi {
       () => instances,
       (inst) => {
         instances = [inst, ...instances]
+      },
+      (id) => {
+        instances = instances.filter((i) => i.id !== id)
       }
     ),
     on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: (cb) => {

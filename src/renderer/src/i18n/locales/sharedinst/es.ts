@@ -238,7 +238,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Dueño: {name}',
   'sharedInst.admin.stored': { one: '{size} en {count} archivo', other: '{size} en {count} archivos' },
   'sharedInst.admin.hasCode': 'Código para unirse activo',
-  'sharedInst.admin.deleteConfirm': '¿Eliminar {name} (ID {id}, dueño {owner}) para todos? Nadie podrá descargarla, y sus archivos se borran del relay salvo que otra instancia los tenga. Las copias en PCs quedan como instancias normales.'
+  'sharedInst.admin.deleteConfirm': '¿Eliminar {name} (ID {id}, dueño {owner}) para todos? Nadie podrá descargarla, y sus archivos se borran del relay salvo que otra instancia los tenga. Las copias en PCs quedan como instancias normales.',
+
+  'sharedInst.removed.removingTitle': 'Se está quitando esta copia',
+  'sharedInst.removed.removing': 'Ya no estás en {name} y su dueño eligió quitar las copias. Esta copia se quita de este PC cuando se cierre el juego. Tus propios mundos, capturas y ajustes se guardan en una carpeta.',
+  'sharedInst.onLeave.title': 'Cuando alguien se va',
+  'sharedInst.onLeave.hint': 'También cuando quitas a alguien o dejas de compartir. Sus propios mundos, capturas y ajustes siempre se guardan.',
+  'sharedInst.onLeave.keep': 'Conservan su copia',
+  'sharedInst.onLeave.remove': 'Su copia se quita',
+  'sharedInst.delete.hintRemove': 'Elimina la instancia compartida para todos. Las copias de los demás jugadores se quitan de sus PC; la tuya queda como instancia normal.',
+  'sharedInst.delete.confirmRemove': '¿Dejar de compartir {name} para todos? Las copias de los demás se quitan de sus PC, como elegiste (sus propios mundos, capturas y ajustes se guardan). Tu copia queda como instancia normal y los archivos compartidos se borran del relay.',
+  'sharedInst.leave.hintRemove': 'El dueño eligió quitar las copias: si te vas, te quitan o se elimina la instancia, tu copia desaparece de este PC. Tus propios mundos, capturas y ajustes se guardan en una carpeta.',
+  'sharedInst.leave.confirmRemove': '¿Salir de {name}? Tu copia {instance} se quitará de este PC, como eligió el dueño. Tus propios mundos, capturas y ajustes se guardan en una carpeta.',
+  'sharedInst.members.kickConfirmKeep': '¿Quitar a {name} de la instancia compartida? Conserva su copia como instancia normal.',
+  'sharedInst.members.kickConfirmRemove': '¿Quitar a {name} de la instancia compartida? Su copia se quitará de su PC, como elegiste. Sus propios mundos, capturas y ajustes se guardan.',
+  'sharedInst.members.kickButton': 'Quitar',
+  'sharedInst.manager.deleteConfirmRemove': '¿Eliminar {name} (ID {id}) para todos? Las copias de los demás se quitan de sus PC, como elegiste (sus propios mundos, capturas y ajustes se guardan). Las copias en tus PC quedan como instancias normales y sus archivos se borran del relay.',
+  'sharedInst.removedCopy.left': 'Saliste de {share}, así que {instance} se quitó de este PC, como eligió su dueño.',
+  'sharedInst.removedCopy.kicked': 'Te quitaron de {share}, así que {instance} se quitó de este PC, como eligió su dueño.',
+  'sharedInst.removedCopy.deleted': '{share} se eliminó, así que {instance} se quitó de este PC, como eligió su dueño.',
+  'sharedInst.removedCopy.stayed': 'Ya no estás en {share}, cuyo dueño quita las copias, pero {instance} no se pudo quitar y queda como instancia normal: {error}',
+  'sharedInst.removedCopy.kept': 'Tus propios mundos, capturas y ajustes están en una carpeta aparte.',
+  'sharedInst.removedCopy.notRecycled': 'No está en la papelera, así que puede haberse borrado para siempre.',
+  'sharedInst.removedCopy.open': 'Abrir archivos guardados',
+  'sharedInst.admin.removesCopies': 'las copias se quitan al salir',
+  'sharedInst.event.onLeaveKeep': '{name} eligió: los miembros conservan su copia al salir',
+  'sharedInst.event.onLeaveRemove': '{name} eligió: las copias de los miembros se quitan al salir'
 }
 
 export default dict

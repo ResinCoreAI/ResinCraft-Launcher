@@ -583,6 +583,10 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       onRelay: fn('sharedInst:onRelay'),
       syncNow: fn('sharedInst:syncNow'),
       syncChanged: on('sharedInst:sync'),
+      setOnLeave: fn('sharedInst:setOnLeave'),
+      removedCopies: fn('sharedInst:removedCopies'),
+      copyRemoved: on('sharedInst:removedCopy'),
+      openKept: fn('sharedInst:openKept'),
       changed: on('sharedInst:changed')
     },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },

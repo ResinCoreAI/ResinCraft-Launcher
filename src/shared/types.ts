@@ -4786,6 +4786,28 @@ export interface SharedLink {
   conflicts: string[]
   /** Live sync of this copy's own changes (null until first looked at). */
   sync?: SharedSync | null
+  /** The owner's choice for this copy when this account is out of the share: kept as a normal instance, or removed. */
+  onLeave: SharedOnLeave
+  /** Out of the share, and this copy is deleted once the game closes. */
+  removing: boolean
+}
+/** What happens to a member's copy when they leave, are removed or the share is deleted (the owner picks). */
+export type SharedOnLeave = 'keep' | 'remove'
+/** A copy deleted because its owner chose so: shown once (the next start too, if the launcher wasn't open). */
+export interface SharedRemovedCopy {
+  instance: string
+  share: string
+  why: 'left' | 'kicked' | 'deleted' | string
+  /** Unix seconds. */
+  at: number
+  /** The folder its own worlds, screenshots and settings went to (null: it had none). */
+  kept: string | null
+  keptItems: string[]
+  /** Checked to be in the Recycle Bin. */
+  recycled: boolean
+  /** Not deleted (a removable disk with no Recycle Bin, or an error): it stays as a normal instance. */
+  stayed: boolean
+  error: string | null
 }
 /** Live sync: this copy's own changes go to everyone on their own, no Publish button. */
 export interface SharedSync {
@@ -4832,7 +4854,7 @@ export interface SharedEvent {
   at: number
   by: string
   byName: string
-  kind: 'created' | 'invited' | 'joined' | 'declined' | 'kicked' | 'left' | 'role' | 'roles' | 'transferred' | 'renamed' | 'code'
+  kind: 'created' | 'invited' | 'joined' | 'declined' | 'kicked' | 'left' | 'role' | 'roles' | 'transferred' | 'renamed' | 'code' | 'settings'
   target: string
   targetName: string
   detail: string
@@ -4855,6 +4877,8 @@ export interface SharedDetails {
   code?: string | null
   codeRole?: SharedRole | null
   codeRoleName?: string | null
+  /** The owner's choice for members' copies when they're out (relays from before: missing, which means keep). */
+  onLeave?: SharedOnLeave
 }
 export type SharedCategory = 'mods' | 'resourcepacks' | 'shaders' | 'configs' | 'worlds'
 export interface SharedFileChange {
@@ -4919,6 +4943,8 @@ export interface SharedListEntry {
   /** Unix seconds (older relays leave them out). */
   created?: number
   updated?: number
+  /** The owner's choice for members' copies when they're out (older relays leave it out: keep). */
+  onLeave?: SharedOnLeave
 }
 export interface SharedInvite {
   id: string
@@ -4990,6 +5016,14 @@ export interface SharedInstApi {
   syncNow(instanceId: string): Promise<void>
   /** Live sync's state of a copy changed. */
   syncChanged(cb: (e: { instanceId: string; sync: SharedSync }) => void): () => void
+  /** The owner: what happens to members' copies when they leave, are removed or the share is deleted. */
+  setOnLeave(instanceId: string, value: SharedOnLeave): Promise<unknown>
+  /** Copies deleted since last asked (each is returned once). */
+  removedCopies(): Promise<SharedRemovedCopy[]>
+  /** A copy was deleted just now. */
+  copyRemoved(cb: (n: SharedRemovedCopy) => void): () => void
+  /** Opens the folder a removed copy's own files went to. */
+  openKept(path: string): Promise<void>
   /** The chat sync's `shares`: copies behind it update now. Returns the instances that updated. */
   onRelay(revs: Record<string, number>): Promise<string[]>
   /** A shared copy changed (updated, published, its share changed). */

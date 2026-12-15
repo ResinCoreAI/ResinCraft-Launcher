@@ -238,7 +238,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Sahibi {name}',
   'sharedInst.admin.stored': { one: '{count} dosyada {size}', other: '{count} dosyada {size}' },
   'sharedInst.admin.hasCode': 'Katılma kodu açık',
-  'sharedInst.admin.deleteConfirm': '{name} (ID {id}, sahibi {owner}) herkes için silinsin mi? Artık kimse indiremez ve başka bir profil tutmuyorsa dosyaları relay\'den silinir. Bilgisayarlardaki kopyalar normal profil olarak kalır.'
+  'sharedInst.admin.deleteConfirm': '{name} (ID {id}, sahibi {owner}) herkes için silinsin mi? Artık kimse indiremez ve başka bir profil tutmuyorsa dosyaları relay\'den silinir. Bilgisayarlardaki kopyalar normal profil olarak kalır.',
+
+  'sharedInst.removed.removingTitle': 'Bu kopya kaldırılıyor',
+  'sharedInst.removed.removing': 'Artık {name} içinde değilsin ve sahibi kopyaların kaldırılmasını seçti. Bu kopya oyun kapanınca bu bilgisayardan kaldırılır. Kendi dünyaların, ekran görüntülerin ve ayarların bir klasörde saklanır.',
+  'sharedInst.onLeave.title': 'Biri ayrılınca',
+  'sharedInst.onLeave.hint': 'Birini çıkardığında ya da paylaşmayı bıraktığında da. Kendi dünyaları, ekran görüntüleri ve ayarları her zaman saklanır.',
+  'sharedInst.onLeave.keep': 'Kopyaları kalır',
+  'sharedInst.onLeave.remove': 'Kopyaları kaldırılır',
+  'sharedInst.delete.hintRemove': 'Paylaşılan profili herkes için siler. Diğer oyuncuların kopyaları bilgisayarlarından kaldırılır; seninki normal profil olarak kalır.',
+  'sharedInst.delete.confirmRemove': '{name} herkes için paylaşılmayı bıraksın mı? Diğer oyuncuların kopyaları seçtiğin gibi bilgisayarlarından kaldırılır (kendi dünyaları, ekran görüntüleri ve ayarları saklanır). Senin kopyan normal profil olarak kalır ve paylaşılan dosyalar relay\'den silinir.',
+  'sharedInst.leave.hintRemove': 'Sahibi kopyaların kaldırılmasını seçti: ayrılırsan, çıkarılırsan ya da profil silinirse kopyan bu bilgisayardan gider. Kendi dünyaların, ekran görüntülerin ve ayarların bir klasörde saklanır.',
+  'sharedInst.leave.confirmRemove': '{name} grubundan ayrılınsın mı? {instance} kopyan sahibinin seçtiği gibi bu bilgisayardan kaldırılacak. Kendi dünyaların, ekran görüntülerin ve ayarların bir klasörde saklanır.',
+  'sharedInst.members.kickConfirmKeep': '{name} paylaşılan profilden çıkarılsın mı? Kopyası normal profil olarak kalır.',
+  'sharedInst.members.kickConfirmRemove': '{name} paylaşılan profilden çıkarılsın mı? Kopyası seçtiğin gibi bilgisayarından kaldırılacak. Kendi dünyaları, ekran görüntüleri ve ayarları saklanır.',
+  'sharedInst.members.kickButton': 'Çıkar',
+  'sharedInst.manager.deleteConfirmRemove': '{name} (ID {id}) herkes için silinsin mi? Diğer oyuncuların kopyaları seçtiğin gibi bilgisayarlarından kaldırılır (kendi dünyaları, ekran görüntüleri ve ayarları saklanır). Senin bilgisayarlarındaki kopyalar normal profil olarak kalır ve dosyaları relay\'den silinir.',
+  'sharedInst.removedCopy.left': '{share} grubundan ayrıldın, bu yüzden {instance} sahibinin seçtiği gibi bu bilgisayardan kaldırıldı.',
+  'sharedInst.removedCopy.kicked': '{share} grubundan çıkarıldın, bu yüzden {instance} sahibinin seçtiği gibi bu bilgisayardan kaldırıldı.',
+  'sharedInst.removedCopy.deleted': '{share} silindi, bu yüzden {instance} sahibinin seçtiği gibi bu bilgisayardan kaldırıldı.',
+  'sharedInst.removedCopy.stayed': 'Artık {share} içinde değilsin (sahibi kopyaları kaldırıyor) ama {instance} kaldırılamadı, normal profil olarak kalıyor: {error}',
+  'sharedInst.removedCopy.kept': 'Kendi dünyaların, ekran görüntülerin ve ayarların ayrı bir klasörde.',
+  'sharedInst.removedCopy.notRecycled': 'Geri Dönüşüm Kutusu\'nda değil, kalıcı olarak silinmiş olabilir.',
+  'sharedInst.removedCopy.open': 'Saklanan dosyaları aç',
+  'sharedInst.admin.removesCopies': 'ayrılınca kopyalar kaldırılır',
+  'sharedInst.event.onLeaveKeep': '{name} seçti: üyeler ayrılınca kopyalarını tutar',
+  'sharedInst.event.onLeaveRemove': '{name} seçti: üyeler ayrılınca kopyaları kaldırılır'
 }
 
 export default dict

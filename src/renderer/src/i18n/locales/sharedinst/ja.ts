@@ -237,7 +237,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'オーナー {name}',
   'sharedInst.admin.stored': { other: '{size}（{count} ファイル）' },
   'sharedInst.admin.hasCode': '参加コードあり',
-  'sharedInst.admin.deleteConfirm': '{name}（ID {id}、オーナー {owner}）を全員分削除しますか？誰もダウンロードできなくなり、他のインスタンスが使っていないファイルはリレーから削除されます。PCにあるコピーは通常のインスタンスとして残ります。'
+  'sharedInst.admin.deleteConfirm': '{name}（ID {id}、オーナー {owner}）を全員分削除しますか？誰もダウンロードできなくなり、他のインスタンスが使っていないファイルはリレーから削除されます。PCにあるコピーは通常のインスタンスとして残ります。',
+
+  'sharedInst.removed.removingTitle': 'このコピーを削除しています',
+  'sharedInst.removed.removing': '{name}のメンバーではなくなり、オーナーはコピーを削除する設定にしています。ゲームを閉じるとこのコピーはこのPCから削除されます。自分のワールド、スクリーンショット、設定はフォルダーに残します。',
+  'sharedInst.onLeave.title': 'メンバーが抜けたとき',
+  'sharedInst.onLeave.hint': 'メンバーを外したときや共有をやめたときも同じです。本人のワールド、スクリーンショット、設定は常に残ります。',
+  'sharedInst.onLeave.keep': 'コピーを残す',
+  'sharedInst.onLeave.remove': 'コピーを削除',
+  'sharedInst.delete.hintRemove': '全員の共有インスタンスを削除します。他のプレイヤーのコピーは各自のPCから削除され、あなたのコピーは通常のインスタンスとして残ります。',
+  'sharedInst.delete.confirmRemove': '全員に対して{name}の共有をやめますか？設定どおり、他のプレイヤーのコピーは各自のPCから削除されます（本人のワールド、スクリーンショット、設定は残ります）。あなたのコピーは通常のインスタンスとして残り、共有ファイルはリレーから削除されます。',
+  'sharedInst.leave.hintRemove': 'オーナーはコピーを削除する設定にしています。抜ける、外される、または共有が削除されると、このPCのコピーは削除されます。自分のワールド、スクリーンショット、設定はフォルダーに残します。',
+  'sharedInst.leave.confirmRemove': '{name}から抜けますか？オーナーの設定により、{instance}のコピーはこのPCから削除されます。自分のワールド、スクリーンショット、設定はフォルダーに残します。',
+  'sharedInst.members.kickConfirmKeep': '{name}を共有インスタンスから外しますか？本人のコピーは通常のインスタンスとして残ります。',
+  'sharedInst.members.kickConfirmRemove': '{name}を共有インスタンスから外しますか？設定どおり、本人のPCからコピーが削除されます。本人のワールド、スクリーンショット、設定は残ります。',
+  'sharedInst.members.kickButton': '外す',
+  'sharedInst.manager.deleteConfirmRemove': '{name}（ID {id}）を全員分削除しますか？設定どおり、他のプレイヤーのコピーは各自のPCから削除されます（本人のワールド、スクリーンショット、設定は残ります）。あなたのPCのコピーは通常のインスタンスとして残り、ファイルはリレーから削除されます。',
+  'sharedInst.removedCopy.left': '{share}から抜けたため、オーナーの設定により{instance}はこのPCから削除されました。',
+  'sharedInst.removedCopy.kicked': '{share}から外されたため、オーナーの設定により{instance}はこのPCから削除されました。',
+  'sharedInst.removedCopy.deleted': '{share}が削除されたため、オーナーの設定により{instance}はこのPCから削除されました。',
+  'sharedInst.removedCopy.stayed': '{share}のメンバーではなくなりました（オーナーはコピーを削除する設定）が、{instance}は削除できなかったため通常のインスタンスとして残ります: {error}',
+  'sharedInst.removedCopy.kept': '自分のワールド、スクリーンショット、設定は別のフォルダーに残してあります。',
+  'sharedInst.removedCopy.notRecycled': 'ごみ箱にないため、完全に削除された可能性があります。',
+  'sharedInst.removedCopy.open': '残したファイルを開く',
+  'sharedInst.admin.removesCopies': '抜けるとコピーを削除',
+  'sharedInst.event.onLeaveKeep': '{name}が設定: 抜けたメンバーのコピーは残す',
+  'sharedInst.event.onLeaveRemove': '{name}が設定: 抜けたメンバーのコピーは削除'
 }
 
 export default dict

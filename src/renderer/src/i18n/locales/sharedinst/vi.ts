@@ -237,7 +237,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Chủ {name}',
   'sharedInst.admin.stored': { other: '{size} trong {count} tệp' },
   'sharedInst.admin.hasCode': 'Đang bật mã tham gia',
-  'sharedInst.admin.deleteConfirm': 'Xóa {name} (ID {id}, chủ {owner}) cho mọi người? Không ai tải được nữa, và các tệp của nó bị xóa khỏi relay trừ khi bản cài khác đang giữ. Bản sao trên máy vẫn là bản cài bình thường.'
+  'sharedInst.admin.deleteConfirm': 'Xóa {name} (ID {id}, chủ {owner}) cho mọi người? Không ai tải được nữa, và các tệp của nó bị xóa khỏi relay trừ khi bản cài khác đang giữ. Bản sao trên máy vẫn là bản cài bình thường.',
+
+  'sharedInst.removed.removingTitle': 'Bản sao này đang được gỡ',
+  'sharedInst.removed.removing': 'Bạn không còn trong {name}, và chủ đã chọn gỡ các bản sao. Bản sao này sẽ được gỡ khỏi máy này khi game đóng. Thế giới, ảnh chụp màn hình và cài đặt của riêng bạn được giữ trong một thư mục.',
+  'sharedInst.onLeave.title': 'Khi có người rời đi',
+  'sharedInst.onLeave.hint': 'Cả khi bạn gỡ ai đó hoặc ngừng chia sẻ. Thế giới, ảnh chụp và cài đặt của riêng họ luôn được giữ lại.',
+  'sharedInst.onLeave.keep': 'Họ giữ bản sao',
+  'sharedInst.onLeave.remove': 'Bản sao bị gỡ',
+  'sharedInst.delete.hintRemove': 'Xóa bản cài đặt chia sẻ cho mọi người. Bản sao của người chơi khác bị gỡ khỏi máy của họ; bản của bạn vẫn là bản cài đặt thường.',
+  'sharedInst.delete.confirmRemove': 'Ngừng chia sẻ {name} cho mọi người? Bản sao của người chơi khác bị gỡ khỏi máy của họ theo lựa chọn của bạn (thế giới, ảnh chụp và cài đặt của riêng họ được giữ). Bản của bạn vẫn là bản cài đặt thường, và tệp chia sẻ bị xóa khỏi relay.',
+  'sharedInst.leave.hintRemove': 'Chủ đã chọn gỡ các bản sao: nếu bạn rời đi, bị gỡ hoặc bản chia sẻ bị xóa, bản sao của bạn sẽ biến mất khỏi máy này. Thế giới, ảnh chụp màn hình và cài đặt của riêng bạn được giữ trong một thư mục.',
+  'sharedInst.leave.confirmRemove': 'Rời {name}? Bản sao {instance} của bạn sẽ bị gỡ khỏi máy này theo lựa chọn của chủ. Thế giới, ảnh chụp màn hình và cài đặt của riêng bạn được giữ trong một thư mục.',
+  'sharedInst.members.kickConfirmKeep': 'Gỡ {name} khỏi bản cài đặt chia sẻ? Họ giữ bản sao như bản cài đặt thường.',
+  'sharedInst.members.kickConfirmRemove': 'Gỡ {name} khỏi bản cài đặt chia sẻ? Bản sao của họ sẽ bị gỡ khỏi máy họ theo lựa chọn của bạn. Thế giới, ảnh chụp và cài đặt của riêng họ được giữ.',
+  'sharedInst.members.kickButton': 'Gỡ',
+  'sharedInst.manager.deleteConfirmRemove': 'Xóa {name} (ID {id}) cho mọi người? Bản sao của người chơi khác bị gỡ khỏi máy của họ theo lựa chọn của bạn (thế giới, ảnh chụp và cài đặt của riêng họ được giữ). Bản sao trên máy của bạn vẫn là bản cài đặt thường, và tệp bị xóa khỏi relay.',
+  'sharedInst.removedCopy.left': 'Bạn đã rời {share}, nên {instance} đã được gỡ khỏi máy này theo lựa chọn của chủ.',
+  'sharedInst.removedCopy.kicked': 'Bạn đã bị gỡ khỏi {share}, nên {instance} đã được gỡ khỏi máy này theo lựa chọn của chủ.',
+  'sharedInst.removedCopy.deleted': '{share} đã bị xóa, nên {instance} đã được gỡ khỏi máy này theo lựa chọn của chủ.',
+  'sharedInst.removedCopy.stayed': 'Bạn không còn trong {share} (chủ chọn gỡ bản sao), nhưng không gỡ được {instance} nên nó vẫn là bản cài đặt thường: {error}',
+  'sharedInst.removedCopy.kept': 'Thế giới, ảnh chụp màn hình và cài đặt của riêng bạn nằm trong một thư mục riêng.',
+  'sharedInst.removedCopy.notRecycled': 'Nó không có trong Thùng rác, nên có thể đã bị xóa vĩnh viễn.',
+  'sharedInst.removedCopy.open': 'Mở tệp đã giữ',
+  'sharedInst.admin.removesCopies': 'gỡ bản sao khi rời đi',
+  'sharedInst.event.onLeaveKeep': '{name} đã chọn: thành viên giữ bản sao khi rời đi',
+  'sharedInst.event.onLeaveRemove': '{name} đã chọn: bản sao của thành viên bị gỡ khi rời đi'
 }
 
 export default dict

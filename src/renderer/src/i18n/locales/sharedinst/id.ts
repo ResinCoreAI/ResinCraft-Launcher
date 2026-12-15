@@ -237,7 +237,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Pemilik {name}',
   'sharedInst.admin.stored': { other: '{size} dalam {count} file' },
   'sharedInst.admin.hasCode': 'Kode gabung aktif',
-  'sharedInst.admin.deleteConfirm': 'Hapus {name} (ID {id}, pemilik {owner}) untuk semua orang? Tidak ada yang bisa mengunduhnya lagi, dan file-nya dihapus dari relay kecuali instance lain memilikinya. Salinan di PC tetap menjadi instance biasa.'
+  'sharedInst.admin.deleteConfirm': 'Hapus {name} (ID {id}, pemilik {owner}) untuk semua orang? Tidak ada yang bisa mengunduhnya lagi, dan file-nya dihapus dari relay kecuali instance lain memilikinya. Salinan di PC tetap menjadi instance biasa.',
+
+  'sharedInst.removed.removingTitle': 'Salinan ini sedang dihapus',
+  'sharedInst.removed.removing': 'Anda tidak lagi di {name}, dan pemiliknya memilih menghapus salinan. Salinan ini dihapus dari PC ini setelah game ditutup. Dunia, tangkapan layar, dan pengaturan milik Anda disimpan di sebuah folder.',
+  'sharedInst.onLeave.title': 'Saat seseorang keluar',
+  'sharedInst.onLeave.hint': 'Juga saat Anda mengeluarkan seseorang atau berhenti berbagi. Dunia, tangkapan layar, dan pengaturan milik mereka selalu disimpan.',
+  'sharedInst.onLeave.keep': 'Salinan tetap ada',
+  'sharedInst.onLeave.remove': 'Salinan dihapus',
+  'sharedInst.delete.hintRemove': 'Menghapus instance bersama untuk semua orang. Salinan pemain lain dihapus dari PC mereka; milik Anda tetap sebagai instance biasa.',
+  'sharedInst.delete.confirmRemove': 'Berhenti berbagi {name} untuk semua orang? Salinan pemain lain dihapus dari PC mereka sesuai pilihan Anda (dunia, tangkapan layar, dan pengaturan mereka tetap disimpan). Salinan Anda tetap sebagai instance biasa, dan file bersama dihapus dari relay.',
+  'sharedInst.leave.hintRemove': 'Pemilik memilih menghapus salinan: jika Anda keluar, dikeluarkan, atau instance dihapus, salinan Anda hilang dari PC ini. Dunia, tangkapan layar, dan pengaturan milik Anda disimpan di sebuah folder.',
+  'sharedInst.leave.confirmRemove': 'Keluar dari {name}? Salinan {instance} Anda akan dihapus dari PC ini sesuai pilihan pemilik. Dunia, tangkapan layar, dan pengaturan milik Anda disimpan di sebuah folder.',
+  'sharedInst.members.kickConfirmKeep': 'Keluarkan {name} dari instance bersama? Salinannya tetap sebagai instance biasa.',
+  'sharedInst.members.kickConfirmRemove': 'Keluarkan {name} dari instance bersama? Salinannya akan dihapus dari PC-nya sesuai pilihan Anda. Dunia, tangkapan layar, dan pengaturan miliknya tetap disimpan.',
+  'sharedInst.members.kickButton': 'Keluarkan',
+  'sharedInst.manager.deleteConfirmRemove': 'Hapus {name} (ID {id}) untuk semua orang? Salinan pemain lain dihapus dari PC mereka sesuai pilihan Anda (dunia, tangkapan layar, dan pengaturan mereka tetap disimpan). Salinan di PC Anda tetap sebagai instance biasa, dan file-nya dihapus dari relay.',
+  'sharedInst.removedCopy.left': 'Anda keluar dari {share}, jadi {instance} dihapus dari PC ini sesuai pilihan pemiliknya.',
+  'sharedInst.removedCopy.kicked': 'Anda dikeluarkan dari {share}, jadi {instance} dihapus dari PC ini sesuai pilihan pemiliknya.',
+  'sharedInst.removedCopy.deleted': '{share} dihapus, jadi {instance} dihapus dari PC ini sesuai pilihan pemiliknya.',
+  'sharedInst.removedCopy.stayed': 'Anda tidak lagi di {share}, yang pemiliknya menghapus salinan, tetapi {instance} tidak bisa dihapus sehingga tetap sebagai instance biasa: {error}',
+  'sharedInst.removedCopy.kept': 'Dunia, tangkapan layar, dan pengaturan milik Anda ada di folder tersendiri.',
+  'sharedInst.removedCopy.notRecycled': 'Tidak ada di Recycle Bin, jadi mungkin terhapus permanen.',
+  'sharedInst.removedCopy.open': 'Buka file yang disimpan',
+  'sharedInst.admin.removesCopies': 'salinan dihapus saat keluar',
+  'sharedInst.event.onLeaveKeep': '{name} memilih: anggota menyimpan salinannya saat keluar',
+  'sharedInst.event.onLeaveRemove': '{name} memilih: salinan anggota dihapus saat mereka keluar'
 }
 
 export default dict

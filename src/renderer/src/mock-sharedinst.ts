@@ -2,7 +2,7 @@
 // SteveMines's share with you as an editor and a couple of changes of your own; Alex_Builds has invited you to
 // another one (Library page). 25 seconds after the Share tab first opens, Steve publishes an update, which the
 // preview takes in at once like a launcher that's online would.
-import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedSync, SharedWorld } from '@shared/types'
+import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedRemovedCopy, SharedSync, SharedWorld } from '@shared/types'
 
 const ME = '8667ba71b85a4004af54457a9734eed7'
 const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
@@ -35,14 +35,15 @@ function within(actor: string, role: string, custom: SharedCustomRole[]) {
 const roleName = (role: string, custom: SharedCustomRole[]) => custom.find((r) => r.id === role)?.name ?? role
 
 interface Copy {
-  link: SharedLink
+  /** onLeave and removing come from the share (`linkOf`). */
+  link: Omit<SharedLink, 'onLeave' | 'removing' | 'sync'>
   local: SharedDiff
   worlds: SharedWorld[]
   base: string
   files: number
 }
 
-export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: Instance) => void): SharedInstApi {
+export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: Instance) => void, removeInstance: (id: string) => void = () => {}): SharedInstApi {
   const listeners = new Set<(e: { instanceId: string }) => void>()
   const changed = (instanceId: string) => listeners.forEach((f) => f({ instanceId }))
   const t0 = now()
@@ -54,6 +55,8 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       owner: STEVE,
       ownerName: 'SteveMines',
       rev: 6,
+      // SteveMines removes members' copies when they leave (the Share tab's Leave says so).
+      onLeave: 'remove',
       role: 'editor',
       roleName: 'editor',
       perms: EDITOR,
@@ -164,6 +167,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
     updateTimer = setTimeout(() => {
       steveDone = true
       const s = shares.tech
+      if (!s) return // left meanwhile
       const rev = ++s.rev
       s.revisions.unshift({ rev, by: STEVE, byName: 'SteveMines', at: now(), note: 'Added Sophisticated Backpacks', added: 2, removed: 0, changed: 1, base: false })
       diffs.tech[rev] = {
@@ -192,7 +196,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       c.link.role = s.role
     }
     const kept = c.local.files.filter((f) => !s || !can(s, PERM_OF[f.category])).map((f) => f.path)
-    return { link: { ...c.link, sync: syncs[id] ?? null }, share: s ? structuredClone(s) : null, error: null, local: structuredClone(c.local), kept, behind: !!s && s.rev > c.link.rev, remoteRev: s?.rev ?? c.link.rev, running: false, worlds: structuredClone(c.worlds), base: c.base, files: c.files }
+    return { link: linkOf(c), share: s ? structuredClone(s) : null, error: null, local: structuredClone(c.local), kept, behind: !!s && s.rev > c.link.rev, remoteRev: s?.rev ?? c.link.rev, running: false, worlds: structuredClone(c.worlds), base: c.base, files: c.files }
   }
 
   // Live sync: a copy's own changes its role may make go to everyone a moment after the Share tab opens.
@@ -217,9 +221,34 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
     }, 3000)
   }
 
+  /** A copy and what's left of it: the engine's link plus the share's choice for members' copies. */
+  const linkOf = (c: Copy): SharedLink => ({ ...c.link, sync: syncs[c.link.instanceId] ?? null, onLeave: shares[c.link.share]?.onLeave ?? 'keep', removing: false })
+  // Copies deleted because their owner chose so (the engine moves the player's own files aside, then recycles it).
+  const removed: SharedRemovedCopy[] = []
+  const removedListeners = new Set<(n: SharedRemovedCopy) => void>()
+  const removeCopy = (id: string, why: string) => {
+    const c = copies[id]
+    const inst = getInstances().find((i) => i.id === id)
+    delete copies[id]
+    removeInstance(id)
+    const n: SharedRemovedCopy = {
+      instance: inst?.name ?? c?.link.name ?? id,
+      share: c?.link.name ?? '',
+      why,
+      at: now(),
+      kept: `C:/Users/Steve/AppData/Roaming/ResinCraft Launcher/kept/${inst?.name ?? id} ${new Date().toISOString().slice(0, 10)}`,
+      keptItems: ['saves/My Base', 'screenshots', 'options.txt', 'servers.dat'],
+      recycled: true,
+      stayed: false,
+      error: null
+    }
+    removed.push(n)
+    setTimeout(() => removedListeners.forEach((f) => f(n)), 300)
+  }
+
   const self: SharedInstApi = {
-    list: () => wait({ me: ME, shares: Object.values(shares).map((s) => ({ id: s.id, name: s.name, owner: s.owner, ownerName: s.ownerName, rev: s.rev, mc: '1.20.1', loader: s.id === 'tech' ? 'quilt' : 'fabric', role: myRole(s), roleName: roleName(myRole(s), s.roles), perms: permsOf(myRole(s), s.roles) ?? [], members: s.members.length, created: s.revisions.at(-1)?.at, updated: s.revisions[0]?.at })), invites: structuredClone(invites), links: Object.values(copies).map((c) => ({ ...c.link })) }),
-    links: () => wait(Object.values(copies).map((c) => ({ ...c.link, sync: syncs[c.link.instanceId] ?? null })), 50),
+    list: () => wait({ me: ME, shares: Object.values(shares).map((s) => ({ id: s.id, name: s.name, owner: s.owner, ownerName: s.ownerName, rev: s.rev, mc: '1.20.1', loader: s.id === 'tech' ? 'quilt' : 'fabric', role: myRole(s), roleName: roleName(myRole(s), s.roles), perms: permsOf(myRole(s), s.roles) ?? [], members: s.members.length, created: s.revisions.at(-1)?.at, updated: s.revisions[0]?.at, onLeave: s.onLeave ?? 'keep' })), invites: structuredClone(invites), links: Object.values(copies).map(linkOf) }),
+    links: () => wait(Object.values(copies).map(linkOf), 50),
     async info(id) {
       await copyOf(id)
       if (id === 'create') scheduleUpdate()
@@ -252,7 +281,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       diffs[sid] = { 2: { files: [{ path: 'mods/sodium.jar', kind: 'added', category: 'mods', title: 'Sodium', to: '0.6.5' }] } }
       copies[id] = { link: { instanceId: id, share: sid, name: label, role: 'owner', rev: 2, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [{ name: 'New World', shared: false, picked: false, changed: false }], base: `${inst.mcVersion} ${inst.loader} ${inst.loaderVersion ?? ''}`.trim(), files: 41 }
       changed(id)
-      return wait({ ...copies[id].link }, 1200)
+      return wait(linkOf(copies[id]), 1200)
     },
     async respond(shareId, accept) {
       const i = invites.findIndex((x) => x.id === shareId)
@@ -450,10 +479,28 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       return wait({ ok: true })
     },
     async leave(id) {
-      delete copies[id]
+      const s = shareOf(id)
+      s.members = s.members.filter((m) => m.uuid !== ME)
+      delete shares[s.id]
+      if (s.onLeave === 'remove') removeCopy(id, 'left')
+      else delete copies[id]
       changed(id)
-      return wait(undefined)
+      return wait(undefined, 600)
     },
+    async setOnLeave(id, value) {
+      const s = shareOf(id)
+      if (myRole(s) !== 'owner') return fail("only the owner changes what happens to members' copies")
+      s.onLeave = value
+      log(s, 'settings', '', `onLeave=${value}`)
+      changed(id)
+      return wait({ ok: true, onLeave: value })
+    },
+    removedCopies: async () => wait(removed.splice(0)),
+    copyRemoved(cb) {
+      removedListeners.add(cb)
+      return () => removedListeners.delete(cb)
+    },
+    openKept: () => wait(undefined),
     async delete(id) {
       const s = shareOf(id)
       delete shares[s.id]
@@ -486,7 +533,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       if (Object.values(copies).some((c) => c.link.share === shareId && c.link.instanceId !== id)) return fail('This shared instance is already on this PC as another instance.')
       copies[id] = { link: { instanceId: id, share: shareId, name: s.name, role: myRole(s), rev: s.rev, pending: false, removed: false, conflicts: ['config/farmersdelight-client.toml'] }, local: { files: [] }, worlds: [], base: '1.20.1 fabric 0.16.10', files: 52 }
       changed(id)
-      return wait({ ...copies[id].link }, 1200)
+      return wait(linkOf(copies[id]), 1200)
     },
     async deleteShare(shareId) {
       const s = shares[shareId]
@@ -508,7 +555,8 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       delete shares[shareId]
       for (const [id, c] of Object.entries(copies)) {
         if (c.link.share === shareId) {
-          delete copies[id]
+          if (s.onLeave === 'remove') removeCopy(id, 'left')
+          else delete copies[id]
           changed(id)
         }
       }
@@ -526,9 +574,9 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
 
 /** Admin → Shared instances (`/api/shares…` over adminCall), as the relay's instshare.rs answers. */
 const ADMIN_SHARES = [
-  { id: 'a41c09e7b2d35f86', name: 'Tech & Automation', owner: STEVE, ownerName: 'SteveMines', rev: 7, members: 3, blobs: 14, bytes: 48_211_903, created: Math.floor(Date.now() / 1000) - 86400 * 12, updated: Math.floor(Date.now() / 1000) - 3600 * 5, code: true },
-  { id: '3f9c2a17d04b6e81', name: 'Cozy Farming', owner: ME, ownerName: 'Puirkle', rev: 4, members: 2, blobs: 3, bytes: 6_402_118, created: Math.floor(Date.now() / 1000) - 86400 * 20, updated: Math.floor(Date.now() / 1000) - 86400 * 2, code: false },
-  { id: '78c14f82992f6a69', name: '1.20.1', owner: ALEX, ownerName: 'Alex_Builds', rev: 1, members: 2, blobs: 0, bytes: 0, created: Math.floor(Date.now() / 1000) - 3600, updated: Math.floor(Date.now() / 1000) - 3600, code: false }
+  { id: 'a41c09e7b2d35f86', name: 'Tech & Automation', owner: STEVE, ownerName: 'SteveMines', rev: 7, members: 3, blobs: 14, bytes: 48_211_903, created: Math.floor(Date.now() / 1000) - 86400 * 12, updated: Math.floor(Date.now() / 1000) - 3600 * 5, code: true, onLeave: 'remove' },
+  { id: '3f9c2a17d04b6e81', name: 'Cozy Farming', owner: ME, ownerName: 'Puirkle', rev: 4, members: 2, blobs: 3, bytes: 6_402_118, created: Math.floor(Date.now() / 1000) - 86400 * 20, updated: Math.floor(Date.now() / 1000) - 86400 * 2, code: false, onLeave: 'keep' },
+  { id: '78c14f82992f6a69', name: '1.20.1', owner: ALEX, ownerName: 'Alex_Builds', rev: 1, members: 2, blobs: 0, bytes: 0, created: Math.floor(Date.now() / 1000) - 3600, updated: Math.floor(Date.now() / 1000) - 3600, code: false, onLeave: 'keep' }
 ]
 export function mockSharesAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
   if (method === 'POST' && path === '/api/shares/delete') {

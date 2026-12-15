@@ -19,6 +19,8 @@ interface ShareRow {
   created: number
   updated: number
   code: boolean
+  /** The owner's choice for members' copies when they're out (relays from before leave it out: keep). */
+  onLeave?: 'keep' | 'remove'
 }
 interface SharesAnswer {
   shares: ShareRow[]
@@ -51,6 +53,7 @@ export function SharesAdmin() {
                 <span className="mono">{s.id}</span> · {t('sharedInst.admin.owner', { name: s.ownerName || shortId(s.owner) })} · {t('sharedInst.members.title', { count: s.members })} ·{' '}
                 {t('sharedInst.manager.rev', { rev: s.rev })} · {t('sharedInst.admin.stored', { size: size(s.bytes), count: s.blobs })} · {ago(s.updated)}
                 {s.code && ` · ${t('sharedInst.admin.hasCode')}`}
+                {s.onLeave === 'remove' && ` · ${t('sharedInst.admin.removesCopies')}`}
               </span>
             </div>
             <button className="btn sm danger" onClick={() => setDeleting(s)}>

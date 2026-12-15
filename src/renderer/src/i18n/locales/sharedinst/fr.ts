@@ -238,7 +238,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Propriétaire : {name}',
   'sharedInst.admin.stored': { one: '{size} en {count} fichier', other: '{size} en {count} fichiers' },
   'sharedInst.admin.hasCode': 'Code d’accès actif',
-  'sharedInst.admin.deleteConfirm': 'Supprimer {name} (ID {id}, propriétaire {owner}) pour tout le monde ? Plus personne ne pourra la télécharger, et ses fichiers sont supprimés du relais sauf si une autre instance les a. Les copies sur les PC restent des instances normales.'
+  'sharedInst.admin.deleteConfirm': 'Supprimer {name} (ID {id}, propriétaire {owner}) pour tout le monde ? Plus personne ne pourra la télécharger, et ses fichiers sont supprimés du relais sauf si une autre instance les a. Les copies sur les PC restent des instances normales.',
+
+  'sharedInst.removed.removingTitle': 'Cette copie va être retirée',
+  'sharedInst.removed.removing': 'Vous n’êtes plus dans {name}, et son propriétaire a choisi de retirer les copies. Cette copie est retirée de ce PC dès que le jeu se ferme. Vos propres mondes, captures et réglages sont gardés dans un dossier.',
+  'sharedInst.onLeave.title': 'Quand quelqu’un part',
+  'sharedInst.onLeave.hint': 'Aussi quand vous retirez quelqu’un ou arrêtez le partage. Leurs propres mondes, captures et réglages sont toujours gardés.',
+  'sharedInst.onLeave.keep': 'Ils gardent leur copie',
+  'sharedInst.onLeave.remove': 'Leur copie est retirée',
+  'sharedInst.delete.hintRemove': 'Supprime l’instance partagée pour tout le monde. Les copies des autres joueurs sont retirées de leurs PC ; la vôtre reste une instance normale.',
+  'sharedInst.delete.confirmRemove': 'Arrêter de partager {name} pour tout le monde ? Les copies des autres joueurs sont retirées de leurs PC, comme vous l’avez choisi (leurs propres mondes, captures et réglages sont gardés). Votre copie reste une instance normale, et les fichiers partagés sont supprimés du relais.',
+  'sharedInst.leave.hintRemove': 'Le propriétaire a choisi de retirer les copies : si vous partez, êtes retiré ou si l’instance est supprimée, votre copie disparaît de ce PC. Vos propres mondes, captures et réglages sont gardés dans un dossier.',
+  'sharedInst.leave.confirmRemove': 'Quitter {name} ? Votre copie {instance} sera retirée de ce PC, comme le propriétaire l’a choisi. Vos propres mondes, captures et réglages sont gardés dans un dossier.',
+  'sharedInst.members.kickConfirmKeep': 'Retirer {name} de l’instance partagée ? Sa copie reste une instance normale.',
+  'sharedInst.members.kickConfirmRemove': 'Retirer {name} de l’instance partagée ? Sa copie sera retirée de son PC, comme vous l’avez choisi. Ses propres mondes, captures et réglages sont gardés.',
+  'sharedInst.members.kickButton': 'Retirer',
+  'sharedInst.manager.deleteConfirmRemove': 'Supprimer {name} (ID {id}) pour tout le monde ? Les copies des autres joueurs sont retirées de leurs PC, comme vous l’avez choisi (leurs propres mondes, captures et réglages sont gardés). Les copies sur vos PC restent des instances normales, et ses fichiers sont supprimés du relais.',
+  'sharedInst.removedCopy.left': 'Vous avez quitté {share}, donc {instance} a été retirée de ce PC, comme son propriétaire l’a choisi.',
+  'sharedInst.removedCopy.kicked': 'Vous avez été retiré de {share}, donc {instance} a été retirée de ce PC, comme son propriétaire l’a choisi.',
+  'sharedInst.removedCopy.deleted': '{share} a été supprimée, donc {instance} a été retirée de ce PC, comme son propriétaire l’a choisi.',
+  'sharedInst.removedCopy.stayed': 'Vous n’êtes plus dans {share}, dont le propriétaire retire les copies, mais {instance} n’a pas pu être retirée et reste une instance normale : {error}',
+  'sharedInst.removedCopy.kept': 'Vos propres mondes, captures et réglages sont dans un dossier à part.',
+  'sharedInst.removedCopy.notRecycled': 'Elle n’est pas dans la corbeille : elle est peut-être supprimée définitivement.',
+  'sharedInst.removedCopy.open': 'Ouvrir les fichiers gardés',
+  'sharedInst.admin.removesCopies': 'copies retirées au départ',
+  'sharedInst.event.onLeaveKeep': '{name} a choisi : les membres gardent leur copie en partant',
+  'sharedInst.event.onLeaveRemove': '{name} a choisi : les copies des membres sont retirées à leur départ'
 }
 
 export default dict

@@ -61,6 +61,11 @@ pub struct Link {
     pub removed: bool,
     /// The files the last update put aside (changed here and in the shared copy).
     pub conflicts: Vec<String>,
+    /// The owner's choice for this copy when this account is out of the share: "keep" (an ordinary instance) or
+    /// "remove" (deleted from this PC, its own worlds and settings kept aside). From the relay, shown on the Share tab.
+    pub on_leave: String,
+    /// Out of the share with "remove": the copy is deleted once its game closes (why: left, kicked, deleted).
+    pub out: Option<String>,
 }
 
 /// What the library and the instance page show of a shared copy.
@@ -77,6 +82,10 @@ pub struct LinkInfo {
     pub conflicts: Vec<String>,
     /// Live sync of this copy's own changes (None: not checked yet).
     pub sync: Option<SyncState>,
+    /// "keep" or "remove": what happens to this copy when this account is out of the share (the owner picks).
+    pub on_leave: String,
+    /// Out of the share, and the copy is deleted once the game closes.
+    pub removing: bool,
 }
 
 fn link_file(id: &str) -> PathBuf {
@@ -102,6 +111,8 @@ fn info_of(id: &str, l: &Link) -> LinkInfo {
         removed: l.removed,
         conflicts: l.conflicts.clone(),
         sync: sync_of(id),
+        on_leave: on_leave_str(&l.on_leave).to_string(),
+        removing: l.out.is_some(),
     }
 }
 
@@ -569,12 +580,26 @@ pub fn start_live_sync() {
             let mut seen: HashMap<String, u64> = HashMap::new();
             let mut synced: HashMap<String, u64> = HashMap::new();
             let mut retry_at: HashMap<String, std::time::Instant> = HashMap::new();
+            let mut departures_read = false;
             loop {
                 tokio::time::sleep(ROUND).await;
+                // Once per start: shares this account left (or lost) while this launcher was closed.
+                if !departures_read && !links().await.unwrap_or_default().is_empty() {
+                    departures_read = check_departures().await.is_ok();
+                }
                 let Ok(list) = instances::list().await else { continue };
                 for inst in list {
                     let id = inst.id;
-                    let Some(link) = link_of(&id).await.filter(|l| !l.removed) else { continue };
+                    let Some(link) = link_of(&id).await else { continue };
+                    if link.removed {
+                        // Out of the share with "remove": deleted once the game has closed.
+                        if link.out.is_some() && !running(&id) {
+                            if let Err(e) = remove_copy(&id).await {
+                                eprintln!("shared instance {id} couldn't be removed: {e:#}");
+                            }
+                        }
+                        continue;
+                    }
                     let game_running = running(&id);
                     if link.pending.is_some() && !game_running {
                         if let Err(e) = pull(&id).await {
@@ -1080,11 +1105,16 @@ async fn copies_of(share: &str) -> Vec<String> {
 }
 
 /// The Share manager's Delete (the owner, for everyone) or Leave, by the share's id: works with no copy on this PC
-/// too. Copies here stay as ordinary instances.
+/// too. The owner's copies stay as ordinary instances; a member's go as the owner chose (`depart`).
 async fn drop_share(share: &str, action: &str) -> Result<()> {
-    relay("POST", &format!("/api/chat/shares/{action}"), Some(json!({ "id": share }))).await?;
+    let v = relay("POST", &format!("/api/chat/shares/{action}"), Some(json!({ "id": share }))).await?;
     for id in copies_of(share).await {
-        unlink(&id).await?;
+        if action == "leave" {
+            // The owner's choice for members' copies (the owner's own copy, on a delete, is theirs to keep).
+            depart(&id, &on_leave_of(&v), "left").await?;
+        } else {
+            unlink(&id).await?;
+        }
     }
     events::list_changed("instances");
     Ok(())
@@ -1121,6 +1151,7 @@ async fn refresh_role(id: &str) {
             l.role = v["role"].as_str().unwrap_or("").to_string();
             l.name = v["name"].as_str().unwrap_or(&l.name).to_string();
             l.perms = perms_from(&v);
+            l.on_leave = on_leave_of(&v);
             let _ = save_link(id, &l).await;
         }
     }
@@ -1148,16 +1179,22 @@ pub async fn info(id: &str) -> Result<Value> {
         let role = share["role"].as_str().unwrap_or("").to_string();
         let name = share["name"].as_str().unwrap_or(&link.name).to_string();
         let perms = perms_from(&share);
-        if role != link.role || name != link.name || perms != link.perms || link.removed {
+        let on_leave = on_leave_of(&share);
+        if role != link.role || name != link.name || perms != link.perms || on_leave != link.on_leave || (link.removed && link.out.is_none()) {
             link.role = role;
             link.name = name;
             link.perms = perms;
+            link.on_leave = on_leave;
             link.removed = false;
             save_link(id, &link).await?;
         }
     } else if error.as_deref().is_some_and(|e| e.contains("not in that shared instance") || e.contains("no such shared instance")) && !link.removed {
-        link.removed = true;
-        save_link(id, &link).await?;
+        // Out of it: the relay's note says what the owner chose for this copy (it may be deleted right here).
+        if check_departures().await.is_err() {
+            link.removed = true;
+            save_link(id, &link).await?;
+        }
+        link = need_link(id).await?;
     }
     let local = local_manifest(id, &link).await?;
     let mine = model::diff(&link.base, &local);
@@ -1234,9 +1271,255 @@ async fn unlink(id: &str) -> Result<()> {
     Ok(())
 }
 
+// ---------- Out of a share ----------
+
+/// Kept from a copy that's deleted because its owner chose so: what's this player's own and was never shared.
+const KEEP_FILES: [&str; 5] = ["options.txt", "optionsof.txt", "optionsshaders.txt", "servers.dat", "servers.dat_old"];
+/// Under a library's folder: what removed copies left behind, one folder each.
+const KEPT_DIR: &str = "kept";
+
+fn on_leave_str(v: &str) -> &'static str {
+    if v == "remove" {
+        "remove"
+    } else {
+        "keep"
+    }
+}
+
+/// The owner's choice in a relay answer (`/get`, `/leave`): "keep" when it doesn't say (relays from before).
+fn on_leave_of(v: &Value) -> String {
+    on_leave_str(v["onLeave"].as_str().unwrap_or("")).to_string()
+}
+
+/// This account is out of copy `id`'s share (`why`: left, kicked, deleted); `on_leave`: what its owner chose.
+/// "keep": as before (leaving here unlinks it; otherwise it shows as removed until the player keeps it). "remove": the
+/// copy is deleted now, or once its game closes.
+async fn depart(id: &str, on_leave: &str, why: &str) -> Result<()> {
+    let Some(mut link) = link_of(id).await else { return Ok(()) };
+    if on_leave_str(on_leave) == "keep" {
+        if why == "left" {
+            return unlink(id).await;
+        }
+        if !link.removed {
+            link.removed = true;
+            save_link(id, &link).await?;
+            events::emit("sharedInst:changed", json!({ "instanceId": id }));
+        }
+        return Ok(());
+    }
+    link.removed = true;
+    link.on_leave = "remove".into();
+    link.out = Some(why.to_string());
+    save_link(id, &link).await?;
+    SYNC.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    events::emit("sharedInst:changed", json!({ "instanceId": id }));
+    if running(id) {
+        // Never while the game runs: the live sync loop deletes it once it has closed.
+        return Ok(());
+    }
+    remove_copy(id).await
+}
+
+/// The relay's notes of the shares this account is out of: each copy here goes as its owner chose. A copy whose share
+/// this account isn't in, with no note (relays from before, or long ago), shows as removed and stays.
+async fn check_departures() -> Result<()> {
+    let v = relay("GET", "/api/chat/shares", None).await?;
+    let me = v["me"].as_str().unwrap_or("").to_string();
+    let member: BTreeSet<String> = v["shares"].as_array().into_iter().flatten().filter_map(|s| s["id"].as_str().map(str::to_string)).collect();
+    let departed = v["departed"].as_array().cloned().unwrap_or_default();
+    for inst in instances::list().await? {
+        let Some(link) = link_of(&inst.id).await else { continue };
+        // Another account's copy, one still in the share, or one already on its way out.
+        if (!link.account.is_empty() && link.account != me) || member.contains(&link.share) || link.out.is_some() {
+            continue;
+        }
+        match departed.iter().find(|d| d["id"].as_str() == Some(link.share.as_str())) {
+            Some(d) => depart(&inst.id, &on_leave_of(d), d["why"].as_str().unwrap_or("removed")).await?,
+            None => depart(&inst.id, "keep", "removed").await?,
+        }
+    }
+    Ok(())
+}
+
+/// What a removed copy left for its player to read (the next start too, if the launcher wasn't showing).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RemovedCopy {
+    pub instance: String,
+    pub share: String,
+    /// left, kicked, deleted.
+    pub why: String,
+    pub at: i64,
+    /// The folder its own files went to, and what they were (relative to the game folder).
+    pub kept: Option<String>,
+    pub kept_items: Vec<String>,
+    /// It was checked to be in the Recycle Bin (false: it may be gone for good; its own files were moved out first).
+    pub recycled: bool,
+    /// It wasn't deleted (a removable disk with no Recycle Bin, or an error): it stays as an ordinary instance.
+    pub stayed: bool,
+    pub error: Option<String>,
+}
+
+static NOTICES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn notices_file() -> PathBuf {
+    paths::root().join("shared-removed.json")
+}
+
+async fn add_notice(n: RemovedCopy) {
+    let _g = NOTICES.lock().await;
+    let mut all: Vec<RemovedCopy> = read_json(&notices_file()).await.unwrap_or_default();
+    all.push(n.clone());
+    let skip = all.len().saturating_sub(20);
+    let _ = write_json(&notices_file(), &all[skip..].to_vec()).await;
+    events::emit("sharedInst:removedCopy", json!(n));
+}
+
+/// The notices not shown yet (the renderer shows each once).
+async fn take_notices() -> Vec<RemovedCopy> {
+    let _g = NOTICES.lock().await;
+    let all: Vec<RemovedCopy> = read_json(&notices_file()).await.unwrap_or_default();
+    let _ = tokio::fs::remove_file(notices_file()).await;
+    all
+}
+
+/// What of a copy is its player's own and never shared: worlds not in the share, screenshots, options and the server
+/// list (relative to the game folder; only what's there).
+fn own_items(game: &Path, base: &Manifest) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(game.join("saves")) {
+        let mut worlds: Vec<String> = rd
+            .flatten()
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| !n.starts_with('.') && !base.files.contains_key(&format!("saves/{n}")))
+            .collect();
+        worlds.sort();
+        out.extend(worlds.into_iter().map(|n| format!("saves/{n}")));
+    }
+    if std::fs::read_dir(game.join("screenshots")).is_ok_and(|mut rd| rd.next().is_some()) {
+        out.push("screenshots".into());
+    }
+    out.extend(KEEP_FILES.iter().filter(|f| game.join(f).is_file()).map(|f| f.to_string()));
+    out
+}
+
+/// A folder name from an instance's name (Windows' rules).
+fn folder_name(name: &str) -> String {
+    let n: String = name.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c }).take(60).collect();
+    let n = n.trim().trim_end_matches(['.', ' ']).to_string();
+    if n.is_empty() {
+        "instance".into()
+    } else {
+        n
+    }
+}
+
+/// Moves `items` out of `game` into a new folder under `kept` (renames: the same disk). A failure stops before
+/// anything is deleted.
+fn move_own(game: &Path, items: &[String], kept: &Path, stem: &str) -> Result<PathBuf> {
+    let mut dest = kept.join(stem);
+    let mut n = 2;
+    while dest.exists() {
+        dest = kept.join(format!("{stem} ({n})"));
+        n += 1;
+    }
+    std::fs::create_dir_all(&dest).with_context(|| format!("couldn't make {}", dest.display()))?;
+    for it in items {
+        let to = dest.join(it);
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(game.join(it), &to).with_context(|| format!("couldn't move {it} to {}", dest.display()))?;
+    }
+    Ok(dest)
+}
+
+/// Whether `path` is in the Recycle Bin now (`shell::trash` has been seen to delete for good without a word).
+async fn in_recycle_bin(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let p = path.to_path_buf();
+        let key = |x: &Path| x.to_string_lossy().trim_start_matches(r"\\?\").replace('/', "\\").trim_end_matches('\\').to_lowercase();
+        tokio::task::spawn_blocking(move || {
+            let (Some(name), Some(parent)) = (p.file_name(), p.parent()) else { return false };
+            trash::os_limited::list().is_ok_and(|items| items.iter().any(|i| i.name.as_os_str() == name && key(&i.original_parent) == key(parent)))
+        })
+        .await
+        .unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    {
+        !path.exists()
+    }
+}
+
+/// Deletes copy `id` of a share its owner chose "remove" for: its player's own files go to `kept/<name> <date>` in
+/// its library first, then the copy to the Recycle Bin (checked). On a removable disk (no Recycle Bin, game
+/// libraries' rule) nothing is deleted: it stays as an ordinary instance. Never while its game runs.
+async fn remove_copy(id: &str) -> Result<()> {
+    let _one = BUSY.lock().await;
+    if running(id) {
+        return Ok(());
+    }
+    let Some(link) = link_of(id).await.filter(|l| l.out.is_some()) else { return Ok(()) };
+    let inst = instances::get(id).await?;
+    let mut note = RemovedCopy { instance: inst.name.clone(), share: link.name.clone(), why: link.out.clone().unwrap_or_default(), at: chrono::Utc::now().timestamp(), ..Default::default() };
+    let stay = |note: &mut RemovedCopy, e: String| {
+        note.stayed = true;
+        note.error = Some(e);
+    };
+    if let Err(e) = crate::core::gamelib::ensure_recyclable(&inst) {
+        stay(&mut note, e.to_string());
+    } else {
+        let dir = paths::instance_dir(id);
+        let game = paths::game_dir(id);
+        let items = own_items(&game, &link.base);
+        let moved = if items.is_empty() {
+            Ok(None)
+        } else {
+            match dir.parent().and_then(Path::parent) {
+                Some(root) => {
+                    let (kept, stem) = (root.join(KEPT_DIR), format!("{} {}", folder_name(&inst.name), chrono::Local::now().format("%Y-%m-%d")));
+                    let items = items.clone();
+                    tokio::task::spawn_blocking(move || move_own(&game, &items, &kept, &stem)).await?.map(Some)
+                }
+                None => Err(anyhow::anyhow!("no library folder for {}", dir.display())),
+            }
+        };
+        match moved {
+            Err(e) => stay(&mut note, format!("{e:#}")),
+            Ok(kept) => {
+                note.kept = kept.map(|k| k.to_string_lossy().to_string());
+                note.kept_items = items;
+                match shell::trash(&dir).await {
+                    Ok(()) => note.recycled = in_recycle_bin(&dir).await,
+                    Err(e) => stay(&mut note, e.to_string()),
+                }
+            }
+        }
+    }
+    if note.stayed {
+        // Not deleted: an ordinary instance from now on.
+        let _ = tokio::fs::remove_file(link_file(id)).await;
+    }
+    SYNC.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    events::list_changed("instances");
+    events::emit("sharedInst:changed", json!({ "instanceId": id }));
+    add_notice(note).await;
+    Ok(())
+}
+
 /// The chat sync's `shares` ({share: rev}): copies behind it update now (one after another), unless their game runs.
 pub async fn on_relay(revs: BTreeMap<String, i64>) -> Result<Vec<String>> {
     let mut updated = Vec::new();
+    let all = links().await?;
+    // A copy whose share isn't among this account's any more: out of it (left elsewhere, kicked, deleted).
+    if all.iter().any(|l| !l.removed && !revs.contains_key(&l.share)) {
+        if let Err(e) = check_departures().await {
+            eprintln!("shared instances: couldn't read which shares this account is out of: {e:#}");
+        }
+    }
     for l in links().await? {
         let Some(rev) = revs.get(&l.share) else { continue };
         if *rev > l.rev || (l.pending && !running(&l.instance_id)) {
@@ -1288,8 +1571,22 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "sharedInst:rename" => act(&args.get::<String>(0)?, "rename", json!({ "name": args.get::<String>(1)? })).await,
         "sharedInst:leave" => {
             let id = args.get::<String>(0)?;
-            act(&id, "leave", json!({})).await?;
-            unlink(&id).await?;
+            let v = act(&id, "leave", json!({})).await?;
+            depart(&id, &on_leave_of(&v), "left").await?;
+            done()
+        }
+        "sharedInst:setOnLeave" => {
+            let (id, value) = (args.get::<String>(0)?, args.get::<String>(1)?);
+            act(&id, "settings", json!({ "onLeave": on_leave_str(&value) })).await
+        }
+        "sharedInst:removedCopies" => json(take_notices().await),
+        "sharedInst:openKept" => {
+            // Only a folder removed copies left (`<library>/kept/<name>`).
+            let p = PathBuf::from(args.get::<String>(0)?);
+            if !p.is_dir() || p.parent().and_then(Path::file_name).is_none_or(|n| n != KEPT_DIR) {
+                bail!("not a kept folder");
+            }
+            shell::open_path(&p)?;
             done()
         }
         "sharedInst:delete" => {
@@ -1417,6 +1714,38 @@ mod tests {
         assert_eq!(tree(&game), before, "everything put back");
         assert_eq!(std::fs::read_to_string(tmp.join("n")).unwrap(), "new", "the fetched file stays for the next try");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_removed_copy_keeps_its_players_own_files_aside() {
+        let root = std::env::temp_dir().join(format!("rc-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("instances").join("pack").join(".minecraft");
+        for d in ["saves/Shared World", "saves/My World", "saves/.backup", "screenshots", "mods", "config"] {
+            std::fs::create_dir_all(game.join(d)).unwrap();
+        }
+        for f in ["saves/My World/level.dat", "screenshots/a.png", "options.txt", "servers.dat", "mods/a.jar", "config/x.toml"] {
+            std::fs::write(game.join(f), b"x").unwrap();
+        }
+        let mut base = Manifest::default();
+        base.files.insert("saves/Shared World".into(), FileEntry::default());
+        let items = own_items(&game, &base);
+        assert_eq!(items, ["saves/My World", "screenshots", "options.txt", "servers.dat"], "only what was never shared");
+        let kept = root.join(KEPT_DIR);
+        std::fs::create_dir_all(kept.join("Pack 2026-12-15")).unwrap();
+        let dest = move_own(&game, &items, &kept, "Pack 2026-12-15").unwrap();
+        assert_eq!(dest, kept.join("Pack 2026-12-15 (2)"), "an earlier folder of the same name stays");
+        assert!(dest.join("saves/My World/level.dat").is_file() && dest.join("screenshots/a.png").is_file() && dest.join("options.txt").is_file());
+        assert!(!game.join("saves/My World").exists() && game.join("saves/Shared World").exists() && game.join("mods/a.jar").exists());
+        assert_eq!(folder_name("Cozy: \"Pack\"/2. "), "Cozy_ _Pack__2");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_owners_choice_reads_keep_unless_it_says_remove() {
+        assert_eq!(on_leave_of(&json!({ "onLeave": "remove" })), "remove");
+        assert_eq!(on_leave_of(&json!({ "onLeave": "burn" })), "keep");
+        assert_eq!(on_leave_of(&json!({})), "keep");
     }
 
     #[test]

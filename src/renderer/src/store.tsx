@@ -5,6 +5,7 @@ import type { AccountView, AppInfo, ContentKind, GameEvent, Instance, LogLine, Q
 import { api } from './api'
 import { t, type EngineError } from './i18n'
 import { controllerBeforeLaunch, watchControllerDisconnect } from './controllerAuto'
+import { removedCopyText, watchRemovedCopies } from './sharedState'
 import { showTheme } from './customTheme'
 import { askNativeBuild } from './components/HorizonNative'
 import { askPackGate } from './components/PackGate'
@@ -164,6 +165,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Controller mode: the controller mods it turned on go off again when the last controller disconnects.
   useEffect(() => watchControllerDisconnect((text) => toast(text, 'success')), [toast])
+  // Shared instances: a copy deleted because its owner chose so (left, removed, deleted), with its kept files.
+  useEffect(
+    () =>
+      watchRemovedCopies((n) => {
+        const kept = n.kept
+        toast(removedCopyText(n), n.stayed ? 'error' : 'info', kept ? { label: t('sharedInst.removedCopy.open'), run: () => void api.sharedInst.openKept(kept) } : undefined)
+        void api.instances.list().then(setInstances)
+      }),
+    [toast]
+  )
 
   const refreshInstances = useCallback(async () => setInstances(await api.instances.list()), [])
   const removeInstances = useCallback(

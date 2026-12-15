@@ -237,7 +237,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': '擁有者 {name}',
   'sharedInst.admin.stored': { other: '{count} 個檔案，共 {size}' },
   'sharedInst.admin.hasCode': '已開啟加入碼',
-  'sharedInst.admin.deleteConfirm': '要為所有人刪除 {name}（ID {id}，擁有者 {owner}）嗎？之後沒人能再下載，它的檔案會從中繼刪除，除非其他實例也在用。電腦上已有的副本會保留為一般實例。'
+  'sharedInst.admin.deleteConfirm': '要為所有人刪除 {name}（ID {id}，擁有者 {owner}）嗎？之後沒人能再下載，它的檔案會從中繼刪除，除非其他實例也在用。電腦上已有的副本會保留為一般實例。',
+
+  'sharedInst.removed.removingTitle': '正在移除此副本',
+  'sharedInst.removed.removing': '你已不在 {name} 中，且擁有者選擇移除副本。遊戲關閉後，此副本會從這台電腦上移除。你自己的世界、截圖和設定會保留在一個資料夾中。',
+  'sharedInst.onLeave.title': '有人離開時',
+  'sharedInst.onLeave.hint': '移除某人或停止共用時也一樣。他們自己的世界、截圖和設定一律會保留。',
+  'sharedInst.onLeave.keep': '保留副本',
+  'sharedInst.onLeave.remove': '移除副本',
+  'sharedInst.delete.hintRemove': '為所有人刪除共用實例。其他玩家的副本會從他們的電腦上移除；你的副本保留為一般實例。',
+  'sharedInst.delete.confirmRemove': '要為所有人停止共用 {name} 嗎？依你的選擇，其他玩家的副本會從他們的電腦上移除（他們自己的世界、截圖和設定會保留）。你的副本保留為一般實例，共用檔案會從中繼刪除。',
+  'sharedInst.leave.hintRemove': '擁有者選擇移除副本：如果你離開、被移除或共用被刪除，你的副本會從這台電腦上移除。你自己的世界、截圖和設定會保留在一個資料夾中。',
+  'sharedInst.leave.confirmRemove': '要離開 {name} 嗎？依擁有者的選擇，你的副本 {instance} 會從這台電腦上移除。你自己的世界、截圖和設定會保留在一個資料夾中。',
+  'sharedInst.members.kickConfirmKeep': '要把 {name} 移出共用實例嗎？對方的副本會保留為一般實例。',
+  'sharedInst.members.kickConfirmRemove': '要把 {name} 移出共用實例嗎？依你的選擇，對方電腦上的副本會被移除。對方自己的世界、截圖和設定會保留。',
+  'sharedInst.members.kickButton': '移除',
+  'sharedInst.manager.deleteConfirmRemove': '要為所有人刪除 {name}（ID {id}）嗎？依你的選擇，其他玩家的副本會從他們的電腦上移除（他們自己的世界、截圖和設定會保留）。你電腦上的副本保留為一般實例，檔案會從中繼刪除。',
+  'sharedInst.removedCopy.left': '你已離開 {share}，依擁有者的選擇，{instance} 已從這台電腦上移除。',
+  'sharedInst.removedCopy.kicked': '你已被移出 {share}，依擁有者的選擇，{instance} 已從這台電腦上移除。',
+  'sharedInst.removedCopy.deleted': '{share} 已被刪除，依擁有者的選擇，{instance} 已從這台電腦上移除。',
+  'sharedInst.removedCopy.stayed': '你已不在 {share} 中（擁有者選擇移除副本），但 {instance} 無法移除，保留為一般實例：{error}',
+  'sharedInst.removedCopy.kept': '你自己的世界、截圖和設定在另一個資料夾中。',
+  'sharedInst.removedCopy.notRecycled': '它不在資源回收筒中，可能已被永久刪除。',
+  'sharedInst.removedCopy.open': '開啟保留的檔案',
+  'sharedInst.admin.removesCopies': '離開時移除副本',
+  'sharedInst.event.onLeaveKeep': '{name} 設定為：成員離開時保留副本',
+  'sharedInst.event.onLeaveRemove': '{name} 設定為：成員離開時移除副本'
 }
 
 export default dict

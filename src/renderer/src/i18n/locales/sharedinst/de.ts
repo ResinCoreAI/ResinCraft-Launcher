@@ -238,7 +238,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Besitzer {name}',
   'sharedInst.admin.stored': { one: '{size} in {count} Datei', other: '{size} in {count} Dateien' },
   'sharedInst.admin.hasCode': 'Beitrittscode an',
-  'sharedInst.admin.deleteConfirm': '{name} (ID {id}, Besitzer {owner}) für alle löschen? Niemand kann sie mehr herunterladen, und ihre Dateien werden vom Relay gelöscht, außer eine andere Instanz nutzt sie. Kopien auf PCs bleiben normale Instanzen.'
+  'sharedInst.admin.deleteConfirm': '{name} (ID {id}, Besitzer {owner}) für alle löschen? Niemand kann sie mehr herunterladen, und ihre Dateien werden vom Relay gelöscht, außer eine andere Instanz nutzt sie. Kopien auf PCs bleiben normale Instanzen.',
+
+  'sharedInst.removed.removingTitle': 'Diese Kopie wird entfernt',
+  'sharedInst.removed.removing': 'Du bist nicht mehr in {name}, und der Besitzer hat entschieden, Kopien zu entfernen. Diese Kopie wird von diesem PC entfernt, sobald das Spiel geschlossen ist. Deine eigenen Welten, Screenshots und Einstellungen werden in einem Ordner aufbewahrt.',
+  'sharedInst.onLeave.title': 'Wenn jemand austritt',
+  'sharedInst.onLeave.hint': 'Auch wenn du jemanden entfernst oder das Teilen beendest. Eigene Welten, Screenshots und Einstellungen bleiben immer erhalten.',
+  'sharedInst.onLeave.keep': 'Kopie bleibt',
+  'sharedInst.onLeave.remove': 'Kopie wird entfernt',
+  'sharedInst.delete.hintRemove': 'Löscht die geteilte Instanz für alle. Die Kopien der anderen Spieler werden von ihren PCs entfernt; deine bleibt als normale Instanz.',
+  'sharedInst.delete.confirmRemove': '{name} für alle nicht mehr teilen? Die Kopien der anderen Spieler werden wie gewählt von ihren PCs entfernt (ihre eigenen Welten, Screenshots und Einstellungen bleiben). Deine Kopie bleibt als normale Instanz, und die geteilten Dateien werden vom Relay gelöscht.',
+  'sharedInst.leave.hintRemove': 'Der Besitzer hat entschieden, Kopien zu entfernen: Wenn du austrittst, entfernt wirst oder die Instanz gelöscht wird, verschwindet deine Kopie von diesem PC. Deine eigenen Welten, Screenshots und Einstellungen werden in einem Ordner aufbewahrt.',
+  'sharedInst.leave.confirmRemove': '{name} verlassen? Deine Kopie {instance} wird wie vom Besitzer gewählt von diesem PC entfernt. Deine eigenen Welten, Screenshots und Einstellungen werden in einem Ordner aufbewahrt.',
+  'sharedInst.members.kickConfirmKeep': '{name} aus der geteilten Instanz entfernen? Die Kopie bleibt als normale Instanz.',
+  'sharedInst.members.kickConfirmRemove': '{name} aus der geteilten Instanz entfernen? Die Kopie wird wie von dir gewählt von ihrem PC entfernt. Eigene Welten, Screenshots und Einstellungen bleiben erhalten.',
+  'sharedInst.members.kickButton': 'Entfernen',
+  'sharedInst.manager.deleteConfirmRemove': '{name} (ID {id}) für alle löschen? Die Kopien der anderen Spieler werden wie gewählt von ihren PCs entfernt (ihre eigenen Welten, Screenshots und Einstellungen bleiben). Kopien auf deinen PCs bleiben normale Instanzen, und die Dateien werden vom Relay gelöscht.',
+  'sharedInst.removedCopy.left': 'Du hast {share} verlassen, daher wurde {instance} wie vom Besitzer gewählt von diesem PC entfernt.',
+  'sharedInst.removedCopy.kicked': 'Du wurdest aus {share} entfernt, daher wurde {instance} wie vom Besitzer gewählt von diesem PC entfernt.',
+  'sharedInst.removedCopy.deleted': '{share} wurde gelöscht, daher wurde {instance} wie vom Besitzer gewählt von diesem PC entfernt.',
+  'sharedInst.removedCopy.stayed': 'Du bist nicht mehr in {share}, dessen Besitzer Kopien entfernt, aber {instance} konnte nicht entfernt werden und bleibt als normale Instanz: {error}',
+  'sharedInst.removedCopy.kept': 'Deine eigenen Welten, Screenshots und Einstellungen liegen in einem Ordner.',
+  'sharedInst.removedCopy.notRecycled': 'Sie ist nicht im Papierkorb, also eventuell endgültig weg.',
+  'sharedInst.removedCopy.open': 'Aufbewahrte Dateien öffnen',
+  'sharedInst.admin.removesCopies': 'Kopien werden beim Austritt entfernt',
+  'sharedInst.event.onLeaveKeep': '{name} hat gewählt: Mitglieder behalten ihre Kopien beim Austritt',
+  'sharedInst.event.onLeaveRemove': '{name} hat gewählt: Kopien der Mitglieder werden beim Austritt entfernt'
 }
 
 export default dict

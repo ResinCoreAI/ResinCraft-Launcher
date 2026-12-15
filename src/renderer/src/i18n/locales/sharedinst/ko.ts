@@ -237,7 +237,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': '소유자 {name}',
   'sharedInst.admin.stored': { other: '{size}, 파일 {count}개' },
   'sharedInst.admin.hasCode': '참여 코드 켜짐',
-  'sharedInst.admin.deleteConfirm': '{name}(ID {id}, 소유자 {owner})을(를) 모두에게서 삭제할까요? 더 이상 아무도 받을 수 없고, 다른 인스턴스가 쓰지 않는 파일은 릴레이에서 삭제돼요. PC에 있는 사본은 일반 인스턴스로 남아요.'
+  'sharedInst.admin.deleteConfirm': '{name}(ID {id}, 소유자 {owner})을(를) 모두에게서 삭제할까요? 더 이상 아무도 받을 수 없고, 다른 인스턴스가 쓰지 않는 파일은 릴레이에서 삭제돼요. PC에 있는 사본은 일반 인스턴스로 남아요.',
+
+  'sharedInst.removed.removingTitle': '이 사본을 삭제하는 중',
+  'sharedInst.removed.removing': '{name}에서 나가게 되었고, 소유자가 사본을 삭제하도록 정했어요. 게임을 닫으면 이 PC에서 이 사본이 삭제돼요. 내 월드, 스크린샷, 설정은 폴더에 따로 보관돼요.',
+  'sharedInst.onLeave.title': '누군가 나갈 때',
+  'sharedInst.onLeave.hint': '누군가를 내보내거나 공유를 멈출 때도 마찬가지예요. 본인의 월드, 스크린샷, 설정은 항상 보관돼요.',
+  'sharedInst.onLeave.keep': '사본 유지',
+  'sharedInst.onLeave.remove': '사본 삭제',
+  'sharedInst.delete.hintRemove': '모두에게서 공유 인스턴스를 삭제해요. 다른 플레이어의 사본은 각자의 PC에서 삭제되고, 내 사본은 일반 인스턴스로 남아요.',
+  'sharedInst.delete.confirmRemove': '모두에게서 {name} 공유를 멈출까요? 정한 대로 다른 플레이어의 사본은 각자의 PC에서 삭제돼요(본인의 월드, 스크린샷, 설정은 보관돼요). 내 사본은 일반 인스턴스로 남고, 공유 파일은 릴레이에서 삭제돼요.',
+  'sharedInst.leave.hintRemove': '소유자가 사본을 삭제하도록 정했어요. 나가거나, 내보내지거나, 공유가 삭제되면 이 PC의 사본이 삭제돼요. 내 월드, 스크린샷, 설정은 폴더에 따로 보관돼요.',
+  'sharedInst.leave.confirmRemove': '{name}에서 나갈까요? 소유자가 정한 대로 {instance} 사본이 이 PC에서 삭제돼요. 내 월드, 스크린샷, 설정은 폴더에 따로 보관돼요.',
+  'sharedInst.members.kickConfirmKeep': '{name}을(를) 공유 인스턴스에서 내보낼까요? 사본은 일반 인스턴스로 남아요.',
+  'sharedInst.members.kickConfirmRemove': '{name}을(를) 공유 인스턴스에서 내보낼까요? 정한 대로 그 PC에서 사본이 삭제돼요. 본인의 월드, 스크린샷, 설정은 보관돼요.',
+  'sharedInst.members.kickButton': '내보내기',
+  'sharedInst.manager.deleteConfirmRemove': '모두에게서 {name}(ID {id})을(를) 삭제할까요? 정한 대로 다른 플레이어의 사본은 각자의 PC에서 삭제돼요(본인의 월드, 스크린샷, 설정은 보관돼요). 내 PC의 사본은 일반 인스턴스로 남고, 파일은 릴레이에서 삭제돼요.',
+  'sharedInst.removedCopy.left': '{share}에서 나가서, 소유자가 정한 대로 {instance}이(가) 이 PC에서 삭제됐어요.',
+  'sharedInst.removedCopy.kicked': '{share}에서 내보내져서, 소유자가 정한 대로 {instance}이(가) 이 PC에서 삭제됐어요.',
+  'sharedInst.removedCopy.deleted': '{share}이(가) 삭제되어, 소유자가 정한 대로 {instance}이(가) 이 PC에서 삭제됐어요.',
+  'sharedInst.removedCopy.stayed': '{share}에서 나가게 되었지만(소유자는 사본 삭제를 선택) {instance}을(를) 삭제하지 못해 일반 인스턴스로 남아요: {error}',
+  'sharedInst.removedCopy.kept': '내 월드, 스크린샷, 설정은 별도 폴더에 있어요.',
+  'sharedInst.removedCopy.notRecycled': '휴지통에 없어서 완전히 삭제됐을 수 있어요.',
+  'sharedInst.removedCopy.open': '보관한 파일 열기',
+  'sharedInst.admin.removesCopies': '나가면 사본 삭제',
+  'sharedInst.event.onLeaveKeep': '{name}님이 설정: 나가는 멤버는 사본을 유지',
+  'sharedInst.event.onLeaveRemove': '{name}님이 설정: 나가는 멤버의 사본은 삭제'
 }
 
 export default dict

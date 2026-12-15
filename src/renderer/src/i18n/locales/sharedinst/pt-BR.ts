@@ -238,7 +238,32 @@ const dict: SharedInstStrings = {
   'sharedInst.admin.owner': 'Dono: {name}',
   'sharedInst.admin.stored': { one: '{size} em {count} arquivo', other: '{size} em {count} arquivos' },
   'sharedInst.admin.hasCode': 'Código de entrada ativo',
-  'sharedInst.admin.deleteConfirm': 'Excluir {name} (ID {id}, dono {owner}) para todos? Ninguém mais poderá baixá-la, e os arquivos dela são apagados do relay, a menos que outra instância os tenha. As cópias nos PCs continuam como instâncias normais.'
+  'sharedInst.admin.deleteConfirm': 'Excluir {name} (ID {id}, dono {owner}) para todos? Ninguém mais poderá baixá-la, e os arquivos dela são apagados do relay, a menos que outra instância os tenha. As cópias nos PCs continuam como instâncias normais.',
+
+  'sharedInst.removed.removingTitle': 'Esta cópia está sendo removida',
+  'sharedInst.removed.removing': 'Você não está mais em {name}, e o dono escolheu remover as cópias. Esta cópia sai deste PC quando o jogo fechar. Seus próprios mundos, capturas e configurações ficam guardados em uma pasta.',
+  'sharedInst.onLeave.title': 'Quando alguém sai',
+  'sharedInst.onLeave.hint': 'Também quando você remove alguém ou para de compartilhar. Os próprios mundos, capturas e configurações deles sempre ficam guardados.',
+  'sharedInst.onLeave.keep': 'Ficam com a cópia',
+  'sharedInst.onLeave.remove': 'A cópia é removida',
+  'sharedInst.delete.hintRemove': 'Exclui a instância compartilhada para todos. As cópias dos outros jogadores saem dos PCs deles; a sua fica como instância normal.',
+  'sharedInst.delete.confirmRemove': 'Parar de compartilhar {name} para todos? As cópias dos outros jogadores saem dos PCs deles, como você escolheu (os próprios mundos, capturas e configurações deles ficam guardados). Sua cópia fica como instância normal, e os arquivos compartilhados são apagados do relay.',
+  'sharedInst.leave.hintRemove': 'O dono escolheu remover as cópias: se você sair, for removido ou a instância for excluída, sua cópia sai deste PC. Seus próprios mundos, capturas e configurações ficam guardados em uma pasta.',
+  'sharedInst.leave.confirmRemove': 'Sair de {name}? Sua cópia {instance} será removida deste PC, como o dono escolheu. Seus próprios mundos, capturas e configurações ficam guardados em uma pasta.',
+  'sharedInst.members.kickConfirmKeep': 'Remover {name} da instância compartilhada? A cópia dele fica como instância normal.',
+  'sharedInst.members.kickConfirmRemove': 'Remover {name} da instância compartilhada? A cópia dele será removida do PC dele, como você escolheu. Os próprios mundos, capturas e configurações dele ficam guardados.',
+  'sharedInst.members.kickButton': 'Remover',
+  'sharedInst.manager.deleteConfirmRemove': 'Excluir {name} (ID {id}) para todos? As cópias dos outros jogadores saem dos PCs deles, como você escolheu (os próprios mundos, capturas e configurações deles ficam guardados). As cópias nos seus PCs ficam como instâncias normais, e os arquivos são apagados do relay.',
+  'sharedInst.removedCopy.left': 'Você saiu de {share}, então {instance} foi removida deste PC, como o dono escolheu.',
+  'sharedInst.removedCopy.kicked': 'Você foi removido de {share}, então {instance} foi removida deste PC, como o dono escolheu.',
+  'sharedInst.removedCopy.deleted': '{share} foi excluída, então {instance} foi removida deste PC, como o dono escolheu.',
+  'sharedInst.removedCopy.stayed': 'Você não está mais em {share}, cujo dono remove as cópias, mas {instance} não pôde ser removida e fica como instância normal: {error}',
+  'sharedInst.removedCopy.kept': 'Seus próprios mundos, capturas e configurações estão em uma pasta à parte.',
+  'sharedInst.removedCopy.notRecycled': 'Ela não está na Lixeira, então pode ter sido apagada de vez.',
+  'sharedInst.removedCopy.open': 'Abrir arquivos guardados',
+  'sharedInst.admin.removesCopies': 'cópias removidas ao sair',
+  'sharedInst.event.onLeaveKeep': '{name} escolheu: os membros ficam com a cópia ao sair',
+  'sharedInst.event.onLeaveRemove': '{name} escolheu: as cópias dos membros são removidas ao sair'
 }
 
 export default dict
