@@ -12,7 +12,9 @@ name: Publish update
 
 on:
   release:
-    types: [released, prereleased]
+    # "published": a draft published as a stable release or as a pre-release. GitHub sends no "prereleased" event
+    # for a draft published as a pre-release, so the Beta channel never got 2.2.0-beta.1 with [released, prereleased].
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
