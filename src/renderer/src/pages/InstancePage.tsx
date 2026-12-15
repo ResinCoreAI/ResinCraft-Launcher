@@ -60,6 +60,7 @@ import { ReinstallInstanceModal, type InstanceReinstall } from '../components/Re
 import { BannerPicker, IconPicker } from '../components/ImagePicker'
 import VersionPicker from '../components/VersionPicker'
 import { SharedBadge, ShareTab, ShareTabIcon } from '../components/SharedInstance'
+import { ServerPageTab, ServerTabLabel, useHasServerTab } from '../components/SharePage'
 import { DeleteInstance } from './Library'
 import { Camera, Earth, FileCog, FolderInput, FolderTree, NotebookPen, Server, Unplug } from 'lucide-react'
 import CopyFromModal from '../components/CopyFromModal'
@@ -94,7 +95,7 @@ const FileManager = lazy(() => import('../components/FileManager'))
 // Likewise the Mod settings tab (it shares the File manager's editor).
 const ModSettings = lazy(() => import('../components/ModSettings'))
 
-type Tab = 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'modsettings' | 'logs' | 'options' | 'settings' | 'share'
+type Tab = 'content' | 'worlds' | 'servers' | 'screenshots' | 'notes' | 'files' | 'modsettings' | 'logs' | 'options' | 'settings' | 'share' | 'page'
 
 export default function InstancePage({ id, tab: initialTab }: { id: string; tab?: Tab }) {
   const { instances, go, games, activeAccount } = useStore()
@@ -105,6 +106,8 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
   const [copyingFrom, setCopyingFrom] = useState(false)
   // Bumped after copying from another instance, so the open tab reads its lists again.
   const [copies, setCopies] = useState(0)
+  // A shared copy's server page and news (components/SharePage.tsx).
+  const serverTab = useHasServerTab(id)
 
   if (!inst)
     return (
@@ -249,6 +252,11 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
         <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>
           <Settings2 /> {t('instance.tab.settings')}
         </button>
+        {serverTab && (
+          <button className={tab === 'page' ? 'on' : ''} onClick={() => setTab('page')}>
+            <ServerTabLabel instanceId={inst.id} />
+          </button>
+        )}
         <button className={tab === 'share' ? 'on' : ''} onClick={() => setTab('share')}>
           <ShareTabIcon /> {t('sharedInst.tab')} <SharedBadge instanceId={inst.id} />
         </button>
@@ -277,6 +285,7 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
       {tab === 'options' && <GameOptionsTab inst={inst} />}
       {tab === 'settings' && <SettingsTab inst={inst} />}
       {tab === 'share' && <ShareTab inst={inst} />}
+      {tab === 'page' && <ServerPageTab inst={inst} />}
     </div>
   )
 }

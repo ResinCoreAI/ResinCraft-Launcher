@@ -11,6 +11,8 @@ import RestartCards from './RestartCards'
 import SandboxNotices from './SandboxNotices'
 import ModDepsToasts from './ModDepsToasts'
 import { playSound } from '../sounds'
+import { useShared } from '../sharedState'
+import { playServer, useSharePages } from '../sharePageState'
 
 /** The ResinCraft mark: a resin drop holding a block, with a pixel "R" on its side. Same art as resources/logo.svg. */
 export function Logo({ className }: { className?: string }) {
@@ -187,6 +189,9 @@ export function PlayButton({ inst, size = '' }: { inst: Instance; size?: 'lg' | 
   const task = useInstanceTask(inst.id)
   const state = games[inst.id]
   const several = (store.runs[inst.id] ?? []).filter((r) => r.state === 'running').length > 1
+  // A shared instance whose server page names a server: Play joins it (unless the player turned that off there).
+  const shareLink = useShared().links[inst.id]
+  const server = playServer(useSharePages(), shareLink && !shareLink.removed ? shareLink.share : undefined)
   let main: ReactNode
   // Installing its modpack, reinstalling or switching versions: Play waits for that.
   const working = task && state !== 'preparing' && state !== 'running' ? task : undefined
@@ -211,7 +216,11 @@ export function PlayButton({ inst, size = '' }: { inst: Instance; size?: 'lg' | 
     )
   else
     main = (
-      <button className={`btn primary play-btn ${size}`} onClick={() => void play(inst.id)}>
+      <button
+        className={`btn primary play-btn ${size}`}
+        title={server ? t('sharePage.play.joins', { address: server }) : undefined}
+        onClick={() => void (server ? store.join({ address: server, name: inst.name, edition: 'java', instanceId: inst.id }) : play(inst.id))}
+      >
         <Play fill="currentColor" /> {t('common.play')}
       </button>
     )

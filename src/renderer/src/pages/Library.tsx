@@ -63,6 +63,7 @@ import { t } from '../i18n'
 import { OwnPackChip } from '../components/OwnPack'
 import { PackUpdateBadge } from '../components/PackUpdates'
 import { JoinByCode, ShareManager, SharedBadge, SharedInvites } from '../components/SharedInstance'
+import { PublicInstances } from '../components/SharePage'
 import { SelectBox, SelectionBar, SelectionContext, useBulkActions, useSelection, type Selection } from './LibrarySelection'
 import { Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
@@ -403,6 +404,7 @@ export default function Library() {
           <ArrowLeftRight /> {t('migrate.button')}
         </button>
         <ShareManager />
+        <PublicInstances />
         <JoinByCode />
         <button className="btn" data-guide="import" onClick={(e) => void importPack(e.currentTarget)} disabled={importing}>
           {importing ? <Loader2 className="spin" /> : <FileDown />} {t('library.importModpack')}

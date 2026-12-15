@@ -1,0 +1,530 @@
+/* A shared instance's server page, news, owner tools and the public instances list (components/SharePage.tsx), and
+   the Admin page's public listings. Flat and neutral: only the app's theme variables. */
+
+.sp-tab,
+.sp-view,
+.sp-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sp-tab-dot {
+  margin-left: 4px;
+}
+.sp-h {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+/* The head: banner, icon, title, short text, buttons, server. */
+.sp-hero {
+  overflow: hidden;
+  padding: 0;
+}
+.sp-banner {
+  height: 168px;
+  background: var(--surface-3);
+  border-bottom: 1px solid var(--border);
+}
+.sp-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sp-hero-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+}
+.sp-hero.with-banner .sp-hero-row {
+  padding-top: 0;
+}
+.sp-hero.with-banner .sp-icon {
+  margin-top: -28px;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.sp-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius);
+  background: var(--surface-3);
+  color: var(--text-faint);
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+}
+.sp-icon svg {
+  width: 30px;
+  height: 30px;
+}
+.sp-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sp-icon.sm {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+.sp-icon.sm svg {
+  width: 18px;
+  height: 18px;
+}
+.sp-hero-text {
+  flex: 1;
+  min-width: 0;
+  padding-top: 12px;
+}
+.sp-hero-text h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.sp-short {
+  margin: 0 0 10px;
+  color: var(--text-dim);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.sp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sp-hero-actions {
+  padding-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+.sp-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 14px;
+}
+.sp-link .sp-ext {
+  width: 12px;
+  height: 12px;
+  opacity: 0.55;
+}
+.sp-server {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.sp-server > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+  flex: none;
+}
+.sp-server b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.sp-joinplay {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.sp-empty-hint {
+  margin: 0;
+}
+.sp-long .rich {
+  overflow-wrap: anywhere;
+}
+.sp-long .rich img,
+.sp-post-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+/* Gallery */
+.sp-gallery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sp-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.sp-thumb {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.sp-thumb:hover {
+  border-color: var(--border-strong);
+}
+.sp-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sp-lightbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sp-lightbox img {
+  flex: 1;
+  min-width: 0;
+  max-height: 64vh;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+/* News */
+.sp-news {
+  padding-bottom: 4px;
+}
+.sp-post {
+  border-top: 1px solid var(--border);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-post-image {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-3);
+  max-height: 220px;
+}
+.sp-post-image img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  display: block;
+}
+.sp-post-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sp-post-head h4 {
+  margin: 0 0 2px;
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.sp-post-head .faint {
+  font-size: 12px;
+}
+.sp-composer {
+  border-top: 1px solid var(--border);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface-2);
+}
+.sp-composer-image {
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.sp-markdown {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  resize: vertical;
+}
+
+/* The editor */
+.sp-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.sp-editor-head h3 {
+  margin: 0;
+}
+.sp-editor-head .hint {
+  margin: 2px 0 0;
+}
+.sp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sp-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sp-form .hint {
+  margin: 0;
+}
+.input.invalid {
+  border-color: var(--danger);
+}
+.sp-pics {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+}
+.sp-pic {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.sp-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sp-pic.banner {
+  aspect-ratio: 4 / 1;
+}
+.sp-pic.icon {
+  width: 88px;
+  height: 88px;
+}
+.sp-pic.icon svg {
+  width: 28px;
+  height: 28px;
+}
+.sp-button-row {
+  display: grid;
+  grid-template-columns: 130px minmax(120px, 0.6fr) minmax(160px, 1fr) auto auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.sp-gallery-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.sp-gallery-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sp-gallery-item .sp-pic {
+  aspect-ratio: 16 / 9;
+}
+.sp-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.sp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Owner tools in the Share tab */
+.sp-tools .setting > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+  flex: none;
+}
+
+/* .mrpack import result */
+.sp-import-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sp-import-result h4 {
+  margin: 4px 0 0;
+}
+.sp-counts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sp-skipped {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* Public instances */
+.sp-browse-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.sp-search {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+.sp-browse-bar .select {
+  width: auto;
+  flex: none;
+}
+.sp-search svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.sp-search .input {
+  width: 100%;
+  padding-left: 32px;
+}
+.sp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.sp-card {
+  text-align: left;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+}
+.sp-card:hover,
+.sp-card:focus-visible {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+}
+.sp-card-banner {
+  height: 64px;
+  background: var(--surface-3);
+}
+.sp-card-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sp-card-body {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.sp-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -26px;
+}
+.sp-card-head .sp-icon {
+  box-shadow: 0 0 0 3px var(--surface-2);
+}
+.sp-card-head .grow {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 22px;
+}
+.sp-card-head .chip {
+  margin-top: 22px;
+}
+.sp-card-text {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+.sp-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.sp-card-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sp-card-meta svg {
+  width: 13px;
+  height: 13px;
+}
+.sp-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+.sp-none {
+  padding: 24px 0;
+  text-align: center;
+}
+
+/* Admin → Public listings */
+.admin-filter {
+  margin-bottom: 10px;
+}
+.sp-admin-row + .sp-admin-row {
+  border-top: 1px solid var(--border);
+}
+.sp-admin-row .text b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sp-admin-reports {
+  padding: 0 16px 12px 52px;
+}
+
+@media (max-width: 720px) {
+  .sp-pics,
+  .sp-two {
+    grid-template-columns: 1fr;
+  }
+  .sp-button-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sp-hero-row {
+    flex-wrap: wrap;
+  }
+}

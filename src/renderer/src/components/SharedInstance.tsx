@@ -12,14 +12,16 @@ import { markSeen, refreshShared, useShared } from '../sharedState'
 import { ConfirmModal, Modal, Segmented, useCopy } from './ui'
 import PlayerHead from './PlayerHead'
 import { LocksCard, ReportsCard } from './OwnerReports'
+import { ShareOwnerTools, useUnreadNews } from './SharePage'
 import '../shared-instance.css'
 
 export const ShareTabIcon = Users
 
 // ---------- The rules (the engine's sharing/model.rs and the relay check the same) ----------
 
-export const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles', 'reports']
-const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
+export const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles', 'reports', 'page', 'news']
+/** An editor's: the content, the version, and the server page and its news (not the members). */
+const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'page', 'news']
 const MODERATOR: SharedPerm[] = ['invite', 'kick']
 /** The roles every share has, before the ones its owner makes. */
 const BUILT_IN = ['owner', 'editor', 'moderator', 'viewer'] as const
@@ -59,12 +61,14 @@ const game = (label: string) => label.split(' ').map((w, i) => (i === 1 ? (LOADE
 export function SharedBadge({ instanceId }: { instanceId: string }) {
   const { links, unseen } = useShared()
   const l = links[instanceId]
+  // News on its server page the player hasn't seen (components/SharePage.tsx).
+  const news = useUnreadNews(l && !l.removed ? l.share : undefined)
   if (!l) return null
   const title = l.removed ? t('sharedInst.badge.removed') : l.pending ? t('sharedInst.badge.pending') : t('sharedInst.badge.title', { name: l.name, role: roleLabel(l.role, '') })
   return (
     <span className={`si-badge ${l.removed ? 'off' : ''}`} title={title}>
       <Users /> {t('sharedInst.badge')}
-      {(unseen.includes(instanceId) || l.pending) && <i className="si-dot" aria-label={t('sharedInst.badge.updated')} />}
+      {(unseen.includes(instanceId) || l.pending || news) && <i className="si-dot" aria-label={t('sharedInst.badge.updated')} />}
     </span>
   )
 }
@@ -514,6 +518,8 @@ function SharedPanel({ inst, info, reload, toast }: { inst: Instance; info: Shar
       {share && (role === 'owner' || can(role, 'reports', custom)) && <ReportsCard kind="share" id={share.id} />}
 
       {share && <HistoryList inst={inst} info={info} />}
+
+      {share && <ShareOwnerTools inst={inst} share={link.share} role={role} perms={share.perms} custom={custom} />}
 
       <div className="card si-danger">
         {role === 'owner' ? (

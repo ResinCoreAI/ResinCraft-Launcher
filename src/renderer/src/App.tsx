@@ -47,6 +47,7 @@ import { MemoryCheckHost } from './components/MemoryCheck'
 import { PackUpdatesBanner } from './components/PackUpdates'
 import { JoinAnswersNotice } from './components/ServerList'
 import { RelayWatcher } from './components/ServerRelay'
+import { SharePageWatch } from './components/SharePage'
 import { api, isTauri } from './api'
 import NewInstanceModal from './components/NewInstanceModal'
 import Home from './pages/Home'
@@ -411,6 +412,8 @@ export default function App() {
       <PackUpdatesBanner />
       <JoinAnswersNotice />
       <RelayWatcher />
+      {/* News on a shared instance's server page: a quiet toast (components/SharePage.tsx). */}
+      <SharePageWatch />
       {/* A Microsoft account signed in while a Resin Account is on this PC: link them? */}
       <ResinLinkWatch />
       <ContextMenuHost />

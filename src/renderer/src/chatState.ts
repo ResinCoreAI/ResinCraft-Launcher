@@ -7,6 +7,7 @@ import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, C
 import { api } from './api'
 import { setChatBadge } from './inboxState'
 import { onRelaySync } from './sharedState'
+import { onSharePages } from './sharePageState'
 import { t } from './i18n'
 import { playSound } from './sounds'
 
@@ -347,6 +348,8 @@ export function useChatWatch(accountId: string | undefined, onNew: (m: ChatMessa
           keep(r.messages, { cursor, friends: r.friends })
           // Shared instances behind the relay's newest revision update now (sharedState.ts).
           void onRelaySync(r.shares, r.shareInvites)
+          // Their server pages: a new version is read again, a new news post gets a dot (sharePageState.ts).
+          onSharePages(r.sharePages)
           // Not for the conversation on screen.
           if (!first && view.profile?.status !== 'dnd') {
             const shown = fresh.filter((m) => m.kind !== 'system' && (m.conv !== view.open || document.hidden))
