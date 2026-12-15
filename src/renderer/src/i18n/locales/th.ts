@@ -7,6 +7,7 @@ import modsettings from './modsettings/th'
 import crashfix from './crashfix/th'
 import safety from './safety/th'
 import moddeps from './moddeps/th'
+import joinmods from './joinmods/th'
 import resinacc from './resinacc/th'
 import streaming from './streaming/th'
 import fmchlink from './fmchlink/th'
@@ -31,6 +32,8 @@ const dict: Dict = {
   ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Prepare and join a friend's world (./joinmods).
+  ...joinmods,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).
@@ -2539,7 +2542,7 @@ const dict: Dict = {
   'friends.relayEnding': 'ResinCraft Relay จะหยุดในอีกประมาณ {minutes} นาที',
   'friends.relayContinue': 'เปิดต่อ',
   'friends.join.title': 'เข้าหาเพื่อน',
-  'friends.join.how': 'วางโค้ดของเพื่อน คุณต้องใช้ Minecraft เวอร์ชันและม็อดเดียวกับเพื่อน และมีบัญชี Microsoft ที่เป็นเจ้าของเกม',
+  'friends.join.how': "วางโค้ดของเพื่อน ResinCraft จะเทียบม็อดของคุณกับของเพื่อนแล้วหาตัวที่ขาดมาให้ คุณต้องมีบัญชี Microsoft ที่เป็นเจ้าของเกม",
   'friends.join.code': 'โค้ดเชิญ',
   'friends.join.connect': 'เชื่อมต่อ',
   'friends.join.world': 'Minecraft {version} ผู้เล่น {online} จาก {max} คน',

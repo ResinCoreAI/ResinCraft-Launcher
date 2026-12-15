@@ -7,6 +7,7 @@ import modsettings from './modsettings/id'
 import crashfix from './crashfix/id'
 import safety from './safety/id'
 import moddeps from './moddeps/id'
+import joinmods from './joinmods/id'
 import resinacc from './resinacc/id'
 import streaming from './streaming/id'
 import fmchlink from './fmchlink/id'
@@ -31,6 +32,8 @@ const dict: Dict = {
   ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Prepare and join a friend's world (./joinmods).
+  ...joinmods,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).
@@ -2547,7 +2550,7 @@ const dict: Dict = {
   'friends.relayEnding': "ResinCraft Relay berhenti dalam sekitar {minutes} menit.",
   'friends.relayContinue': "Tetap aktif",
   'friends.join.title': "Gabung ke teman",
-  'friends.join.how': "Tempel kode temanmu. Kamu perlu Minecraft dengan versi dan mod yang sama dengannya, serta akun Microsoft yang memiliki game ini.",
+  'friends.join.how': "Tempel kode temanmu. ResinCraft membandingkan mod-mu dengan milik mereka dan mengambil yang kurang. Kamu perlu akun Microsoft yang memiliki gamenya.",
   'friends.join.code': "Kode undangan",
   'friends.join.connect': "Hubungkan",
   'friends.join.world': "Minecraft {version}, {online} dari {max} pemain",

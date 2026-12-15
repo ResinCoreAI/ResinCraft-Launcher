@@ -13,6 +13,7 @@ use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
 use super::code::{Route, SECRET_LEN};
+use super::joinmods::{self, Shelf};
 use super::secure;
 use crate::server::network;
 
@@ -22,6 +23,8 @@ const PORT_TRIES: u16 = 10;
 /// Handshakes under way at once; every one must finish within `secure::HANDSHAKE_TIMEOUT`.
 const MAX_OPENING: usize = 8;
 const MAX_MC_HANDSHAKE: usize = 1100;
+/// How long after the handshake the friend's side has to say what the connection is for.
+const FIRST_MESSAGE_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// What serves one invite.
 pub struct Gate {
@@ -33,13 +36,15 @@ pub struct Gate {
     pub accepting: CancellationToken,
     pub connected: AtomicU32,
     pub opening: Semaphore,
+    /// The world's mod list, for friends' launchers to compare theirs with (friends/joinmods.rs).
+    pub mods: Arc<Shelf>,
 }
 
 impl Gate {
     pub fn new(secret: [u8; SECRET_LEN], lan_port: u16) -> Arc<Gate> {
         let stop = CancellationToken::new();
         let accepting = stop.child_token();
-        Arc::new(Gate { secret, lan_port, stop, accepting, connected: AtomicU32::new(0), opening: Semaphore::new(MAX_OPENING) })
+        Arc::new(Gate { secret, lan_port, stop, accepting, connected: AtomicU32::new(0), opening: Semaphore::new(MAX_OPENING), mods: Arc::default() })
     }
 }
 
@@ -64,12 +69,22 @@ async fn serve_one(gate: Arc<Gate>, mut io: TcpStream, from_relay: bool) -> Resu
         })
         .await??
     };
+    // A game speaks first (its handshake); so does a friend's launcher asking about the world's mods.
+    let first = tokio::time::timeout(FIRST_MESSAGE_WAIT, secure::first_message(&mut io, &keys)).await??;
+    if joinmods::is_request(&first) {
+        let (near, far) = tokio::io::duplex(64 * 1024);
+        tokio::spawn(joinmods::answer(gate.mods.clone(), near));
+        return tokio::select! {
+            r = secure::pump_after(io, far, keys, first) => r,
+            _ = gate.stop.cancelled() => Ok(()),
+        };
+    }
     let game = TcpStream::connect((Ipv4Addr::LOCALHOST, gate.lan_port)).await?;
     let _ = game.set_nodelay(true);
     gate.connected.fetch_add(1, Ordering::SeqCst);
     let _count = Connected(gate.clone());
     tokio::select! {
-        r = secure::pump(io, game, keys) => r,
+        r = secure::pump_after(io, game, keys, first) => r,
         _ = gate.stop.cancelled() => Ok(()),
     }
 }

@@ -111,7 +111,7 @@ fn join_project(m: &PlanModpack) -> String {
     }
 }
 
-fn loader_name(l: LoaderType) -> &'static str {
+pub(crate) fn loader_name(l: LoaderType) -> &'static str {
     match l {
         LoaderType::Fabric => "fabric",
         LoaderType::Quilt => "quilt",
@@ -123,7 +123,7 @@ fn loader_name(l: LoaderType) -> &'static str {
     }
 }
 
-fn loader_of(name: &str) -> LoaderType {
+pub(crate) fn loader_of(name: &str) -> LoaderType {
     match name {
         "fabric" => LoaderType::Fabric,
         "quilt" => LoaderType::Quilt,

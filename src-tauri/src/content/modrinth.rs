@@ -1075,6 +1075,31 @@ pub async fn lookup_hashes(sha1s: &[String]) -> Result<HashMap<String, HashHit>>
     Ok(out)
 }
 
+/// A file Modrinth hosts, found by its SHA-1: the project and version it belongs to and its CDN link.
+#[derive(Debug, Clone)]
+pub struct MrFileRef {
+    pub project_id: String,
+    pub version_id: String,
+    pub version_number: String,
+    pub url: String,
+    pub size: u64,
+}
+
+/// Which Modrinth project and version each of these files (by SHA-1) belongs to (friends/joinmods.rs). Unknown hashes
+/// are left out.
+pub(crate) async fn files_by_sha1(sha1s: &[String]) -> Result<HashMap<String, MrFileRef>> {
+    let mut out = HashMap::new();
+    if sha1s.is_empty() {
+        return Ok(out);
+    }
+    for (sha1, v) in versions_by_sha1(sha1s).await? {
+        if let Some(f) = v.files.iter().find(|x| x.hashes.sha1 == sha1) {
+            out.insert(sha1.clone(), MrFileRef { project_id: v.project_id.clone(), version_id: v.id.clone(), version_number: v.version_number.clone(), url: f.url.clone(), size: f.size });
+        }
+    }
+    Ok(out)
+}
+
 /// Which Modrinth project publishes each of these files (by SHA-1). Unknown hashes are left out.
 pub(crate) async fn projects_by_sha1(sha1s: &[String]) -> Result<HashMap<String, String>> {
     Ok(versions_by_sha1(sha1s).await?.into_iter().map(|(h, v)| (h, v.project_id)).collect())

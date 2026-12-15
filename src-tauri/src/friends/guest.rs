@@ -140,6 +140,39 @@ pub struct Joined {
     pub route: Route,
     pub stop: CancellationToken,
     pub active: Arc<AtomicU32>,
+    pub door: Door,
+}
+
+/// What it takes to open another tunnel to the host: for the launcher's own questions about the world's mods
+/// (friends/joinmods.rs), which never reach the game.
+#[derive(Clone)]
+pub struct Door {
+    routes: Vec<Route>,
+    domain: Option<String>,
+    secret: [u8; 12],
+    best: Arc<Mutex<Route>>,
+    stop: CancellationToken,
+}
+
+impl Door {
+    /// A new tunnel to the host, as a local stream: what's written to it reaches the host's launcher, sealed.
+    pub async fn open(&self) -> Result<tokio::io::DuplexStream> {
+        let route = self.best.lock().unwrap().clone();
+        let (route, io, keys) = match dial(route, self.domain.as_deref(), self.secret).await {
+            Ok(d) => d,
+            Err(_) => race(self.routes.clone(), self.domain.clone(), self.secret).await.map_err(explain)?,
+        };
+        *self.best.lock().unwrap() = route;
+        let (near, far) = tokio::io::duplex(64 * 1024);
+        let stop = self.stop.clone();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = secure::pump(io, far, keys) => {}
+                _ = stop.cancelled() => {}
+            }
+        });
+        Ok(near)
+    }
 }
 
 fn explain(miss: Miss) -> anyhow::Error {
@@ -164,7 +197,8 @@ pub async fn open(invite: Invite, relay_domain: Option<String>) -> Result<Joined
     let stop = CancellationToken::new();
     let active = Arc::new(AtomicU32::new(0));
     let best = Arc::new(Mutex::new(route.clone()));
-    let (s, a) = (stop.clone(), active.clone());
+    let door = Door { routes: invite.routes.clone(), domain: relay_domain.clone(), secret, best: best.clone(), stop: stop.clone() };
+    let (s, a, b) = (stop.clone(), active.clone(), best.clone());
     tokio::spawn(async move {
         loop {
             let game = tokio::select! {
@@ -175,7 +209,7 @@ pub async fn open(invite: Invite, relay_domain: Option<String>) -> Result<Joined
                 },
             };
             let _ = game.set_nodelay(true);
-            let (routes, domain, s, a, best) = (invite.routes.clone(), relay_domain.clone(), s.clone(), a.clone(), best.clone());
+            let (routes, domain, s, a, best) = (invite.routes.clone(), relay_domain.clone(), s.clone(), a.clone(), b.clone());
             tokio::spawn(async move {
                 let route = best.lock().unwrap().clone();
                 let dialed = match dial(route, domain.as_deref(), secret).await {
@@ -194,7 +228,7 @@ pub async fn open(invite: Invite, relay_domain: Option<String>) -> Result<Joined
             });
         }
     });
-    Ok(Joined { local_port, route, stop, active })
+    Ok(Joined { local_port, route, stop, active, door })
 }
 
 /// What the player sees as the way in.

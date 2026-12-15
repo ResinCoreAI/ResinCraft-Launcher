@@ -43,6 +43,7 @@ import commfiles from './commfiles'
 import devmods from './devmods'
 import crashfix from './crashfix'
 import moddeps from './moddeps'
+import joinmods from './joinmods'
 import sounds from './sounds'
 import resinacc from './resinacc'
 import safety from './safety'
@@ -91,6 +92,7 @@ const en = {
   ...devmods,
   ...crashfix,
   ...moddeps,
+  ...joinmods,
   ...sounds,
   ...resinacc,
   ...safety,

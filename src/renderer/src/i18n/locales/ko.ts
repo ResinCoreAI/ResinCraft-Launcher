@@ -7,6 +7,7 @@ import modsettings from './modsettings/ko'
 import crashfix from './crashfix/ko'
 import safety from './safety/ko'
 import moddeps from './moddeps/ko'
+import joinmods from './joinmods/ko'
 import resinacc from './resinacc/ko'
 import streaming from './streaming/ko'
 import fmchlink from './fmchlink/ko'
@@ -31,6 +32,8 @@ const dict: Dict = {
   ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Prepare and join a friend's world (./joinmods).
+  ...joinmods,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).
@@ -2538,7 +2541,7 @@ const dict: Dict = {
   'friends.relayEnding': 'ResinCraft Relay가 약 {minutes}분 뒤에 중지돼요.',
   'friends.relayContinue': '계속 켜 두기',
   'friends.join.title': '친구에게 참가',
-  'friends.join.how': '친구의 코드를 붙여넣으세요. 친구와 같은 Minecraft 버전 및 모드, 그리고 게임을 소유한 Microsoft 계정이 필요해요.',
+  'friends.join.how': "친구의 코드를 붙여넣으세요. ResinCraft가 내 모드를 친구의 모드와 비교해 없는 것을 받아와요. 게임을 소유한 Microsoft 계정이 필요해요.",
   'friends.join.code': '초대 코드',
   'friends.join.connect': '연결',
   'friends.join.world': 'Minecraft {version}, {max}명 중 {online}명 접속 중',

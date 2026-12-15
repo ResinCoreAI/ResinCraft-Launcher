@@ -1452,6 +1452,61 @@ export interface FriendsState {
   ended?: 'worldClosed' | 'expired' | null
 }
 
+/** A mod the player needs for a friend's world (friends/modlist.rs `Need`). */
+export interface FriendModNeed {
+  sha1: string
+  file: string
+  name: string
+  version?: string | null
+  size: number
+  /** 'host': neither site has it, only the host's PC (sent only if the player agrees). */
+  source: 'modrinth' | 'curseforge' | 'host'
+  /** The player's file it replaces (the wrong version). */
+  replaces?: string | null
+  /** The version the player has now. */
+  have?: string | null
+}
+
+export interface FriendModDiff {
+  same: number
+  missing: FriendModNeed[]
+  wrong: FriendModNeed[]
+  /** The player's gameplay mods the host doesn't have: turned off in the copy that joins. */
+  extra: { file: string; name: string }[]
+  /** The host's client-only mods (HUD, minimap…), not needed. */
+  clientSkipped: number
+}
+
+/** The friend's world's mods next to the player's (`friends:mods`, friends/joinmods.rs). */
+export interface FriendMods {
+  /** False: the host's launcher sent no list (an older one), so mods are matched by hand as before. */
+  available: boolean
+  mcVersion: string
+  loader: string
+  loaderVersion?: string | null
+  total: number
+  clientOnly: number
+  /** The player's instances with the world's version and loader, fewest changes first. */
+  instances: { id: string; name: string; changes: number }[]
+  /** The instance `diff` is for; null: a new instance. */
+  instanceId?: string | null
+  diff: FriendModDiff
+}
+
+/** What preparing did (`friends:prepare`). */
+export interface FriendPrepared {
+  /** The instance to join with: the copy, or the new instance. */
+  instanceId: string
+  installed: number
+  turnedOff: number
+  /** Host files the mod scanner found something in: not installed. `reasons` are scan.reason.* names. */
+  flagged: { name: string; reasons: string[] }[]
+  /** CurseForge files their authors only allow on CurseForge's site. */
+  manual: { name: string; url: string }[]
+  /** Left out: host-only files the player said no to, or files a site no longer has. */
+  skipped: string[]
+}
+
 /** Quick join: a group of the player's own entries. */
 export interface QuickJoinGroup {
   id: string
@@ -4384,6 +4439,10 @@ export interface ResinApi {
     /** Starts the game into the open tunnel. */
     join(req: { instanceId: string; accountId?: string }): Promise<void>
     leave(): Promise<void>
+    /** The world's mods next to the player's: `instanceId` to compare with one instance, `fresh` for a new one. */
+    mods(req?: { instanceId?: string | null; fresh?: boolean }): Promise<FriendMods>
+    /** Gets a copy of `instanceId` (or, without one, a new instance named `name`) ready with the host's mods. */
+    prepare(req: { instanceId?: string | null; name: string; hostFiles: string[] }): Promise<FriendPrepared>
   }
   /** The Inbox page: one of the relay's `/api/inbox…` requests with the active account's relay session (mail.rs). */
   mail: {

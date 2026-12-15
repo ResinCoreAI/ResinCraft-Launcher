@@ -8,6 +8,7 @@ import modsettings from './modsettings/fr'
 import crashfix from './crashfix/fr'
 import safety from './safety/fr'
 import moddeps from './moddeps/fr'
+import joinmods from './joinmods/fr'
 import resinacc from './resinacc/fr'
 import streaming from './streaming/fr'
 import fmchlink from './fmchlink/fr'
@@ -32,6 +33,8 @@ const dict: Dict = {
   ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Prepare and join a friend's world (./joinmods).
+  ...joinmods,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).
@@ -2606,7 +2609,7 @@ const dict: Dict = {
   'friends.relayEnding': "ResinCraft Relay s'arrête dans environ {minutes} minutes.",
   'friends.relayContinue': "Le garder actif",
   'friends.join.title': "Rejoindre un ami",
-  'friends.join.how': "Colle le code de ton ami. Il te faut la même version de Minecraft et les mêmes mods que lui, ainsi qu'un compte Microsoft qui possède le jeu.",
+  'friends.join.how': "Colle le code de ton ami. ResinCraft compare tes mods aux siens et récupère ce qui manque. Il te faut un compte Microsoft qui possède le jeu.",
   'friends.join.code': "Code d'invitation",
   'friends.join.connect': "Se connecter",
   'friends.join.world': "Minecraft {version}, {online} joueurs sur {max}",

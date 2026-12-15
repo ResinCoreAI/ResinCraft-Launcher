@@ -7,6 +7,7 @@ import modsettings from './modsettings/vi'
 import crashfix from './crashfix/vi'
 import safety from './safety/vi'
 import moddeps from './moddeps/vi'
+import joinmods from './joinmods/vi'
 import resinacc from './resinacc/vi'
 import streaming from './streaming/vi'
 import fmchlink from './fmchlink/vi'
@@ -31,6 +32,8 @@ const dict: Dict = {
   ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Prepare and join a friend's world (./joinmods).
+  ...joinmods,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).
@@ -2544,7 +2547,7 @@ const dict: Dict = {
   'friends.relayEnding': 'ResinCraft Relay sẽ dừng sau khoảng {minutes} phút.',
   'friends.relayContinue': 'Giữ bật',
   'friends.join.title': 'Vào chơi với bạn',
-  'friends.join.how': 'Dán mã của bạn bè. Bạn cần cùng phiên bản Minecraft và mod với họ, cùng một tài khoản Microsoft sở hữu game.',
+  'friends.join.how': "Dán mã của bạn bè. ResinCraft so mod của bạn với của họ và lấy những gì còn thiếu. Bạn cần tài khoản Microsoft sở hữu trò chơi.",
   'friends.join.code': 'Mã mời',
   'friends.join.connect': 'Kết nối',
   'friends.join.world': 'Minecraft {version}, {online}/{max} người chơi',

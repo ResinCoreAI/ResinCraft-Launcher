@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link2, AlertTriangle, Copy, Loader2, Play, Square, UserPlus, Users } from 'lucide-react'
 import type { FriendsInvite, FriendsState } from '@shared/types'
 import { Motd } from './ServersTab'
+import { PrepareJoin } from './FriendMods'
 import { Switch, useCopy } from './ui'
 import { useStore } from '../store'
 import { api } from '../api'
@@ -178,23 +179,33 @@ function JoinPanel({ state, initialCode }: { state: FriendsState; initialCode?: 
           <p className="hint">{t('friends.join.noStatus')}</p>
         )}
         <p className="hint">{t(`friends.route.${joined.route}`)}</p>
-        <select className="select" aria-label={t('friends.join.instance')} value={instanceId ?? ''} onChange={(e) => setPicked(e.target.value)}>
-          {instances.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name} ({i.mcVersion})
-            </option>
-          ))}
-        </select>
-        {version && matching.length === 0 && <p className="hint">{t('friends.join.noMatch', { version })}</p>}
+        <PrepareJoin
+          joined={joined}
+          blocked={offline}
+          fallback={
+            <>
+              <select className="select" aria-label={t('friends.join.instance')} value={instanceId ?? ''} onChange={(e) => setPicked(e.target.value)}>
+                {instances.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name} ({i.mcVersion})
+                  </option>
+                ))}
+              </select>
+              {version && matching.length === 0 && <p className="hint">{t('friends.join.noMatch', { version })}</p>}
+              <div className="friends-row">
+                <button
+                  className="btn primary sm"
+                  disabled={!instanceId || offline || (instanceId !== undefined && games[instanceId] === 'preparing')}
+                  onClick={() => instanceId && void joinFriend(instanceId)}
+                >
+                  <Play /> {t('friends.join.play')}
+                </button>
+              </div>
+            </>
+          }
+        />
         {offline && <p className="hint">{t('friends.join.offline')}</p>}
         <div className="friends-row">
-          <button
-            className="btn primary sm"
-            disabled={!instanceId || offline || (instanceId !== undefined && games[instanceId] === 'preparing')}
-            onClick={() => instanceId && void joinFriend(instanceId)}
-          >
-            <Play /> {t('friends.join.play')}
-          </button>
           <button className="btn sm" onClick={() => void api.friends.leave()}>
             {t('friends.join.leave')}
           </button>
