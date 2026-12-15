@@ -122,6 +122,11 @@ pub async fn launch_as(id: &str, account: Option<&str>, target: Option<launch::T
 /// Like `launch_as`; `after` runs once the game has exited (not when the launch fails).
 pub async fn launch_then(id: &str, account: Option<&str>, target: Option<launch::Target>, after: Option<Box<dyn FnOnce() + Send>>) -> Result<()> {
     crate::core::storage::ensure_not_moving()?;
+    crate::core::gamelib::ensure_not_moving(id)?;
+    // A game library on an unplugged disk: say so before anything else tries its folder.
+    if let Some((name, path)) = crate::core::gamelib::disconnected(id) {
+        return Err(crate::core::gamelib::not_connected(&name, &path));
+    }
     // A server that takes players only on its owner's pack: that pack's instance, at the owner's newest version.
     let gated = crate::server::packgate::before_launch(id, target.as_ref()).await?;
     let id = gated.as_str();

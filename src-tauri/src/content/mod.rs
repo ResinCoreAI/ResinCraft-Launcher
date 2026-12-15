@@ -45,7 +45,7 @@ use anyhow::{bail, Result};
 use serde_json::Value;
 
 use crate::core::router::{done, json};
-use crate::core::shell;
+use crate::core::{gamelib, shell};
 use crate::core::types::{ContentKind, ExportOptions, SearchQuery};
 use crate::core::Args;
 
@@ -198,15 +198,22 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         // Puts a modpack instance's own files back as its current version has them (Instance → Reinstall modpack).
         "content:reinstallPack" => json(packswitch::reinstall_pack(&args.get::<String>(0)?).await?),
         "content:switchPack" => json(packswitch::switch_version(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
-        "content:installModpack" => ready(sources::install_modpack(&args.get::<String>(0)?, args.get(1)?).await?),
+        // The last argument of these three: the game library to make the instance in ("Install to"; None: the default).
+        "content:installModpack" => {
+            let lib = args.get::<Option<String>>(2)?;
+            ready(gamelib::install_to(lib, sources::install_modpack(&args.get::<String>(0)?, args.get(1)?)).await?)
+        }
         "content:importModpack" => {
             let picked = shell::pick_file("Import a modpack", &[("Modrinth or CurseForge modpack", &["mrpack", "zip"])]).await?;
             match picked {
-                Some(file) => ready(sources::import_modpack_file(&file).await?),
+                Some(file) => ready(gamelib::install_to(args.get::<Option<String>>(0)?, sources::import_modpack_file(&file)).await?),
                 None => done(),
             }
         }
-        "content:importModpackFile" => ready(sources::import_modpack_file(&PathBuf::from(args.get::<String>(0)?)).await?),
+        "content:importModpackFile" => {
+            let lib = args.get::<Option<String>>(1)?;
+            ready(gamelib::install_to(lib, sources::import_modpack_file(&PathBuf::from(args.get::<String>(0)?))).await?)
+        }
         "content:exportPreview" => json(export::export_preview(&args.get::<String>(0)?).await?),
         "content:exportModpack" => {
             let id: String = args.get(0)?;

@@ -12,6 +12,7 @@ import fmchui from './fmchui/pl'
 import fmchtools from './fmchtools/pl'
 import commfiles from './commfiles/pl'
 import devmods from './devmods/pl'
+import gamelib from './gamelib/pl'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -38,6 +39,8 @@ const dict: Dict = {
   ...commfiles,
   // Dev mods on the Admin page (./devmods).
   ...devmods,
+  // Game libraries on other disks (./gamelib).
+  ...gamelib,
   // common
   'common.cancel': 'Anuluj',
   'common.save': 'Zapisz',

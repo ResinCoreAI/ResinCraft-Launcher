@@ -24,7 +24,7 @@ use serde_json::Value;
 use crate::core::events::{self, Task};
 use crate::core::router::json;
 use crate::core::text::Text;
-use crate::core::{fsutil, paths, settings, shell, Args};
+use crate::core::{fsutil, gamelib, paths, settings, shell, Args};
 use crate::{bail_tr, err_tr, tr};
 
 /// A move is running: games and servers can't start, and another move waits.
@@ -47,6 +47,14 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             json(shell::pick_folder(&title).await?.map(|p| p.to_string_lossy().into_owned()))
         }
         "storage:change" => json(change(&args.get::<String>(0)?, args.get::<Option<bool>>(1)?.unwrap_or(true)).await?),
+        // Game libraries: more folders for instances, on other drives (core/gamelib.rs).
+        "storage:libraries" => json(gamelib::list().await),
+        "storage:libraryUsage" => json(gamelib::usage().await),
+        "storage:checkLibrary" => json(gamelib::check(&args.get::<String>(0)?).await?),
+        "storage:addLibrary" => json(gamelib::add(&args.get::<String>(0)?).await?),
+        "storage:removeLibrary" => json(gamelib::remove(&args.get::<String>(0)?, args.get::<Option<bool>>(1)?.unwrap_or(false)).await?),
+        "storage:setDefaultLibrary" => json(gamelib::set_default(&args.get::<String>(0)?).await?),
+        "storage:moveInstance" => json(gamelib::move_instance(&args.get::<String>(0)?, &args.get::<String>(1)?).await?),
         _ => anyhow::bail!("Unknown request: {channel}"),
     }
 }
@@ -142,7 +150,7 @@ pub async fn info() -> StorageInfo {
 
 // ---------- Paths ----------
 
-fn display(p: &Path) -> String {
+pub(crate) fn display(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
@@ -153,12 +161,12 @@ fn key(p: &Path) -> String {
     s.trim_end_matches(['\\', '/']).to_string()
 }
 
-fn same_path(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
     key(a) == key(b)
 }
 
 /// `child` is `parent` or inside it.
-fn inside(child: &Path, parent: &Path) -> bool {
+pub(crate) fn inside(child: &Path, parent: &Path) -> bool {
     let (c, p) = (key(child), key(parent));
     let sep = if cfg!(windows) { '\\' } else { '/' };
     !p.is_empty() && (c == p || c.starts_with(&format!("{p}{sep}")))
@@ -183,7 +191,7 @@ fn existing_ancestor(path: &Path) -> Option<&Path> {
     path.ancestors().find(|a| a.is_dir())
 }
 
-fn gb(bytes: u64) -> String {
+pub(crate) fn gb(bytes: u64) -> String {
     if bytes >= 1 << 30 {
         format!("{:.1} GB", bytes as f64 / (1u64 << 30) as f64)
     } else {
@@ -246,7 +254,7 @@ mod win {
 }
 
 /// The drive or mount point holding `path` (or where it would be created).
-fn drive_root(path: &Path) -> Option<PathBuf> {
+pub(crate) fn drive_root(path: &Path) -> Option<PathBuf> {
     #[cfg(windows)]
     {
         existing_ancestor(path).and_then(win::volume)
@@ -263,7 +271,7 @@ pub fn free_bytes(path: &Path) -> Option<u64> {
 }
 
 /// (free, total) bytes on the drive holding `path`.
-fn space(path: &Path) -> Option<(u64, u64)> {
+pub(crate) fn space(path: &Path) -> Option<(u64, u64)> {
     #[cfg(windows)]
     {
         existing_ancestor(path).and_then(win::space)
@@ -276,7 +284,7 @@ fn space(path: &Path) -> Option<(u64, u64)> {
 }
 
 /// Whether two folders (existing or to be made) are on the same drive, so moving is a rename.
-fn same_volume(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_volume(a: &Path, b: &Path) -> bool {
     #[cfg(windows)]
     {
         matches!((drive_root(a), drive_root(b)), (Some(x), Some(y)) if same_path(&x, &y))
@@ -286,6 +294,32 @@ fn same_volume(a: &Path, b: &Path) -> bool {
         use std::os::unix::fs::MetadataExt;
         let dev = |p: &Path| existing_ancestor(p).and_then(|e| std::fs::metadata(e).ok()).map(|m| m.dev());
         matches!((dev(a), dev(b)), (Some(x), Some(y)) if x == y)
+    }
+}
+
+/// The drive's own name ("Games"), or "" (a drive root from `drive_root`).
+pub(crate) fn drive_label(root: &Path) -> String {
+    #[cfg(windows)]
+    {
+        win::label(root)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = root;
+        String::new()
+    }
+}
+
+/// A USB stick or other removable drive (a drive root from `drive_root`).
+pub(crate) fn is_removable(root: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        win::drive_type(root) == win::REMOVABLE
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = root;
+        false
     }
 }
 
@@ -324,7 +358,7 @@ pub fn drives() -> Vec<Drive> {
 }
 
 /// A problem with the drive itself: missing, on the network or read-only.
-fn drive_problem(folder: &Path) -> Option<Text> {
+pub(crate) fn drive_problem(folder: &Path) -> Option<Text> {
     let path = display(folder);
     #[cfg(windows)]
     {
@@ -490,7 +524,12 @@ pub async fn check(raw: &str) -> Result<FolderCheck> {
     let blocked = blocker().await;
     tokio::task::spawn_blocking(move || {
         let rules = Rules::system();
-        let problem = check_folder(&folder, &rules, drive_problem);
+        let problem = check_folder(&folder, &rules, drive_problem).or_else(|| {
+            // A game library's instances would end up mixed with the main ones.
+            gamelib::library_folders().into_iter().find(|l| inside(&folder, l) || inside(l, &folder)).map(|l| {
+                tr!("storage.isLibrary", "{path} is one of your game libraries. Pick a folder outside it.", path = display(&l))
+            })
+        });
         let old = rules.current.clone();
         let same_drive = same_volume(&old, &folder);
         let has_files = has_files(&old);

@@ -44,6 +44,7 @@ import moddeps from './moddeps'
 import sounds from './sounds'
 import resinacc from './resinacc'
 import safety from './safety'
+import gamelib from './gamelib'
 
 const en = {
   ...common,
@@ -89,6 +90,7 @@ const en = {
   ...sounds,
   ...resinacc,
   ...safety,
+  ...gamelib,
   ...engine
 }
 export default en

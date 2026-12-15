@@ -61,7 +61,7 @@ import { BannerPicker, IconPicker } from '../components/ImagePicker'
 import VersionPicker from '../components/VersionPicker'
 import { SharedBadge, ShareTab, ShareTabIcon } from '../components/SharedInstance'
 import { DeleteInstance } from './Library'
-import { Camera, Earth, FileCog, FolderInput, FolderTree, NotebookPen, Server } from 'lucide-react'
+import { Camera, Earth, FileCog, FolderInput, FolderTree, NotebookPen, Server, Unplug } from 'lucide-react'
 import CopyFromModal from '../components/CopyFromModal'
 import { checkLastCrash } from '../components/CrashFixer'
 import { showThreats } from '../components/ThreatDialog'
@@ -87,6 +87,7 @@ import { InstanceSettingsSync } from '../components/SettingsSync'
 import { Rocket, Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
 import { playSound } from '../sounds'
+import { InstanceLibrarySetting } from '../components/GameLibraries'
 
 // Loaded with the Files tab, so the editor and file browser stay out of the startup bundle.
 const FileManager = lazy(() => import('../components/FileManager'))
@@ -117,6 +118,23 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
             </button>
           }
         />
+      </div>
+    )
+  // On a game library whose disk is unplugged: nothing here can be read until it's back (core/gamelib.rs).
+  if (inst.diskMissing)
+    return (
+      <div className="page">
+        <Empty
+          icon={<Unplug />}
+          title={t('gamelib.card.diskMissing')}
+          action={
+            <button className="btn" onClick={() => go({ page: 'library' })}>
+              {t('instance.backToLibrary')}
+            </button>
+          }
+        >
+          {t('gamelib.card.diskMissingToast', { name: inst.name, path: inst.folder ?? '' })}
+        </Empty>
       </div>
     )
 
@@ -1424,6 +1442,8 @@ function SettingsTab({ inst }: { inst: Instance }) {
           </div>
         </div>
       </div>
+
+      <InstanceLibrarySetting inst={inst} />
 
       <InstanceController inst={inst} />
 

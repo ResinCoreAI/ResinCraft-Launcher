@@ -190,13 +190,16 @@ fn collect(game_files: bool) -> (Vec<Entry>, Manifest) {
         game_files,
         ..Manifest::default()
     };
-    for (kind, dir, meta, list) in [
-        ("instances", paths::instances(), "instance.json", &mut manifest.instances),
-        ("servers", paths::servers(), "server.json", &mut manifest.servers),
+    // Instances from every game library that's connected (core/gamelib.rs); the backup doesn't say which.
+    let instance_roots = crate::core::gamelib::instance_roots();
+    for (kind, dirs, meta, list) in [
+        ("instances", instance_roots, "instance.json", &mut manifest.instances),
+        ("servers", vec![paths::servers()], "server.json", &mut manifest.servers),
     ] {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
-        let mut found: Vec<_> = rd.flatten().filter(|e| e.path().join(meta).is_file()).collect();
+        let mut found: Vec<_> = dirs.iter().filter_map(|d| std::fs::read_dir(d).ok()).flat_map(|rd| rd.flatten()).filter(|e| e.path().join(meta).is_file()).collect();
         found.sort_by_key(|e| e.file_name());
+        // An id in two libraries (an old copy left by a move) only once.
+        found.dedup_by_key(|e| e.file_name());
         for e in found {
             let id = e.file_name().to_string_lossy().to_string();
             list.push(Item { name: name_of(&e.path().join(meta)), id: id.clone() });
@@ -565,9 +568,11 @@ async fn import_with(path: String, use_settings: bool, share: bool) -> Result<(I
     for (kind, list) in [("instances", &m.instances), ("servers", &m.servers)] {
         let base = paths::games().join(kind);
         let mut planned: HashSet<String> = HashSet::new();
+        // An instance id used in any game library counts as taken (core/gamelib.rs).
+        let used = |c: &str| base.join(c).exists() || kind == "instances" && crate::core::gamelib::id_taken(c);
         for item in list.iter() {
-            if base.join(&item.id).exists() {
-                let taken = |c: &str| base.join(c).exists() || planned.contains(c);
+            if used(&item.id) {
+                let taken = |c: &str| used(c) || planned.contains(c);
                 let new = fresh_id(&item.id, &taken);
                 planned.insert(new.clone());
                 map.insert((kind.to_string(), item.id.clone()), new);

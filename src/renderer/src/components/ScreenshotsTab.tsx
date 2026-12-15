@@ -71,12 +71,12 @@ export default function ScreenshotsTab({ inst }: { inst: Instance }) {
         sendToChat({
           kind: 'files',
           title: s.name,
-          files: [{ path: instancePath(info.dataDir, inst.id, `screenshots/${s.name}`), size: s.size, image: true, measure: () => api.screenshots.image(inst.id, s.name).then(pictureSize) }]
+          files: [{ path: instancePath(info.dataDir, inst.id, `screenshots/${s.name}`, inst.folder), size: s.size, image: true, measure: () => api.screenshots.image(inst.id, s.name).then(pictureSize) }]
         })
     },
     '-',
     { label: t('menu.copyFileName'), icon: <FileText />, onSelect: () => void copyText(s.name) },
-    info && { label: t('menu.copyPath'), icon: <ClipboardCopy />, onSelect: () => void copyText(instancePath(info.dataDir, inst.id, `screenshots/${s.name}`)) },
+    info && { label: t('menu.copyPath'), icon: <ClipboardCopy />, onSelect: () => void copyText(instancePath(info.dataDir, inst.id, `screenshots/${s.name}`, inst.folder)) },
     '-',
     { label: t('common.delete'), icon: <Trash2 />, danger: true, onSelect: () => setRemoving(s) }
   ]

@@ -263,6 +263,21 @@ pub struct Instance {
     /// is kept, else Resin VR (game/vr.rs `wanted`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vr_mod: Option<String>,
+    /// The game library (Settings → Storage) the instance is in; None = the main games folder. Worked out when the
+    /// instance is read (core/gamelib.rs), never saved in instance.json.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<String>,
+    /// Its library's disk isn't connected: shown from what was remembered, and can't be played until it's back.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disk_missing: bool,
+    /// The instance's own folder (where instance.json is), for "Copy path" and the file manager. Worked out when read,
+    /// never saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
 }
 
 /// One environment variable the player set for the game and its commands.
@@ -378,6 +393,9 @@ pub struct NewInstance {
     pub color: Option<String>,
     #[serde(default)]
     pub group: Option<String>,
+    /// The game library to make it in ("Install to"); None = the default one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import { addThemePatch, importThemeText, notATheme } from '../customTheme'
 import { requestBackupOpen } from '../openRequests'
 import { celebrate } from './ui'
+import { ESTIMATE, chooseLibrary } from './GameLibraries'
 
 /**
  * Files Windows asks ResinCraft to open (double-clicked, or "Open with", see openfile.rs): a theme is added and put
@@ -37,8 +38,10 @@ export default function OpenFiles() {
           celebrate()
           go({ page: 'instance', id: inst.id })
         } else if (ext === 'mrpack' || ext === 'zip') {
+          const library = await chooseLibrary({ needBytes: ESTIMATE.modpack, name })
+          if (library === null) return
           toast(t('drop.importing', { name }), 'info')
-          const inst = await api.content.importModpackFile(path)
+          const inst = await api.content.importModpackFile(path, library)
           await refreshInstances()
           toast(t('drop.imported', { name: inst.name }))
           celebrate()

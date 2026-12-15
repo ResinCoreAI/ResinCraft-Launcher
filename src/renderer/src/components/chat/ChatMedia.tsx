@@ -10,6 +10,7 @@ import { t } from '../../i18n'
 import { Modal, openContextMenu } from '../ui'
 import { PackReviewModal, RECEIVABLE, ReceiveModal, versionLinks, type ReceiveSource } from './SendItems'
 import PlayerHead from '../PlayerHead'
+import { ESTIMATE, chooseLibrary } from '../GameLibraries'
 
 // ----- Files the page shows, as blob URLs (one fetch per file) -----
 const blobs = new Map<string, Promise<string>>()
@@ -113,10 +114,12 @@ function FileCard({ f }: { f: ChatFile }) {
   const zip = /\.zip$/i.test(f.name)
   // A modpack sent from an instance: installed as a new instance.
   const install = async () => {
+    const library = await chooseLibrary({ needBytes: ESTIMATE.modpack, name: f.name })
+    if (library === null) return
     setInstalling(true)
     try {
       const path = await api.chat.fileLocal(f.id)
-      await api.content.importModpackFile(path)
+      await api.content.importModpackFile(path, library)
       toast(t('chat.file.installed', { name: f.name }), 'success')
     } catch (e) {
       toast((e as Error).message, 'error')

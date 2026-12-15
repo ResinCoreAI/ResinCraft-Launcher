@@ -1,7 +1,9 @@
 // Settings → Storage in the browser preview: three drives like a PC with an SSD and two hard disks, the engine's
 // folder checks (a few of them), and a move that shows progress in the task list and can be cancelled there. Add
 // ?storage=busy to the preview URL to see "Close Minecraft first", or ?storage=fail to see a move that fails.
-import type { EngineText, ResinApi, StorageCheck, StorageDrive, StorageInfo, TaskInfo } from '@shared/types'
+// Game libraries: the main folder on C:, one on D: ("Games") and a USB disk on E: that isn't plugged in, holding one
+// instance. ?storage=onelib starts with only the main library (no "Install to" pickers anywhere).
+import type { EngineText, GameLibrary, Instance, ResinApi, StorageCheck, StorageDrive, StorageInfo, TaskInfo } from '@shared/types'
 import { engineError } from './i18n'
 import { mockEngine } from './mock-engine'
 
@@ -13,7 +15,7 @@ const fail = (t: EngineText): never => {
   throw engineError({ message: t.text, key: t.key, params: t.params })
 }
 
-export function mockStorage(): ResinApi['storage'] {
+export function mockStorage(getInstances: () => Instance[] = () => [], setInstances: (list: Instance[]) => void = () => {}): ResinApi['storage'] {
   const mode = new URLSearchParams(location.search).get('storage') ?? ''
   const home = 'C:\\Users\\you\\AppData\\Roaming\\ResinCraft Launcher'
   /** Instances, servers, libraries, assets and Java of the preview's instances. */
@@ -66,7 +68,113 @@ export function mockStorage(): ResinApi['storage'] {
     return undefined
   }
 
+  // ----- Game libraries -----
+  type Lib = { id: string; path: string; missing?: boolean }
+  let libs: Lib[] =
+    mode === 'onelib'
+      ? []
+      : [
+          { id: 'lib-games', path: 'D:\\ResinCraft Library' },
+          { id: 'lib-usb', path: 'E:\\ResinCraft', missing: true }
+        ]
+  let defaultLib = 'main'
+  const usb: StorageDrive = { root: 'E:\\', label: 'SanDisk', suggestion: 'E:\\ResinCraft', freeBytes: 88 * GB, totalBytes: 119 * GB, removable: true, current: false }
+  const libOf = (i: Instance) => i.library ?? 'main'
+  const libraries = (): GameLibrary[] => {
+    const row = (id: string, path: string, missing = false): GameLibrary => {
+      const d = driveOf(path) ?? (key(path).startsWith('e:') ? usb : undefined)
+      return {
+        id,
+        path,
+        main: id === 'main',
+        isDefault: id === defaultLib,
+        drive: d?.root ?? path.slice(0, 3),
+        label: missing ? '' : (d?.label ?? ''),
+        freeBytes: missing ? undefined : d?.freeBytes,
+        totalBytes: missing ? undefined : d?.totalBytes,
+        removable: d?.removable ?? false,
+        missing,
+        instances: getInstances().filter((i) => libOf(i) === id).length
+      }
+    }
+    return [row('main', folder), ...libs.map((l) => row(l.id, l.path, !!l.missing))]
+  }
+  const libProblem = (f: string): EngineText | undefined => {
+    if (key(f) === key(folder)) return text('gamelib.isMain', "That's your main library already.")
+    const other = libs.find((l) => key(l.path) === key(f) || key(f).startsWith(key(l.path) + '\\') || key(l.path).startsWith(key(f) + '\\'))
+    if (other) return text('gamelib.already', `${other.path} is a library already.`, { path: other.path })
+    const p = problemOf(f)
+    return p?.key === 'storage.same' ? undefined : p
+  }
+
   return {
+    libraries: () => sleep(120).then(libraries),
+    libraryUsage: async () => {
+      await sleep(700)
+      const per: Record<string, number> = {}
+      for (const i of getInstances()) if (!i.diskMissing) per[libOf(i)] = (per[libOf(i)] ?? 0) + (i.modpack ? 1.6 : 0.3) * GB
+      return per
+    },
+    checkLibrary: async (raw) => {
+      await sleep(150)
+      const f = normalize(raw)
+      return { folder: f, problem: libProblem(f), freeBytes: driveOf(f)?.freeBytes, existing: key(f).startsWith('f:') ? 2 : 0 }
+    },
+    addLibrary: async (raw) => {
+      const f = normalize(raw)
+      const problem = libProblem(f)
+      if (problem) fail(problem)
+      libs = [...libs, { id: `lib-${Date.now().toString(36)}`, path: f }]
+      return libraries()
+    },
+    removeLibrary: async (id, forget) => {
+      const lib = libs.find((l) => l.id === id)
+      if (!lib) fail(text('gamelib.unknown', "That library isn't in Settings → Storage any more."))
+      const count = getInstances().filter((i) => libOf(i) === id).length
+      if (count && !(forget && lib!.missing))
+        fail(
+          lib!.missing
+            ? text('gamelib.notEmptyMissing', `${lib!.path} had ${count} instances, and its disk isn't connected. Plug it in to move them, or forget the library.`, { path: lib!.path, count })
+            : text('gamelib.notEmpty', `${lib!.path} still has ${count} instances. Move them to another library first.`, { path: lib!.path, count })
+        )
+      if (forget) setInstances(getInstances().filter((i) => libOf(i) !== id))
+      libs = libs.filter((l) => l.id !== id)
+      if (defaultLib === id) defaultLib = 'main'
+      return libraries()
+    },
+    setDefaultLibrary: async (id) => {
+      defaultLib = id
+      return libraries()
+    },
+    moveInstance: async (instanceId, to) => {
+      const inst = getInstances().find((i) => i.id === instanceId)!
+      const target = libraries().find((l) => l.id === to)!
+      if (target.missing) fail(text('gamelib.libNotConnected', `The disk of ${target.path} isn't connected. Plug it in, or pick another library.`, { path: target.path }))
+      const title = text('gamelib.task', `Moving ${inst.name} to ${target.path}`, { name: inst.name, path: target.path })
+      const task: TaskInfo = { id: `libmove-${Date.now()}`, title: title.text, titleText: title, state: 'running', cancellable: true, instanceId }
+      const emit = (patch: Partial<TaskInfo>) => mockEngine.emitTask({ ...task, ...patch })
+      const size = (inst.modpack ? 1.6 : 0.3) * GB
+      const steps = 16
+      for (let i = 0; i <= steps; i++) {
+        if (mockEngine.wasCancelled(task.id)) {
+          emit({ state: 'cancelled' })
+          fail(text('task.cancelled', 'Cancelled'))
+        }
+        if (mode === 'fail' && i === steps / 2) {
+          const reason = 'The process cannot access the file because it is being used by another process. (os error 32)'
+          const err = text('gamelib.moveFailed', `Couldn't move the instance (${reason}). It stays where it was.`, { reason })
+          emit({ state: 'error', error: err.text, errorText: err })
+          fail(err)
+        }
+        const d = text('storage.copying', `Copying ${gb((size * i) / steps)} of ${gb(size)}`, { done: gb((size * i) / steps), total: gb(size) })
+        emit({ detail: d.text, detailText: d, progress: i / steps })
+        await sleep(200)
+      }
+      const moved = { ...inst, library: to === 'main' ? undefined : to }
+      setInstances(getInstances().map((i) => (i.id === instanceId ? moved : i)))
+      emit({ state: 'done', progress: 1 })
+      return { instance: moved }
+    },
     info: async () => info(),
     drives: async () =>
       drives.map((d) => ({ ...d, current: driveOf(folder) === d, suggestion: driveOf(folder) === d && key(folder) !== key(home) ? folder : d.suggestion })),

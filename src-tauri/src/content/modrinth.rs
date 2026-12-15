@@ -938,7 +938,7 @@ pub async fn install_mrpack(file: &Path, meta: PackMeta) -> Result<Instance> {
         let modpack = ModpackRef { name: pack.name.clone(), project_id: meta.project_id.clone(), version_id: meta.version_id.clone().or(pack.version_id.clone()) };
         let icon = meta.icon_url.clone();
         // Without a pinned loader version, `create` picks the latest one.
-        let new = NewInstance { name: pack.name.clone(), mc_version: mc, loader, loader_version, color: None, group: None };
+        let new = NewInstance { name: pack.name.clone(), mc_version: mc, loader, loader_version, color: None, group: None, library: None };
         let inst = instances::create(new, move |i| {
             i.icon_url = icon;
             i.modpack = Some(modpack);

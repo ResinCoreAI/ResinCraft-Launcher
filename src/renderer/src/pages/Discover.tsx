@@ -70,6 +70,7 @@ import { Pin, Send } from 'lucide-react'
 import { sendProject } from '../components/chat/SendToChat'
 import { CommunityProjects } from '../components/CommunityProjects'
 import { playSound } from '../sounds'
+import { ESTIMATE, chooseLibrary } from '../components/GameLibraries'
 
 /** Which half of Discover was open last (this session). */
 
@@ -611,9 +612,12 @@ export default function Discover({
     if (hit.kind === 'world') return installWorld(hit, into!, versionId, from)
     if (intoInstance) return installPicks([hit], into!, versionId, from)
     const mark = (state?: InstallState) => setInstalling((s) => ({ ...s, [hit.id]: state }))
+    // Which game library (drive) it goes on, when there's more than one.
+    const library = await chooseLibrary({ needBytes: ESTIMATE.modpack, name: hit.title })
+    if (library === null) return false
     mark('busy')
     try {
-      const created = await api.content.installModpack(hit.id, versionId)
+      const created = await api.content.installModpack(hit.id, versionId, library)
       await refreshInstances()
       toast(t('discover.toast.modpackReady', { name: created.name }))
       const dupes = packDupesNote(created)

@@ -29,6 +29,7 @@ import {
   Settings2,
   Square,
   Trash2,
+  Unplug,
   UserRound,
   Wrench
 } from 'lucide-react'
@@ -65,6 +66,7 @@ import { JoinByCode, ShareManager, SharedBadge, SharedInvites } from '../compone
 import { SelectBox, SelectionBar, SelectionContext, useBulkActions, useSelection, type Selection } from './LibrarySelection'
 import { Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
+import { ESTIMATE, chooseLibrary } from '../components/GameLibraries'
 
 type Sort = 'recent' | 'name' | 'version' | 'playtime' | 'custom'
 const SORTS: Sort[] = ['recent', 'name', 'version', 'playtime', 'custom']
@@ -349,7 +351,9 @@ export default function Library() {
   const importPack = async (from?: Element) => {
     setImporting(true)
     try {
-      const inst = await api.content.importModpack()
+      const library = await chooseLibrary({ needBytes: ESTIMATE.modpack })
+      if (library === null) return
+      const inst = await api.content.importModpack(library)
       if (inst) {
         await refreshInstances()
         toast(t('library.imported', { name: inst.name }))
@@ -578,7 +582,7 @@ export function InstanceCard({
   /** Another card is being dragged over this one: where it would land. */
   dropSide?: 'before' | 'after'
 }) {
-  const { go, games, play, stop } = useStore()
+  const { go, games, play, stop, toast } = useStore()
   const task = useInstanceTask(inst.id)
   const menu = useInstanceMenu(inst)
   const pinned = usePinnedInstances().includes(inst.id)
@@ -591,6 +595,9 @@ export function InstanceCard({
   const working = task && state !== 'preparing' && state !== 'running' ? task : undefined
   const ref = useRef<HTMLDivElement>(null)
   const dragged = useRef(false)
+  // On a game library whose disk is unplugged (Settings → Storage): shown, but it can't open or play until it's back.
+  const unplugged = !!inst.diskMissing
+  const unpluggedNote = () => toast(t('gamelib.card.diskMissingToast', { name: inst.name, path: inst.folder ?? '' }), 'info')
 
   // A press becomes a drag after the pointer moves a few pixels; a plain click still opens the instance.
   const onPointerDown = (e: React.PointerEvent) => {
@@ -617,7 +624,7 @@ export function InstanceCard({
       <div
         ref={ref}
         data-id={inst.id}
-        className={`icard ${dragging ? 'is-dragging' : ''} ${landed ? 'landed' : ''} ${dropSide ? `drop-${dropSide}` : ''} ${picked ? 'selected' : ''}`}
+        className={`icard ${dragging ? 'is-dragging' : ''} ${landed ? 'landed' : ''} ${dropSide ? `drop-${dropSide}` : ''} ${picked ? 'selected' : ''} ${unplugged ? 'disk-missing' : ''}`}
         style={{ '--i': Math.min(index, 12) } as CSSProperties}
         role="button"
         tabIndex={0}
@@ -638,6 +645,7 @@ export function InstanceCard({
             return
           }
           if (sel?.click(e, inst)) return
+          if (unplugged) return unpluggedNote()
           go({ page: 'instance', id: inst.id })
         }}
         onKeyDown={(e) => {
@@ -669,15 +677,24 @@ export function InstanceCard({
         {state === 'running' && <span className="chip success badge-live">● {t('library.card.running')}</span>}
         <button
           className={`quick ${state === 'running' ? 'running busy' : state === 'preparing' || working ? 'busy' : ''}`}
-          title={working ? working.title : state === 'running' ? t('common.stop') : t('common.play')}
+          title={unplugged ? t('gamelib.card.diskMissing') : working ? working.title : state === 'running' ? t('common.stop') : t('common.play')}
           disabled={!!working}
           onClick={(e) => {
             e.stopPropagation()
-            if (state === 'running') void stop(inst.id)
+            if (unplugged) unpluggedNote()
+            else if (state === 'running') void stop(inst.id)
             else if (state !== 'preparing' && !working) void play(inst.id)
           }}
         >
-          {state === 'preparing' || working ? <Loader2 className="spin" /> : state === 'running' ? <Square fill="currentColor" /> : <Play fill="currentColor" />}
+          {unplugged ? (
+            <Unplug />
+          ) : state === 'preparing' || working ? (
+            <Loader2 className="spin" />
+          ) : state === 'running' ? (
+            <Square fill="currentColor" />
+          ) : (
+            <Play fill="currentColor" />
+          )}
         </button>
         <div className="body">
           <div className="row">
@@ -687,7 +704,11 @@ export function InstanceCard({
                 {inst.name}
               </div>
               <div className="sub">
-                {working ? (
+                {unplugged ? (
+                  <span className="ellipsis icard-unplugged" title={inst.folder}>
+                    <Unplug size={12} /> {t('gamelib.card.diskMissing')}
+                  </span>
+                ) : working ? (
                   <span className="ellipsis" style={{ color: 'var(--accent)' }}>
                     {working.title}
                     {working.progress != null && ` · ${Math.round(working.progress * 100)}%`}
@@ -840,7 +861,7 @@ export function useInstanceMenu(inst: Instance) {
       '-',
       { label: t('common.openFolder'), hint: t('menu.hint.folder'), icon: <FolderOpen />, onSelect: () => void api.instances.openFolder(inst.id) },
       { label: t('menu.shortcut'), hint: t('menu.hint.shortcut'), icon: <MonitorDown />, onSelect: () => void shortcut() },
-      info && { label: t('menu.copyPath'), icon: <ClipboardCopy />, onSelect: () => void copy(instancePath(info.dataDir, inst.id)) },
+      info && { label: t('menu.copyPath'), icon: <ClipboardCopy />, onSelect: () => void copy(instancePath(info.dataDir, inst.id, undefined, inst.folder)) },
       '-',
       { label: t('common.delete'), hint: t('menu.hint.delete'), icon: <Trash2 />, danger: true, shortcut: 'Del', onSelect: () => setDialog('delete') }
     ]

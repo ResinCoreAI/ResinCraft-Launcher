@@ -18,9 +18,9 @@ pub async fn instance_root(id: &str) -> Result<PathBuf> {
     if !is_plain_name(id) {
         bail!("Invalid instance id");
     }
-    let dir = safe_join(&paths::instances(), id)?;
+    // In whichever game library it is (core/gamelib.rs); the id is a plain name, so it stays inside that folder.
     instances::get(id).await?;
-    Ok(dir)
+    Ok(paths::instance_dir(id))
 }
 
 /// A folder inside the instance's game directory, e.g. "saves"; created if missing.

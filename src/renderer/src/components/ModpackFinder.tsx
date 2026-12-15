@@ -8,6 +8,7 @@ import { compact } from '../util'
 import { t } from '../i18n'
 import { celebrate } from './ui'
 import { packDupesNote } from './DuplicatesDialog'
+import { ESTIMATE, chooseLibrary } from './GameLibraries'
 
 /** Sites with modpacks, in the order their best results are shown. */
 const SITES: { value: ContentSource; label: string; color: string }[] = [
@@ -92,8 +93,11 @@ export function ModpackFinder({
   }
 
   // Not tied to this dialog: it closes as soon as the install starts, and the install goes on without it.
-  const install = (hit: ProjectHit) => {
-    const started = api.content.installModpack(hit.id)
+  const install = async (hit: ProjectHit) => {
+    // Which game library (drive) it goes on, when there's more than one.
+    const library = await chooseLibrary({ needBytes: ESTIMATE.modpack, name: hit.title })
+    if (library === null) return
+    const started = api.content.installModpack(hit.id, undefined, library)
     toast(t('modpack.started', { name: hit.title }), 'info')
     onStarted()
     // The engine adds the instance early; the Library shows it filling.
@@ -113,7 +117,9 @@ export function ModpackFinder({
   const importFile = async () => {
     setImporting(true)
     try {
-      const inst = await api.content.importModpack()
+      const library = await chooseLibrary({ needBytes: ESTIMATE.modpack })
+      if (library === null) return
+      const inst = await api.content.importModpack(library)
       if (inst) await done(inst)
     } catch (e) {
       toast((e as Error).message, 'error')

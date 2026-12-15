@@ -217,6 +217,12 @@ export interface Instance {
   syncSettings?: boolean
   /** The sharing group whose game settings it shares; '' or unset shares nothing (see SettingsSync.tsx syncGroupOf). */
   syncGroup?: string
+  /** The game library (Settings → Storage) it is in; unset = the main one. Read-only: moving is storage.moveInstance. */
+  library?: string
+  /** Its library's disk isn't connected: shown as it was last seen, and can't be played until the disk is back. */
+  diskMissing?: boolean
+  /** The instance's own folder (where instance.json is), in whichever library it is. Read-only. */
+  folder?: string
 }
 
 /** One environment variable for the game and its commands. */
@@ -308,6 +314,8 @@ export interface NewInstance {
   loaderVersion?: string
   color?: string
   group?: string
+  /** The game library to make it in ("Install to"); unset = the default one. */
+  library?: string
 }
 
 /** Automatic memory for an instance: the amount and what it came from. */
@@ -3562,6 +3570,46 @@ export interface StorageChange {
   leftovers?: string
 }
 
+/** The main library's id (the games folder above, always library #1). */
+export const MAIN_LIBRARY = 'main'
+
+/** A game library: a folder holding instances, like Steam's library folders (Settings → Storage). */
+export interface GameLibrary {
+  /** 'main' for the games folder; others 'lib-…'. */
+  id: string
+  path: string
+  /** The main games folder: always there, can't be removed. */
+  main: boolean
+  /** New instances go here unless another library is picked. */
+  isDefault: boolean
+  /** The drive, e.g. "E:\\". */
+  drive: string
+  /** The drive's own name ("Games"), or "". */
+  label: string
+  freeBytes?: number
+  totalBytes?: number
+  removable: boolean
+  /** The folder can't be found: its disk isn't connected. */
+  missing: boolean
+  /** Instances in it (as last seen while it is missing). */
+  instances: number
+}
+
+/** What the engine thinks of a folder before it is added as a library. */
+export interface GameLibraryCheck {
+  folder: string
+  problem?: EngineText
+  freeBytes?: number
+  /** Instances already in its instances folder (a disk used before): they show up once added. */
+  existing: number
+}
+
+export interface InstanceMove {
+  instance: Instance
+  /** The old copy couldn't all be removed (a file in use); it's safe to delete by hand. */
+  leftovers?: string
+}
+
 /** The API exposed to the renderer as `window.resin`. */
 /** One job of the multi-core setup and what would happen to it. */
 export interface MulticoreItem {
@@ -3804,6 +3852,17 @@ export interface ResinApi {
     pick(title?: string): Promise<string | null>
     /** Switches to `folder`. `move` (default true): bring the current instances along as a cancellable task. */
     change(folder: string, move?: boolean): Promise<StorageChange>
+    /** Every game library, the main one first. */
+    libraries(): Promise<GameLibrary[]>
+    /** Bytes each connected library's instances use, by library id (slow on big folders, so asked separately). */
+    libraryUsage(): Promise<Record<string, number>>
+    checkLibrary(folder: string): Promise<GameLibraryCheck>
+    addLibrary(folder: string): Promise<GameLibrary[]>
+    /** Refused while it holds instances; `forget` drops a missing disk's library anyway (its files stay on the disk). */
+    removeLibrary(id: string, forget?: boolean): Promise<GameLibrary[]>
+    setDefaultLibrary(id: string): Promise<GameLibrary[]>
+    /** Copies the instance to `library` as a cancellable task, checks it, then removes the old copy. */
+    moveInstance(instanceId: string, library: string): Promise<InstanceMove>
   }
   /** Moving to another PC: everything in one backup file, and back (Settings → Move to another PC). */
   backup: {
@@ -4250,12 +4309,13 @@ export interface ResinApi {
     openQuarantine(): Promise<void>
     /** A Windows notification about a report while the launcher isn't in front; false when none was shown. */
     threatNotify(title: string, body: string): Promise<boolean>
-    installModpack(projectId: string, versionId?: string): Promise<InstalledPack>
+    /** `library`: the game library to make it in (unset: the default one). */
+    installModpack(projectId: string, versionId?: string, library?: string): Promise<InstalledPack>
     /** Downloads a map (CurseForge) into the instance's saves/ as a new world (a free folder name, never over one). */
     installWorld(instanceId: string, projectId: string, versionId?: string): Promise<WorldInfo>
     /** Opens a file picker for a .mrpack or CurseForge .zip; null if cancelled. */
-    importModpack(): Promise<InstalledPack | null>
-    importModpackFile(path: string): Promise<InstalledPack>
+    importModpack(library?: string): Promise<InstalledPack | null>
+    importModpackFile(path: string, library?: string): Promise<InstalledPack>
     exportPreview(instanceId: string): Promise<ExportEntry[]>
     /** Asks where to save, then writes the pack; null if cancelled. */
     exportModpack(instanceId: string, options: ExportOptions): Promise<ExportResult | null>

@@ -48,7 +48,11 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             json(scan_folder(dir).await?)
         }
         "migrate:size" => json(size_of(args.get::<ItemRef>(0)?).await?),
-        "migrate:import" => json(import(args.get::<Vec<ItemRef>>(0)?, args.get::<Option<bool>>(1)?.unwrap_or(false)).await?),
+        // [items, remove the originals, the game library to put instances in (None: the default)]
+        "migrate:import" => {
+            let lib = args.get::<Option<String>>(2)?;
+            json(crate::core::gamelib::install_to(lib, import(args.get::<Vec<ItemRef>>(0)?, args.get::<Option<bool>>(1)?.unwrap_or(false))).await?)
+        }
         _ => anyhow::bail!("Unknown request: {channel}"),
     }
 }
@@ -590,6 +594,7 @@ async fn import_instance(f: Found, task: &std::sync::Arc<Task>, progress: &impl 
         loader_version: f.loader_version.clone().filter(|_| f.loader != LoaderType::Vanilla),
         color: None,
         group: None,
+        library: None,
     };
     let (memory, jvm, pack) = (f.memory_mb, f.jvm_args.clone(), f.modpack.clone());
     let web_icon = match &f.icon {

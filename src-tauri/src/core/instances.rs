@@ -4,7 +4,7 @@ use anyhow::Result;
 use serde_json::Value;
 
 use super::fsutil::{now_ms, read_json, slugify, write_json};
-use super::paths;
+use super::{gamelib, paths};
 use super::types::{Instance, LoaderType, NewInstance};
 use crate::err_tr;
 
@@ -28,27 +28,55 @@ pub fn is_custom_icon(url: &str) -> bool {
     url.starts_with("data:")
 }
 
+/// Every instance in every game library (core/gamelib.rs), the last played first. Instances on an unplugged disk are
+/// listed from what was remembered, marked `disk_missing`.
 pub async fn list() -> Result<Vec<Instance>> {
-    let root = paths::instances();
+    let mut out = gamelib::list_all(read_folder).await?;
+    out.sort_by_key(|i| std::cmp::Reverse(i.last_played.unwrap_or(i.created_at)));
+    Ok(out)
+}
+
+/// The instances in one library's `instances` folder.
+async fn read_folder(root: PathBuf) -> Result<Vec<Instance>> {
     tokio::fs::create_dir_all(&root).await?;
     let mut out = Vec::new();
     let mut dir = tokio::fs::read_dir(&root).await?;
     while let Some(entry) = dir.next_entry().await? {
         if entry.file_type().await.map(|t| t.is_dir()).unwrap_or(false) {
-            if let Some(inst) = read_json::<Instance>(&entry.path().join("instance.json")).await {
+            if let Some(mut inst) = read_json::<Instance>(&entry.path().join("instance.json")).await {
+                inst.folder = Some(entry.path().to_string_lossy().into_owned());
                 out.push(inst);
             }
         }
     }
-    out.sort_by_key(|i| std::cmp::Reverse(i.last_played.unwrap_or(i.created_at)));
     Ok(out)
 }
 
 pub async fn get(id: &str) -> Result<Instance> {
-    read_json(&meta_file(id)).await.ok_or_else(|| err_tr!("instance.missing", "That instance no longer exists"))
+    match read_json::<Instance>(&meta_file(id)).await {
+        Some(mut inst) => {
+            inst.library = gamelib::library_of(id);
+            inst.disk_missing = false;
+            inst.folder = Some(paths::instance_dir(id).to_string_lossy().into_owned());
+            Ok(inst)
+        }
+        // On a disk that isn't plugged in: say so, rather than "no longer exists".
+        None => match gamelib::disconnected(id) {
+            Some((name, path)) => Err(gamelib::not_connected(&name, &path)),
+            None => Err(err_tr!("instance.missing", "That instance no longer exists")),
+        },
+    }
 }
 
 pub async fn save(inst: &Instance) -> Result<()> {
+    if inst.library.is_some() || inst.disk_missing || inst.folder.is_some() {
+        // Where it is isn't saved: it's worked out when read.
+        let mut own = inst.clone();
+        own.library = None;
+        own.disk_missing = false;
+        own.folder = None;
+        return write_json(&meta_file(&inst.id), &own).await;
+    }
     write_json(&meta_file(&inst.id), inst).await
 }
 
@@ -109,10 +137,18 @@ pub async fn create(data: NewInstance, extra: impl FnOnce(&mut Instance)) -> Res
         sync_settings: None,
         sync_group: None,
         vr_mod: None,
+        library: None,
+        disk_missing: false,
+        folder: None,
     };
     extra(&mut inst);
+    // In the library picked for it ("Install to"), else the default one.
+    let (id2, lib) = (id.clone(), data.library.clone().or_else(gamelib::chosen));
+    tokio::task::spawn_blocking(move || gamelib::place_new(&id2, lib.as_deref())).await??;
     tokio::fs::create_dir_all(paths::game_dir(&id)).await?;
     save(&inst).await?;
+    inst.library = gamelib::library_of(&id);
+    inst.folder = Some(paths::instance_dir(&id).to_string_lossy().into_owned());
     Ok(inst)
 }
 
@@ -195,6 +231,8 @@ pub async fn duplicate(id: &str) -> Result<Instance> {
         loader_version: src.loader_version.clone(),
         color: Some(src.color.clone()),
         group: src.group.clone(),
+        // A copy goes next to the original.
+        library: Some(src.library.clone().unwrap_or_else(|| super::gamelib::MAIN.into())),
     };
     let s = src.clone();
     let copy = create(new, move |i| {

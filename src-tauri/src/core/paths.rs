@@ -55,6 +55,7 @@ pub fn root() -> PathBuf {
 pub fn games() -> PathBuf {
     GAMES.read().unwrap().clone().unwrap_or_else(root)
 }
+/// The main library's instances (instances in other game libraries: `gamelib::instance_roots`).
 pub fn instances() -> PathBuf {
     games().join("instances")
 }
@@ -82,8 +83,10 @@ pub fn settings_file() -> PathBuf {
 pub fn accounts_file() -> PathBuf {
     root().join("accounts.json")
 }
+/// The instance's folder, in whichever game library it is (core/gamelib.rs); a new one's is in the main folder until
+/// `gamelib::place_new` puts it elsewhere.
 pub fn instance_dir(id: &str) -> PathBuf {
-    instances().join(id)
+    super::gamelib::instance_dir(id)
 }
 /// The instance's `.minecraft` equivalent.
 pub fn game_dir(id: &str) -> PathBuf {

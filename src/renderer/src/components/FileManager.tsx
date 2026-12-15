@@ -98,7 +98,9 @@ function sortEntries(list: FileEntry[], key: SortKey, desc: boolean): FileEntry[
 }
 
 export default function FileManager({ root, rootLabel, running }: { root: FileRoot; rootLabel: string; running?: boolean }) {
-  const { toast, info } = useStore()
+  const { toast, info, instances } = useStore()
+  // The instance's own folder: it may be in another game library (Settings → Storage).
+  const folder = root.kind === 'instance' ? instances.find((i) => i.id === root.id)?.folder : undefined
   const copyText = useCopy()
   const key = rootKey(root)
   const [dir, setDir] = useState(() => lastDir.get(key) ?? '')
@@ -325,7 +327,7 @@ export default function FileManager({ root, rootLabel, running }: { root: FileRo
 
   /** Full paths on disk (relative ones if the data folder isn't known yet), one per line. */
   const copyPaths = (paths: string[]) => {
-    const full = (p: string) => (!info ? p || '.' : root.kind === 'instance' ? instancePath(info.dataDir, root.id, p) : serverPath(info.dataDir, root.id, p))
+    const full = (p: string) => (!info ? p || '.' : root.kind === 'instance' ? instancePath(info.dataDir, root.id, p, folder) : serverPath(info.dataDir, root.id, p))
     void copyText(paths.map(full).join('\n'))
   }
 
@@ -352,7 +354,7 @@ export default function FileManager({ root, rootLabel, running }: { root: FileRo
             label: t('chat.send.menu'),
             icon: <Send />,
             onSelect: () => {
-              const full = (p: string) => (root.kind === 'instance' ? instancePath(info.dataDir, root.id, p) : serverPath(info.dataDir, root.id, p))
+              const full = (p: string) => (root.kind === 'instance' ? instancePath(info.dataDir, root.id, p, folder) : serverPath(info.dataDir, root.id, p))
               const picked = (entries ?? []).filter((x) => paths.includes(x.path) && !x.dir)
               const list = picked.length ? picked : [e]
               sendToChat({

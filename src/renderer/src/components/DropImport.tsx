@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { celebrate } from './ui'
 import { packDupesNote } from './DuplicatesDialog'
 import { playSound } from '../sounds'
+import { ESTIMATE, chooseLibrary } from './GameLibraries'
 
 const PACK = /\.(mrpack|zip)$/i
 
@@ -41,9 +42,11 @@ export default function DropImport() {
     async (path: string) => {
       const name = path.split(/[\\/]/).pop() ?? path
       if (!PACK.test(name)) return toast(t('drop.wrongType'), 'info')
+      const library = await chooseLibrary({ needBytes: ESTIMATE.modpack, name })
+      if (library === null) return
       toast(t('drop.importing', { name }), 'info')
       try {
-        const inst = await api.content.importModpackFile(path)
+        const inst = await api.content.importModpackFile(path, library)
         await refreshInstances()
         toast(t('drop.imported', { name: inst.name }))
         const dupes = packDupesNote(inst)

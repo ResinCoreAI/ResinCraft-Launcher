@@ -64,7 +64,14 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       drives: fn('storage:drives'),
       check: fn('storage:check'),
       pick: fn('storage:pick'),
-      change: fn('storage:change')
+      change: fn('storage:change'),
+      libraries: fn('storage:libraries'),
+      libraryUsage: fn('storage:libraryUsage'),
+      checkLibrary: fn('storage:checkLibrary'),
+      addLibrary: fn('storage:addLibrary'),
+      removeLibrary: fn('storage:removeLibrary'),
+      setDefaultLibrary: fn('storage:setDefaultLibrary'),
+      moveInstance: fn('storage:moveInstance')
     },
     backup: {
       export: fn('backup:export'),

@@ -73,6 +73,7 @@ export default function BsDiscover({ openPage, backRef }: { openPage: (r: Route)
   const installPack = async (hit: ProjectHit) => {
     setBusy(true)
     try {
+      // Big Picture has no mouse dialogs: the default game library (Settings → Storage).
       await api.content.installModpack(hit.id)
       toast(t('bigscreen.disc.packStarted', { name: hit.title }), 'success')
       setInstalling(undefined)

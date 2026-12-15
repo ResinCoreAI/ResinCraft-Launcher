@@ -363,6 +363,7 @@ pub async fn install_with(listing_id: &str, plan_url: &str, fresh_ok: bool) -> R
                 loader_version: plan.loader_version.clone(),
                 color: None,
                 group: None,
+                library: None,
             };
             instances::create(new, |_| {}).await?
         }

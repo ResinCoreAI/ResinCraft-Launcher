@@ -1,0 +1,100 @@
+// Polish. Game libraries: keys and {placeholders} match ../../en/gamelib.ts and the engine's gamelib.* strings.
+import type { GameLibStrings } from './types'
+
+const dict: GameLibStrings = {
+  'gamelib.title': "Biblioteki gier",
+  'gamelib.lead':
+    "Trzymaj instancje na więcej niż jednym dysku. Każda biblioteka gier mieści całe instancje (światy, mody, konfiguracje); wspólne pliki Minecrafta zostają w głównej bibliotece. Bibliotekę gier wybierasz przy dodawaniu instancji.",
+  'gamelib.main': "Główna biblioteka",
+  'gamelib.onDrive': "{label} ({drive})",
+  'gamelib.onDriveNoLabel': "Dysk {drive}",
+  'gamelib.number': "#{n}",
+  'gamelib.default': "Domyślna",
+  'gamelib.notConnected': "Dysk niepodłączony",
+  'gamelib.missingHint': {
+    one: "Na tym dysku jest {count} instancja. Podłącz go, aby w nią zagrać; wróci w takim stanie, w jakim była.",
+    few: "Na tym dysku są {count} instancje. Podłącz go, aby w nie zagrać; wrócą w takim stanie, w jakim były.",
+    many: "Na tym dysku jest {count} instancji. Podłącz go, aby w nie zagrać; wrócą w takim stanie, w jakim były.",
+    other: "Na tym dysku jest {count} instancji. Podłącz go, aby w nie zagrać; wrócą w takim stanie, w jakim były."
+  },
+  'gamelib.space': "Wolne: {free} z {total}",
+  'gamelib.instances': { one: "{count} instancja", few: "{count} instancje", many: "{count} instancji", other: "{count} instancji" },
+  'gamelib.uses': "instancje zajmują {size}",
+  'gamelib.free': "Wolne: {free}",
+  'gamelib.makeDefault': "Ustaw jako domyślną",
+  'gamelib.defaultSet': "Od teraz nowe instancje trafiają do {name}",
+  'gamelib.add': "Dodaj bibliotekę gier…",
+  'gamelib.addHint': "Dodaj folder na innym dysku, aby trzymać tam więcej instancji.",
+  'gamelib.added': "{path} jest teraz biblioteką gier",
+  'gamelib.addTitle': "Dodaj bibliotekę gier",
+  'gamelib.addSubtitle': "Wybierz dysk lub dowolny folder. Instancje, które tam umieścisz, są trzymane w jego folderze „instances”.",
+  'gamelib.addConfirm': "Dodaj bibliotekę",
+  'gamelib.addOk': "Nadaje się: wolne miejsce to {free}.",
+  'gamelib.existing': {
+    one: "Jest tam już {count} instancja ResinCraft: po dodaniu pojawi się w Twojej bibliotece.",
+    few: "Są tam już {count} instancje ResinCraft: po dodaniu pojawią się w Twojej bibliotece.",
+    many: "Jest tam już {count} instancji ResinCraft: po dodaniu pojawią się w Twojej bibliotece.",
+    other: "Jest tam już {count} instancji ResinCraft: po dodaniu pojawią się w Twojej bibliotece."
+  },
+  'gamelib.noOtherDrives': "Każdy dysk ma już bibliotekę gier. Wpisz folder, aby dodać kolejną.",
+  'gamelib.pickTitle': "Wybierz folder na bibliotekę gier",
+  'gamelib.remove': "Usuń bibliotekę",
+  'gamelib.removed': "{path} nie jest już biblioteką gier",
+  'gamelib.removeTitle': "Usunąć {name}?",
+  'gamelib.removeHint': "ResinCraft przestaje używać {path} do instancji. Nic w folderze nie zostanie usunięte.",
+  'gamelib.removeStuck': {
+    one: "Wciąż jest w niej {count} instancja. Najpierw przenieś ją do innej biblioteki gier (Instancja → Ustawienia → Przenieś do innej biblioteki gier), a potem usuń tę.",
+    few: "Wciąż są w niej {count} instancje. Najpierw przenieś je do innej biblioteki gier (Instancja → Ustawienia → Przenieś do innej biblioteki gier), a potem usuń tę.",
+    many: "Wciąż jest w niej {count} instancji. Najpierw przenieś je do innej biblioteki gier (Instancja → Ustawienia → Przenieś do innej biblioteki gier), a potem usuń tę.",
+    other: "Wciąż jest w niej {count} instancji. Najpierw przenieś je do innej biblioteki gier (Instancja → Ustawienia → Przenieś do innej biblioteki gier), a potem usuń tę."
+  },
+  'gamelib.forget': "Zapomnij bibliotekę",
+  'gamelib.forgetHint': {
+    one: "Jej dysk nie jest podłączony, a była na nim {count} instancja. Zapomnienie biblioteki ukrywa ją tutaj; jej pliki zostają na dysku w {path}, a ponowne dodanie tego folderu później ją przywróci.",
+    few: "Jej dysk nie jest podłączony, a były na nim {count} instancje. Zapomnienie biblioteki ukrywa je tutaj; ich pliki zostają na dysku w {path}, a ponowne dodanie tego folderu później je przywróci.",
+    many: "Jej dysk nie jest podłączony, a było na nim {count} instancji. Zapomnienie biblioteki ukrywa je tutaj; ich pliki zostają na dysku w {path}, a ponowne dodanie tego folderu później je przywróci.",
+    other: "Jej dysk nie jest podłączony, a było na nim {count} instancji. Zapomnienie biblioteki ukrywa je tutaj; ich pliki zostają na dysku w {path}, a ponowne dodanie tego folderu później je przywróci."
+  },
+  'gamelib.installTo': "Zainstaluj w",
+  'gamelib.tooSmall': "To wymaga około {need}, a na tym dysku jest tylko {free} wolnego miejsca.",
+  'gamelib.choose.title': "Gdzie to zainstalować?",
+  'gamelib.choose.titleNamed': "Gdzie zainstalować {name}?",
+  'gamelib.choose.estimate': "Zajmie około {size}.",
+  'gamelib.choose.install': "Zainstaluj tutaj",
+  'gamelib.section': "Biblioteka gier",
+  'gamelib.move.button': "Przenieś do innej biblioteki gier…",
+  'gamelib.move.closeFirst': "Zamknij grę, aby ją przenieść.",
+  'gamelib.move.title': "Przenieś {name}",
+  'gamelib.move.subtitle':
+    "Najpierw zostanie skopiowana i sprawdzona, potem stara kopia zostanie usunięta. Jeśli anulujesz albo coś pójdzie nie tak, zostanie tam, gdzie jest teraz.",
+  'gamelib.move.confirm': "Przenieś",
+  'gamelib.move.done': "{name} jest teraz w {library}",
+  'gamelib.card.diskMissing': "Dysk niepodłączony",
+  'gamelib.card.diskMissingToast': "{name} jest na dysku, który nie jest podłączony ({path}). Podłącz go, aby zagrać.",
+
+  'engine.gamelib.already': "{path} jest już biblioteką gier.",
+  'engine.gamelib.alreadyThere': "{name} jest już w tej bibliotece gier.",
+  'engine.gamelib.diskFull': "Dysk tej biblioteki jest pełny. Instancja zostaje tam, gdzie była.",
+  'engine.gamelib.inTheWay': "{path} już tam jest. Najpierw to przenieś lub zmień nazwę.",
+  'engine.gamelib.isHome': "To jest folder launchera. Wybierz folder na innym dysku.",
+  'engine.gamelib.isMain': "To już jest Twoja główna biblioteka.",
+  'engine.gamelib.libNotConnected': "Dysk z {path} nie jest podłączony. Podłącz go albo wybierz inną bibliotekę gier.",
+  'engine.gamelib.mainStays': "Głównej biblioteki nie można usunąć. Zamiast tego zmień, gdzie jest przechowywana.",
+  'engine.gamelib.moveFailed': "Nie udało się przenieść instancji ({reason}). Zostaje tam, gdzie była.",
+  'engine.gamelib.moving': "Ta instancja jest właśnie przenoszona do innej biblioteki gier. Poczekaj, aż to się skończy.",
+  'engine.gamelib.nested': "Ten folder jest wewnątrz innej biblioteki gier albo ją zawiera ({path}). Wybierz osobny folder.",
+  'engine.gamelib.nestedMain': "Ten folder jest wewnątrz Twojej głównej biblioteki ({path}) albo ją zawiera. Wybierz osobny folder.",
+  'engine.gamelib.noRecycleBin': "{name} jest na dysku wymiennym, który nie ma Kosza: usunięcie jej tam byłoby nieodwracalne. Najpierw przenieś ją do innej biblioteki gier albo usuń jej folder samodzielnie.",
+  'engine.gamelib.noSpace': "Przeniesienie wymaga {need}, a na tym dysku jest tylko {free} wolnego miejsca.",
+  'engine.gamelib.notConnected': "{name} jest na dysku, który nie jest podłączony ({path}). Podłącz go, aby zagrać.",
+  'engine.gamelib.notEmpty': "W {path} wciąż są instancje ({count}). Najpierw przenieś je do innej biblioteki gier.",
+  'engine.gamelib.notEmptyMissing': "W {path} były instancje ({count}), a jej dysk nie jest podłączony. Podłącz go, aby je przenieść, albo zapomnij bibliotekę.",
+  'engine.gamelib.oneAtATime': "Trwa przenoszenie innej instancji. Poczekaj, aż to się skończy.",
+  'engine.gamelib.running': "Najpierw zamknij {name}: nadal działa.",
+  'engine.gamelib.task': "Przenoszenie {name} do {path}",
+  'engine.gamelib.unknown': "Tej biblioteki gier nie ma już w Ustawienia → Pamięć.",
+  'engine.gamelib.verifyFailed': "{path} nie skopiowano poprawnie. Instancja zostaje tam, gdzie była.",
+  'engine.storage.isLibrary': "{path} jest jedną z Twoich bibliotek gier. Wybierz folder poza nią."
+}
+
+export default dict

@@ -1276,7 +1276,7 @@ pub async fn install_cf_zip(archive: &Path, meta: CfPackMeta) -> Result<Instance
         let modpack = ModpackRef { name: name.clone(), project_id: meta.project_id.clone(), version_id: meta.version_id.clone().or(manifest.version.clone()) };
         let icon = meta.icon_url.clone();
         let memory = manifest.minecraft.recommended_ram.and_then(crate::core::automemory::pack_mb);
-        let new = NewInstance { name: name.clone(), mc_version: manifest.minecraft.version.clone(), loader, loader_version, color: None, group: None };
+        let new = NewInstance { name: name.clone(), mc_version: manifest.minecraft.version.clone(), loader, loader_version, color: None, group: None, library: None };
         let inst = instances::create(new, move |i| {
             i.icon_url = icon;
             i.pack_memory_mb = memory;

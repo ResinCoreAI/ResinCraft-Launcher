@@ -761,7 +761,7 @@ async fn copy_of(share: &str, name: &str) -> Result<Instance> {
     let (_, remote) = remote_manifest(share, 0).await?;
     let loader = index::parse_loader(&remote.loader).unwrap_or(LoaderType::Vanilla);
     let name = name.to_string();
-    let inst = instances::create(NewInstance { name: name.clone(), mc_version: remote.mc.clone(), loader, loader_version: remote.loader_version.clone(), color: None, group: None }, |_| {}).await?;
+    let inst = instances::create(NewInstance { name: name.clone(), mc_version: remote.mc.clone(), loader, loader_version: remote.loader_version.clone(), color: None, group: None, library: None }, |_| {}).await?;
     let link = Link { share: share.to_string(), name, account: me, role: String::new(), rev: 0, base: remote.header(), ..Default::default() };
     save_link(&inst.id, &link).await?;
     events::list_changed("instances");

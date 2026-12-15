@@ -390,8 +390,9 @@ pub fn unlistable_parents<'a>(paths: impl IntoIterator<Item = &'a std::path::Pat
 
 /// What the games folder needs from the admin step (Settings → Safety Mode).
 pub fn games_needs() -> Vec<std::path::PathBuf> {
-    let games = crate::core::paths::games();
-    unlistable_parents([&games.join("instances")])
+    // Every game library's instances too (core/gamelib.rs): a game on another drive needs the folders above it.
+    let roots = crate::core::gamelib::instance_roots();
+    unlistable_parents(roots.iter())
 }
 
 /// Makes the container and lets it use what the plan allows. The folders granted now (the first time is slow on big

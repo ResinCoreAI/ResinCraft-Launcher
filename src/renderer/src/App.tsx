@@ -24,6 +24,7 @@ import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'r
 import type { AccountView } from '@shared/types'
 import { accountKindShort, Avatar, ContextMenuHost, Dock, Logo, openMenuBelow, type ContextEntry } from './components/ui'
 import DropImport from './components/DropImport'
+import { LibraryChooserHost } from './components/GameLibraries'
 import OpenFiles from './components/OpenFiles'
 import WindowControls from './components/WindowControls'
 import QuickSearch from './components/QuickSearch'
@@ -414,6 +415,7 @@ export default function App() {
       <CallDock />
       <Snow />
       <DropImport />
+      <LibraryChooserHost />
       <OpenFiles />
       <OpenLinks />
       {isTauri ? (

@@ -129,3 +129,60 @@
   border-top: 1px solid var(--border);
   color: var(--text-dim);
 }
+
+/* Game libraries (components/GameLibraries.tsx): the list in Settings → Storage, "Install to", and cards on an
+   unplugged disk. */
+.storage-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 4px;
+  font-size: 14px;
+}
+.storage-sub + .hint {
+  margin: 0 0 10px;
+}
+.gamelib-row > svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 3px;
+  color: var(--text-dim);
+}
+.gamelib-row .storage-chip svg {
+  vertical-align: -1px;
+}
+.gamelib-row.is-missing .storage-folder {
+  color: var(--text-dim);
+}
+.install-to {
+  margin-top: 14px;
+}
+.install-to .storage-label {
+  margin-top: 0;
+}
+.install-to-warn {
+  margin-top: 8px;
+}
+.storage-short {
+  color: var(--warning);
+}
+.java-row.disabled .radio {
+  visibility: hidden;
+}
+
+/* A Library card whose game library's disk isn't connected. */
+.icard.disk-missing > :not(.body):not(.quick) {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+.icard.disk-missing .quick {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+.icard-unplugged {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warning);
+}

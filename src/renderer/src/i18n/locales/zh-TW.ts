@@ -12,6 +12,7 @@ import fmchui from './fmchui/zh-TW'
 import fmchtools from './fmchtools/zh-TW'
 import commfiles from './commfiles/zh-TW'
 import devmods from './devmods/zh-TW'
+import gamelib from './gamelib/zh-TW'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -38,6 +39,8 @@ const dict: Dict = {
   ...commfiles,
   // Dev mods on the Admin page (./devmods).
   ...devmods,
+  // Game libraries on other disks (./gamelib).
+  ...gamelib,
   // common
   'common.cancel': '取消',
   'common.save': '儲存',

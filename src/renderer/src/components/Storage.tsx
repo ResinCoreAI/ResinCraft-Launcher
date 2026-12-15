@@ -9,6 +9,7 @@ import { useStore } from '../store'
 import { t, tx } from '../i18n'
 import { bytes, fixed } from '../util'
 import { Modal } from './ui'
+import { LibrariesCard } from './GameLibraries'
 import '../storage.css'
 
 /** Sizes up to terabytes, in the UI language. */
@@ -97,6 +98,7 @@ export function StorageSection() {
           </div>
         </div>
       </div>
+      <LibrariesCard />
       {picking && <ChangeDialog info={info} onClose={() => setPicking(false)} onChange={(f, m) => void change(f, m)} />}
     </section>
   )

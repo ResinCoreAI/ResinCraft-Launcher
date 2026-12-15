@@ -11,6 +11,7 @@ pub mod memory;
 pub mod ctx;
 pub mod events;
 pub mod fsutil;
+pub mod gamelib;
 pub mod instances;
 pub mod net;
 pub mod paths;

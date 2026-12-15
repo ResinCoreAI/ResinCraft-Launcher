@@ -90,7 +90,7 @@ export default function WorldsTab({ inst }: { inst: Instance }) {
     '-',
     w.seed ? { label: t('worlds.copySeed'), icon: <Copy />, onSelect: () => void copy(w.seed!, t('worlds.seedCopied', { seed: w.seed })) } : null,
     { label: t('menu.world.copyFolder'), icon: <Copy />, onSelect: () => void copy(w.folder) },
-    info ? { label: t('menu.copyPath'), icon: <ClipboardCopy />, onSelect: () => void copy(instancePath(info.dataDir, inst.id, `saves/${w.folder}`)) } : null,
+    info ? { label: t('menu.copyPath'), icon: <ClipboardCopy />, onSelect: () => void copy(instancePath(info.dataDir, inst.id, `saves/${w.folder}`, inst.folder)) } : null,
     '-',
     {
       label: t('common.delete'),

@@ -219,7 +219,9 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             if crate::game::running_ids().contains(&id) {
                 bail_tr!("instance.stopBeforeDelete", "Stop the game before deleting this instance");
             }
-            instances::get(&id).await?;
+            let inst = instances::get(&id).await?;
+            // A game library on a USB disk has no Recycle Bin: Windows would delete it for good (core/gamelib.rs).
+            crate::core::gamelib::ensure_recyclable(&inst)?;
             // Recycle Bin, not a permanent delete: worlds are precious.
             shell::trash(&paths::instance_dir(&id)).await?;
             done()

@@ -9,6 +9,7 @@ import { useRemotePc } from './RemotePcs'
 import { bytes, fixed, LOADER_LABEL } from '../util'
 import { engineError, t, tx } from '../i18n'
 import '../migrate.css'
+import { InstallTo, useInstallTarget } from './GameLibraries'
 
 const keyOf = (r: MigrateRef) => [r.launcher, r.server ? 's' : 'i', r.path, r.profile ?? ''].join('|')
 const importable = (i: MigrateItem) => !i.problem
@@ -44,6 +45,8 @@ export default function MigrateModal({ servers, onClose, onImported }: { servers
   const [confirming, setConfirming] = useState(false)
   /** Bytes per item, filled in after the list shows (walking big instances takes a while). */
   const [sizes, setSizes] = useState<Map<string, number>>(new Map())
+  /** The game library (drive) instances come into; servers always go to the main one. */
+  const [library, setLibrary, libraries] = useInstallTarget()
   const asked = useRef(new Set<string>())
   const open = useRef(true)
   useEffect(() => {
@@ -154,7 +157,7 @@ export default function MigrateModal({ servers, onClose, onImported }: { servers
     setBusy(true)
     try {
       const refs: MigrateRef[] = chosen.map(({ launcher, root, path, profile, server }) => ({ launcher, root, path, profile, server }))
-      const out = await api.migrate.import(refs, remove)
+      const out = await api.migrate.import(refs, remove, pc || servers ? undefined : library)
       setOutcomes(out)
       const ok = out.filter((o) => o.id).length
       if (ok) toast(t('migrate.done.toast', { count: ok }))
@@ -402,6 +405,14 @@ export default function MigrateModal({ servers, onClose, onImported }: { servers
                 <span className="hint">{t('migrate.remove.hint')}</span>
               </span>
             </label>
+          )}
+          {!servers && !pc && (
+            <InstallTo
+              value={library}
+              onChange={setLibrary}
+              libs={libraries}
+              needBytes={chosen.filter((i) => !i.server).reduce((n, i) => n + (sizes.get(keyOf(i)) ?? 0), 0) || undefined}
+            />
           )}
           <p className="hint">{t('migrate.tip')}</p>
         </div>

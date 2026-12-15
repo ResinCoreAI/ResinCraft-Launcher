@@ -113,7 +113,23 @@ export function mockApi(): ResinApi {
       color: '#a78bfa',
       createdAt: now - 3e9,
       lastPlayed: now - 1.2e9,
-      playtime: 9_000
+      playtime: 9_000,
+      library: 'lib-games'
+    },
+    // On a USB disk that isn't plugged in (Settings → Storage's E: library): "Disk not connected".
+    {
+      id: 'usb-pack',
+      group: 'Modpacks',
+      name: 'All the Mods (USB)',
+      mcVersion: '1.20.1',
+      loader: 'forge',
+      loaderVersion: '47.3.0',
+      color: '#2dd4bf',
+      createdAt: now - 6e9,
+      lastPlayed: now - 4e9,
+      playtime: 52_000,
+      library: 'lib-usb',
+      diskMissing: true
     }
   ]
   // Files the mock browser has "downloaded" from CurseForge, waiting to be picked up.
@@ -487,7 +503,10 @@ export function mockApi(): ResinApi {
       start: () => wait({ width: 1920, height: 1080 }, 200),
       stop: () => wait(undefined, 0)
     },
-    storage: mockStorage(),
+    storage: mockStorage(
+      () => instances,
+      (list) => (instances = list)
+    ),
     // The preview can't open file dialogs: it pretends a backup was saved, and that one was picked.
     backup: {
       export: async (_dest, gameFiles, format = 'prar') => {

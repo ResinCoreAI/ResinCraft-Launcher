@@ -272,7 +272,7 @@ pub async fn create(name: String) -> Result<Instance> {
     latest().await?;
     let name = if name.trim().is_empty() { "RTX Remix".to_string() } else { name };
     instances::create(
-        NewInstance { name, mc_version: MC.into(), loader: LoaderType::Fabric, loader_version: Some(FABRIC.into()), color: None, group: None },
+        NewInstance { name, mc_version: MC.into(), loader: LoaderType::Fabric, loader_version: Some(FABRIC.into()), color: None, group: None, library: None },
         |i| {
             i.memory_mb = Some(HEAP_MB);
             i.optimized_flags = Some(true);

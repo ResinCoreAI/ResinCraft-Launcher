@@ -407,7 +407,7 @@ pub async fn install_modpack(project_id: &str, version_id: Option<String>) -> Re
         let mc_version = vj.as_ref().and_then(|v| v.inherits_from.clone()).filter(|m| !m.is_empty()).unwrap_or(mc);
         let modpack = ModpackRef { name: p.display_name.clone(), project_id: Some(format!("technic:{}", p.name)), version_id: Some(build.clone()) };
         let icon = p.icon();
-        let new = NewInstance { name: p.display_name.clone(), mc_version, loader, loader_version, color: None, group: None };
+        let new = NewInstance { name: p.display_name.clone(), mc_version, loader, loader_version, color: None, group: None, library: None };
         let inst = instances::create(new, move |i| {
             i.icon_url = icon;
             i.pack_memory_mb = memory_mb;

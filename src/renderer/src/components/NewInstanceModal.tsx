@@ -17,6 +17,7 @@ import { liteloaderFits } from './VersionSettings'
 import { ModpackFinder } from './ModpackFinder'
 import { platform } from '../platform'
 import { RtxRemix } from './RtxRemix'
+import { ESTIMATE, InstallTo, useInstallTarget } from './GameLibraries'
 
 /** The loaders whose builds depend on the Minecraft version (Vanilla always has one; Horizon brings its own). */
 const CHECKED_LOADERS: LoaderType[] = ['fabric', 'quilt', 'forge', 'neoforge', 'liteloader', 'legacyfabric', 'ornithe']
@@ -64,6 +65,8 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
   const [loaderVersion, setLoaderVersion] = useState<string>()
   const [name, setName] = useState('')
   const [group, setGroup] = useState('')
+  // Which game library (drive) it goes to: Settings → Storage's default until another is picked.
+  const [library, setLibrary, libraries] = useInstallTarget()
   const groups = useGroupNames()
   // Not picked any more (the picture is the loader's logo): a random one, for the tints that use it.
   const [color] = useState(COLORS[Math.floor(Math.random() * COLORS.length)])
@@ -219,7 +222,7 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
       const packName = name.trim() || (from ? from.name : placeholder)
       const created = from
         ? await api.instances.duplicate(from.id)
-        : await api.instances.create({ name: name.trim() || placeholder, mcVersion: mc!, loader, loaderVersion, color, group: group.trim() || undefined })
+        : await api.instances.create({ name: name.trim() || placeholder, mcVersion: mc!, loader, loaderVersion, color, group: group.trim() || undefined, library })
       const withLite = !makingPack && !from && lite && liteFits && liteVersion
       const base = withLite ? await api.instances.update(created.id, { liteloader: liteVersion }) : created
       const inst = makingPack
@@ -404,6 +407,9 @@ export default function NewInstanceModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
           </div>
+
+          {/* A copy goes next to the instance it copies. */}
+          {!from && <InstallTo value={library} onChange={setLibrary} needBytes={ESTIMATE.instance} libs={libraries} />}
 
           {makingPack && (
             <div className="field">

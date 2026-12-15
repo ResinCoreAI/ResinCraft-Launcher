@@ -40,8 +40,13 @@ export function dataPath(dataDir: string, ...parts: (string | undefined)[]): str
   const rest = parts.flatMap((p) => (p ?? '').split('/')).filter(Boolean)
   return [dataDir.replace(/[\\/]+$/, ''), ...rest].join(sep)
 }
-/** An instance's game folder (what "Open folder" opens), or something inside it. Same layout as core/paths.rs. */
-export const instancePath = (dataDir: string, id: string, sub?: string) => dataPath(dataDir, 'instances', id, 'minecraft', sub)
+/**
+ * An instance's game folder (what "Open folder" opens), or something inside it. `folder` is the instance's own
+ * folder as the engine gives it (Instance.folder: it may be in another game library); without it, the layout of
+ * core/paths.rs under `dataDir`.
+ */
+export const instancePath = (dataDir: string, id: string, sub?: string, folder?: string) =>
+  folder ? dataPath(folder, 'minecraft', sub) : dataPath(dataDir, 'instances', id, 'minecraft', sub)
 /** A hosted server's folder (server/store.rs), or something inside it. */
 export const serverPath = (dataDir: string, id: string, sub?: string) => dataPath(dataDir, 'servers', id, sub)
 

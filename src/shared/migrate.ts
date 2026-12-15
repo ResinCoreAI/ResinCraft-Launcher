@@ -72,5 +72,5 @@ export interface MigrateApi {
    * Copies the chosen items as one cancellable task. `removeOriginals`: afterwards, move each original to the Recycle
    * Bin where its launcher allows it, only after a clean copy.
    */
-  import(items: MigrateRef[], removeOriginals?: boolean): Promise<MigrateOutcome[]>
+  import(items: MigrateRef[], removeOriginals?: boolean, library?: string): Promise<MigrateOutcome[]>
 }
