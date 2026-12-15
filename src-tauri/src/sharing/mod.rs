@@ -681,6 +681,132 @@ async fn put_aside(game: &Path, path: &str, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Under `TMP`: the old versions of what an update replaces, until it has all landed.
+const OLD: &str = ".old";
+
+/// Moves a file or folder, across disks too (copy, then remove).
+fn move_path(from: &Path, to: &Path) -> Result<()> {
+    if let Some(p) = to.parent() {
+        std::fs::create_dir_all(p)?;
+    }
+    if std::fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    if from.is_dir() {
+        instances::copy_dir(from, to, &[])?;
+        std::fs::remove_dir_all(from)?;
+    } else {
+        std::fs::copy(from, to).with_context(|| format!("couldn't move {} to {}", from.display(), to.display()))?;
+        std::fs::remove_file(from)?;
+    }
+    Ok(())
+}
+
+fn remove_path(p: &Path) -> std::io::Result<()> {
+    match std::fs::symlink_metadata(p) {
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(p),
+        Ok(_) => std::fs::remove_file(p),
+        Err(_) => Ok(()),
+    }
+}
+
+enum Undo {
+    /// `dest` was written; `old` is what was there (set aside), `fetched` the temp file it came from.
+    Replaced { dest: PathBuf, old: Option<PathBuf>, fetched: Option<PathBuf> },
+    /// This copy's own version of a conflicting file, moved from `to` to `from`.
+    Aside { from: PathBuf, to: PathBuf },
+}
+
+/// Puts an update's fetched files in place (`writes`: path, temp file, is a zipped world), deletes `removes` and moves
+/// this copy's version of each conflict to `aside`. Several entries may share one temp file (same SHA-1: empty files,
+/// identical configs, a jar under two names): it's copied for each and moved only for its last. Everything replaced
+/// goes to `old` first, so a failure part-way puts the copy back as it was (and the temp files back for the next try).
+fn apply_files(game: &Path, writes: &[(String, PathBuf, bool)], removes: &[String], conflicts: &[String], aside: &Path, old: &Path) -> Result<()> {
+    let mut undo: Vec<Undo> = Vec::new();
+    let mut uses: HashMap<&Path, usize> = HashMap::new();
+    for (_, file, world) in writes {
+        if !world {
+            *uses.entry(file.as_path()).or_default() += 1;
+        }
+    }
+    let done = (|| -> Result<()> {
+        for c in conflicts {
+            let (from, to) = (game.join(c), aside.join(c));
+            if from.exists() {
+                move_path(&from, &to)?;
+                undo.push(Undo::Aside { from: to, to: from });
+            }
+        }
+        for (path, file, world) in writes {
+            let dest = game.join(path);
+            let was = old.join(path);
+            let had = std::fs::symlink_metadata(&dest).is_ok();
+            if had {
+                remove_path(&was)?;
+                move_path(&dest, &was)?;
+            }
+            if *world {
+                undo.push(Undo::Replaced { dest: dest.clone(), old: had.then(|| was.clone()), fetched: None });
+                let incoming = game.join("saves").join(format!(".{}.incoming", path.trim_start_matches("saves/")));
+                remove_path(&incoming)?;
+                unzip_world(file, &incoming)?;
+                std::fs::rename(&incoming, &dest).with_context(|| format!("couldn't put {path} in place"))?;
+                continue;
+            }
+            if let Some(parent) = dest.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            let left = uses.get_mut(file.as_path()).map(|n| {
+                *n -= 1;
+                *n
+            });
+            let last = left == Some(0);
+            undo.push(Undo::Replaced { dest: dest.clone(), old: had.then(|| was.clone()), fetched: last.then(|| file.clone()) });
+            if !(last && std::fs::rename(file, &dest).is_ok()) {
+                std::fs::copy(file, &dest).with_context(|| format!("couldn't put {path} in place"))?;
+                if last {
+                    let _ = std::fs::remove_file(file);
+                }
+            }
+        }
+        for path in removes {
+            let dest = game.join(path);
+            if dest.is_file() {
+                let was = old.join(path);
+                remove_path(&was)?;
+                move_path(&dest, &was)?;
+                undo.push(Undo::Replaced { dest, old: Some(was), fetched: None });
+            }
+        }
+        Ok(())
+    })();
+    if let Err(e) = done {
+        for u in undo.into_iter().rev() {
+            match u {
+                Undo::Replaced { dest, old, fetched } => {
+                    // The temp file back for the next try, else gone.
+                    match fetched.filter(|f| !f.exists() && dest.is_file()) {
+                        Some(f) => {
+                            let _ = move_path(&dest, &f);
+                        }
+                        None => {
+                            let _ = remove_path(&dest);
+                        }
+                    }
+                    if let Some(o) = old {
+                        let _ = move_path(&o, &dest);
+                    }
+                }
+                Undo::Aside { from, to } => {
+                    let _ = move_path(&from, &to);
+                }
+            }
+        }
+        return Err(e);
+    }
+    Ok(())
+}
+
 /// Fetches one file of the shared state into `tmp` (checked against its SHA-1).
 async fn fetch(share: &str, e: &FileEntry, tmp: &Path) -> Result<PathBuf> {
     let dest = tmp.join(&e.sha1);
@@ -741,40 +867,11 @@ async fn pull_locked(id: &str) -> Result<Pulled> {
             fetched.push(((*path).clone(), fetch(&share, e, &tmp).await?, e.world));
         }
         count(writes.len(), writes.len());
-        for c in &p.conflicts {
-            put_aside(&g, c, &aside).await?;
-        }
-        for (path, file, world) in fetched {
-            let dest = g.join(&path);
-            if world {
-                let incoming = g.join("saves").join(format!(".{}.incoming", path.trim_start_matches("saves/")));
-                let _ = tokio::fs::remove_dir_all(&incoming).await;
-                let (z, i) = (file.clone(), incoming.clone());
-                tokio::task::spawn_blocking(move || unzip_world(&z, &i)).await??;
-                if dest.exists() {
-                    tokio::fs::remove_dir_all(&dest).await?;
-                }
-                tokio::fs::rename(&incoming, &dest).await?;
-                let _ = tokio::fs::remove_file(&file).await;
-            } else {
-                if let Some(parent) = dest.parent() {
-                    tokio::fs::create_dir_all(parent).await?;
-                }
-                if dest.exists() {
-                    tokio::fs::remove_file(&dest).await?;
-                }
-                if tokio::fs::rename(&file, &dest).await.is_err() {
-                    tokio::fs::copy(&file, &dest).await?;
-                    let _ = tokio::fs::remove_file(&file).await;
-                }
-            }
-        }
-        for (path, e) in &p.apply {
-            // A world taken out of the share stays on this PC as an ordinary world.
-            if e.is_none() && !model::is_world_path(path) && !p.conflicts.contains(path) {
-                let _ = tokio::fs::remove_file(g.join(path)).await;
-            }
-        }
+        // A world taken out of the share stays on this PC as an ordinary world.
+        let removes: Vec<String> = p.apply.iter().filter(|(path, e)| e.is_none() && !model::is_world_path(path) && !p.conflicts.contains(*path)).map(|(path, _)| path.clone()).collect();
+        let (g2, a2, c2, old) = (g.clone(), aside.clone(), p.conflicts.clone(), tmp.join(OLD));
+        // All of it or none of it: a failure part-way puts back what was there (apply_files).
+        tokio::task::spawn_blocking(move || apply_files(&g2, &fetched, &removes, &c2, &a2, &old)).await??;
         let _ = tokio::fs::remove_dir_all(&tmp).await;
         anyhow::Ok(())
     })
@@ -1236,6 +1333,91 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn tree(root: &Path) -> BTreeMap<String, String> {
+        fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, String>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(base, &p, out);
+                } else {
+                    out.insert(p.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read_to_string(&p).unwrap_or_default());
+                }
+            }
+        }
+        let mut out = BTreeMap::new();
+        walk(root, root, &mut out);
+        out
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("rc-apply-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn entries_that_share_a_temp_file_all_land() {
+        let root = scratch("dupes");
+        let (game, tmp) = (root.join("game"), root.join("tmp"));
+        std::fs::create_dir_all(game.join("config")).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::write(game.join("config/a.toml"), "old a").unwrap();
+        std::fs::write(game.join("config/gone.toml"), "bye").unwrap();
+        // Temp files by SHA-1: one empty file, one config two paths have, one jar under two names.
+        for (sha, body) in [("e", ""), ("c", "same"), ("j", "jar")] {
+            std::fs::write(tmp.join(sha), body).unwrap();
+        }
+        let w = |p: &str, sha: &str| (p.to_string(), tmp.join(sha), false);
+        let writes = [w("config/empty1.txt", "e"), w("config/empty2.txt", "e"), w("config/a.toml", "c"), w("config/b.toml", "c"), w("mods/x.jar", "j"), w("mods/x-copy.jar", "j")];
+        apply_files(&game, &writes, &["config/gone.toml".into()], &[], &root.join("aside"), &tmp.join(OLD)).unwrap();
+        let got = tree(&game);
+        let want: BTreeMap<String, String> = [("config/a.toml", "same"), ("config/b.toml", "same"), ("config/empty1.txt", ""), ("config/empty2.txt", ""), ("mods/x-copy.jar", "jar"), ("mods/x.jar", "jar")].into_iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        assert_eq!(got, want);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_world_sharing_a_temp_file_with_a_file_lands_too() {
+        let root = scratch("world");
+        let (game, tmp) = (root.join("game"), root.join("tmp"));
+        std::fs::create_dir_all(game.join("saves")).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        let zip = tmp.join("z");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&zip).unwrap());
+            z.start_file("level.dat", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"lvl").unwrap();
+            z.finish().unwrap();
+        }
+        let writes = [("saves/World".to_string(), zip.clone(), true), ("config/odd.bin".to_string(), zip.clone(), false)];
+        apply_files(&game, &writes, &[], &[], &root.join("aside"), &tmp.join(OLD)).unwrap();
+        assert_eq!(std::fs::read_to_string(game.join("saves/World/level.dat")).unwrap(), "lvl");
+        assert!(game.join("config/odd.bin").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_failed_update_leaves_the_copy_as_it_was() {
+        let root = scratch("rollback");
+        let (game, tmp) = (root.join("game"), root.join("tmp"));
+        std::fs::create_dir_all(game.join("config")).unwrap();
+        std::fs::create_dir_all(game.join("mods")).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::write(game.join("config/a.toml"), "mine").unwrap();
+        std::fs::write(game.join("config/c.toml"), "conflict here").unwrap();
+        std::fs::write(game.join("mods/old.jar"), "old").unwrap();
+        std::fs::write(tmp.join("n"), "new").unwrap();
+        let before = tree(&game);
+        // The second file's temp file is missing: it fails after the first has landed.
+        let writes = [("config/a.toml".to_string(), tmp.join("n"), false), ("config/b.toml".to_string(), tmp.join("missing"), false)];
+        let err = apply_files(&game, &writes, &["mods/old.jar".into()], &["config/c.toml".into()], &root.join("aside"), &tmp.join(OLD));
+        assert!(err.is_err());
+        assert_eq!(tree(&game), before, "everything put back");
+        assert_eq!(std::fs::read_to_string(tmp.join("n")).unwrap(), "new", "the fetched file stays for the next try");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn share_again_finishes_a_first_publish_that_failed() {
