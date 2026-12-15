@@ -47,6 +47,7 @@ export default {
   "servers.fmch.cpuHint": "100% is one CPU core.",
   "servers.fmch.optionsLoading": "Reading FreeMcHosting's choices…",
   "servers.fmch.optionsFallback": "FreeMcHosting's choices couldn't be read, so these are its free defaults.",
+  "servers.fmch.cannotCreate": "FreeMcHosting can't make a server on your account right now: your account's room is used up, or new servers are switched off for now.",
   "servers.fmch.resources": "{memory} MB RAM · {disk} MB disk",
   "servers.fmch.delete": "Delete",
   "servers.fmch.deleteTitle": "Delete {name}?",

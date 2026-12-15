@@ -47,6 +47,7 @@ const dict: FmchLinkStrings = {
   "servers.fmch.cpuHint": "100% là một nhân CPU.",
   "servers.fmch.optionsLoading": "Đang đọc các lựa chọn của FreeMcHosting…",
   "servers.fmch.optionsFallback": "Không đọc được các lựa chọn của FreeMcHosting, nên đây là các giá trị mặc định miễn phí.",
+  "servers.fmch.cannotCreate": "FreeMcHosting hiện không thể tạo máy chủ trên tài khoản của bạn: dung lượng tài khoản đã hết, hoặc việc tạo máy chủ mới đang tạm tắt.",
   "servers.fmch.resources": "{memory} MB RAM · {disk} MB ổ đĩa",
   "servers.fmch.delete": "Xóa",
   "servers.fmch.deleteTitle": "Xóa {name}?",

@@ -47,6 +47,7 @@ const dict: FmchLinkStrings = {
   "servers.fmch.cpuHint": "100% เท่ากับ CPU หนึ่งคอร์",
   "servers.fmch.optionsLoading": "กำลังอ่านตัวเลือกของ FreeMcHosting…",
   "servers.fmch.optionsFallback": "อ่านตัวเลือกของ FreeMcHosting ไม่ได้ จึงแสดงค่าเริ่มต้นแบบฟรีแทน",
+  "servers.fmch.cannotCreate": "ตอนนี้ FreeMcHosting สร้างเซิร์ฟเวอร์ในบัญชีของคุณไม่ได้ เพราะพื้นที่ของบัญชีเต็มแล้ว หรือปิดการสร้างเซิร์ฟเวอร์ใหม่ไว้ชั่วคราว",
   "servers.fmch.resources": "{memory} MB RAM · ดิสก์ {disk} MB",
   "servers.fmch.delete": "ลบ",
   "servers.fmch.deleteTitle": "ลบ {name}?",

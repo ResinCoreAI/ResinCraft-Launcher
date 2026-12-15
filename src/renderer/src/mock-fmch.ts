@@ -400,7 +400,8 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         return wait(undefined)
       },
       servers: () => gate() ?? (settle(), wait(servers.map((x) => x.s))),
-      options: (pool = 'free') => gate() ?? (kase('nooptions') ? fail('api:badAnswer: FreeMcHosting answered something unreadable') : wait({ ...OPTIONS, pool, price: priced ? PRICE : null }, 300)),
+      // ?fmchcase=nocreate: FMCH says the account has no room for a server.
+      options: (pool = 'free') => gate() ?? (kase('nooptions') ? fail('api:badAnswer: FreeMcHosting answered something unreadable') : wait({ ...OPTIONS, pool, price: priced ? PRICE : null, canCreate: !kase('nocreate') }, 300)),
       create: (req) => {
         const g = gate()
         if (g) return g

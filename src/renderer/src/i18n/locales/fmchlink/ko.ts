@@ -47,6 +47,7 @@ const dict: FmchLinkStrings = {
   "servers.fmch.cpuHint": "100%는 CPU 코어 하나예요.",
   "servers.fmch.optionsLoading": "FreeMcHosting 선택지를 읽는 중…",
   "servers.fmch.optionsFallback": "FreeMcHosting 선택지를 읽지 못해서 무료 기본값을 보여 드려요.",
+  "servers.fmch.cannotCreate": "지금은 FreeMcHosting이 계정에 서버를 만들 수 없습니다. 계정의 공간을 모두 사용했거나 새 서버 만들기가 잠시 꺼져 있습니다.",
   "servers.fmch.resources": "{memory} MB RAM · 디스크 {disk} MB",
   "servers.fmch.delete": "삭제",
   "servers.fmch.deleteTitle": "{name}을(를) 삭제할까요?",

@@ -47,6 +47,7 @@ const dict: FmchLinkStrings = {
   "servers.fmch.cpuHint": "100% 等于一个 CPU 核心。",
   "servers.fmch.optionsLoading": "正在读取 FreeMcHosting 的选项…",
   "servers.fmch.optionsFallback": "无法读取 FreeMcHosting 的选项，因此显示的是它的免费默认值。",
+  "servers.fmch.cannotCreate": "FreeMcHosting 现在无法在你的账户上创建服务器：账户的空间已用完，或暂时关闭了新服务器的创建。",
   "servers.fmch.resources": "{memory} MB RAM · {disk} MB 磁盘",
   "servers.fmch.delete": "删除",
   "servers.fmch.deleteTitle": "删除 {name}？",

@@ -47,6 +47,7 @@ const dict: FmchLinkStrings = {
   "servers.fmch.cpuHint": "100% equivale a un core della CPU.",
   "servers.fmch.optionsLoading": "Lettura delle opzioni di FreeMcHosting…",
   "servers.fmch.optionsFallback": "Non è stato possibile leggere le opzioni di FreeMcHosting, quindi questi sono i suoi valori gratuiti predefiniti.",
+  "servers.fmch.cannotCreate": "FreeMcHosting non può creare un server sul tuo account in questo momento: lo spazio del tuo account è esaurito oppure la creazione di nuovi server è disattivata per ora.",
   "servers.fmch.resources": "{memory} MB di RAM · {disk} MB di disco",
   "servers.fmch.delete": "Elimina",
   "servers.fmch.deleteTitle": "Eliminare {name}?",

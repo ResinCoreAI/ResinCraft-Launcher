@@ -784,6 +784,12 @@ function FmchForm({ onDraft }: { onDraft: (d: FmchDraft) => void }) {
       ) : (
         <>
           {options === null && <p className="hint">{t('servers.fmch.optionsFallback')}</p>}
+          {options?.canCreate === false && (
+            <div className="callout fmch-low">
+              <CircleAlert />
+              <div className="grow">{t('servers.fmch.cannotCreate')}</div>
+            </div>
+          )}
           <div className="fmch-res-grid">{FIELDS.slice(0, 3).map(field)}</div>
           <div className="fmch-res-grid">{FIELDS.slice(3).map(field)}</div>
         </>

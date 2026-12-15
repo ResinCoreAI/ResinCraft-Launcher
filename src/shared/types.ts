@@ -5115,6 +5115,8 @@ export interface FmchCreateOptions {
   cpu: FmchOptionRange
   databases: FmchOptionRange
   backups: FmchOptionRange
+  /** False when FMCH says no server can be made on the account now (its room is used up, or creating is off). */
+  canCreate?: boolean
   /** What a server costs, when FMCH says (it doesn't yet, and the engine passes nothing on until the relay sends it). */
   price?: FmchPrice | null
 }

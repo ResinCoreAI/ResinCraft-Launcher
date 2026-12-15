@@ -161,6 +161,13 @@ pub struct CreateOptions {
     pub cpu: OptionRange,
     pub databases: OptionRange,
     pub backups: OptionRange,
+    /// False when FMCH says no server can be made on the account now (an older relay doesn't say: true).
+    #[serde(default = "can_create_default")]
+    pub can_create: bool,
+}
+
+fn can_create_default() -> bool {
+    true
 }
 
 /// Which of FMCH's features work through the relay (its `GET /api/fmch/status` → `features`). A relay from before
@@ -375,7 +382,8 @@ pub fn file_name(name: &str) -> FmchResult<String> {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Credits {
-    pub balance: i64,
+    /// FMCH counts in thousandths of a credit, so this can be 3.5.
+    pub balance: f64,
 }
 
 /// Errors the launcher must tell apart. Each has a stable code the UI translates (`servers.fmch.error.<code>`).

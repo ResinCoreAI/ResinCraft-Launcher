@@ -47,6 +47,7 @@ const dict: FmchLinkStrings = {
   "servers.fmch.cpuHint": "100% sama dengan satu inti CPU.",
   "servers.fmch.optionsLoading": "Membaca pilihan FreeMcHosting…",
   "servers.fmch.optionsFallback": "Pilihan FreeMcHosting tidak bisa dibaca, jadi ini nilai bawaan gratisnya.",
+  "servers.fmch.cannotCreate": "FreeMcHosting tidak bisa membuat server di akunmu saat ini: ruang akunmu sudah habis, atau pembuatan server baru sedang dimatikan.",
   "servers.fmch.resources": "{memory} MB RAM · {disk} MB disk",
   "servers.fmch.delete": "Hapus",
   "servers.fmch.deleteTitle": "Hapus {name}?",

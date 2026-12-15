@@ -47,6 +47,7 @@ const dict: FmchLinkStrings = {
   "servers.fmch.cpuHint": "%100, bir CPU çekirdeğine eşittir.",
   "servers.fmch.optionsLoading": "FreeMcHosting seçenekleri okunuyor…",
   "servers.fmch.optionsFallback": "FreeMcHosting seçenekleri okunamadı, bu yüzden bunlar ücretsiz varsayılanlardır.",
+  "servers.fmch.cannotCreate": "FreeMcHosting şu anda hesabında sunucu oluşturamıyor: hesabının alanı doldu ya da yeni sunucu oluşturma şimdilik kapalı.",
   "servers.fmch.resources": "{memory} MB RAM · {disk} MB disk",
   "servers.fmch.delete": "Sil",
   "servers.fmch.deleteTitle": "{name} silinsin mi?",

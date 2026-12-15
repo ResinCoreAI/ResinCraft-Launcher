@@ -343,7 +343,12 @@ impl FmchClient for RelayClient {
 
     async fn credits(&self, _token: &str) -> FmchResult<Credits> {
         let v = call("GET", "credits", None).await?;
-        Ok(Credits { balance: field(v, "balance")? })
+        // The exact balance (thousandths) from a newer relay, else the whole credits.
+        let balance = match v.get("balanceMilli").and_then(Value::as_i64) {
+            Some(milli) => milli as f64 / 1000.0,
+            None => field::<f64>(v, "balance")?,
+        };
+        Ok(Credits { balance })
     }
 
     async fn earn_link(&self, _token: &str) -> FmchResult<String> {

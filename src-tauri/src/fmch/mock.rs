@@ -663,6 +663,7 @@ fn mock_options(pool: &str) -> CreateOptions {
         cpu: r(None, None, Some(100), None, &[50, 100]),
         databases: r(Some(0), Some(1), Some(0), Some(1), &[]),
         backups: r(Some(0), Some(1), Some(0), Some(1), &[]),
+        can_create: true,
     }
 }
 
@@ -995,7 +996,7 @@ impl FmchClient for MockClient {
     }
 
     async fn credits(&self, token: &str) -> FmchResult<Credits> {
-        self.with(token, |_, _| Ok(Credits { balance: 120 }))
+        self.with(token, |_, _| Ok(Credits { balance: 120.0 }))
     }
 
     async fn earn_link(&self, token: &str) -> FmchResult<String> {
@@ -1185,7 +1186,7 @@ mod tests {
         assert_eq!(start.method, LinkMethod::Token);
         assert!(c.finish_link("abc").await.is_err(), "too short to be a token");
         let linked = c.finish_link("ABCDEF12").await.unwrap();
-        assert_eq!(c.credits(&linked.token).await.unwrap().balance, 120);
+        assert_eq!(c.credits(&linked.token).await.unwrap().balance, 120.0);
         c.unlink(&linked.token).await.unwrap();
         assert_eq!(c.servers(&linked.token).await.unwrap_err(), FmchError::NotLinked);
     }
