@@ -6,10 +6,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-/// Every permission a role can have ("reports": reads the crash reports players send, ownerreports.rs).
-pub const PERMS: [&str; 9] = ["mods", "packs", "configs", "version", "worlds", "invite", "kick", "roles", "reports"];
-/// What an editor has: the content and the version, not the members.
+/// Every permission a role can have ("reports": reads the crash reports players send, ownerreports.rs; "page" and
+/// "news": the server page and its news, page.rs).
+pub const PERMS: [&str; 11] = ["mods", "packs", "configs", "version", "worlds", "invite", "kick", "roles", "reports", "page", "news"];
+/// The content permissions (what live sync may send): the content and the version, not the members. An editor has
+/// these and [`PAGE`].
 pub const EDITOR: [&str; 5] = ["mods", "packs", "configs", "version", "worlds"];
+/// The share's server page (`page`: its texts, pictures and buttons) and its news (page.rs). Not content: they
+/// change nothing in the game folder, so they don't count for [`can_edit`] or live sync.
+pub const PAGE: [&str; 2] = ["page", "news"];
 /// What a moderator has: the members, not the content.
 pub const MODERATOR: [&str; 2] = ["invite", "kick"];
 /// An empty file's SHA-1: made on the spot, never uploaded.
@@ -37,7 +42,7 @@ pub struct CustomRole {
 pub fn perms_of(role: &str, custom: &[CustomRole]) -> Option<BTreeSet<String>> {
     match role {
         "owner" => Some(PERMS.iter().map(|p| p.to_string()).collect()),
-        "editor" => Some(EDITOR.iter().map(|p| p.to_string()).collect()),
+        "editor" => Some(EDITOR.iter().chain(PAGE.iter()).map(|p| p.to_string()).collect()),
         "moderator" => Some(MODERATOR.iter().map(|p| p.to_string()).collect()),
         "viewer" => Some(BTreeSet::new()),
         id => custom.iter().find(|r| r.id == id).map(|r| r.perms.clone()),
@@ -492,8 +497,12 @@ mod tests {
     fn built_in_roles() {
         let c = custom();
         assert!(PERMS.iter().all(|p| can("owner", p, &c)));
-        assert!(EDITOR.iter().all(|p| can("editor", p, &c)));
+        assert!(EDITOR.iter().chain(PAGE.iter()).all(|p| can("editor", p, &c)));
         assert!(!can("editor", "invite", &c) && !can("editor", "kick", &c) && !can("editor", "roles", &c));
+        // The page and news aren't content: a role with only them changes nothing in the game folder.
+        assert!(PAGE.iter().all(|p| PERMS.contains(p) && !EDITOR.contains(p) && !can("moderator", p, &c)));
+        let pager = vec![CustomRole { id: "c-p".into(), name: "Page".into(), perms: PAGE.map(String::from).into() }];
+        assert!(can("c-p", "news", &pager) && !can_edit("c-p", &pager));
         assert!(can("moderator", "invite", &c) && can("moderator", "kick", &c) && !can_edit("moderator", &c));
         assert_eq!(may_invite("moderator", "viewer", &c), Ok(()));
         assert_eq!(may_invite("moderator", "editor", &c), Err("moreThanYours"));

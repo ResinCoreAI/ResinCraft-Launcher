@@ -72,6 +72,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("ownerReports", _) => crate::sharing::ownerreports::handle(channel, args).await,
         // The tray menu's recent games (tray.rs).
         ("tray", _) => crate::tray::handle(channel, args).await,
+        // A shared instance's server page, news, the public instances list and owner tools (sharing/page.rs).
+        ("sharePage", _) => crate::sharing::page::handle(channel, args).await,
         // The in-game mod store over a running game (overlay.rs).
         ("overlay", _) => crate::overlay::handle(channel, args).await,
         // Streamers' Twitch and YouTube chat and alerts (stream/).

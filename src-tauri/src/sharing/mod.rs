@@ -17,6 +17,7 @@
 pub mod locks;
 pub mod model;
 pub mod ownerreports;
+pub mod page;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Write;
@@ -1132,7 +1133,7 @@ async fn drop_share(share: &str, action: &str) -> Result<()> {
 }
 
 /// The instance on this PC that is a copy of `share`, if there is one.
-async fn copy_here(share: &str) -> Option<String> {
+pub(crate) async fn copy_here(share: &str) -> Option<String> {
     for inst in instances::list().await.unwrap_or_default() {
         if link_of(&inst.id).await.is_some_and(|l| l.share == share && !l.removed) {
             return Some(inst.id);
@@ -1142,7 +1143,7 @@ async fn copy_here(share: &str) -> Option<String> {
 }
 
 /// A new instance holding this account's copy of `share`, downloaded to its newest revision.
-async fn copy_of(share: &str, name: &str) -> Result<Instance> {
+pub(crate) async fn copy_of(share: &str, name: &str) -> Result<Instance> {
     let me = relay("GET", "/api/chat/shares", None).await?["me"].as_str().unwrap_or("").to_string();
     let (_, remote) = remote_manifest(share, 0).await?;
     let loader = index::parse_loader(&remote.loader).unwrap_or(LoaderType::Vanilla);
