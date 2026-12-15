@@ -133,7 +133,17 @@ fn pack_page(project_id: &str) -> Option<String> {
 
 /// The launcher's name and version, as the button that leads to it says ("ResinCraft Launcher v1.6.1").
 fn version_label() -> String {
-    format!("{LAUNCHER} v{}", env!("CARGO_PKG_VERSION"))
+    label_for(env!("CARGO_PKG_VERSION"))
+}
+
+/// Discord turns the whole status down when a button label is over 32 characters, so a long version
+/// ("2.2.0-beta.1") drops "Launcher" ("ResinCraft v2.2.0-beta.1"), and anything still too long is cut.
+fn label_for(version: &str) -> String {
+    let full = format!("{LAUNCHER} v{version}");
+    if full.chars().count() <= 32 {
+        return full;
+    }
+    format!("ResinCraft v{version}").chars().take(32).collect()
 }
 
 /// Buttons under the presence (Discord shows them to others, up to two): the launcher with its version, which leads
@@ -681,6 +691,14 @@ mod tests {
         assert_eq!(admin.0, "In the launcher");
         assert!(activity(None, opts, 5, Some(&admin)).unwrap().get("state").is_none());
         assert_eq!(page_lines("instance", None, Some("  Cozy Survival ")).1, "Cozy Survival");
-        assert!(version_label().len() <= 32, "Discord cuts button labels at 32");
+        assert!(version_label().chars().count() <= 32, "Discord turns down button labels over 32");
+    }
+
+    #[test]
+    fn long_versions_still_fit_a_button() {
+        assert_eq!(label_for("2.1.2"), "ResinCraft Launcher v2.1.2");
+        assert_eq!(label_for("2.2.0-dev.2"), "ResinCraft Launcher v2.2.0-dev.2");
+        assert_eq!(label_for("2.2.0-beta.1"), "ResinCraft v2.2.0-beta.1");
+        assert_eq!(label_for("2.2.0-beta.1+a-very-long-build-tag").chars().count(), 32);
     }
 }
