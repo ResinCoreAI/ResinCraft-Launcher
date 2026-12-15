@@ -262,7 +262,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': '보관한 파일 열기',
   'sharedInst.admin.removesCopies': '나가면 사본 삭제',
   'sharedInst.event.onLeaveKeep': '{name}님이 설정: 나가는 멤버는 사본을 유지',
-  'sharedInst.event.onLeaveRemove': '{name}님이 설정: 나가는 멤버의 사본은 삭제'
+  'sharedInst.event.onLeaveRemove': '{name}님이 설정: 나가는 멤버의 사본은 삭제',
+  'sharedInst.admin.statCache': '릴레이 캐시',
+  'sharedInst.admin.cacheOf': '{size} / {cap}',
+  'sharedInst.admin.cacheOff': '꺼짐',
+  'sharedInst.admin.statHitRate': '캐시 적중',
+  'sharedInst.admin.hitRate': '{count}건 중 {percent}%',
+  'sharedInst.sync.syncedAgo': '동기화됨 ({ago})',
+  'sharedInst.sync.changed': '{name}님이 {what}을(를) 변경',
+  'sharedInst.sync.changedMore': { other: '{name}님이 {what} 외 {count}개 파일을 변경' },
+  'sharedInst.sync.someone': '누군가',
+  'sharedInst.sync.restart': { other: '변경 {count}개는 게임을 닫으면 적용' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { other: '나머지 변경 {count}개는 게임을 다시 시작하면 적용됩니다.' }
 }
 
 export default dict

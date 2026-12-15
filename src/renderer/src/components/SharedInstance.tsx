@@ -8,7 +8,7 @@ import { useStore } from '../store'
 import { t, type Key } from '../i18n'
 import { timeAgo } from '../util'
 import { useChat } from '../chatState'
-import { markSeen, refreshShared, useShared } from '../sharedState'
+import { changeText, markSeen, refreshShared, useShared } from '../sharedState'
 import { ConfirmModal, Modal, Segmented, useCopy } from './ui'
 import PlayerHead from './PlayerHead'
 import { LocksCard, ReportsCard } from './OwnerReports'
@@ -616,15 +616,40 @@ type Run = (what: string, f: () => Promise<unknown>, done?: string) => Promise<v
 function SyncLine({ inst, info, run }: { inst: Instance; info: SharedInfo; run: Run }) {
   const { links } = useShared()
   const sync = links[inst.id]?.sync ?? info.link.sync
-  if (!sync || sync.state === 'viewer') return null
+  // "Synced just now" grows old on its own.
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  if (!sync) return null
+  // Who changed what last, and what waits for the game to close.
+  const more = (
+    <>
+      {sync.last && (
+        <div className="si-sync faint">
+          <History /> {changeText(sync.last)} · {timeAgo(sync.last.at * 1000, true)}
+        </div>
+      )}
+      {!!sync.restart && (
+        <div className="si-sync">
+          <Clock /> {t('sharedInst.sync.restart', { count: sync.restart })}
+        </div>
+      )}
+    </>
+  )
+  if (sync.state === 'viewer') return sync.last || sync.restart ? more : null
   if (sync.state === 'error') {
     return (
-      <div className="si-sync error">
-        <AlertTriangle /> <span className="grow">{t('sharedInst.sync.error', { error: sync.error ?? '?' })}</span>
-        <button className="btn sm" onClick={() => void run('sync', () => api.sharedInst.syncNow(inst.id))}>
-          <RefreshCw /> {t('sharedInst.retry')}
-        </button>
-      </div>
+      <>
+        <div className="si-sync error">
+          <AlertTriangle /> <span className="grow">{t('sharedInst.sync.error', { error: sync.error ?? '?' })}</span>
+          <button className="btn sm" onClick={() => void run('sync', () => api.sharedInst.syncNow(inst.id))}>
+            <RefreshCw /> {t('sharedInst.retry')}
+          </button>
+        </div>
+        {more}
+      </>
     )
   }
   if (sync.state === 'syncing') {
@@ -634,22 +659,31 @@ function SyncLine({ inst, info, run }: { inst: Instance; info: SharedInfo; run: 
       sync.other && t('sharedInst.sync.other', { count: sync.other })
     ].filter(Boolean)
     return (
-      <div className="si-sync busy">
-        <Loader2 className="spin" /> {parts.length ? t('sharedInst.sync.syncing', { what: parts.join(', ') }) : t('sharedInst.sync.syncingAll')}
-      </div>
+      <>
+        <div className="si-sync busy">
+          <Loader2 className="spin" /> {parts.length ? t('sharedInst.sync.syncing', { what: parts.join(', ') }) : t('sharedInst.sync.syncingAll')}
+        </div>
+        {more}
+      </>
     )
   }
   if (sync.state === 'waiting') {
     return (
-      <div className="si-sync">
-        <Clock /> {t('sharedInst.sync.waiting')}
-      </div>
+      <>
+        <div className="si-sync">
+          <Clock /> {t('sharedInst.sync.waiting')}
+        </div>
+        {more}
+      </>
     )
   }
   return (
-    <div className="si-sync ok" title={t('sharedInst.sync.hint')}>
-      <Check /> {t('sharedInst.sync.synced')}
-    </div>
+    <>
+      <div className="si-sync ok" title={t('sharedInst.sync.hint')}>
+        <Check /> {t('sharedInst.sync.syncedAgo', { ago: timeAgo(sync.at * 1000, true) })}
+      </div>
+      {more}
+    </>
   )
 }
 

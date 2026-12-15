@@ -262,7 +262,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': '開啟保留的檔案',
   'sharedInst.admin.removesCopies': '離開時移除副本',
   'sharedInst.event.onLeaveKeep': '{name} 設定為：成員離開時保留副本',
-  'sharedInst.event.onLeaveRemove': '{name} 設定為：成員離開時移除副本'
+  'sharedInst.event.onLeaveRemove': '{name} 設定為：成員離開時移除副本',
+  'sharedInst.admin.statCache': '中繼快取',
+  'sharedInst.admin.cacheOf': '{size} / {cap}',
+  'sharedInst.admin.cacheOff': '關閉',
+  'sharedInst.admin.statHitRate': '快取命中',
+  'sharedInst.admin.hitRate': '{count} 次中 {percent}%',
+  'sharedInst.sync.syncedAgo': '已同步（{ago}）',
+  'sharedInst.sync.changed': '{name} 修改了 {what}',
+  'sharedInst.sync.changedMore': { other: '{name} 修改了 {what} 及另外 {count} 個檔案' },
+  'sharedInst.sync.someone': '有人',
+  'sharedInst.sync.restart': { other: '{count} 項變更將在遊戲關閉後生效' },
+  'sharedInst.applied': '{instance}：{change}',
+  'sharedInst.appliedRestart': { other: '重新啟動遊戲以套用另外 {count} 項變更。' }
 }
 
 export default dict

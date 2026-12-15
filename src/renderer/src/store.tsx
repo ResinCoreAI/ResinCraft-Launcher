@@ -5,7 +5,7 @@ import type { AccountView, AppInfo, ContentKind, GameEvent, Instance, LogLine, Q
 import { api } from './api'
 import { t, type EngineError } from './i18n'
 import { controllerBeforeLaunch, watchControllerDisconnect } from './controllerAuto'
-import { removedCopyText, watchRemovedCopies } from './sharedState'
+import { appliedText, removedCopyText, watchRemovedCopies } from './sharedState'
 import { showTheme } from './customTheme'
 import { askNativeBuild } from './components/HorizonNative'
 import { askPackGate } from './components/PackGate'
@@ -172,6 +172,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const kept = n.kept
         toast(removedCopyText(n), n.stayed ? 'error' : 'info', kept ? { label: t('sharedInst.removedCopy.open'), run: () => void api.sharedInst.openKept(kept) } : undefined)
         void api.instances.list().then(setInstances)
+      }),
+    [toast]
+  )
+  // Shared instances: someone else's change landed (quietly: no "Updating…" for a config or a mod or two).
+  useEffect(
+    () =>
+      api.sharedInst.changesApplied((e) => {
+        const text = appliedText(e)
+        if (text) toast(text, 'info')
       }),
     [toast]
   )

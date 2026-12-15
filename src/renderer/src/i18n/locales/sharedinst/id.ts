@@ -262,7 +262,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'Buka file yang disimpan',
   'sharedInst.admin.removesCopies': 'salinan dihapus saat keluar',
   'sharedInst.event.onLeaveKeep': '{name} memilih: anggota menyimpan salinannya saat keluar',
-  'sharedInst.event.onLeaveRemove': '{name} memilih: salinan anggota dihapus saat mereka keluar'
+  'sharedInst.event.onLeaveRemove': '{name} memilih: salinan anggota dihapus saat mereka keluar',
+  'sharedInst.admin.statCache': 'Cache relay',
+  'sharedInst.admin.cacheOf': '{size} dari {cap}',
+  'sharedInst.admin.cacheOff': 'Mati',
+  'sharedInst.admin.statHitRate': 'Cache kena',
+  'sharedInst.admin.hitRate': '{percent}% dari {count}',
+  'sharedInst.sync.syncedAgo': 'Tersinkron {ago}',
+  'sharedInst.sync.changed': '{name} mengubah {what}',
+  'sharedInst.sync.changedMore': { other: '{name} mengubah {what} dan {count} file lainnya' },
+  'sharedInst.sync.someone': 'Seseorang',
+  'sharedInst.sync.restart': { other: '{count} perubahan masuk saat game ditutup' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { other: 'Mulai ulang game untuk {count} perubahan lagi.' }
 }
 
 export default dict

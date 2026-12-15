@@ -300,7 +300,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'Открыть сохранённые файлы',
   'sharedInst.admin.removesCopies': 'копии удаляются при уходе',
   'sharedInst.event.onLeaveKeep': '{name} выбрал: участники сохраняют копии при уходе',
-  'sharedInst.event.onLeaveRemove': '{name} выбрал: копии участников удаляются при уходе'
+  'sharedInst.event.onLeaveRemove': '{name} выбрал: копии участников удаляются при уходе',
+  'sharedInst.admin.statCache': 'Кэш релея',
+  'sharedInst.admin.cacheOf': '{size} из {cap}',
+  'sharedInst.admin.cacheOff': 'Выключен',
+  'sharedInst.admin.statHitRate': 'Попадания в кэш',
+  'sharedInst.admin.hitRate': '{percent}% из {count}',
+  'sharedInst.sync.syncedAgo': 'Синхронизировано {ago}',
+  'sharedInst.sync.changed': '{name}: изменён {what}',
+  'sharedInst.sync.changedMore': { one: '{name}: изменён {what} и ещё {count} файл', few: '{name}: изменён {what} и ещё {count} файла', many: '{name}: изменён {what} и ещё {count} файлов', other: '{name}: изменён {what} и ещё {count} файла' },
+  'sharedInst.sync.someone': 'Кто-то',
+  'sharedInst.sync.restart': { one: '{count} изменение применится после закрытия игры', few: '{count} изменения применятся после закрытия игры', many: '{count} изменений применятся после закрытия игры', other: '{count} изменения применятся после закрытия игры' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { one: 'Перезапустите игру, чтобы применить ещё {count} изменение.', few: 'Перезапустите игру, чтобы применить ещё {count} изменения.', many: 'Перезапустите игру, чтобы применить ещё {count} изменений.', other: 'Перезапустите игру, чтобы применить ещё {count} изменения.' }
 }
 
 export default dict

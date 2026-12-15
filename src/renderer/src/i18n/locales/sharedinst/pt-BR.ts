@@ -263,7 +263,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'Abrir arquivos guardados',
   'sharedInst.admin.removesCopies': 'cópias removidas ao sair',
   'sharedInst.event.onLeaveKeep': '{name} escolheu: os membros ficam com a cópia ao sair',
-  'sharedInst.event.onLeaveRemove': '{name} escolheu: as cópias dos membros são removidas ao sair'
+  'sharedInst.event.onLeaveRemove': '{name} escolheu: as cópias dos membros são removidas ao sair',
+  'sharedInst.admin.statCache': 'Cache do relay',
+  'sharedInst.admin.cacheOf': '{size} de {cap}',
+  'sharedInst.admin.cacheOff': 'Desligado',
+  'sharedInst.admin.statHitRate': 'Acertos do cache',
+  'sharedInst.admin.hitRate': '{percent}% de {count}',
+  'sharedInst.sync.syncedAgo': 'Sincronizado {ago}',
+  'sharedInst.sync.changed': '{name} alterou {what}',
+  'sharedInst.sync.changedMore': { one: '{name} alterou {what} e mais {count} arquivo', other: '{name} alterou {what} e mais {count} arquivos' },
+  'sharedInst.sync.someone': 'Alguém',
+  'sharedInst.sync.restart': { one: '{count} alteração entra quando o jogo fechar', other: '{count} alterações entram quando o jogo fechar' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { one: 'Reinicie o jogo para mais {count} alteração.', other: 'Reinicie o jogo para mais {count} alterações.' }
 }
 
 export default dict

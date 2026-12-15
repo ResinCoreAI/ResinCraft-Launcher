@@ -262,7 +262,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': '残したファイルを開く',
   'sharedInst.admin.removesCopies': '抜けるとコピーを削除',
   'sharedInst.event.onLeaveKeep': '{name}が設定: 抜けたメンバーのコピーは残す',
-  'sharedInst.event.onLeaveRemove': '{name}が設定: 抜けたメンバーのコピーは削除'
+  'sharedInst.event.onLeaveRemove': '{name}が設定: 抜けたメンバーのコピーは削除',
+  'sharedInst.admin.statCache': 'リレーのキャッシュ',
+  'sharedInst.admin.cacheOf': '{size} / {cap}',
+  'sharedInst.admin.cacheOff': 'オフ',
+  'sharedInst.admin.statHitRate': 'キャッシュヒット',
+  'sharedInst.admin.hitRate': '{count}件中 {percent}%',
+  'sharedInst.sync.syncedAgo': '同期済み（{ago}）',
+  'sharedInst.sync.changed': '{name}が{what}を変更',
+  'sharedInst.sync.changedMore': { other: '{name}が{what}ほか{count}件のファイルを変更' },
+  'sharedInst.sync.someone': '誰か',
+  'sharedInst.sync.restart': { other: '{count}件の変更はゲーム終了時に反映' },
+  'sharedInst.applied': '{instance}：{change}',
+  'sharedInst.appliedRestart': { other: '残り{count}件の変更はゲームの再起動で反映されます。' }
 }
 
 export default dict

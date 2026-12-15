@@ -2,7 +2,7 @@
 // waiting, and which copies updated on their own since the player last looked (a dot until their Share tab opens).
 // The chat sync (chatState.ts) hands over each share's newest revision, and copies behind it update at once.
 import { useSyncExternalStore } from 'react'
-import type { SharedLink, SharedRemovedCopy } from '@shared/types'
+import type { SharedApplied, SharedLink, SharedRemovedCopy, SharedSyncChange } from '@shared/types'
 import { api } from './api'
 import { t } from './i18n'
 import { playSound } from './sounds'
@@ -41,7 +41,12 @@ export async function refreshShared(): Promise<void> {
   try {
     const list = await api.sharedInst.links()
     loaded = true
-    set({ links: Object.fromEntries(list.map((l) => [l.instanceId, l])) })
+    // A sync state that came in while the list was on its way is newer than the list's.
+    const newer = (l: SharedLink) => {
+      const had = view.links[l.instanceId]?.sync
+      return had && (!l.sync || had.at > l.sync.at || (had.at === l.sync.at && had.last && !l.sync.last)) ? { ...l, sync: had } : l
+    }
+    set({ links: Object.fromEntries(list.map((l) => [l.instanceId, newer(l)])) })
   } catch {
     // No engine route yet (an old build) or no instances folder: nothing is shared.
   }
@@ -91,6 +96,19 @@ export function removedCopyText(n: SharedRemovedCopy): string {
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+/** "Puirkle changed config/sodium-options.json" (and how many more files). */
+export function changeText(c: SharedSyncChange): string {
+  const name = c.by || t('sharedInst.sync.someone')
+  const what = c.paths[0] ?? '?'
+  return c.count > 1 ? t('sharedInst.sync.changedMore', { name, what, count: c.count - 1 }) : t('sharedInst.sync.changed', { name, what })
+}
+
+/** Someone else's change that landed on a copy here: the notice's text. */
+export function appliedText(e: SharedApplied): string {
+  const parts = [e.change.count ? t('sharedInst.applied', { instance: e.instance, change: changeText(e.change) }) : '', e.restart ? t('sharedInst.appliedRestart', { count: e.restart }) : '']
+  return parts.filter(Boolean).join(' ')
 }
 
 /** Copies deleted because their owner chose so: each shown once, also the next start if the launcher was closed. */

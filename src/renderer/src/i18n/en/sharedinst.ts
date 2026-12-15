@@ -250,5 +250,17 @@ export default {
   'sharedInst.removedCopy.open': 'Open kept files',
   'sharedInst.admin.removesCopies': 'members\' copies removed when they leave',
   'sharedInst.event.onLeaveKeep': '{name} chose: members keep their copies when they leave',
-  'sharedInst.event.onLeaveRemove': '{name} chose: members\' copies are removed when they leave'
+  'sharedInst.event.onLeaveRemove': '{name} chose: members\' copies are removed when they leave',
+  'sharedInst.admin.statCache': 'Relay cache',
+  'sharedInst.admin.cacheOf': '{size} of {cap}',
+  'sharedInst.admin.cacheOff': 'Off',
+  'sharedInst.admin.statHitRate': 'Cache hits',
+  'sharedInst.admin.hitRate': '{percent}% of {count}',
+  'sharedInst.sync.syncedAgo': 'Synced {ago}',
+  'sharedInst.sync.changed': '{name} changed {what}',
+  'sharedInst.sync.changedMore': { one: '{name} changed {what} and {count} more file', other: '{name} changed {what} and {count} more files' },
+  'sharedInst.sync.someone': 'Someone',
+  'sharedInst.sync.restart': { one: '{count} change lands when the game closes', other: '{count} changes land when the game closes' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { one: 'Restart the game for {count} more change.', other: 'Restart the game for {count} more changes.' }
 }

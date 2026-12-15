@@ -263,7 +263,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'Aufbewahrte Dateien öffnen',
   'sharedInst.admin.removesCopies': 'Kopien werden beim Austritt entfernt',
   'sharedInst.event.onLeaveKeep': '{name} hat gewählt: Mitglieder behalten ihre Kopien beim Austritt',
-  'sharedInst.event.onLeaveRemove': '{name} hat gewählt: Kopien der Mitglieder werden beim Austritt entfernt'
+  'sharedInst.event.onLeaveRemove': '{name} hat gewählt: Kopien der Mitglieder werden beim Austritt entfernt',
+  'sharedInst.admin.statCache': 'Relay-Cache',
+  'sharedInst.admin.cacheOf': '{size} von {cap}',
+  'sharedInst.admin.cacheOff': 'Aus',
+  'sharedInst.admin.statHitRate': 'Cache-Treffer',
+  'sharedInst.admin.hitRate': '{percent} % von {count}',
+  'sharedInst.sync.syncedAgo': 'Synchronisiert {ago}',
+  'sharedInst.sync.changed': '{name} hat {what} geändert',
+  'sharedInst.sync.changedMore': { one: '{name} hat {what} und {count} weitere Datei geändert', other: '{name} hat {what} und {count} weitere Dateien geändert' },
+  'sharedInst.sync.someone': 'Jemand',
+  'sharedInst.sync.restart': { one: '{count} Änderung kommt, wenn das Spiel geschlossen wird', other: '{count} Änderungen kommen, wenn das Spiel geschlossen wird' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { one: 'Starte das Spiel neu für {count} weitere Änderung.', other: 'Starte das Spiel neu für {count} weitere Änderungen.' }
 }
 
 export default dict

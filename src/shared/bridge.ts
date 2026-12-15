@@ -586,6 +586,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       setOnLeave: fn('sharedInst:setOnLeave'),
       removedCopies: fn('sharedInst:removedCopies'),
       copyRemoved: on('sharedInst:removedCopy'),
+      changesApplied: on('sharedInst:applied'),
       openKept: fn('sharedInst:openKept'),
       changed: on('sharedInst:changed')
     },

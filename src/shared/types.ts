@@ -4833,6 +4833,25 @@ export interface SharedSync {
   error?: string
   /** Unix seconds. */
   at: number
+  /** The last change that came in from someone else. */
+  last?: SharedSyncChange
+  /** Changes that came in while the game runs: they land when it closes. */
+  restart?: number
+}
+/** A change that landed on this copy: who made it (their name, "" when unknown) and up to three of its files. */
+export interface SharedSyncChange {
+  by: string
+  paths: string[]
+  count: number
+  /** Unix seconds. */
+  at: number
+}
+/** A change landed on a copy (configs at once also while the game runs; `restart`: what waits for it to close). */
+export interface SharedApplied {
+  instanceId: string
+  instance: string
+  change: SharedSyncChange
+  restart: number
 }
 export interface SharedMember {
   uuid: string
@@ -5035,6 +5054,8 @@ export interface SharedInstApi {
   removedCopies(): Promise<SharedRemovedCopy[]>
   /** A copy was deleted just now. */
   copyRemoved(cb: (n: SharedRemovedCopy) => void): () => void
+  /** Someone else's change landed on a copy here. */
+  changesApplied(cb: (e: SharedApplied) => void): () => void
   /** Opens the folder a removed copy's own files went to. */
   openKept(path: string): Promise<void>
   /** The chat sync's `shares`: copies behind it update now. Returns the instances that updated. */

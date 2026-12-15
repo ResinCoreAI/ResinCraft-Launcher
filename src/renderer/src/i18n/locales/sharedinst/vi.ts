@@ -262,7 +262,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'Mở tệp đã giữ',
   'sharedInst.admin.removesCopies': 'gỡ bản sao khi rời đi',
   'sharedInst.event.onLeaveKeep': '{name} đã chọn: thành viên giữ bản sao khi rời đi',
-  'sharedInst.event.onLeaveRemove': '{name} đã chọn: bản sao của thành viên bị gỡ khi rời đi'
+  'sharedInst.event.onLeaveRemove': '{name} đã chọn: bản sao của thành viên bị gỡ khi rời đi',
+  'sharedInst.admin.statCache': 'Bộ nhớ đệm relay',
+  'sharedInst.admin.cacheOf': '{size} / {cap}',
+  'sharedInst.admin.cacheOff': 'Tắt',
+  'sharedInst.admin.statHitRate': 'Trúng bộ nhớ đệm',
+  'sharedInst.admin.hitRate': '{percent}% trên {count}',
+  'sharedInst.sync.syncedAgo': 'Đã đồng bộ {ago}',
+  'sharedInst.sync.changed': '{name} đã sửa {what}',
+  'sharedInst.sync.changedMore': { other: '{name} đã sửa {what} và {count} tệp khác' },
+  'sharedInst.sync.someone': 'Ai đó',
+  'sharedInst.sync.restart': { other: '{count} thay đổi sẽ áp dụng khi đóng game' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { other: 'Khởi động lại game để áp dụng thêm {count} thay đổi.' }
 }
 
 export default dict

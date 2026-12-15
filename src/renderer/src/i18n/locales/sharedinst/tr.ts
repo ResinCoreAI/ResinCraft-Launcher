@@ -263,7 +263,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'Saklanan dosyaları aç',
   'sharedInst.admin.removesCopies': 'ayrılınca kopyalar kaldırılır',
   'sharedInst.event.onLeaveKeep': '{name} seçti: üyeler ayrılınca kopyalarını tutar',
-  'sharedInst.event.onLeaveRemove': '{name} seçti: üyeler ayrılınca kopyaları kaldırılır'
+  'sharedInst.event.onLeaveRemove': '{name} seçti: üyeler ayrılınca kopyaları kaldırılır',
+  'sharedInst.admin.statCache': 'Relay önbelleği',
+  'sharedInst.admin.cacheOf': '{size} / {cap}',
+  'sharedInst.admin.cacheOff': 'Kapalı',
+  'sharedInst.admin.statHitRate': 'Önbellek isabeti',
+  'sharedInst.admin.hitRate': '{count} içinde %{percent}',
+  'sharedInst.sync.syncedAgo': '{ago} eşitlendi',
+  'sharedInst.sync.changed': '{name}, {what} dosyasını değiştirdi',
+  'sharedInst.sync.changedMore': { one: '{name}, {what} ve {count} dosya daha değiştirdi', other: '{name}, {what} ve {count} dosya daha değiştirdi' },
+  'sharedInst.sync.someone': 'Biri',
+  'sharedInst.sync.restart': { one: '{count} değişiklik oyun kapanınca gelir', other: '{count} değişiklik oyun kapanınca gelir' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { one: '{count} değişiklik daha için oyunu yeniden başlatın.', other: '{count} değişiklik daha için oyunu yeniden başlatın.' }
 }
 
 export default dict

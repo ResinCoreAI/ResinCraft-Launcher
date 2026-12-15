@@ -45,7 +45,20 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("optifine", _) => crate::game::optifine::handle(channel, args).await,
         // Settings → Safety Mode's sandbox: whether it works here, the localhost exemption, allowed folders.
         ("safety", _) => crate::game::sandbox::handle(channel, args).await,
-        ("content", _) => crate::content::handle(channel, args).await,
+        ("content", _) => {
+            // A shared instance's mods changed by the launcher go to the other players at once (sharing::touched).
+            let touched = matches!(
+                channel,
+                "content:install" | "content:installMany" | "content:installFromLink" | "content:toggle" | "content:remove" | "content:update" | "content:updateMany" | "content:changeVersion" | "content:boostInstall" | "content:boostRemove"
+            )
+            .then(|| args.get::<String>(0).ok())
+            .flatten();
+            let out = crate::content::handle(channel, args).await;
+            if let (Ok(_), Some(id)) = (&out, touched) {
+                crate::sharing::touched(&id);
+            }
+            out
+        }
         ("server", _) => crate::server::handle(channel, args).await,
         ("migrate", _) => crate::migrate::handle(channel, args).await,
         ("files", _) => crate::files::handle(channel, args).await,

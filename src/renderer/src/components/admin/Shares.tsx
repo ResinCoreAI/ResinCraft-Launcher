@@ -26,6 +26,8 @@ interface SharesAnswer {
   shares: ShareRow[]
   totals: { shares: number; blobs: number; bytes: number }
   caps: { shareBytes: number; fileBytes: number }
+  /** The relay's disk cache for shares' files (relays from before it leave it out). */
+  cache?: { on: boolean; bytes: number; capBytes: number; hits: number; misses: number; hitRate: number | null }
 }
 
 export function SharesAdmin() {
@@ -40,6 +42,18 @@ export function SharesAdmin() {
         <Stat label={t('sharedInst.admin.statStored')} value={size(data.totals.bytes)} />
         <Stat label={t('sharedInst.admin.statFiles')} value={data.totals.blobs} />
         <Stat label={t('sharedInst.admin.statCaps')} value={`${size(data.caps.shareBytes)} · ${size(data.caps.fileBytes)}`} />
+        {data.cache && (
+          <Stat
+            label={t('sharedInst.admin.statCache')}
+            value={data.cache.on ? t('sharedInst.admin.cacheOf', { size: size(data.cache.bytes), cap: size(data.cache.capBytes) }) : t('sharedInst.admin.cacheOff')}
+          />
+        )}
+        {data.cache?.on && (
+          <Stat
+            label={t('sharedInst.admin.statHitRate')}
+            value={data.cache.hitRate == null ? '—' : t('sharedInst.admin.hitRate', { percent: Math.round(data.cache.hitRate * 100), count: data.cache.hits + data.cache.misses })}
+          />
+        )}
       </div>
       <p className="hint">{t('sharedInst.admin.hint')}</p>
       <div className="card admin-items">

@@ -262,7 +262,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': '打开保留的文件',
   'sharedInst.admin.removesCopies': '离开时移除副本',
   'sharedInst.event.onLeaveKeep': '{name} 设置为：成员离开时保留副本',
-  'sharedInst.event.onLeaveRemove': '{name} 设置为：成员离开时移除副本'
+  'sharedInst.event.onLeaveRemove': '{name} 设置为：成员离开时移除副本',
+  'sharedInst.admin.statCache': '中继缓存',
+  'sharedInst.admin.cacheOf': '{size} / {cap}',
+  'sharedInst.admin.cacheOff': '关闭',
+  'sharedInst.admin.statHitRate': '缓存命中',
+  'sharedInst.admin.hitRate': '{count} 次中 {percent}%',
+  'sharedInst.sync.syncedAgo': '已同步（{ago}）',
+  'sharedInst.sync.changed': '{name} 修改了 {what}',
+  'sharedInst.sync.changedMore': { other: '{name} 修改了 {what} 及另外 {count} 个文件' },
+  'sharedInst.sync.someone': '有人',
+  'sharedInst.sync.restart': { other: '{count} 项更改将在游戏关闭后生效' },
+  'sharedInst.applied': '{instance}：{change}',
+  'sharedInst.appliedRestart': { other: '重启游戏以应用另外 {count} 项更改。' }
 }
 
 export default dict

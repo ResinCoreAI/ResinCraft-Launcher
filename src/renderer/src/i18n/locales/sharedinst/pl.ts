@@ -295,7 +295,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'Otwórz zachowane pliki',
   'sharedInst.admin.removesCopies': 'kopie usuwane po odejściu',
   'sharedInst.event.onLeaveKeep': '{name} wybrał: członkowie zachowują kopie po odejściu',
-  'sharedInst.event.onLeaveRemove': '{name} wybrał: kopie członków są usuwane po odejściu'
+  'sharedInst.event.onLeaveRemove': '{name} wybrał: kopie członków są usuwane po odejściu',
+  'sharedInst.admin.statCache': 'Pamięć podręczna relaya',
+  'sharedInst.admin.cacheOf': '{size} z {cap}',
+  'sharedInst.admin.cacheOff': 'Wyłączona',
+  'sharedInst.admin.statHitRate': 'Trafienia w pamięć',
+  'sharedInst.admin.hitRate': '{percent}% z {count}',
+  'sharedInst.sync.syncedAgo': 'Zsynchronizowano {ago}',
+  'sharedInst.sync.changed': '{name} zmienia {what}',
+  'sharedInst.sync.changedMore': { one: '{name} zmienia {what} i {count} inny plik', few: '{name} zmienia {what} i {count} inne pliki', many: '{name} zmienia {what} i {count} innych plików', other: '{name} zmienia {what} i {count} innego pliku' },
+  'sharedInst.sync.someone': 'Ktoś',
+  'sharedInst.sync.restart': { one: '{count} zmiana wejdzie po zamknięciu gry', few: '{count} zmiany wejdą po zamknięciu gry', many: '{count} zmian wejdzie po zamknięciu gry', other: '{count} zmiany wejdzie po zamknięciu gry' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { one: 'Uruchom grę ponownie, by wprowadzić {count} zmianę.', few: 'Uruchom grę ponownie, by wprowadzić {count} zmiany.', many: 'Uruchom grę ponownie, by wprowadzić {count} zmian.', other: 'Uruchom grę ponownie, by wprowadzić {count} zmiany.' }
 }
 
 export default dict

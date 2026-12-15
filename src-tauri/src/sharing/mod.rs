@@ -158,10 +158,15 @@ fn q(s: &str) -> String {
 
 /// The shared state at `rev` (0: the newest) and its revision.
 async fn remote_manifest(share: &str, rev: i64) -> Result<(i64, Manifest)> {
+    remote_manifest_by(share, rev).await.map(|(rev, m, _)| (rev, m))
+}
+
+/// [`remote_manifest`] and who made that revision (their name; empty from relays from before).
+async fn remote_manifest_by(share: &str, rev: i64) -> Result<(i64, Manifest, String)> {
     let v = relay("GET", &format!("/api/chat/shares/manifest?id={}&rev={rev}", q(share)), None).await?;
     let m: Manifest = serde_json::from_value(v["manifest"].clone()).context("the shared instance's manifest is damaged")?;
     model::check(&m).map_err(|e| anyhow::anyhow!("the shared instance's manifest was refused: {e}"))?;
-    Ok((v["rev"].as_i64().unwrap_or(0), m))
+    Ok((v["rev"].as_i64().unwrap_or(0), m, v["byName"].as_str().unwrap_or("").to_string()))
 }
 
 /// Uploads one blob (a file of the game folder, or a zipped world) unless the relay has it.
@@ -515,6 +520,27 @@ pub struct SyncState {
     pub error: Option<String>,
     /// Unix seconds of the last change of state.
     pub at: i64,
+    /// The last change that came in from someone else (who, which files, when).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last: Option<SyncChange>,
+    /// Changes that came in while the game runs and land when it closes (mods, packs, the version).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub restart: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncChange {
+    /// Who made it ("" when the relay doesn't say).
+    pub by: String,
+    /// Up to three of the files, and how many there were.
+    pub paths: Vec<String>,
+    pub count: usize,
+    pub at: i64,
 }
 
 static SYNC: std::sync::Mutex<BTreeMap<String, SyncState>> = std::sync::Mutex::new(BTreeMap::new());
@@ -524,6 +550,9 @@ static LIVE: std::sync::Once = std::sync::Once::new();
 /// How often copies are looked at; a change goes once its files stood still for one round (a mod being copied in,
 /// several mods added one after another, go as one revision).
 const ROUND: std::time::Duration = std::time::Duration::from_secs(4);
+/// How often an editor's copy is looked at for its own changes (only its files' names, sizes and times): a change goes
+/// once it stood still this long, so a config saved reaches the others in a couple of seconds.
+const TICK: std::time::Duration = std::time::Duration::from_secs(1);
 const RETRY: std::time::Duration = std::time::Duration::from_secs(30);
 
 fn sync_of(id: &str) -> Option<SyncState> {
@@ -536,10 +565,33 @@ fn set_sync(id: &str, state: &str, counts: (usize, usize, usize), error: Option<
     if old.is_some_and(|o| o.state == state && (o.mods, o.packs, o.other) == counts && o.error == error) {
         return;
     }
-    let next = SyncState { state: state.into(), mods: counts.0, packs: counts.1, other: counts.2, error, at: chrono::Utc::now().timestamp() };
+    let (last, restart) = old.map(|o| (o.last.clone(), o.restart)).unwrap_or_default();
+    let next = SyncState { state: state.into(), mods: counts.0, packs: counts.1, other: counts.2, error, at: chrono::Utc::now().timestamp(), last, restart };
     all.insert(id.to_string(), next.clone());
     drop(all);
     events::emit("sharedInst:sync", json!({ "instanceId": id, "sync": next }));
+}
+
+/// Changes something of a copy's sync state other than the state itself (a viewer's copy has "viewer").
+fn edit_sync(id: &str, f: impl FnOnce(&mut SyncState)) {
+    let mut all = SYNC.lock().unwrap_or_else(|e| e.into_inner());
+    let next = all.entry(id.to_string()).or_insert_with(|| SyncState { state: "synced".into(), at: chrono::Utc::now().timestamp(), ..Default::default() });
+    f(next);
+    let next = next.clone();
+    drop(all);
+    events::emit("sharedInst:sync", json!({ "instanceId": id, "sync": next }));
+}
+
+/// Wakes live sync now (a launcher action changed a copy; Sync now).
+static WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// A launcher action changed an instance's files (a mod installed, removed, updated or turned off): when it's a shared
+/// copy, live sync sends it now, not at its next look.
+pub fn touched(id: &str) {
+    if paths::instance_dir(id).join(LINK_FILE).is_file() {
+        nudge(id);
+        WAKE.notify_one();
+    }
 }
 
 fn nudge(id: &str) {
@@ -562,19 +614,25 @@ fn perms_from(v: &Value) -> Vec<String> {
 /// files moved is hashed again.
 fn quick_print(game: &Path) -> u64 {
     use std::hash::{Hash as _, Hasher};
+    // From the folder listings (one call per folder on Windows, not one per file): taken every TICK.
+    fn walk_meta(dir: &Path, out: &mut Vec<(PathBuf, u64, u128)>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let Ok(m) = e.metadata() else { continue };
+            if m.is_dir() {
+                walk_meta(&e.path(), out);
+            } else {
+                out.push((e.path(), m.len(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis()).unwrap_or(0)));
+            }
+        }
+    }
     let mut files = Vec::new();
     for top in model::SHARED_TOP {
-        walk(&game.join(top), &mut files);
+        walk_meta(&game.join(top), &mut files);
     }
     files.sort();
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    for f in files {
-        f.hash(&mut h);
-        if let Ok(m) = f.metadata() {
-            m.len().hash(&mut h);
-            m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis()).hash(&mut h);
-        }
-    }
+    files.hash(&mut h);
     h.finish()
 }
 
@@ -590,58 +648,42 @@ pub fn start_live_sync() {
             let mut synced: HashMap<String, u64> = HashMap::new();
             let mut retry_at: HashMap<String, std::time::Instant> = HashMap::new();
             let mut departures_read = false;
+            // Copies whose role sends changes: looked at every TICK (their files' print only), the rest every ROUND.
+            let mut editors: Vec<String> = Vec::new();
+            let mut last_full: Option<std::time::Instant> = None;
             loop {
-                tokio::time::sleep(ROUND).await;
-                // Once per start: shares this account left (or lost) while this launcher was closed.
-                if !departures_read && !links().await.unwrap_or_default().is_empty() {
-                    departures_read = check_departures().await.is_ok();
+                tokio::select! {
+                    _ = tokio::time::sleep(TICK) => {}
+                    _ = WAKE.notified() => {}
                 }
-                let Ok(list) = instances::list().await else { continue };
-                for inst in list {
-                    let id = inst.id;
-                    let Some(link) = link_of(&id).await else { continue };
-                    if link.removed {
-                        // Out of the share with "remove": deleted once the game has closed.
-                        if link.out.is_some() && !running(&id) {
-                            if let Err(e) = remove_copy(&id).await {
-                                eprintln!("shared instance {id} couldn't be removed: {e:#}");
-                            }
-                        }
-                        continue;
-                    }
-                    let game_running = running(&id);
-                    if link.pending.is_some() && !game_running {
-                        if let Err(e) = pull(&id).await {
-                            set_sync(&id, "error", (0, 0, 0), Some(format!("{e:#}")));
-                        }
-                        continue;
-                    }
-                    let perms = perms_of_link(&link);
-                    if !model::EDITOR.iter().any(|p| perms.contains(*p)) {
-                        set_sync(&id, "viewer", (0, 0, 0), None);
-                        continue;
-                    }
-                    let game = paths::game_dir(&id);
+                let nudged: BTreeSet<String> = std::mem::take(&mut *NUDGED.lock().unwrap_or_else(|e| e.into_inner()));
+                if last_full.is_none_or(|t| t.elapsed() >= ROUND) || nudged.iter().any(|n| !editors.contains(n)) {
+                    last_full = Some(std::time::Instant::now());
+                    editors = full_round(&mut departures_read).await;
+                }
+                for id in &editors {
+                    let game_running = running(id);
+                    let game = paths::game_dir(id);
                     let print = tokio::task::spawn_blocking(move || quick_print(&game)).await.unwrap_or_default();
                     let before = seen.insert(id.clone(), print);
-                    let nudged = NUDGED.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-                    if !nudged {
-                        // Unchanged since the last check, still changing, or waiting to try again.
-                        if synced.get(&id) == Some(&print) || before != Some(print) || retry_at.get(&id).is_some_and(|t| *t > std::time::Instant::now()) {
+                    if !nudged.contains(id) {
+                        // Unchanged since it was sent, still changing (it goes once it stood still for a TICK), or
+                        // waiting to try again.
+                        if synced.get(id) == Some(&print) || before != Some(print) || retry_at.get(id).is_some_and(|t| *t > std::time::Instant::now()) {
                             continue;
                         }
                     }
                     if game_running {
-                        set_sync(&id, "waiting", (0, 0, 0), None);
+                        set_sync(id, "waiting", (0, 0, 0), None);
                         continue;
                     }
-                    match sync_once(&id).await {
+                    match sync_once(id).await {
                         Ok(()) => {
                             synced.insert(id.clone(), print);
-                            retry_at.remove(&id);
+                            retry_at.remove(id);
                         }
                         Err(e) => {
-                            set_sync(&id, "error", (0, 0, 0), Some(format!("{e:#}")));
+                            set_sync(id, "error", (0, 0, 0), Some(format!("{e:#}")));
                             retry_at.insert(id.clone(), std::time::Instant::now() + RETRY);
                         }
                     }
@@ -649,6 +691,43 @@ pub fn start_live_sync() {
             }
         });
     });
+}
+
+/// Every copy, every ROUND: removals waiting for the game to close, updates that waited for it, viewers' state. The
+/// copies whose role sends changes.
+async fn full_round(departures_read: &mut bool) -> Vec<String> {
+    let mut editors = Vec::new();
+    // Once per start: shares this account left (or lost) while this launcher was closed.
+    if !*departures_read && !links().await.unwrap_or_default().is_empty() {
+        *departures_read = check_departures().await.is_ok();
+    }
+    let Ok(list) = instances::list().await else { return editors };
+    for inst in list {
+        let id = inst.id;
+        let Some(link) = link_of(&id).await else { continue };
+        if link.removed {
+            // Out of the share with "remove": deleted once the game has closed.
+            if link.out.is_some() && !running(&id) {
+                if let Err(e) = remove_copy(&id).await {
+                    eprintln!("shared instance {id} couldn't be removed: {e:#}");
+                }
+            }
+            continue;
+        }
+        if link.pending.is_some() && !running(&id) {
+            if let Err(e) = pull(&id).await {
+                set_sync(&id, "error", (0, 0, 0), Some(format!("{e:#}")));
+            }
+            continue;
+        }
+        let perms = perms_of_link(&link);
+        if !model::EDITOR.iter().any(|p| perms.contains(*p)) {
+            set_sync(&id, "viewer", (0, 0, 0), None);
+            continue;
+        }
+        editors.push(id);
+    }
+    editors
 }
 
 /// One round of live sync for a copy: the newest shared state first (so nothing of anyone else's is undone), then
@@ -842,24 +921,268 @@ fn apply_files(game: &Path, writes: &[(String, PathBuf, bool)], removes: &[Strin
     Ok(())
 }
 
-/// Fetches one file of the shared state into `tmp` (checked against its SHA-1).
-async fn fetch(share: &str, e: &FileEntry, tmp: &Path) -> Result<PathBuf> {
-    let dest = tmp.join(&e.sha1);
-    if dest.exists() && verify(&dest, &e.sha1).await.is_ok() {
-        return Ok(dest);
+/// Relay files this size or smaller come in bundles (many in one request), bigger ones on their own.
+const BUNDLE_FILE_MAX: u64 = 1 << 20;
+/// What one bundle asks for at most (the relay may send fewer: the rest is asked again).
+const BUNDLE_FILES: usize = 400;
+const BUNDLE_BYTES: u64 = 16 << 20;
+/// At the same time: bundles, single relay files, and downloads from Modrinth and CurseForge.
+const BUNDLES_AT_ONCE: usize = 4;
+const BLOBS_AT_ONCE: usize = 6;
+const CDN_AT_ONCE: usize = 8;
+
+/// Files on this PC by SHA-1: this copy's own (a file renamed or moved needn't come again), other shared copies' and
+/// the mods, packs and shaders other instances have. Each is checked against its SHA-1 when it's copied.
+async fn local_sources(id: &str, local: &Manifest) -> HashMap<String, Vec<PathBuf>> {
+    let mut out: HashMap<String, Vec<PathBuf>> = HashMap::new();
+    let game = paths::game_dir(id);
+    for (p, e) in local.files.iter().filter(|(_, e)| !e.world) {
+        out.entry(e.sha1.to_ascii_lowercase()).or_default().push(game.join(p));
     }
-    if e.sha1 == model::EMPTY_SHA1 {
-        tokio::fs::write(&dest, b"").await?;
-        return Ok(dest);
-    }
-    match e.url.as_deref().filter(|u| model::url_ok(u)) {
-        Some(url) => {
-            let item = DownloadItem::new(url, dest.clone()).hash(Some(Hash::sha1(&e.sha1))).size(Some(e.size).filter(|s| *s > 0));
-            net::download_file(&item).await?;
+    for inst in instances::list().await.unwrap_or_default().into_iter().filter(|i| i.id != id) {
+        let g = paths::game_dir(&inst.id);
+        if let Some(l) = link_of(&inst.id).await {
+            for (p, e) in l.base.files.iter().filter(|(_, e)| !e.world) {
+                out.entry(e.sha1.to_ascii_lowercase()).or_default().push(g.join(p));
+            }
         }
-        None => download_blob(share, &e.sha1, &dest).await?,
+        for (key, e) in index::load_index(&inst.id).await.into_iter().filter(|(_, e)| !e.sha1.is_empty()) {
+            let Some((kind, name)) = key.split_once('/') else { continue };
+            let Some(kind) = [ContentKind::Mod, ContentKind::Resourcepack, ContentKind::Shader].into_iter().find(|k| k.as_str() == kind) else { continue };
+            let dir = index::folder_of(&inst, kind);
+            let list = out.entry(e.sha1.to_ascii_lowercase()).or_default();
+            list.push(dir.join(name));
+            list.push(dir.join(format!("{name}.disabled")));
+        }
     }
-    Ok(dest)
+    out
+}
+
+/// "Downloading files (n/total)", the bar by bytes (a few big jars don't sit at 99%).
+struct Progress<'a> {
+    task: Option<&'a std::sync::Arc<Task>>,
+    label: crate::core::text::Text,
+    files: std::sync::atomic::AtomicUsize,
+    bytes: std::sync::atomic::AtomicU64,
+    total_files: usize,
+    total_bytes: u64,
+}
+
+impl Progress<'_> {
+    fn show(&self, done: usize, bytes: u64) {
+        let Some(task) = self.task else { return };
+        let label = self.label.clone();
+        task.update(tr!("task.progress", "{label} ({done}/{total})", label = label, done = done, total = self.total_files), Some((bytes as f64 / self.total_bytes.max(1) as f64).min(1.0)));
+    }
+
+    fn tick(&self, size: u64) {
+        use std::sync::atomic::Ordering;
+        let done = self.files.fetch_add(1, Ordering::Relaxed) + 1;
+        let bytes = self.bytes.fetch_add(size, Ordering::Relaxed) + size;
+        self.show(done, bytes);
+    }
+}
+
+/// A relay file on its own, tried three times.
+async fn fetch_blob(share: &str, e: &FileEntry, tmp: &Path) -> Result<()> {
+    let dest = tmp.join(&e.sha1);
+    let mut tries = 0;
+    loop {
+        match download_blob(share, &e.sha1, &dest).await {
+            Ok(()) => return Ok(()),
+            Err(err) if tries < 2 => {
+                tries += 1;
+                eprintln!("shared instances: a download failed, trying again: {err:#}");
+                tokio::time::sleep(std::time::Duration::from_millis(500 * tries)).await;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
+/// A file already on this PC: left in `tmp` by an update that stopped part-way, an empty one, or a copy elsewhere.
+async fn fetch_local(e: &FileEntry, tmp: &Path, have: &HashMap<String, Vec<PathBuf>>) -> bool {
+    let dest = tmp.join(&e.sha1);
+    if e.sha1 == model::EMPTY_SHA1 {
+        return tokio::fs::write(&dest, b"").await.is_ok();
+    }
+    if dest.exists() && verify(&dest, &e.sha1).await.is_ok() {
+        return true;
+    }
+    for src in have.get(&e.sha1.to_ascii_lowercase()).into_iter().flatten() {
+        if tokio::fs::metadata(src).await.is_ok_and(|m| m.is_file() && m.len() == e.size) && tokio::fs::copy(src, &dest).await.is_ok() && verify(&dest, &e.sha1).await.is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
+/// Fetches every file of `wanted` into `tmp` (as `tmp/<sha1>`, checked), once per SHA-1, and answers where each is:
+/// what's there from an update that stopped part-way is kept, files already on this PC are copied, Modrinth's and
+/// CurseForge's come from them, the relay's small ones in bundles and its big ones on their own, all at the same time.
+async fn fetch_all(share: &str, wanted: &[&FileEntry], tmp: &Path, have: &HashMap<String, Vec<PathBuf>>, task: Option<&std::sync::Arc<Task>>) -> Result<HashMap<String, PathBuf>> {
+    use futures::{StreamExt, TryStreamExt};
+    let mut one: BTreeMap<String, FileEntry> = BTreeMap::new();
+    for e in wanted {
+        one.entry(e.sha1.clone()).or_insert_with(|| (*e).clone());
+    }
+    let out: HashMap<String, PathBuf> = one.keys().map(|s| (s.clone(), tmp.join(s))).collect();
+    let progress = Progress {
+        task,
+        label: tr!("sharedInst.downloading", "Downloading files"),
+        files: Default::default(),
+        bytes: Default::default(),
+        total_files: one.len(),
+        total_bytes: one.values().map(|e| e.size).sum(),
+    };
+    let progress = &progress;
+    progress.show(0, 0);
+    let found: Vec<(FileEntry, bool)> = futures::stream::iter(one.into_values()).map(|e: FileEntry| async move { let ok = fetch_local(&e, tmp, have).await; (e, ok) }).buffer_unordered(16).collect().await;
+    let mut left: Vec<FileEntry> = Vec::new();
+    for (e, ok) in found {
+        if ok {
+            progress.tick(e.size);
+        } else {
+            left.push(e);
+        }
+    }
+    let (cdn, relay_files): (Vec<FileEntry>, Vec<FileEntry>) = left.into_iter().partition(|e| e.url.as_deref().is_some_and(model::url_ok));
+    let (small, big): (Vec<FileEntry>, Vec<FileEntry>) = relay_files.into_iter().partition(|e| !e.world && e.size <= BUNDLE_FILE_MAX);
+    let from_cdn = futures::stream::iter(cdn)
+        .map(|e: FileEntry| async move {
+            let item = DownloadItem::new(e.url.as_deref().unwrap_or(""), tmp.join(&e.sha1)).hash(Some(Hash::sha1(&e.sha1))).size(Some(e.size).filter(|s| *s > 0));
+            net::download_file(&item).await?;
+            progress.tick(e.size);
+            anyhow::Ok(())
+        })
+        .buffer_unordered(CDN_AT_ONCE)
+        .try_collect::<Vec<()>>();
+    let blobs = |list: Vec<FileEntry>| {
+        futures::stream::iter(list)
+            .map(|e: FileEntry| async move {
+                fetch_blob(share, &e, tmp).await?;
+                progress.tick(e.size);
+                anyhow::Ok(())
+            })
+            .buffer_unordered(BLOBS_AT_ONCE)
+            .try_collect::<Vec<()>>()
+    };
+    let from_relay_big = blobs(big);
+    let from_bundles = async {
+        // Groups of small files; what a bundle didn't bring (an older relay, a file it couldn't read) comes on its own.
+        let mut groups: Vec<Vec<FileEntry>> = Vec::new();
+        for e in small {
+            match groups.last_mut() {
+                Some(g) if g.len() < BUNDLE_FILES && g.iter().map(|x| x.size).sum::<u64>() + e.size <= BUNDLE_BYTES => g.push(e),
+                _ => groups.push(vec![e]),
+            }
+        }
+        let missed: Vec<Vec<FileEntry>> = futures::stream::iter(groups)
+            .map(|g: Vec<FileEntry>| async move {
+                let mut left = g;
+                // The relay sends fewer when it caps a bundle: the rest is asked again.
+                while !left.is_empty() {
+                    let got = fetch_bundle(share, &left, tmp).await.unwrap_or_else(|e| {
+                        eprintln!("shared instances: a bundle failed, its files come one by one: {e:#}");
+                        Default::default()
+                    });
+                    if got.is_empty() {
+                        break;
+                    }
+                    let (came, rest): (Vec<FileEntry>, Vec<FileEntry>) = left.into_iter().partition(|e| got.contains(&e.sha1));
+                    came.iter().for_each(|e| progress.tick(e.size));
+                    left = rest;
+                }
+                left
+            })
+            .buffer_unordered(BUNDLES_AT_ONCE)
+            .collect()
+            .await;
+        blobs(missed.into_iter().flatten().collect()).await
+    };
+    tokio::try_join!(from_cdn, from_relay_big, from_bundles)?;
+    Ok(out)
+}
+
+/// One bundle of the share's small files from the relay (`POST /bundle`): each line `<sha1> <size>` and its bytes, or
+/// `<sha1> -` for one it hasn't got, then `end`. Each lands as `tmp/<sha1>`, checked; the SHA-1s that came.
+async fn fetch_bundle(share: &str, files: &[FileEntry], tmp: &Path) -> Result<BTreeSet<String>> {
+    let asked: BTreeSet<&str> = files.iter().map(|e| e.sha1.as_str()).collect();
+    let body = json!({ "sha1s": files.iter().map(|e| e.sha1.as_str()).collect::<Vec<_>>() });
+    let s = share.to_string();
+    let mut res = crate::chat::relay_send(move |http, base| http.post(format!("{base}/api/chat/shares/bundle?id={}", q(&s))).json(&body).timeout(std::time::Duration::from_secs(1800))).await?;
+    if !res.status().is_success() {
+        // A relay from before bundles: every file on its own.
+        bail!("the relay answered {} for a bundle", res.status());
+    }
+    let mut got = BTreeSet::new();
+    let mut reader = BundleReader::new(asked);
+    loop {
+        let chunk = match res.chunk().await {
+            Ok(Some(c)) => c,
+            // Cut short: what came stays, the rest is asked again.
+            Ok(None) | Err(_) => return Ok(got),
+        };
+        let (files, ended) = reader.feed(&chunk)?;
+        for (sha1, data) in files {
+            let part = tmp.join(format!("{sha1}.part"));
+            tokio::fs::write(&part, &data).await?;
+            if verify(&part, &sha1).await.is_ok() {
+                tokio::fs::rename(&part, tmp.join(&sha1)).await?;
+                got.insert(sha1);
+            }
+        }
+        if ended {
+            return Ok(got);
+        }
+    }
+}
+
+/// Reads a bundle's answer as it comes, in pieces of any size: the files whole (sha1, bytes), and whether `end` came.
+struct BundleReader {
+    asked: BTreeSet<String>,
+    pending: Vec<u8>,
+    cur: Option<(String, usize, Vec<u8>)>,
+    ended: bool,
+}
+
+impl BundleReader {
+    fn new(asked: BTreeSet<&str>) -> BundleReader {
+        BundleReader { asked: asked.into_iter().map(str::to_string).collect(), pending: Vec::new(), cur: None, ended: false }
+    }
+
+    fn feed(&mut self, bytes: &[u8]) -> Result<(Vec<(String, Vec<u8>)>, bool)> {
+        self.pending.extend_from_slice(bytes);
+        let mut out = Vec::new();
+        while !self.ended {
+            if let Some((_, size, data)) = &mut self.cur {
+                let take = (*size - data.len()).min(self.pending.len());
+                data.extend(self.pending.drain(..take));
+                if data.len() < *size {
+                    break;
+                }
+                let (sha1, _, data) = self.cur.take().unwrap_or_default();
+                out.push((sha1, data));
+                continue;
+            }
+            let Some(nl) = self.pending.iter().position(|b| *b == b'\n') else { break };
+            let line = String::from_utf8_lossy(&self.pending[..nl]).to_string();
+            self.pending.drain(..=nl);
+            match line.split_once(' ') {
+                _ if line == "end" => self.ended = true,
+                None => {}
+                Some((_, "-")) => {}
+                Some((sha1, size)) => {
+                    let size: usize = size.parse().context("a bundle from the relay is damaged")?;
+                    if !self.asked.contains(sha1) || size as u64 > BUNDLE_BYTES {
+                        bail!("a bundle from the relay is damaged");
+                    }
+                    self.cur = Some((sha1.to_string(), size, Vec::with_capacity(size)));
+                }
+            }
+        }
+        Ok((out, self.ended))
+    }
 }
 
 /// Brings this copy up to the newest shared state.
@@ -868,67 +1191,144 @@ pub async fn pull(id: &str) -> Result<Pulled> {
     pull_locked(id).await
 }
 
+/// An update this small lands without the task dock's "Updating…" (a config, a mod or two): the share's panel and a
+/// quiet notice say who changed what.
+const QUIET_FILES: usize = 30;
+const QUIET_BYTES: u64 = 32 << 20;
+
 async fn pull_locked(id: &str) -> Result<Pulled> {
     let mut link = need_link(id).await?;
-    let (rev, remote) = remote_manifest(&link.share, 0).await?;
+    let (rev, remote, by) = remote_manifest_by(&link.share, 0).await?;
     if rev == link.rev && link.pending.is_none() {
         return Ok(Pulled { rev, ..Default::default() });
-    }
-    if running(id) {
-        link.pending = Some(rev);
-        save_link(id, &link).await?;
-        events::emit("sharedInst:changed", json!({ "instanceId": id }));
-        return Ok(Pulled { rev, deferred: true, ..Default::default() });
     }
     let inst = instances::get(id).await?;
     let local = local_manifest(id, &link).await?;
     let plan = model::merge(&link.base, &local, &remote);
     let changes = model::diff(&link.base, &remote);
-    let game = paths::game_dir(id);
-    let tmp = paths::instance_dir(id).join(TMP);
-    let aside = conflict_dir(id, rev);
-    let share = link.share.clone();
-    let title = tr!("sharedInst.updating", "Updating {name}", name = inst.name);
-    let p = plan.clone();
-    let g = game.clone();
-    Task::run(title, Some(id.to_string()), |task| async move {
-        tokio::fs::create_dir_all(&tmp).await?;
-        // Everything is fetched before anything changes, so a failed download leaves the copy as it was.
-        let writes: Vec<(&String, &FileEntry)> = p.apply.iter().filter_map(|(path, e)| e.as_ref().map(|e| (path, e))).collect();
-        let count = task.counter(tr!("sharedInst.downloading", "Downloading files"));
-        let mut fetched: Vec<(String, PathBuf, bool)> = Vec::new();
-        for (n, (path, e)) in writes.iter().enumerate() {
-            count(n, writes.len());
-            fetched.push(((*path).clone(), fetch(&share, e, &tmp).await?, e.world));
+    let new_version = (remote.mc.as_str(), remote.loader.as_str(), remote.loader_version.as_deref()) != (inst.mc_version.as_str(), inst.loader.as_str(), inst.loader_version.as_deref());
+    let game_running = running(id);
+    // While the game runs: configs land now (mods read them at their next look, or the next start), and mods added
+    // land now when the game has live mods (it takes them in); the rest, and the version, wait until it closes.
+    let (now, later) = if game_running {
+        let live = crate::game::livemods::wanted(&inst, &crate::core::settings::get().await);
+        while_running(&plan.apply, &local, live)
+    } else {
+        (plan.apply.clone(), BTreeMap::new())
+    };
+    let waits = game_running && (!later.is_empty() || new_version);
+    let restart = later.len() + usize::from(game_running && new_version);
+    if game_running && now.is_empty() {
+        if link.pending != Some(rev) {
+            link.pending = Some(rev);
+            save_link(id, &link).await?;
+            events::emit("sharedInst:changed", json!({ "instanceId": id }));
         }
-        count(writes.len(), writes.len());
-        // A world taken out of the share stays on this PC as an ordinary world.
-        let removes: Vec<String> = p.apply.iter().filter(|(path, e)| e.is_none() && !model::is_world_path(path) && !p.conflicts.contains(*path)).map(|(path, _)| path.clone()).collect();
-        let (g2, a2, c2, old) = (g.clone(), aside.clone(), p.conflicts.clone(), tmp.join(OLD));
-        // All of it or none of it: a failure part-way puts back what was there (apply_files).
-        tokio::task::spawn_blocking(move || apply_files(&g2, &fetched, &removes, &c2, &a2, &old)).await??;
-        let _ = tokio::fs::remove_dir_all(&tmp).await;
-        anyhow::Ok(())
-    })
-    .await?;
+        edit_sync(id, |s| s.restart = restart);
+        return Ok(Pulled { rev, deferred: true, ..Default::default() });
+    }
+    let conflicts: Vec<String> = plan.conflicts.iter().filter(|c| now.contains_key(*c)).cloned().collect();
+    let fetch_bytes: u64 = now.values().flatten().filter(|e| e.url.is_none()).map(|e| e.size).sum();
+    let quiet = game_running || (now.len() <= QUIET_FILES && fetch_bytes <= QUIET_BYTES && !new_version);
+    let have = local_sources(id, &local).await;
+    let job = Landing { share: link.share.clone(), game: paths::game_dir(id), tmp: paths::instance_dir(id).join(TMP), aside: conflict_dir(id, rev), apply: now.clone(), conflicts: conflicts.clone(), have };
+    if quiet {
+        job.land(None).await?;
+    } else {
+        let title = tr!("sharedInst.updating", "Updating {name}", name = inst.name);
+        Task::run(title, Some(id.to_string()), |task| job.land(Some(task))).await?;
+    }
     // The game version and loader follow the shared copy.
-    if (remote.mc.as_str(), remote.loader.as_str(), remote.loader_version.as_deref()) != (inst.mc_version.as_str(), inst.loader.as_str(), inst.loader_version.as_deref()) {
+    if new_version && !game_running {
         if let Some(loader) = index::parse_loader(&remote.loader).filter(|l| *l != LoaderType::Horizon) {
             instances::set_version(id, &remote.mc, loader, remote.loader_version.clone()).await?;
         }
     }
-    update_index(id, &plan.apply).await;
-    link.rev = rev;
-    link.base = remote;
-    link.pending = None;
-    link.worlds.retain(|w| !link.base.files.contains_key(&format!("saves/{w}")));
-    link.conflicts = plan.conflicts.clone();
-    // A locked file this copy now gets is the shared one again.
-    link.locked_out.retain(|p| !link.base.files.contains_key(p));
+    update_index(id, &now).await;
+    if waits {
+        // What landed counts as the shared state path by path; the rest lands once the game closes.
+        for (path, e) in &now {
+            match e {
+                Some(e) => link.base.files.insert(path.clone(), e.clone()),
+                None => link.base.files.remove(path),
+            };
+        }
+        link.pending = Some(rev);
+        // A locked file this copy now gets is the shared one again.
+        link.locked_out.retain(|p| !link.base.files.contains_key(p));
+        for c in &conflicts {
+            if !link.conflicts.contains(c) {
+                link.conflicts.push(c.clone());
+            }
+        }
+    } else {
+        link.rev = rev;
+        link.base = remote;
+        link.pending = None;
+        link.worlds.retain(|w| !link.base.files.contains_key(&format!("saves/{w}")));
+        link.conflicts = plan.conflicts.clone();
+        // A locked file this copy now gets is the shared one again.
+        link.locked_out.retain(|p| !link.base.files.contains_key(p));
+    }
     save_link(id, &link).await?;
+    // The panel's "who changed what" first, so the list refreshed for "changed" carries it.
+    let change = SyncChange { by: by.clone(), paths: now.keys().take(3).cloned().collect(), count: now.len(), at: chrono::Utc::now().timestamp() };
+    edit_sync(id, |s| {
+        s.restart = if waits { restart } else { 0 };
+        if change.count > 0 {
+            s.last = Some(change.clone());
+            // In step with the others just now.
+            s.at = change.at;
+        }
+    });
     events::list_changed("instances");
     events::emit("sharedInst:changed", json!({ "instanceId": id }));
-    Ok(Pulled { rev, changes, conflicts: plan.conflicts, local_only: plan.local_only, deferred: false })
+    if change.count > 0 || waits {
+        events::emit("sharedInst:applied", json!({ "instanceId": id, "instance": inst.name, "change": change, "restart": if waits { restart } else { 0 } }));
+    }
+    Ok(Pulled { rev, changes, conflicts: plan.conflicts, local_only: plan.local_only, deferred: waits })
+}
+
+type Changes = BTreeMap<String, Option<FileEntry>>;
+
+/// What of an update lands while the game runs, and what waits for it to close: configs land (mods read them at their
+/// next look, or the next start), mods added land when the game has live mods (it takes them in); mods changed or
+/// removed (a running game holds their jars), packs, shaders and worlds wait.
+fn while_running(apply: &Changes, local: &Manifest, live: bool) -> (Changes, Changes) {
+    apply.clone().into_iter().partition(|(path, e)| match model::category(path) {
+        "configs" => true,
+        "mods" => live && e.is_some() && !local.files.contains_key(path),
+        _ => false,
+    })
+}
+
+/// An update's files, put in place by [`Landing::land`].
+struct Landing {
+    share: String,
+    game: PathBuf,
+    tmp: PathBuf,
+    aside: PathBuf,
+    apply: BTreeMap<String, Option<FileEntry>>,
+    conflicts: Vec<String>,
+    have: HashMap<String, Vec<PathBuf>>,
+}
+
+impl Landing {
+    /// Fetches everything first (so a failed download leaves the copy as it was, and what was fetched stays in
+    /// shared-tmp for the next try), then puts it in place all at once (apply_files). `task`: the dock's progress.
+    async fn land(self, task: Option<std::sync::Arc<Task>>) -> Result<()> {
+        let Landing { share, game, tmp, aside, apply, conflicts, have } = self;
+        tokio::fs::create_dir_all(&tmp).await?;
+        let writes: Vec<(&String, &FileEntry)> = apply.iter().filter_map(|(path, e)| e.as_ref().map(|e| (path, e))).collect();
+        let files = fetch_all(&share, &writes.iter().map(|(_, e)| *e).collect::<Vec<_>>(), &tmp, &have, task.as_ref()).await?;
+        let fetched: Vec<(String, PathBuf, bool)> = writes.iter().map(|(path, e)| ((*path).clone(), files[&e.sha1].clone(), e.world)).collect();
+        // A world taken out of the share stays on this PC as an ordinary world.
+        let removes: Vec<String> = apply.iter().filter(|(path, e)| e.is_none() && !model::is_world_path(path) && !conflicts.contains(*path)).map(|(path, _)| path.clone()).collect();
+        let old = tmp.join(OLD);
+        tokio::task::spawn_blocking(move || apply_files(&game, &fetched, &removes, &conflicts, &aside, &old)).await??;
+        let _ = tokio::fs::remove_dir_all(&tmp).await;
+        Ok(())
+    }
 }
 
 /// The Content tab's index follows what landed: each mod, pack and shader with its project and version.
@@ -1534,6 +1934,10 @@ pub async fn on_relay(revs: BTreeMap<String, i64>) -> Result<Vec<String>> {
     }
     for l in links().await? {
         let Some(rev) = revs.get(&l.share) else { continue };
+        if running(&l.instance_id) && link_of(&l.instance_id).await.is_some_and(|k| k.pending == Some(*rev)) {
+            // What can land while the game runs already has; the rest waits for it to close.
+            continue;
+        }
         if *rev > l.rev || (l.pending && !running(&l.instance_id)) {
             match pull(&l.instance_id).await {
                 Ok(p) if !p.deferred => updated.push(l.instance_id.clone()),
@@ -1632,6 +2036,7 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             need_link(&id).await?;
             start_live_sync();
             nudge(&id);
+            WAKE.notify_one();
             done()
         }
         "sharedInst:onRelay" => json(on_relay(args.get::<BTreeMap<String, i64>>(0)?).await?),
@@ -1664,6 +2069,54 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         root
+    }
+
+    #[test]
+    fn configs_land_while_the_game_runs_and_mods_wait_unless_live() {
+        let e = |sha: &str| Some(FileEntry { sha1: sha.repeat(40), size: 1, ..Default::default() });
+        let apply: Changes = [
+            ("config/sodium-options.json".to_string(), e("a")),
+            ("config/old.toml".to_string(), None),
+            ("mods/new.jar".to_string(), e("b")),
+            ("mods/updated.jar".to_string(), e("c")),
+            ("mods/gone.jar".to_string(), None),
+            ("resourcepacks/pack.zip".to_string(), e("d")),
+        ]
+        .into_iter()
+        .collect();
+        let mut local = Manifest::default();
+        for p in ["config/sodium-options.json", "config/old.toml", "mods/updated.jar", "mods/gone.jar"] {
+            local.files.insert(p.to_string(), FileEntry { sha1: "0".repeat(40), ..Default::default() });
+        }
+        let keys = |m: &Changes| m.keys().cloned().collect::<Vec<_>>();
+        let (now, later) = while_running(&apply, &local, false);
+        assert_eq!(keys(&now), ["config/old.toml", "config/sodium-options.json"]);
+        assert_eq!(keys(&later), ["mods/gone.jar", "mods/new.jar", "mods/updated.jar", "resourcepacks/pack.zip"]);
+        let (now, later) = while_running(&apply, &local, true);
+        assert_eq!(keys(&now), ["config/old.toml", "config/sodium-options.json", "mods/new.jar"], "live mods take a new jar in");
+        assert_eq!(keys(&later), ["mods/gone.jar", "mods/updated.jar", "resourcepacks/pack.zip"]);
+    }
+
+    #[test]
+    fn a_bundle_reads_the_same_in_pieces_of_any_size() {
+        let (a, b, c) = ("a".repeat(40), "b".repeat(40), "c".repeat(40));
+        let mut body = format!("{a} 5\nhello{b} -\n{c} 0\n").into_bytes();
+        body.extend_from_slice(b"more\nend\n");
+        for step in [1, 2, 3, 7, body.len()] {
+            let mut r = BundleReader::new([a.as_str(), b.as_str(), c.as_str()].into_iter().collect());
+            let mut got = Vec::new();
+            let mut ended = false;
+            for piece in body.chunks(step) {
+                let (files, end) = r.feed(piece).unwrap();
+                got.extend(files);
+                ended = end;
+            }
+            assert!(ended, "step {step}");
+            assert_eq!(got, vec![(a.clone(), b"hello".to_vec()), (c.clone(), Vec::new())], "step {step}");
+        }
+        // A file nobody asked for: refused.
+        let mut r = BundleReader::new([a.as_str()].into_iter().collect());
+        assert!(r.feed(format!("{b} 3\nabc").as_bytes()).is_err());
     }
 
     #[test]

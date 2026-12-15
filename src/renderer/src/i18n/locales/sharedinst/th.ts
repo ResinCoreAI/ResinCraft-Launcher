@@ -262,7 +262,19 @@ const dict: SharedInstStrings = {
   'sharedInst.removedCopy.open': 'เปิดไฟล์ที่เก็บไว้',
   'sharedInst.admin.removesCopies': 'ลบสำเนาเมื่อออก',
   'sharedInst.event.onLeaveKeep': '{name} เลือก: สมาชิกเก็บสำเนาไว้เมื่อออก',
-  'sharedInst.event.onLeaveRemove': '{name} เลือก: ลบสำเนาของสมาชิกเมื่อออก'
+  'sharedInst.event.onLeaveRemove': '{name} เลือก: ลบสำเนาของสมาชิกเมื่อออก',
+  'sharedInst.admin.statCache': 'แคชของรีเลย์',
+  'sharedInst.admin.cacheOf': '{size} จาก {cap}',
+  'sharedInst.admin.cacheOff': 'ปิด',
+  'sharedInst.admin.statHitRate': 'ดึงจากแคช',
+  'sharedInst.admin.hitRate': '{percent}% จาก {count}',
+  'sharedInst.sync.syncedAgo': 'ซิงก์แล้ว {ago}',
+  'sharedInst.sync.changed': '{name} แก้ไข {what}',
+  'sharedInst.sync.changedMore': { other: '{name} แก้ไข {what} และไฟล์อื่นอีก {count} ไฟล์' },
+  'sharedInst.sync.someone': 'มีคน',
+  'sharedInst.sync.restart': { other: 'อีก {count} การเปลี่ยนแปลงจะมีผลเมื่อปิดเกม' },
+  'sharedInst.applied': '{instance}: {change}',
+  'sharedInst.appliedRestart': { other: 'เริ่มเกมใหม่เพื่อใช้การเปลี่ยนแปลงอีก {count} รายการ' }
 }
 
 export default dict

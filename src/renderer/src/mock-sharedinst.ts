@@ -3,7 +3,7 @@
 // another one (Library page). 25 seconds after the Share tab first opens, Steve publishes an update, which the
 // preview takes in at once like a launcher that's online would.
 import { mockPublicSharesAdmin, setMockShareAdopter } from './mock-sharepage'
-import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedRemovedCopy, SharedSync, SharedWorld } from '@shared/types'
+import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedApplied, SharedRemovedCopy, SharedSync, SharedWorld } from '@shared/types'
 
 const ME = '8667ba71b85a4004af54457a9734eed7'
 const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
@@ -183,7 +183,12 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
         c.link.rev = rev
         c.files += 2
       }
+      // Landed quietly: the panel says who changed what, and a notice too.
+      const change = { by: 'SteveMines', paths: ['config/create-common.toml', 'mods/sophisticatedbackpacks-1.20.1-3.20.5.jar', 'mods/sophisticatedcore-1.20.1-0.6.22.jar'], count: 3, at: now() }
+      setSync('create', { ...(syncs.create ?? { state: 'synced', mods: 0, packs: 0, other: 0 }), last: change })
       changed('create')
+      const name = getInstances().find((i) => i.id === 'create')?.name ?? 'Create'
+      appliedListeners.forEach((f) => f({ instanceId: 'create', instance: name, change, restart: 0 }))
     }, 25_000)
   }
 
@@ -205,7 +210,8 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
   const syncs: Record<string, SharedSync> = {}
   const syncListeners = new Set<(e: { instanceId: string; sync: SharedSync }) => void>()
   const setSync = (id: string, sync: Omit<SharedSync, 'at'>) => {
-    syncs[id] = { ...sync, at: now() }
+    // Like the engine's set_sync: the last change that came in, and what waits for the game, stay.
+    syncs[id] = { last: syncs[id]?.last, restart: syncs[id]?.restart, ...sync, at: now() }
     syncListeners.forEach((f) => f({ instanceId: id, sync: syncs[id] }))
   }
   const liveSync = (id: string) => {
@@ -227,6 +233,7 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
   // Copies deleted because their owner chose so (the engine moves the player's own files aside, then recycles it).
   const removed: SharedRemovedCopy[] = []
   const removedListeners = new Set<(n: SharedRemovedCopy) => void>()
+  const appliedListeners = new Set<(e: SharedApplied) => void>()
   const removeCopy = (id: string, why: string) => {
     const c = copies[id]
     const inst = getInstances().find((i) => i.id === id)
@@ -502,6 +509,10 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       return () => removedListeners.delete(cb)
     },
     openKept: () => wait(undefined),
+    changesApplied(cb) {
+      appliedListeners.add(cb)
+      return () => appliedListeners.delete(cb)
+    },
     async delete(id) {
       const s = shareOf(id)
       delete shares[s.id]
@@ -600,6 +611,7 @@ export function mockSharesAdmin(method: string, path: string, b: Record<string, 
   return {
     shares: sorted,
     totals: { shares: sorted.length, blobs: sorted.reduce((n, s) => n + s.blobs, 0), bytes: sorted.reduce((n, s) => n + s.bytes, 0) },
-    caps: { shareBytes: 4 * 1024 ** 3, fileBytes: 500 * 1024 ** 2 }
+    caps: { shareBytes: 4 * 1024 ** 3, fileBytes: 500 * 1024 ** 2 },
+    cache: { on: true, bytes: 734_003_200, files: 1612, capBytes: 20 * 1024 ** 3, hits: 48_211, misses: 1630, hitRate: 0.967, servedBytes: 91_226_112_000 }
   }
 }
