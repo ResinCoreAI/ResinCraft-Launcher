@@ -9,13 +9,13 @@
 // answers from a stand-in, marked "Test data". A banned IP (fmch:bannedIp) stops everything: a clear message, no
 // buttons, no polling, no retries.
 import { useEffect, useState, type ReactNode } from 'react'
-import { CircleAlert, Cloud, Coins, Copy, ExternalLink, Link2, Loader2, Monitor, Play, Plus, RefreshCw, ShieldAlert, Square, Unlink, UserPlus } from 'lucide-react'
-import type { FmchCreateOptions, FmchCreateRequest, FmchLinkStart, FmchOptionRange, FmchServer } from '@shared/types'
+import { ChevronDown, CircleAlert, Cloud, Coins, Copy, ExternalLink, Link2, Loader2, Monitor, Play, Plus, RefreshCw, Power, RotateCw, ShieldAlert, Square, Unlink, UserPlus } from 'lucide-react'
+import type { FmchCreateOptions, FmchCreateRequest, FmchLinkStart, FmchOptionRange, FmchPowerAction, FmchServer } from '@shared/types'
 import { api, isConsole } from '../api'
 import { useStore } from '../store'
 import { t, type Key } from '../i18n'
 import { FMCH_DASHBOARD, fmchMessage, fmchPrice, fmtCredits, fmtMb, isFmchCode, setFmch, useFmch } from '../fmchState'
-import { BlockArt, ConfirmModal, Modal, useCopy } from './ui'
+import { BlockArt, ConfirmModal, Modal, openMenuBelow, useCopy, type ContextEntry } from './ui'
 import { useRemotePc } from './RemotePcs'
 import { jobActive, jobLine } from './FmchAddons'
 
@@ -180,32 +180,70 @@ export function fmchResources(s: FmchServer): string {
     .join(' · ')
 }
 
-/** Start or Stop for an FMCH server: greyed out, with why, while FMCH doesn't offer them. */
-export function FmchPower({ s, size = '' }: { s: FmchServer; size?: 'lg' | '' }) {
+/** Start, stop, restart and kill for an FMCH server, and Kill's confirm window (data may be lost). */
+export function useFmchPower(s: FmchServer) {
   const f = useFmch()
-  const power = f.has('power')
-  const sending = jobActive(f.jobs[s.id])
-  const up = s.status === 'online' || s.status === 'starting'
-  const act = async (fn: () => Promise<void>) => {
+  const [acting, setActing] = useState<FmchPowerAction>()
+  const [killing, setKilling] = useState(false)
+  const run = async (action: FmchPowerAction) => {
+    setActing(action)
     try {
-      await fn()
+      await api.fmch.power(s.id, action)
       await f.refreshServers()
+      f.followPower()
     } catch (e) {
       f.fail(e)
+    } finally {
+      setActing(undefined)
     }
   }
+  const ask = (action: FmchPowerAction) => (action === 'kill' ? setKilling(true) : void run(action))
+  const modal = killing && (
+    <ConfirmModal
+      title={t('servers.fmch.power.killTitle', { name: s.name })}
+      body={t('servers.fmch.power.killBody')}
+      confirm={t('servers.fmch.power.kill')}
+      onConfirm={() => run('kill')}
+      onClose={() => setKilling(false)}
+    />
+  )
+  return { power: f.has('power'), acting, ask, modal, busy: !!acting || jobActive(f.jobs[s.id]) }
+}
+
+/** Start or Stop for an FMCH server, with Restart and Kill on its ▾: greyed out, with why, while FMCH doesn't offer
+ * them. */
+export function FmchPower({ s, size = '' }: { s: FmchServer; size?: 'lg' | '' }) {
+  const p = useFmchPower(s)
+  const up = s.status === 'online' || s.status === 'starting'
+  const menu: ContextEntry[] = [
+    { label: t('servers.fmch.power.restart'), icon: <RotateCw />, disabled: s.status !== 'online', onSelect: () => p.ask('restart') },
+    { label: t('servers.fmch.power.kill'), icon: <Power />, danger: true, hint: t('servers.fmch.power.killHint'), disabled: !(up || s.status === 'stopping'), onSelect: () => p.ask('kill') }
+  ]
   // A disabled button gets no hover, so the reason is on a span around it.
   return (
-    <span title={power ? undefined : t('servers.fmch.notYet')} onClick={(e) => e.stopPropagation()}>
-      {up ? (
-        <button className={`btn ${size} sv-stop`} disabled={!power || s.status !== 'online' || sending} onClick={() => void act(() => api.fmch.stop(s.id))}>
-          <Square /> {t('servers.stop')}
+    <span title={p.power ? undefined : t('servers.fmch.notYet')} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <div className="split-btn">
+        {up ? (
+          <button className={`btn ${size} sv-stop`} disabled={!p.power || s.status !== 'online' || p.busy} onClick={() => p.ask('stop')}>
+            {p.acting === 'stop' ? <Loader2 className="spin" /> : <Square />} {t('servers.stop')}
+          </button>
+        ) : (
+          <button className={`play-btn primary btn ${size}`} disabled={!p.power || s.status !== 'offline' || p.busy} onClick={() => p.ask('start')}>
+            {p.power && (fmchBusy(s) || p.acting) ? <Loader2 className="spin" /> : <Play />} {t('servers.start')}
+          </button>
+        )}
+        <button
+          className={`btn play-caret ${up ? '' : 'primary'} ${size}`}
+          disabled={!p.power || p.busy || s.status === 'creating' || s.status === 'unknown'}
+          title={t('servers.fmch.power.more')}
+          aria-label={t('servers.fmch.power.more')}
+          aria-haspopup="menu"
+          onClick={(e) => openMenuBelow(e.currentTarget, menu, e.detail === 0)}
+        >
+          <ChevronDown />
         </button>
-      ) : (
-        <button className={`play-btn primary btn ${size}`} disabled={!power || s.status !== 'offline' || sending} onClick={() => void act(() => api.fmch.start(s.id))}>
-          {power && fmchBusy(s) ? <Loader2 className="spin" /> : <Play />} {t('servers.start')}
-        </button>
-      )}
+      </div>
+      {p.modal}
     </span>
   )
 }

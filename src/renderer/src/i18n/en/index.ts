@@ -36,6 +36,7 @@ import modsettings from './modsettings'
 import streaming from './streaming'
 import fmchlink from './fmchlink'
 import fmchui from './fmchui'
+import fmchtools from './fmchtools'
 import commfiles from './commfiles'
 import devmods from './devmods'
 import crashfix from './crashfix'
@@ -80,6 +81,7 @@ const en = {
   ...streaming,
   ...fmchlink,
   ...fmchui,
+  ...fmchtools,
   ...commfiles,
   ...devmods,
   ...crashfix,

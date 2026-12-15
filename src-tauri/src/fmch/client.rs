@@ -3,15 +3,18 @@
 //! `RelayClient` (relay.rs) asks ResinCraft Relay, which is FMCH's OAuth client and makes each call for the player.
 //! `MockClient` (mock.rs) stands in for it in dev builds without a relay. Nothing here names an FMCH endpoint.
 //!
-//! FMCH's partner API (2026-12-13): players make their FMCH account on FMCH's dashboard and link it once (an authorize
+//! FMCH's partner API (2026-12-15): players make their FMCH account on FMCH's dashboard and link it once (an authorize
 //! page), then see their account and credits, list their servers, create one (pool, memory, disk, CPU, databases,
-//! backups from FMCH's options) and delete ones ResinCraft made (confirmed by the server's name). FMCH doesn't offer
-//! console, commands, start/stop, a signed-in earn-credits link or accounts made for Microsoft players yet: the relay
-//! answers `notAvailableYet` for those and says which in `Features`, so the UI shows them off until FMCH adds them.
+//! backups from FMCH's options), delete ones ResinCraft made (confirmed by the server's name), start, stop, restart and
+//! kill them, read their console (the relay holds FMCH's console socket while the launcher polls), send commands, and
+//! browse, read, write, upload, download, make folders in and rename their files. FMCH doesn't offer deleting files, a
+//! signed-in earn-credits link or accounts made for Microsoft players yet: the relay answers `notAvailableYet` for
+//! those and says which in `Features`, so the UI shows them off until FMCH adds them.
 //! Credits are earned on FMCH's own website. Each server's address comes from the API. Some IPs are banned on FMCH's
 //! network, and players on them can't join or create FMCH servers.
 
 use std::future::Future;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -161,7 +164,9 @@ pub struct CreateOptions {
 }
 
 /// Which of FMCH's features work through the relay (its `GET /api/fmch/status` → `features`). A relay from before
-/// this list said nothing: everything counts as on, and a `notAvailableYet` answer turns one off in the UI.
+/// this list said nothing: the first ones count as on, and a `notAvailableYet` answer turns one off in the UI. The ones
+/// added later (files, deleting files, server.properties, players) count as off unless the relay says they're on, so an
+/// older relay keeps those tabs greyed out.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Features {
@@ -172,26 +177,199 @@ pub struct Features {
     pub power: bool,
     pub earn_link: bool,
     pub create_account: bool,
+    pub files: bool,
+    pub file_delete: bool,
+    pub properties: bool,
+    pub players: bool,
 }
 
 impl Default for Features {
     fn default() -> Self {
-        Features { create_server: true, delete_server: true, console: true, command: true, power: true, earn_link: true, create_account: true }
+        Features {
+            create_server: true,
+            delete_server: true,
+            console: true,
+            command: true,
+            power: true,
+            earn_link: true,
+            create_account: true,
+            files: false,
+            file_delete: false,
+            properties: false,
+            players: false,
+        }
     }
 }
 
 impl Features {
-    /// What FMCH's partner API offers today (2026-12-13), for the stand-in: no console, commands, start/stop, earn
-    /// link or accounts made for players.
-    pub const FMCH_NOW: Features = Features { create_server: true, delete_server: true, console: false, command: false, power: false, earn_link: false, create_account: false };
+    /// What FMCH offers through the relay today (2026-12-15), for the stand-in and while the relay can't be reached:
+    /// everything but deleting files, the earn link and accounts made for players.
+    pub const FMCH_NOW: Features = Features {
+        create_server: true,
+        delete_server: true,
+        console: true,
+        command: true,
+        power: true,
+        earn_link: false,
+        create_account: false,
+        files: true,
+        file_delete: false,
+        properties: true,
+        players: true,
+    };
+}
+
+/// Start, stop, restart or kill (stop at once, without saving: data may be lost).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PowerAction {
+    Start,
+    Stop,
+    Restart,
+    Kill,
+}
+
+impl PowerAction {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PowerAction::Start => "start",
+            PowerAction::Stop => "stop",
+            PowerAction::Restart => "restart",
+            PowerAction::Kill => "kill",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ConsoleLine {
-    /// Increases by one per line; `console(after)` returns the lines after it.
+    /// Only ever increases (unique across the relay, so it can be large); `console(after)` returns the lines after it.
     pub seq: u64,
     pub text: String,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// One console poll: new lines, whether the relay has FMCH's console socket open yet (the first answer or two after
+/// opening the console say false, with no lines), and the server's state and usage when FMCH sent them.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleReply {
+    #[serde(default)]
+    pub lines: Vec<ConsoleLine>,
+    /// A relay from before this field: connected.
+    #[serde(default = "yes")]
+    pub connected: bool,
+    /// "online", "offline", "starting" or "stopping" as FMCH says, else none.
+    #[serde(default)]
+    pub state: Option<String>,
+    #[serde(default)]
+    pub stats: Option<ServerStats>,
+}
+
+/// The server's usage from FMCH's console socket; each part only when FMCH sent it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ServerStats {
+    pub memory_bytes: Option<u64>,
+    pub memory_limit_bytes: Option<u64>,
+    pub cpu_percent: Option<f64>,
+    pub disk_bytes: Option<u64>,
+    pub uptime_ms: Option<u64>,
+    pub network_rx_bytes: Option<u64>,
+    pub network_tx_bytes: Option<u64>,
+}
+
+/// Text files the relay reads or writes: up to 2 MiB.
+pub const TEXT_MAX: usize = 2 * 1024 * 1024;
+/// Uploads through the relay: up to 95 MiB (under Cloudflare's 100 MB a request; refused here before sending).
+pub const UPLOAD_MAX: u64 = 95 * 1024 * 1024;
+/// Downloads through the relay: up to 256 MiB.
+pub const DOWNLOAD_MAX: u64 = 256 * 1024 * 1024;
+/// Entries per page of a folder listing the relay gives at most.
+pub const PER_PAGE_MAX: u32 = 500;
+
+/// A file or folder on an FMCH server. `path` is absolute (`/mods/x.jar`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FileEntry {
+    pub name: String,
+    pub path: String,
+    pub dir: bool,
+    pub size: Option<u64>,
+    /// Unix seconds.
+    pub modified: Option<i64>,
+    pub mime: Option<String>,
+}
+
+/// One page of a folder on an FMCH server.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FileList {
+    pub directory: String,
+    pub page: u32,
+    pub per_page: u32,
+    pub entries: Vec<FileEntry>,
+    pub total: Option<u64>,
+    pub has_more: bool,
+}
+
+/// A text file read through the relay.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FileText {
+    pub path: String,
+    pub content: String,
+    pub size: u64,
+}
+
+/// What the relay says about a finished upload.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Uploaded {
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+fn bad_path() -> FmchError {
+    FmchError::Api { code: "badPath".into(), message: "That isn't a path on the server.".into() }
+}
+
+/// A path on an FMCH server as the relay takes it: absolute, `/` between parts, no `.` or `..` parts, no backslashes
+/// or control characters; `//` and a trailing `/` are dropped. The relay checks again.
+pub fn server_path(p: &str) -> FmchResult<String> {
+    let p = p.trim();
+    if !p.starts_with('/') || p.len() > 1024 || p.contains('\\') || p.chars().any(char::is_control) {
+        return Err(bad_path());
+    }
+    let mut parts = Vec::new();
+    for part in p.split('/').filter(|x| !x.is_empty()) {
+        if part == "." || part == ".." {
+            return Err(bad_path());
+        }
+        parts.push(part);
+    }
+    Ok(format!("/{}", parts.join("/")))
+}
+
+/// A path under a folder (rename's from/to): relative, no `..`, no backslashes or control characters.
+pub fn relative_path(p: &str) -> FmchResult<String> {
+    let p = p.trim().trim_start_matches("./");
+    if p.is_empty() || p.starts_with('/') || p.len() > 1024 || p.contains('\\') || p.chars().any(char::is_control) || p.split('/').any(|x| x.is_empty() || x == "." || x == "..") {
+        return Err(bad_path());
+    }
+    Ok(p.to_string())
+}
+
+/// One file or folder name (uploads, new folders): no `/`, `\`, `..` or control characters, at most 255 bytes.
+pub fn file_name(name: &str) -> FmchResult<String> {
+    let n = name.trim();
+    if n.is_empty() || n.len() > 255 || n == "." || n.contains("..") || n.contains('/') || n.contains('\\') || n.chars().any(char::is_control) {
+        return Err(bad_path());
+    }
+    Ok(n.to_string())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -233,6 +411,8 @@ pub enum FmchError {
     NameMismatch,
     /// No account that can use ResinCraft Relay (a Microsoft account or a Resin Account) is signed in.
     NeedsAccount,
+    /// A file is over the relay's limit (text 2 MiB, uploads 95 MiB, downloads 256 MiB).
+    TooLarge,
 }
 
 impl FmchError {
@@ -255,6 +435,7 @@ impl FmchError {
             FmchError::NotAvailableYet(_) => "notAvailableYet",
             FmchError::NotOurs => "notOurs",
             FmchError::NameMismatch => "nameMismatch",
+            FmchError::TooLarge => "tooLarge",
         }
     }
 
@@ -301,12 +482,28 @@ pub trait FmchClient: Send + Sync {
     /// Deletes a server; `confirm_name` is the name the player typed, which must be the server's. FMCH deletes only
     /// servers made in ResinCraft (`NotOurs`).
     fn delete_server(&self, token: &str, id: &str, confirm_name: &str) -> impl Future<Output = FmchResult<()>> + Send;
-    fn start(&self, token: &str, id: &str) -> impl Future<Output = FmchResult<()>> + Send;
-    fn stop(&self, token: &str, id: &str) -> impl Future<Output = FmchResult<()>> + Send;
+    /// Start, stop, restart or kill.
+    fn power(&self, token: &str, id: &str, action: PowerAction) -> impl Future<Output = FmchResult<()>> + Send;
 
-    /// Console lines after `after` (0 = the recent ones). Works for either a WebSocket or polling API behind it.
-    fn console(&self, token: &str, id: &str, after: u64) -> impl Future<Output = FmchResult<Vec<ConsoleLine>>> + Send;
+    /// Console lines after `after` (0 = the recent ones), whether the console is connected, and the server's state.
+    fn console(&self, token: &str, id: &str, after: u64) -> impl Future<Output = FmchResult<ConsoleReply>> + Send;
     fn command(&self, token: &str, id: &str, command: &str) -> impl Future<Output = FmchResult<()>> + Send;
+
+    // Files. Paths are absolute on the server (`/`, `/mods`, `/server.properties`), checked by `server_path`.
+    /// One page of a folder (1 is the first), sorted by name.
+    fn files(&self, token: &str, id: &str, directory: &str, page: u32, per_page: u32) -> impl Future<Output = FmchResult<FileList>> + Send;
+    /// A text file up to `TEXT_MAX` (`TooLarge` past it).
+    fn read_file(&self, token: &str, id: &str, path: &str) -> impl Future<Output = FmchResult<FileText>> + Send;
+    fn write_file(&self, token: &str, id: &str, path: &str, content: &str) -> impl Future<Output = FmchResult<()>> + Send;
+    fn mkdir(&self, token: &str, id: &str, root: &str, name: &str) -> impl Future<Output = FmchResult<()>> + Send;
+    /// `from` and `to` are relative to `root`.
+    fn rename(&self, token: &str, id: &str, root: &str, from: &str, to: &str) -> impl Future<Output = FmchResult<()>> + Send;
+    /// Names in `root`. FMCH doesn't offer this yet (`NotAvailableYet("fileDelete")`).
+    fn delete_files(&self, token: &str, id: &str, root: &str, files: &[String]) -> impl Future<Output = FmchResult<()>> + Send;
+    /// Streams a file from this PC into `directory` as `filename` (up to `UPLOAD_MAX`).
+    fn upload(&self, token: &str, id: &str, directory: &str, filename: &str, local: &Path) -> impl Future<Output = FmchResult<Uploaded>> + Send;
+    /// Streams a file to `dest` on this PC (up to `DOWNLOAD_MAX`); the bytes written.
+    fn download(&self, token: &str, id: &str, path: &str, dest: &Path) -> impl Future<Output = FmchResult<u64>> + Send;
 
     fn credits(&self, token: &str) -> impl Future<Output = FmchResult<Credits>> + Send;
     /// A one-time link to FMCH's credit-earning page that signs this player in there. Earning happens on FMCH's site.
@@ -335,9 +532,61 @@ mod tests {
         let o: CreateOptions = serde_json::from_value(serde_json::json!({ "known": true, "pool": "free", "pools": [{ "id": "free", "name": "Free" }], "memoryMb": { "choices": [512, 1024], "min": null } })).unwrap();
         assert_eq!((o.memory_mb.choices.clone(), o.disk_mb.max, o.pools[0].name.as_str()), (vec![512, 1024], None, "Free"));
         let old: Features = serde_json::from_value(serde_json::json!({})).unwrap();
-        assert!(old.power && old.console, "a relay that doesn't say: everything on");
-        let now: Features = serde_json::from_value(serde_json::json!({ "console": false, "power": false, "earnLink": false, "createAccount": false, "command": false, "account": true })).unwrap();
+        assert!(old.power && old.console && old.create_server, "a relay that doesn't say: the first features on");
+        assert!(!old.files && !old.file_delete && !old.properties && !old.players, "a relay that doesn't say: the newer features off");
+        let now: Features = serde_json::from_value(serde_json::json!({
+            "account": true, "credits": true, "servers": true, "createServer": true, "deleteServer": true, "console": true, "command": true,
+            "power": true, "earnLink": false, "createAccount": false, "files": true, "fileDelete": false, "properties": true, "players": true
+        }))
+        .unwrap();
         assert_eq!(now, Features::FMCH_NOW);
+        assert_eq!(serde_json::to_value(Features::FMCH_NOW).unwrap()["fileDelete"], false, "camelCase on the wire");
+    }
+
+    #[test]
+    fn console_replies_read_leniently() {
+        let r: ConsoleReply = serde_json::from_value(serde_json::json!({
+            "lines": [{ "seq": 9_007_199_254u64, "text": "Done" }], "connected": true, "state": "online",
+            "stats": { "memoryBytes": 512, "memoryLimitBytes": null, "cpuPercent": 12.5 }
+        }))
+        .unwrap();
+        assert_eq!((r.lines[0].seq, r.state.as_deref()), (9_007_199_254, Some("online")));
+        let st = r.stats.unwrap();
+        assert_eq!((st.memory_bytes, st.memory_limit_bytes, st.cpu_percent, st.uptime_ms), (Some(512), None, Some(12.5), None));
+        let r: ConsoleReply = serde_json::from_value(serde_json::json!({ "lines": [], "connected": false, "state": null, "stats": null })).unwrap();
+        assert!(!r.connected && r.state.is_none() && r.stats.is_none());
+        let old: ConsoleReply = serde_json::from_value(serde_json::json!({ "lines": [{ "seq": 1, "text": "x" }] })).unwrap();
+        assert!(old.connected, "a relay without `connected` is connected");
+        assert_eq!(PowerAction::Kill.as_str(), "kill");
+        assert_eq!(serde_json::from_value::<PowerAction>(serde_json::json!("restart")).unwrap(), PowerAction::Restart);
+    }
+
+    #[test]
+    fn file_answers_and_paths() {
+        let l: FileList = serde_json::from_value(serde_json::json!({
+            "directory": "/", "page": 1, "perPage": 100, "total": null, "hasMore": true,
+            "entries": [{ "name": "mods", "path": "/mods", "dir": true, "size": null, "modified": null, "mime": null },
+                        { "name": "server.properties", "path": "/server.properties", "dir": false, "size": 1234, "modified": 1765800000, "mime": "text/plain" }]
+        }))
+        .unwrap();
+        assert!(l.has_more && l.total.is_none() && l.entries[0].dir && l.entries[1].size == Some(1234));
+        let f: FileText = serde_json::from_value(serde_json::json!({ "path": "/ops.json", "content": "[]", "size": 2 })).unwrap();
+        assert_eq!(f.content, "[]");
+        let u: Uploaded = serde_json::from_value(serde_json::json!({ "ok": true, "bytes": 10, "sha256": "ab" })).unwrap();
+        assert_eq!((u.bytes, u.sha256.as_str()), (10, "ab"));
+        assert_eq!(server_path("/").unwrap(), "/");
+        assert_eq!(server_path("//mods/").unwrap(), "/mods");
+        assert_eq!(server_path("/world/region/r.0.0.mca").unwrap(), "/world/region/r.0.0.mca");
+        for bad in ["mods", "/../etc", "/mods/../..", "/a\\b", "/./x", ""] {
+            assert!(server_path(bad).is_err(), "{bad}");
+        }
+        assert_eq!(relative_path("notes.txt").unwrap(), "notes.txt");
+        assert!(relative_path("../x").is_err() && relative_path("/x").is_err() && relative_path("a//b").is_err());
+        assert_eq!(file_name("example.jar").unwrap(), "example.jar");
+        for bad in ["", "a/b", "a\\b", "..", "x..y", "n".repeat(256).as_str()] {
+            assert!(file_name(bad).is_err(), "{bad}");
+        }
+        assert_eq!(FmchError::TooLarge.to_string(), "fmch:tooLarge");
     }
 
     #[test]

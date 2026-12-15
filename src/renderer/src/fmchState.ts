@@ -39,7 +39,13 @@ export function fmchMessage(e: unknown): string {
   if (!m) return msg
   const [, code, detail = ''] = m
   if (code === 'rateLimited') return t('servers.fmch.error.rateLimited', { seconds: detail || '30' })
-  if (code === 'api') return t('servers.fmch.error.api', { message: detail.replace(/^[^:]*:\s*/, '') })
+  if (code === 'api') {
+    // FMCH's console troubles the relay names, in the player's words.
+    const fmchCode = /^([^:]*):/.exec(detail)?.[1]
+    if (fmchCode === 'consoleUnreadable') return t('servers.fmch.console.unreadable')
+    if (fmchCode === 'consoleLimit') return t('servers.fmch.console.limit')
+    return t('servers.fmch.error.api', { message: detail.replace(/^[^:]*:\s*/, '') })
+  }
   return t(`servers.fmch.error.${code}` as Key)
 }
 
@@ -52,7 +58,7 @@ const notYetFeature = (e: unknown) => {
 }
 
 /** Features newer than the relay's list: off until the relay says `true` (the older ones count as on when missing). */
-const NEWER: (keyof FmchFeatures)[] = ['players', 'properties', 'files']
+const NEWER: (keyof FmchFeatures)[] = ['players', 'properties', 'files', 'fileDelete']
 
 /** Whether FMCH offers this through the relay. */
 export function fmchHas(s: FmchState, k: keyof FmchFeatures): boolean {
@@ -131,8 +137,12 @@ export function useFmch() {
   }, [fail])
 
   const refreshServers = useCallback(() => api.fmch.servers().then((servers) => setFmch({ servers }), fail), [fail])
+  /** After start, stop, restart or kill: the list again a few times while FMCH catches up. */
+  const followPower = useCallback(() => {
+    for (const ms of [1500, 4000, 8000, 15000]) window.setTimeout(() => void api.fmch.servers().then((servers) => setFmch({ servers }), () => {}), ms)
+  }, [])
   const refreshCredits = useCallback(() => api.fmch.credits().then((credits) => setFmch({ credits }), fail), [fail])
   const has = useCallback((k: keyof FmchFeatures) => fmchHas(s, k), [s])
 
-  return { ...s, ready: fmchReadiness(s), has, fail, load, refreshServers, refreshCredits }
+  return { ...s, ready: fmchReadiness(s), has, fail, load, refreshServers, refreshCredits, followPower }
 }

@@ -1,6 +1,7 @@
 // Admin → FreeMcHosting: players' FMCH links on the relay (relay fmch.rs), as on the dashboard's FreeMcHosting page:
-// whether it's set up (never a secret), FMCH's partner API and which of its features work, linked accounts, calls to
-// FMCH today, recent errors, Unlink, and the key names of FMCH's latest answers.
+// whether it's set up (never a secret), FMCH's partner API and which of its features work, the consoles the relay
+// holds open and its file limits, linked accounts, calls to FMCH today, recent errors, Unlink, and the key names of
+// FMCH's latest answers.
 import { useState } from 'react'
 import { Unlink } from 'lucide-react'
 import { t, type Key } from '../../i18n'
@@ -46,6 +47,10 @@ interface FmchAdminData {
   callsToday: number
   errors: FmchErrorRow[]
   accounts: FmchLinkRow[]
+  /** FMCH console sockets the relay holds open for players' consoles (older relays: missing). */
+  consoles?: { open: number; max: number; perPlayer: number; idleSecs: number }
+  /** What the relay passes through for files (older relays: missing). */
+  limits?: { uploadMb: number; downloadMb: number; textKb: number }
 }
 
 export function FmchAdmin() {
@@ -68,7 +73,18 @@ export function FmchAdmin() {
         <Stat label={t('servers.admin.fmch.linked')} value={data.linked} />
         <Stat label={t('servers.admin.fmch.calls')} value={data.callsToday} />
         <Stat label={t('servers.admin.fmch.errors')} value={data.errors.length} tone={data.errors.length ? 'warn' : 'ok'} />
+        {data.consoles && <Stat label={t('servers.admin.fmch.consoles')} value={`${data.consoles.open} / ${data.consoles.max}`} tone={data.consoles.open >= data.consoles.max ? 'warn' : 'ok'} />}
       </div>
+      {data.consoles && (
+        <p className="hint">
+          {t('servers.admin.fmch.consolesLine', { open: String(data.consoles.open), max: String(data.consoles.max), perPlayer: String(data.consoles.perPlayer), idle: String(data.consoles.idleSecs) })}
+        </p>
+      )}
+      {data.limits && (
+        <p className="hint">
+          {t('servers.admin.fmch.limitsLine', { upload: String(data.limits.uploadMb), download: String(data.limits.downloadMb), text: String(data.limits.textKb) })}
+        </p>
+      )}
 
       {data.features && (
         <div className="settings-section">

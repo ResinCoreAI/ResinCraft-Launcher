@@ -98,6 +98,7 @@ import JoinRequests from '../components/JoinRequests'
 import { usePicturePicker } from '../components/ImagePicker'
 import { ServerMulticore } from '../components/Multicore'
 import PlayerHead from '../components/PlayerHead'
+import { CommonProperties, DEFAULTS, FRIENDLY } from '../components/ServerPropertiesForm'
 
 const EULA_URL = 'https://aka.ms/MinecraftEULA'
 const MAX_LOG = 3000
@@ -1160,18 +1161,6 @@ function PlayersTab({ s, reload }: { s: ServerInfo; reload: () => Promise<void> 
 
 // ---------- server.properties ----------
 
-const FRIENDLY = ['motd', 'max-players', 'gamemode', 'difficulty', 'pvp', 'white-list', 'online-mode', 'view-distance']
-const DEFAULTS: Record<string, string> = {
-  motd: 'A Minecraft Server',
-  'max-players': '20',
-  gamemode: 'survival',
-  difficulty: 'easy',
-  pvp: 'true',
-  'white-list': 'false',
-  'online-mode': 'true',
-  'view-distance': '10'
-}
-
 function PropertiesTab({ s, onStart }: { s: ServerInfo; onStart: (s: ServerInfo) => void }) {
   const { toast } = useStore()
   const [entries, setEntries] = useState<PropEntry[]>()
@@ -1199,7 +1188,6 @@ function PropertiesTab({ s, onStart }: { s: ServerInfo; onStart: (s: ServerInfo)
     setValues((x) => ({ ...x, [k]: v }))
     setDirty(true)
   }
-  const bool = (k: string) => get(k).trim() === 'true'
 
   const save = async () => {
     setSaving(true)
@@ -1252,98 +1240,7 @@ function PropertiesTab({ s, onStart }: { s: ServerInfo; onStart: (s: ServerInfo)
         </div>
       )}
 
-      <div className="settings-section">
-        <h3>{t('servers.properties.common')}</h3>
-        <div className="card">
-          <div className="setting stack">
-            <div className="text">
-              <b>{t('servers.properties.motd')}</b>
-              <span>{t('servers.properties.motdHint')}</span>
-            </div>
-            <input className="input" value={get('motd')} maxLength={256} onChange={(e) => set('motd', e.target.value)} />
-          </div>
-          <div className="setting">
-            <div className="text">
-              <b>{t('servers.properties.maxPlayers')}</b>
-            </div>
-            <div className="control">
-              <input
-                className="input sv-num"
-                type="number"
-                min={1}
-                max={1000}
-                value={get('max-players')}
-                onChange={(e) => set('max-players', e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="setting">
-            <div className="text">
-              <b>{t('servers.properties.gamemode')}</b>
-            </div>
-            <div className="control">
-              <select className="select" value={get('gamemode')} onChange={(e) => set('gamemode', e.target.value)}>
-                {['survival', 'creative', 'adventure', 'spectator'].map((m) => (
-                  <option key={m} value={m}>
-                    {t(`servers.properties.mode.${m}` as Key)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="setting">
-            <div className="text">
-              <b>{t('servers.properties.difficulty')}</b>
-            </div>
-            <div className="control">
-              <select className="select" value={get('difficulty')} onChange={(e) => set('difficulty', e.target.value)}>
-                {['peaceful', 'easy', 'normal', 'hard'].map((m) => (
-                  <option key={m} value={m}>
-                    {t(`servers.properties.difficulty.${m}` as Key)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="setting">
-            <div className="text">
-              <b>{t('servers.properties.pvp')}</b>
-              <span>{t('servers.properties.pvpHint')}</span>
-            </div>
-            <Switch on={bool('pvp')} onChange={(v) => set('pvp', String(v))} label={t('servers.properties.pvp')} />
-          </div>
-          <div className="setting">
-            <div className="text">
-              <b>{t('servers.properties.whitelist')}</b>
-              <span>{t('servers.properties.whitelistHint')}</span>
-            </div>
-            <Switch
-              on={bool('white-list')}
-              onChange={(v) => {
-                set('white-list', String(v))
-                if (values['enforce-whitelist'] != null) set('enforce-whitelist', String(v))
-              }}
-              label={t('servers.properties.whitelist')}
-            />
-          </div>
-          <div className="setting">
-            <div className="text">
-              <b>{t('servers.properties.onlineMode')}</b>
-              <span>{bool('online-mode') ? t('servers.properties.onlineModeHint') : t('servers.properties.offlineModeWarning')}</span>
-            </div>
-            <Switch on={bool('online-mode')} onChange={(v) => set('online-mode', String(v))} label={t('servers.properties.onlineMode')} />
-          </div>
-          <div className="setting stack">
-            <div className="row">
-              <span className="grow">
-                <b>{t('servers.properties.viewDistance')}</b>
-              </span>
-              <span className="mem-value">{t('servers.properties.chunks', { count: Number(get('view-distance')) || 10 })}</span>
-            </div>
-            <input type="range" min={3} max={32} step={1} value={Number(get('view-distance')) || 10} onChange={(e) => set('view-distance', e.target.value)} />
-          </div>
-        </div>
-      </div>
+      <CommonProperties get={get} set={set} has={(k) => values[k] != null} />
 
       {notYet ? (
         <div className="settings-section">

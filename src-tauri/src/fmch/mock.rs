@@ -2,8 +2,11 @@
 //! tested against this. State is kept in memory only (a restart starts fresh), servers move through their states on a
 //! timer, and addresses use the reserved `.invalid` domain so nothing ever connects anywhere. Like FMCH's partner API,
 //! it offers create options and deletes only servers made here (each account also has one "made on FMCH's dashboard"
-//! that it refuses to delete); its console and start/stop still work, but the UI keeps them off as FMCH does
-//! (`Features::FMCH_NOW`).
+//! that it refuses to delete). Like the relay today (`Features::FMCH_NOW`) it starts, stops, restarts and kills servers,
+//! has a console (connecting for a moment when first polled, then lines, state and usage) and commands that change the
+//! whitelist, operators and bans, and a small file tree per server (server.properties, the player lists, logs, a world
+//! and a couple of mods or plugins) to list, read, write, upload to, download from, make folders in and rename in.
+//! Deleting files answers `notAvailableYet`, as FMCH does.
 //!
 //! `RESIN_FMCH_MOCK` picks a case to try: `banned` (this IP is banned on FMCH's network), `token` (link with a
 //! pasted token instead of an authorize page), `down` (FMCH unreachable), `sendfail` (a mod install fails while
@@ -12,9 +15,12 @@
 //! It also stands in for ResinCraft Relay's mod and plugin installs (addons.rs) with a small catalog of real server
 //! mods and plugins; versions and sizes are rough.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use serde_json::{json, Value};
 
 use super::addons::*;
 use super::client::*;
@@ -31,6 +37,232 @@ struct Server {
     log: Vec<ConsoleLine>,
     /// Made on FMCH's dashboard, not in ResinCraft: FMCH won't let the launcher delete it.
     dashboard: bool,
+    /// Its files by absolute path ("/" is the root folder).
+    files: BTreeMap<String, Node>,
+    /// The last console poll; the console "connects" again after a pause, like the relay's socket.
+    polled: Option<Instant>,
+    connected_at: Option<Instant>,
+    /// The last made-up console line while it runs.
+    chatter: Instant,
+}
+
+#[derive(Clone)]
+struct Node {
+    dir: bool,
+    data: Vec<u8>,
+    modified: i64,
+}
+
+impl Server {
+    fn new(info: FmchServer, dashboard: bool) -> Self {
+        let files = seed_files(&info);
+        Server { info, since: Instant::now(), log: Vec::new(), dashboard, files, polled: None, connected_at: None, chatter: Instant::now() }
+    }
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+const PROPERTIES: &str = "#Minecraft server properties
+#Mon Dec 15 12:03:10 UTC 2026
+accepts-transfers=false
+allow-flight=false
+allow-nether=true
+broadcast-console-to-ops=true
+difficulty=easy
+enable-command-block=false
+enable-rcon=false
+enforce-whitelist=false
+force-gamemode=false
+gamemode=survival
+generate-structures=true
+hardcore=false
+level-name=world
+level-seed=
+max-players={max}
+motd=A Minecraft Server
+online-mode=true
+pvp=true
+server-port=25565
+simulation-distance=10
+spawn-protection=16
+view-distance=10
+white-list=false
+";
+
+/// A new server's files: server.properties, the player lists, logs, a world, and mods or plugins for its software.
+fn seed_files(info: &FmchServer) -> BTreeMap<String, Node> {
+    let now = unix_now();
+    let mut files = BTreeMap::new();
+    let dir = |files: &mut BTreeMap<String, Node>, p: &str| {
+        files.insert(p.to_string(), Node { dir: true, data: Vec::new(), modified: now - 3600 });
+    };
+    let file = |files: &mut BTreeMap<String, Node>, p: &str, data: Vec<u8>| {
+        files.insert(p.to_string(), Node { dir: false, data, modified: now - 1800 });
+    };
+    dir(&mut files, "/");
+    file(&mut files, "/server.properties", PROPERTIES.replace("{max}", &info.max_players.max(10).to_string()).into_bytes());
+    file(&mut files, "/eula.txt", b"#By changing the setting below to TRUE you are indicating your agreement to our EULA.\neula=true\n".to_vec());
+    file(&mut files, "/whitelist.json", b"[]".to_vec());
+    file(&mut files, "/ops.json", serde_json::to_vec_pretty(&json!([{ "uuid": mock_uuid("Puirkle"), "name": "Puirkle", "level": 4, "bypassesPlayerLimit": false }])).unwrap_or_default());
+    file(&mut files, "/banned-players.json", b"[]".to_vec());
+    file(&mut files, "/banned-ips.json", b"[]".to_vec());
+    dir(&mut files, "/logs");
+    file(&mut files, "/logs/latest.log", b"[12:03:10] [Server thread/INFO]: Starting minecraft server\n[12:03:16] [Server thread/INFO]: Done (5.812s)! For help, type \"help\"\n".to_vec());
+    dir(&mut files, "/world");
+    file(&mut files, "/world/level.dat", vec![0x1f, 0x8b, 0x08, 0x00, 0xff, 0x00, 0x13, 0x37]);
+    let (folder, jars): (&str, &[&str]) = match info.software.as_str() {
+        "paper" => ("/plugins", &["EssentialsX-2.20.1.jar", "LuckPerms-Bukkit-5.4.141.jar"]),
+        "vanilla" | "" => ("", &[]),
+        _ => ("/mods", &["fabric-api-0.116.0.jar", "lithium-0.15.0.jar"]),
+    };
+    if !folder.is_empty() {
+        dir(&mut files, folder);
+        for jar in jars {
+            file(&mut files, &format!("{folder}/{jar}"), b"PK\x03\x04 stand-in jar".to_vec());
+        }
+    }
+    files
+}
+
+/// A made-up UUID from a name (the stand-in has no Mojang lookups).
+fn mock_uuid(name: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in name.to_ascii_lowercase().bytes() {
+        h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+    }
+    let x = format!("{h:016x}{:016x}", h.rotate_left(29) ^ 0x9e37_79b9_7f4a_7c15);
+    format!("{}-{}-{}-{}-{}", &x[0..8], &x[8..12], &x[12..16], &x[16..20], &x[20..32])
+}
+
+/// Changes one of the server's player lists (a JSON array file).
+fn edit_list(s: &mut Server, path: &str, f: impl FnOnce(&mut Vec<Value>)) {
+    let mut list: Vec<Value> = s.files.get(path).and_then(|n| serde_json::from_slice(&n.data).ok()).unwrap_or_default();
+    f(&mut list);
+    let data = serde_json::to_vec_pretty(&list).unwrap_or_default();
+    s.files.insert(path.to_string(), Node { dir: false, data, modified: unix_now() });
+}
+
+fn same_name(v: &Value, key: &str, name: &str) -> bool {
+    v.get(key).and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(name))
+}
+
+/// What a command does to the stand-in's files, and what the server answers.
+fn run_command(s: &mut Server, command: &str) -> String {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    let name = words.get(1).copied().unwrap_or_default();
+    let created = "2026-12-15 12:00:00 +0000";
+    match words.first().copied().unwrap_or_default() {
+        "list" => format!("There are {} of a max of {} players online: ", s.info.players_online, s.info.max_players),
+        "whitelist" if words.get(1) == Some(&"on") || words.get(1) == Some(&"off") => {
+            let on = words[1] == "on";
+            let text = String::from_utf8_lossy(&s.files.get("/server.properties").map(|n| n.data.clone()).unwrap_or_default()).to_string();
+            let text = text.lines().map(|l| if l.starts_with("white-list=") { format!("white-list={on}") } else { l.to_string() }).collect::<Vec<_>>().join("\n") + "\n";
+            s.files.insert("/server.properties".into(), Node { dir: false, data: text.into_bytes(), modified: unix_now() });
+            if on { "Whitelist is now turned on".into() } else { "Whitelist is now turned off".into() }
+        }
+        "whitelist" if words.len() >= 3 && (words[1] == "add" || words[1] == "remove") => {
+            let who = words[2];
+            let add = words[1] == "add";
+            edit_list(s, "/whitelist.json", |l| {
+                l.retain(|v| !same_name(v, "name", who));
+                if add {
+                    l.push(json!({ "uuid": mock_uuid(who), "name": who }));
+                }
+            });
+            if add { format!("Added {who} to the whitelist") } else { format!("Removed {who} from the whitelist") }
+        }
+        "op" | "deop" if !name.is_empty() => {
+            let op = words[0] == "op";
+            edit_list(s, "/ops.json", |l| {
+                l.retain(|v| !same_name(v, "name", name));
+                if op {
+                    l.push(json!({ "uuid": mock_uuid(name), "name": name, "level": 4, "bypassesPlayerLimit": false }));
+                }
+            });
+            if op { format!("Made {name} a server operator") } else { format!("Made {name} no longer a server operator") }
+        }
+        "ban" | "pardon" if !name.is_empty() => {
+            let ban = words[0] == "ban";
+            let reason = if words.len() > 2 { words[2..].join(" ") } else { "Banned by an operator.".into() };
+            edit_list(s, "/banned-players.json", |l| {
+                l.retain(|v| !same_name(v, "name", name));
+                if ban {
+                    l.push(json!({ "uuid": mock_uuid(name), "name": name, "created": created, "source": "Server", "expires": "forever", "reason": reason }));
+                }
+            });
+            if ban { format!("Banned {name}: {reason}") } else { format!("Unbanned {name}") }
+        }
+        "ban-ip" | "pardon-ip" if !name.is_empty() => {
+            let ban = words[0] == "ban-ip";
+            edit_list(s, "/banned-ips.json", |l| {
+                l.retain(|v| !same_name(v, "ip", name));
+                if ban {
+                    l.push(json!({ "ip": name, "created": created, "source": "Server", "expires": "forever", "reason": "Banned by an operator." }));
+                }
+            });
+            if ban { format!("Banned IP {name}") } else { format!("Unbanned IP {name}") }
+        }
+        "say" => format!("[Server] {}", words[1..].join(" ")),
+        _ => format!("(stand-in) ran {}", command.trim()),
+    }
+}
+
+/// The server's state as FMCH's console socket says it.
+fn state_word(st: ServerStatus) -> Option<String> {
+    match st {
+        ServerStatus::Online => Some("online".into()),
+        ServerStatus::Offline => Some("offline".into()),
+        ServerStatus::Starting => Some("starting".into()),
+        ServerStatus::Stopping => Some("stopping".into()),
+        _ => None,
+    }
+}
+
+fn mock_stats(s: &Server) -> Option<ServerStats> {
+    let disk: u64 = s.files.values().map(|n| n.data.len() as u64).sum::<u64>() + 180 * 1024 * 1024;
+    if s.info.status != ServerStatus::Online {
+        return Some(ServerStats { disk_bytes: Some(disk), ..Default::default() });
+    }
+    let up = s.since.elapsed();
+    let wobble = (up.as_millis() / 1500 % 7) as u64;
+    let limit = s.info.memory_mb.unwrap_or(1024).max(256) as u64 * 1024 * 1024;
+    Some(ServerStats {
+        memory_bytes: Some(limit / 2 + wobble * 9 * 1024 * 1024),
+        memory_limit_bytes: Some(limit),
+        cpu_percent: Some(4.0 + wobble as f64 * 2.5),
+        disk_bytes: Some(disk),
+        uptime_ms: Some(up.as_millis() as u64),
+        network_rx_bytes: Some(up.as_secs() * 2_400),
+        network_tx_bytes: Some(up.as_secs() * 5_100),
+    })
+}
+
+const CHATTER: &[&str] = &[
+    "[Server thread/INFO]: Saving the game (this may take a moment!)",
+    "[Server thread/INFO]: Saved the game",
+    "[Server thread/INFO]: [Not Secure] [Server] Welcome to the server!",
+    "[Server thread/WARN]: Can't keep up! Is the server overloaded? Running 2047ms or 40 ticks behind",
+];
+
+fn parent_of(path: &str) -> &str {
+    match path.rfind('/') {
+        Some(0) | None => "/",
+        Some(i) => &path[..i],
+    }
+}
+
+fn join_path(dir: &str, name: &str) -> String {
+    if dir == "/" { format!("/{name}") } else { format!("{dir}/{name}") }
+}
+
+fn base_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+fn conflict(message: &str) -> FmchError {
+    FmchError::Api { code: "badRequest".into(), message: message.into() }
 }
 
 #[derive(Default)]
@@ -414,7 +646,7 @@ fn seeded<'a>(st: &'a mut State, account: &str) -> &'a mut Vec<Server> {
             disk_mb: Some(2048),
             cpu: Some(100),
         };
-        vec![Server { info, since: Instant::now(), log: Vec::new(), dashboard: true }]
+        vec![Server::new(info, true)]
     })
 }
 
@@ -537,7 +769,7 @@ impl FmchClient for MockClient {
                 disk_mb: Some(req.disk_mb),
                 cpu: Some(req.cpu),
             };
-            let mut s = Server { info: info.clone(), since: Instant::now(), log: Vec::new(), dashboard: false };
+            let mut s = Server::new(info.clone(), false);
             push(&mut s, "[FMCH] Creating server…");
             seeded(st, &acc.id).push(s);
             Ok(info)
@@ -560,32 +792,59 @@ impl FmchClient for MockClient {
         })
     }
 
-    async fn start(&self, token: &str, id: &str) -> FmchResult<()> {
+    async fn power(&self, token: &str, id: &str, action: PowerAction) -> FmchResult<()> {
         self.with(token, |st, acc| {
             let s = find(st, acc, id)?;
-            if s.info.status == ServerStatus::Offline {
-                s.info.status = ServerStatus::Starting;
-                s.since = Instant::now();
-                push(s, "[FMCH] Starting server…");
+            let up = matches!(s.info.status, ServerStatus::Online | ServerStatus::Starting);
+            match action {
+                PowerAction::Start if s.info.status == ServerStatus::Offline => {
+                    s.info.status = ServerStatus::Starting;
+                    s.since = Instant::now();
+                    push(s, "[FMCH] Starting server…");
+                }
+                PowerAction::Stop if up => {
+                    s.info.status = ServerStatus::Stopping;
+                    s.since = Instant::now();
+                    push(s, "[Server thread/INFO]: Stopping the server");
+                }
+                PowerAction::Restart if up || s.info.status == ServerStatus::Offline => {
+                    if up {
+                        push(s, "[Server thread/INFO]: Stopping the server");
+                    }
+                    s.info.status = ServerStatus::Starting;
+                    s.since = Instant::now();
+                    push(s, "[FMCH] Restarting server…");
+                }
+                PowerAction::Kill if up || s.info.status == ServerStatus::Stopping => {
+                    s.info.status = ServerStatus::Offline;
+                    s.since = Instant::now();
+                    push(s, "[FMCH] Server killed.");
+                }
+                _ => {}
             }
             Ok(())
         })
     }
 
-    async fn stop(&self, token: &str, id: &str) -> FmchResult<()> {
+    async fn console(&self, token: &str, id: &str, after: u64) -> FmchResult<ConsoleReply> {
         self.with(token, |st, acc| {
             let s = find(st, acc, id)?;
-            if matches!(s.info.status, ServerStatus::Online | ServerStatus::Starting) {
-                s.info.status = ServerStatus::Stopping;
-                s.since = Instant::now();
-                push(s, "[Server thread/INFO]: Stopping the server");
+            // Like the relay: the console socket opens on the first poll (or after a pause) and takes a moment.
+            let now = Instant::now();
+            if s.polled.is_none_or(|p| now.duration_since(p) > Duration::from_secs(10)) {
+                s.connected_at = Some(now + Duration::from_millis(1200));
             }
-            Ok(())
+            s.polled = Some(now);
+            if s.connected_at.is_some_and(|c| now < c) {
+                return Ok(ConsoleReply { lines: Vec::new(), connected: false, state: None, stats: None });
+            }
+            if s.info.status == ServerStatus::Online && s.chatter.elapsed() > Duration::from_secs(5) {
+                s.chatter = now;
+                let line = CHATTER[(s.log.last().map_or(0, |l| l.seq) % CHATTER.len() as u64) as usize];
+                push(s, line);
+            }
+            Ok(ConsoleReply { lines: s.log.iter().filter(|l| l.seq > after).cloned().collect(), connected: true, state: state_word(s.info.status), stats: mock_stats(s) })
         })
-    }
-
-    async fn console(&self, token: &str, id: &str, after: u64) -> FmchResult<Vec<ConsoleLine>> {
-        self.with(token, |st, acc| Ok(find(st, acc, id)?.log.iter().filter(|l| l.seq > after).cloned().collect()))
     }
 
     async fn command(&self, token: &str, id: &str, command: &str) -> FmchResult<()> {
@@ -595,9 +854,144 @@ impl FmchClient for MockClient {
                 return Err(FmchError::Api { code: "offline".into(), message: "The server isn't running.".into() });
             }
             push(s, &format!("> {}", command.trim()));
-            push(s, &format!("[Server thread/INFO]: (mock) ran {}", command.trim()));
+            let answer = run_command(s, command);
+            push(s, &format!("[Server thread/INFO]: {answer}"));
             Ok(())
         })
+    }
+
+    async fn files(&self, token: &str, id: &str, directory: &str, page: u32, per_page: u32) -> FmchResult<FileList> {
+        let dir = server_path(directory)?;
+        self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            if !s.files.get(&dir).is_some_and(|n| n.dir) {
+                return Err(FmchError::NotFound);
+            }
+            let mut all: Vec<FileEntry> = s
+                .files
+                .iter()
+                .filter(|(p, _)| p.as_str() != "/" && parent_of(p) == dir)
+                .map(|(p, n)| FileEntry {
+                    name: base_name(p).to_string(),
+                    path: p.clone(),
+                    dir: n.dir,
+                    size: (!n.dir).then_some(n.data.len() as u64),
+                    modified: Some(n.modified),
+                    mime: (!n.dir).then(|| if p.ends_with(".jar") { "application/java-archive".to_string() } else { "text/plain".to_string() }),
+                })
+                .collect();
+            all.sort_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+            let (page, per_page) = (page.max(1), per_page.clamp(1, PER_PAGE_MAX));
+            let start = ((page - 1) * per_page) as usize;
+            let total = all.len();
+            let entries: Vec<FileEntry> = all.into_iter().skip(start).take(per_page as usize).collect();
+            Ok(FileList { directory: dir.clone(), page, per_page, has_more: start + entries.len() < total, entries, total: Some(total as u64) })
+        })
+    }
+
+    async fn read_file(&self, token: &str, id: &str, path: &str) -> FmchResult<FileText> {
+        let path = server_path(path)?;
+        self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            let n = s.files.get(&path).ok_or(FmchError::NotFound)?;
+            if n.dir {
+                return Err(conflict("That's a folder."));
+            }
+            if n.data.len() > TEXT_MAX {
+                return Err(FmchError::TooLarge);
+            }
+            Ok(FileText { path: path.clone(), content: String::from_utf8_lossy(&n.data).into_owned(), size: n.data.len() as u64 })
+        })
+    }
+
+    async fn write_file(&self, token: &str, id: &str, path: &str, content: &str) -> FmchResult<()> {
+        let path = server_path(path)?;
+        if content.len() > TEXT_MAX {
+            return Err(FmchError::TooLarge);
+        }
+        self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            if !s.files.get(parent_of(&path)).is_some_and(|n| n.dir) || s.files.get(&path).is_some_and(|n| n.dir) || path == "/" {
+                return Err(conflict("There's no such folder, or that's a folder."));
+            }
+            s.files.insert(path.clone(), Node { dir: false, data: content.as_bytes().to_vec(), modified: unix_now() });
+            Ok(())
+        })
+    }
+
+    async fn mkdir(&self, token: &str, id: &str, root: &str, name: &str) -> FmchResult<()> {
+        let (root, name) = (server_path(root)?, file_name(name)?);
+        self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            let path = join_path(&root, &name);
+            if !s.files.get(&root).is_some_and(|n| n.dir) || s.files.contains_key(&path) {
+                return Err(conflict("Something with that name is already there."));
+            }
+            s.files.insert(path, Node { dir: true, data: Vec::new(), modified: unix_now() });
+            Ok(())
+        })
+    }
+
+    async fn rename(&self, token: &str, id: &str, root: &str, from: &str, to: &str) -> FmchResult<()> {
+        let (root, from, to) = (server_path(root)?, relative_path(from)?, relative_path(to)?);
+        self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            let (a, b) = (server_path(&join_path(&root, &from))?, server_path(&join_path(&root, &to))?);
+            if !s.files.contains_key(&a) {
+                return Err(FmchError::NotFound);
+            }
+            if s.files.contains_key(&b) || !s.files.get(parent_of(&b)).is_some_and(|n| n.dir) || b.starts_with(&format!("{a}/")) {
+                return Err(conflict("Something with that name is already there."));
+            }
+            let moved: Vec<String> = s.files.keys().filter(|p| **p == a || p.starts_with(&format!("{a}/"))).cloned().collect();
+            for p in moved {
+                if let Some(n) = s.files.remove(&p) {
+                    s.files.insert(format!("{b}{}", &p[a.len()..]), n);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    async fn delete_files(&self, token: &str, _id: &str, _root: &str, _files: &[String]) -> FmchResult<()> {
+        self.with(token, |_, _| Err(FmchError::NotAvailableYet("fileDelete".into())))
+    }
+
+    async fn upload(&self, token: &str, id: &str, directory: &str, filename: &str, local: &Path) -> FmchResult<Uploaded> {
+        use sha2::Digest;
+        let (dir, name) = (server_path(directory)?, file_name(filename)?);
+        let len = tokio::fs::metadata(local).await.map_err(|e| FmchError::Api { code: "localFile".into(), message: e.to_string() })?.len();
+        if len > UPLOAD_MAX {
+            return Err(FmchError::TooLarge);
+        }
+        let data = tokio::fs::read(local).await.map_err(|e| FmchError::Api { code: "localFile".into(), message: e.to_string() })?;
+        let sha256 = hex::encode(sha2::Sha256::digest(&data));
+        self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            if !s.files.get(&dir).is_some_and(|n| n.dir) {
+                return Err(FmchError::NotFound);
+            }
+            let bytes = data.len() as u64;
+            s.files.insert(join_path(&dir, &name), Node { dir: false, data, modified: unix_now() });
+            Ok(Uploaded { bytes, sha256 })
+        })
+    }
+
+    async fn download(&self, token: &str, id: &str, path: &str, dest: &Path) -> FmchResult<u64> {
+        let path = server_path(path)?;
+        let data = self.with(token, |st, acc| {
+            let s = find(st, acc, id)?;
+            match s.files.get(&path) {
+                Some(n) if !n.dir => Ok(n.data.clone()),
+                Some(_) => Err(conflict("That's a folder.")),
+                None => Err(FmchError::NotFound),
+            }
+        })?;
+        if data.len() as u64 > DOWNLOAD_MAX {
+            return Err(FmchError::TooLarge);
+        }
+        tokio::fs::write(dest, &data).await.map_err(|e| FmchError::Api { code: "localFile".into(), message: e.to_string() })?;
+        Ok(data.len() as u64)
     }
 
     async fn credits(&self, token: &str) -> FmchResult<Credits> {
@@ -658,14 +1052,73 @@ mod tests {
             }
         }
         assert_eq!(c.server(&tok, &s.id).await.unwrap().status, ServerStatus::Offline);
-        c.start(&tok, &s.id).await.unwrap();
+        c.power(&tok, &s.id, PowerAction::Start).await.unwrap();
         assert_eq!(c.server(&tok, &s.id).await.unwrap().status, ServerStatus::Starting);
-        let lines = c.console(&tok, &s.id, 0).await.unwrap();
-        assert!(lines.iter().any(|l| l.text.contains("Starting")));
-        let last = lines.last().unwrap().seq;
-        assert!(c.console(&tok, &s.id, last).await.unwrap().is_empty(), "only new lines after the cursor");
-        c.stop(&tok, &s.id).await.unwrap();
+        // The first poll opens the console: connecting, no lines yet.
+        let first = c.console(&tok, &s.id, 0).await.unwrap();
+        assert!(!first.connected && first.lines.is_empty());
+        c.state.lock().unwrap().servers.values_mut().flatten().for_each(|s| s.connected_at = Some(Instant::now() - Duration::from_secs(1)));
+        let reply = c.console(&tok, &s.id, 0).await.unwrap();
+        assert!(reply.connected && reply.state.as_deref() == Some("starting"));
+        assert!(reply.lines.iter().any(|l| l.text.contains("Starting")));
+        let last = reply.lines.last().unwrap().seq;
+        assert!(c.console(&tok, &s.id, last).await.unwrap().lines.is_empty(), "only new lines after the cursor");
+        c.power(&tok, &s.id, PowerAction::Stop).await.unwrap();
         assert_eq!(c.server(&tok, &s.id).await.unwrap().status, ServerStatus::Stopping);
+        c.power(&tok, &s.id, PowerAction::Kill).await.unwrap();
+        assert_eq!(c.server(&tok, &s.id).await.unwrap().status, ServerStatus::Offline, "kill stops at once");
+        c.power(&tok, &s.id, PowerAction::Restart).await.unwrap();
+        assert_eq!(c.server(&tok, &s.id).await.unwrap().status, ServerStatus::Starting);
+    }
+
+    #[tokio::test]
+    async fn files_and_player_lists() {
+        let c = MockClient::with_case("");
+        let tok = linked(&c).await;
+        let s = c.create_server(&tok, &req("Files")).await.unwrap();
+        let root = c.files(&tok, &s.id, "/", 1, 100).await.unwrap();
+        let names: Vec<&str> = root.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(&names[..4], ["logs", "mods", "world", "banned-ips.json"], "folders first, then by name");
+        assert!(!root.has_more);
+        let paged = c.files(&tok, &s.id, "/", 2, 3).await.unwrap();
+        assert_eq!((paged.entries.len(), paged.has_more), (3, true));
+        let props = c.read_file(&tok, &s.id, "/server.properties").await.unwrap();
+        assert!(props.content.contains("motd=A Minecraft Server"));
+        c.write_file(&tok, &s.id, "/server.properties", &props.content.replace("pvp=true", "pvp=false")).await.unwrap();
+        assert!(c.read_file(&tok, &s.id, "/server.properties").await.unwrap().content.contains("pvp=false"));
+        assert_eq!(c.write_file(&tok, &s.id, "/big.txt", &"x".repeat(TEXT_MAX + 1)).await.unwrap_err(), FmchError::TooLarge);
+        c.mkdir(&tok, &s.id, "/", "notes").await.unwrap();
+        c.write_file(&tok, &s.id, "/notes/a.txt", "hi").await.unwrap();
+        c.rename(&tok, &s.id, "/", "notes", "docs").await.unwrap();
+        assert_eq!(c.read_file(&tok, &s.id, "/docs/a.txt").await.unwrap().content, "hi");
+        assert!(c.read_file(&tok, &s.id, "/../etc/passwd").await.is_err());
+        assert_eq!(c.delete_files(&tok, &s.id, "/", &["docs".into()]).await.unwrap_err(), FmchError::NotAvailableYet("fileDelete".into()));
+        // Upload and download through files on this PC.
+        let dir = std::env::temp_dir().join(format!("fmch-mock-test-{}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        tokio::fs::write(dir.join("up.jar"), b"jar bytes").await.unwrap();
+        let up = c.upload(&tok, &s.id, "/mods", "up.jar", &dir.join("up.jar")).await.unwrap();
+        assert_eq!(up.bytes, 9);
+        assert_eq!(c.download(&tok, &s.id, "/mods/up.jar", &dir.join("down.jar")).await.unwrap(), 9);
+        assert_eq!(tokio::fs::read(dir.join("down.jar")).await.unwrap(), b"jar bytes");
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+        // Commands change the player lists, as a real server does.
+        {
+            let mut st = c.state.lock().unwrap();
+            let srv = st.servers.values_mut().flatten().find(|x| x.info.id == s.id).unwrap();
+            srv.info.status = ServerStatus::Online;
+            srv.since = Instant::now();
+        }
+        c.command(&tok, &s.id, "whitelist add Steve").await.unwrap();
+        c.command(&tok, &s.id, "ban Griefer being rude").await.unwrap();
+        c.command(&tok, &s.id, "deop Puirkle").await.unwrap();
+        c.command(&tok, &s.id, "whitelist on").await.unwrap();
+        let wl: Vec<Value> = serde_json::from_str(&c.read_file(&tok, &s.id, "/whitelist.json").await.unwrap().content).unwrap();
+        assert_eq!(wl[0]["name"], "Steve");
+        let bans: Vec<Value> = serde_json::from_str(&c.read_file(&tok, &s.id, "/banned-players.json").await.unwrap().content).unwrap();
+        assert_eq!(bans[0]["reason"], "being rude");
+        assert_eq!(c.read_file(&tok, &s.id, "/ops.json").await.unwrap().content.trim(), "[]");
+        assert!(c.read_file(&tok, &s.id, "/server.properties").await.unwrap().content.contains("white-list=true"));
     }
 
     #[tokio::test]

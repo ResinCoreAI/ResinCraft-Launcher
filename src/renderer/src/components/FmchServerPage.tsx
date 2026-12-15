@@ -1,10 +1,11 @@
 // A FreeMcHosting server's page (Servers → an FMCH server), laid out like a PC server's: the header with its state
-// and Start/Stop, then Console, Players, Mods/Plugins, Properties, Files and Settings. Tabs and buttons FMCH can't back
-// yet are greyed out with why, keyed off the relay's `features` (fmchState's fmchHas), so they light up when it adds
-// them. Settings shows what FMCH says about the server and the Danger zone's Delete (only servers made in ResinCraft).
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Puzzle, RefreshCw, Send, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
-import type { FmchConsoleLine, FmchServer } from '@shared/types'
+// and Start/Stop (Restart and Kill on its ▾), then Console, Players, Mods/Plugins, Properties, Files and Settings
+// (FmchServerTabs.tsx, FmchFiles.tsx). Tabs and buttons FMCH can't back yet are greyed out with why, keyed off the
+// relay's `features` (fmchState's fmchHas), so they light up when it adds them. Settings shows what FMCH says about
+// the server and the Danger zone's Delete (only servers made in ResinCraft).
+import { useState, type ReactNode } from 'react'
+import { Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Puzzle, RefreshCw, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
+import type { FmchServer } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t } from '../i18n'
@@ -12,6 +13,8 @@ import { FMCH_DASHBOARD, fmchMessage, fmtCredits, fmtMb, isBanned, setFmch, useF
 import { Empty, Modal, openMenuBelow, useCopy, type ContextEntry } from './ui'
 import FmchAddons, { fmchAddonKind, jobActive, jobLine } from './FmchAddons'
 import { FmchIcon, FmchPower, FmchStatePill, fmchPool, fmchResources, useFmchEarn } from './FmchHosting'
+import FmchFiles from './FmchFiles'
+import { FmchAddonFolder, FmchConsole, FmchPlayers, FmchProperties } from './FmchServerTabs'
 
 type Tab = 'console' | 'players' | 'addons' | 'properties' | 'files' | 'settings'
 
@@ -52,7 +55,9 @@ export default function FmchServerPage({ id }: { id: string }) {
   }
 
   const kind = fmchAddonKind(s)
-  const addons = f.status?.addons !== false && !!kind && !!s.software
+  // ResinCraft's own installs (the stand-in only, for now), or the server's mods/plugins folder through the relay.
+  const installs = f.status?.addons === true && !!kind && !!s.software
+  const addons = !!kind && !!s.software && (installs || f.has('files'))
   const tabs: { id: Tab; icon: ReactNode; label: string; on: boolean }[] = [
     { id: 'console', icon: <Terminal />, label: t('servers.tab.console'), on: f.has('console') },
     { id: 'players', icon: <Users />, label: t('servers.tab.players'), on: f.has('players') },
@@ -130,9 +135,16 @@ export default function FmchServerPage({ id }: { id: string }) {
       </div>
       {tabs.some((x) => !x.on) && <p className="hint fmch-not-yet">{t('servers.place.notYetTabs')}</p>}
 
-      {shown === 'console' && <FmchConsole s={s} command={f.has('command')} onFail={f.fail} />}
-      {shown === 'addons' && <AddonsTab s={s} />}
-      {(shown === 'players' || shown === 'properties' || shown === 'files') && <Empty icon={<Cloud />} title={t('servers.fmch.notYet')} />}
+      {shown === 'console' && <FmchConsole key={s.id} s={s} command={f.has('command')} />}
+      {shown === 'players' && <FmchPlayers key={s.id} s={s} command={f.has('command')} />}
+      {shown === 'addons' && (
+        <>
+          {installs && <AddonsTab s={s} />}
+          {f.has('files') && kind && <FmchAddonFolder key={s.id} s={s} kind={kind} />}
+        </>
+      )}
+      {shown === 'properties' && <FmchProperties key={s.id} s={s} power={f.has('power')} />}
+      {shown === 'files' && <FmchFiles key={s.id} s={s} />}
       {shown === 'settings' && <SettingsTab s={s} />}
     </>
   )
@@ -273,83 +285,6 @@ function SettingsTab({ s }: { s: FmchServer }) {
         />
       )}
     </>
-  )
-}
-
-/** The server's console, polled while open (new lines only, from the last one seen). */
-function FmchConsole({ s, command, onFail }: { s: FmchServer; command: boolean; onFail: (e: unknown) => void }) {
-  const [lines, setLines] = useState<FmchConsoleLine[]>([])
-  const [cmd, setCmd] = useState('')
-  const last = useRef(0)
-  const box = useRef<HTMLDivElement>(null)
-  const stopped = useRef(false)
-
-  useEffect(() => {
-    stopped.current = false
-    let pulling = false
-    const pull = async () => {
-      // One request at a time; a line already shown (an overlapping answer) is never added twice.
-      if (pulling || stopped.current) return
-      pulling = true
-      try {
-        const more = (await api.fmch.console(s.id, last.current)).filter((l) => l.seq > last.current)
-        if (more.length) {
-          last.current = more[more.length - 1].seq
-          setLines((l) => {
-            const top = l.at(-1)?.seq ?? 0
-            return [...l, ...more.filter((x) => x.seq > top)].slice(-500)
-          })
-        }
-      } catch (e) {
-        stopped.current = true
-        onFail(e)
-      } finally {
-        pulling = false
-      }
-    }
-    void pull()
-    const id = window.setInterval(() => void pull(), 1500)
-    return () => {
-      stopped.current = true
-      window.clearInterval(id)
-    }
-  }, [s.id, onFail])
-
-  useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight
-  }, [lines])
-
-  const canType = command && s.status === 'online'
-  const send = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!cmd.trim()) return
-    try {
-      await api.fmch.command(s.id, cmd)
-      setCmd('')
-    } catch (err) {
-      onFail(err)
-    }
-  }
-
-  return (
-    <div className="fmch-console">
-      <div className="console sv-console" ref={box}>
-        {lines.length === 0 ? <div className="empty-log">{t('servers.fmch.consoleEmpty')}</div> : lines.map((l) => <div key={l.seq}>{l.text}</div>)}
-      </div>
-      <form className="sv-cmd" onSubmit={(e) => void send(e)}>
-        <span className="mono faint">/</span>
-        <input
-          className="input mono"
-          placeholder={!command ? t('servers.fmch.notYet') : canType ? t('servers.console.commandHint') : t('servers.console.commandOffline')}
-          disabled={!canType}
-          value={cmd}
-          onChange={(e) => setCmd(e.target.value)}
-        />
-        <button className="btn primary" disabled={!canType || !cmd.trim()}>
-          <Send /> {t('servers.console.send')}
-        </button>
-      </form>
-    </div>
   )
 }
 

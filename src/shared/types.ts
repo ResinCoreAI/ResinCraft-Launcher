@@ -4893,6 +4893,7 @@ export type FmchErrorCode =
   | 'notAvailableYet'
   | 'notOurs'
   | 'nameMismatch'
+  | 'tooLarge'
   | 'api'
 
 export interface FmchAccount {
@@ -4914,7 +4915,8 @@ export interface FmchStatus {
   /** It's a Microsoft account, so FMCH can make an account for it (createAccount); others link their own. */
   canCreate?: boolean
   linked?: FmchAccount | null
-  /** Which of FMCH's features work through the relay; missing ones count as on (a relay from before the list). */
+  /** Which of FMCH's features work through the relay; missing ones count as on (a relay from before the list), except
+   * the newer ones (files, fileDelete, properties, players), which count as off. */
   features?: FmchFeatures
 }
 
@@ -4928,10 +4930,12 @@ export interface FmchFeatures {
   power?: boolean
   earnLink?: boolean
   createAccount?: boolean
-  /** Newer ones, for an FMCH server's tabs: off unless the relay says `true` (FMCH's partner API has none of them yet). */
+  /** Newer ones, for an FMCH server's tabs: off unless the relay says `true` (an older relay doesn't list them). */
   players?: boolean
   properties?: boolean
   files?: boolean
+  /** Deleting files: FMCH doesn't offer it yet (the relay answers `fmch:notAvailableYet:fileDelete`). */
+  fileDelete?: boolean
 }
 
 /** One create field: FMCH's choices, or its range (each missing when FMCH didn't say). */
@@ -5011,8 +5015,61 @@ export interface FmchServer {
 }
 
 export interface FmchConsoleLine {
+  /** Only ever increases (unique across the relay, so it can be large). */
   seq: number
   text: string
+}
+
+/** One console poll. `connected` false: the relay is still opening FMCH's console socket (the first answer or two). */
+export interface FmchConsoleReply {
+  lines: FmchConsoleLine[]
+  connected: boolean
+  state?: 'online' | 'offline' | 'starting' | 'stopping' | null
+  stats?: FmchServerStats | null
+}
+
+/** The server's usage from FMCH's console socket; each part only when FMCH sent it. */
+export interface FmchServerStats {
+  memoryBytes?: number | null
+  memoryLimitBytes?: number | null
+  cpuPercent?: number | null
+  diskBytes?: number | null
+  uptimeMs?: number | null
+  networkRxBytes?: number | null
+  networkTxBytes?: number | null
+}
+
+export type FmchPowerAction = 'start' | 'stop' | 'restart' | 'kill'
+
+/** A file or folder on an FMCH server; `path` is absolute (`/mods/x.jar`), `modified` in unix seconds. */
+export interface FmchFileEntry {
+  name: string
+  path: string
+  dir: boolean
+  size?: number | null
+  modified?: number | null
+  mime?: string | null
+}
+
+export interface FmchFileList {
+  directory: string
+  page: number
+  perPage: number
+  entries: FmchFileEntry[]
+  total?: number | null
+  hasMore: boolean
+}
+
+export interface FmchFileText {
+  path: string
+  content: string
+  size: number
+}
+
+export interface FmchUploaded {
+  name: string
+  bytes: number
+  sha256: string
 }
 
 export interface FmchCredits {
@@ -5035,11 +5092,31 @@ export interface FmchApi {
   /** `confirmName`: the name the player typed, which must be the server's. FMCH deletes only servers made in ResinCraft
    * (`fmch:notOurs`). */
   delete(id: string, confirmName: string): Promise<void>
+  /** Kill stops at once without saving (data may be lost). */
+  power(id: string, action: FmchPowerAction): Promise<void>
   start(id: string): Promise<void>
   stop(id: string): Promise<void>
-  /** Lines after `after` (0 = recent ones). */
-  console(id: string, after?: number): Promise<FmchConsoleLine[]>
+  /** Lines after `after` (0 = recent ones), whether the console is connected yet, and the server's state and usage. */
+  console(id: string, after?: number): Promise<FmchConsoleReply>
+  /** One line, up to 512 characters. */
   command(id: string, command: string): Promise<void>
+
+  // Files on the server, through the relay. Paths are absolute ('/', '/mods', '/server.properties').
+  /** One page of a folder (page 1 first), sorted by name; up to 500 a page. */
+  files(id: string, directory?: string, page?: number, perPage?: number): Promise<FmchFileList>
+  /** A text file up to 2 MiB (`fmch:tooLarge` past it). */
+  readFile(id: string, path: string): Promise<FmchFileText>
+  writeFile(id: string, path: string, content: string): Promise<void>
+  mkdir(id: string, root: string, name: string): Promise<void>
+  /** `from` and `to` relative to `root`. */
+  rename(id: string, root: string, from: string, to: string): Promise<void>
+  /** Names in `root`. FMCH doesn't offer this yet (`fmch:notAvailableYet:fileDelete`). */
+  deleteFiles(id: string, root: string, files: string[]): Promise<void>
+  /** Opens a file dialog (`title`; `jars` offers only .jar files) and streams the picked file (up to 100 MiB) into
+   * `directory`. Null when cancelled. */
+  upload(id: string, directory: string, title: string, jars?: boolean): Promise<FmchUploaded | null>
+  /** Opens a save dialog (`title`) and streams the file there (up to 256 MiB). Where it went, or null when cancelled. */
+  download(id: string, path: string, title: string): Promise<string | null>
   credits(): Promise<FmchCredits>
   /** A one-time link to FMCH's credit page that signs the player in there; credits are earned on FMCH's site. */
   earn(): Promise<string>

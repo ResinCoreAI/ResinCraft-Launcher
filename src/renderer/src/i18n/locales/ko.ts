@@ -9,6 +9,7 @@ import resinacc from './resinacc/ko'
 import streaming from './streaming/ko'
 import fmchlink from './fmchlink/ko'
 import fmchui from './fmchui/ko'
+import fmchtools from './fmchtools/ko'
 import commfiles from './commfiles/ko'
 import devmods from './devmods/ko'
 
@@ -31,6 +32,8 @@ const dict: Dict = {
   ...fmchlink,
   // FreeMcHosting in the Servers page (./fmchui).
   ...fmchui,
+  // A FreeMcHosting server's tools (./fmchtools).
+  ...fmchtools,
   // Posting several files at once (./commfiles).
   ...commfiles,
   // Dev mods on the Admin page (./devmods).

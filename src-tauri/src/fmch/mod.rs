@@ -1,7 +1,8 @@
 //! FreeMcHosting (FMCH) in the launcher: link an FMCH account to the ResinCraft account, list, create and delete FMCH
-//! servers and see the credit balance. Behind the `fmchPreview` setting (off by default). Start/stop, the console, a
-//! signed-in earn-credits link and accounts made for Microsoft players stay off until FMCH offers them (the relay's
-//! `features`; the UI greys them out).
+//! servers, start, stop, restart and kill them, their console and commands, their files (browse, read and write text,
+//! upload and download through a file on this PC, new folders, renames) and the credit balance. Behind the
+//! `fmchPreview` setting (off by default). What FMCH doesn't offer yet (deleting files, a signed-in earn-credits link,
+//! accounts made for Microsoft players) stays off (the relay's `features`; the UI greys them out).
 //!
 //! Every call goes through ResinCraft Relay (`RelayClient`, relay.rs): the relay is FMCH's OAuth client and holds the
 //! partner key and players' FMCH tokens, so this open-source launcher never has any of them. The relay knows the
@@ -29,7 +30,7 @@ use crate::core::paths;
 use crate::core::router::{done, json, Args};
 use crate::player::accounts;
 
-use client::{CreateServer, Features, FmchAccount, FmchClient, FmchError, FmchServer};
+use client::{CreateServer, Features, FmchAccount, FmchClient, FmchError, FmchServer, PowerAction, PER_PAGE_MAX, TEXT_MAX, UPLOAD_MAX};
 use mock::MockClient;
 use relay::RelayClient;
 
@@ -327,11 +328,15 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
-        "fmch:start" | "fmch:stop" => {
+        "fmch:power" | "fmch:start" | "fmch:stop" => {
             let (owner, tok) = token(mode).await?;
             let id: String = args.get(0)?;
-            let r = if channel == "fmch:start" { c.start(&tok, &id).await } else { c.stop(&tok, &id).await };
-            match r {
+            let action = match channel {
+                "fmch:start" => PowerAction::Start,
+                "fmch:stop" => PowerAction::Stop,
+                _ => args.get(1)?,
+            };
+            match c.power(&tok, &id, action).await {
                 Ok(()) => done(),
                 Err(e) => Err(fail(&owner, e).await),
             }
@@ -341,7 +346,7 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
             let id: String = args.get(0)?;
             let after: Option<u64> = args.get(1)?;
             match c.console(&tok, &id, after.unwrap_or(0)).await {
-                Ok(lines) => json(lines),
+                Ok(reply) => json(reply),
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
@@ -349,11 +354,120 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
             let (owner, tok) = token(mode).await?;
             let id: String = args.get(0)?;
             let command: String = args.get(1)?;
-            if command.trim().is_empty() {
+            // One line, as the relay takes it.
+            let command = command.lines().next().unwrap_or_default().trim().to_string();
+            if command.is_empty() {
                 return done();
+            }
+            if command.chars().count() > 512 {
+                return Err(FmchError::TooLarge.into());
             }
             match c.command(&tok, &id, &command).await {
                 Ok(()) => done(),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:files" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let dir: Option<String> = args.get(1)?;
+            let page: Option<u32> = args.get(2)?;
+            let per_page: Option<u32> = args.get(3)?;
+            match c.files(&tok, &id, dir.as_deref().unwrap_or("/"), page.unwrap_or(1), per_page.unwrap_or(100).min(PER_PAGE_MAX)).await {
+                Ok(list) => json(list),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:readFile" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let path: String = args.get(1)?;
+            match c.read_file(&tok, &id, &path).await {
+                Ok(f) => json(f),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:writeFile" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let path: String = args.get(1)?;
+            let content: String = args.get(2)?;
+            if content.len() > TEXT_MAX {
+                return Err(FmchError::TooLarge.into());
+            }
+            match c.write_file(&tok, &id, &path, &content).await {
+                Ok(()) => done(),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:mkdir" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let root: String = args.get(1)?;
+            let name: String = args.get(2)?;
+            match c.mkdir(&tok, &id, &root, &name).await {
+                Ok(()) => done(),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:rename" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let root: String = args.get(1)?;
+            let from: String = args.get(2)?;
+            let to: String = args.get(3)?;
+            match c.rename(&tok, &id, &root, &from, &to).await {
+                Ok(()) => done(),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:deleteFiles" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let root: String = args.get(1)?;
+            let files: Vec<String> = args.get(2)?;
+            match c.delete_files(&tok, &id, &root, &files).await {
+                Ok(()) => done(),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        // A file from this PC (the player picks it; `title` is the dialog's title in the player's language, `jars`
+        // offers only .jar files) into a folder on the server. Null when the player cancels.
+        "fmch:upload" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let dir: String = args.get(1)?;
+            let title: Option<String> = args.get(2)?;
+            let jars: Option<bool> = args.get(3)?;
+            let filters: &[crate::core::shell::Filter] = if jars == Some(true) { &[("Java archive", &["jar"])] } else { &[] };
+            let Some(local) = crate::core::shell::pick_file(title.as_deref().unwrap_or("Upload a file"), filters).await? else {
+                return json(Value::Null);
+            };
+            // Over the relay's limit: refused here, before anything is sent.
+            if tokio::fs::metadata(&local).await?.len() > UPLOAD_MAX {
+                return Err(FmchError::TooLarge.into());
+            }
+            let name = local.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = client::file_name(&name)?;
+            match c.upload(&tok, &id, &dir, &name, &local).await {
+                Ok(up) => json(jv!({ "name": name, "bytes": up.bytes, "sha256": up.sha256 })),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        // A file on the server to where the player picks on this PC (`title` as for uploads). Where it went, or null.
+        "fmch:download" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let path: String = args.get(1)?;
+            let title: Option<String> = args.get(2)?;
+            let path = client::server_path(&path)?;
+            let name = path.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or("download");
+            let default = crate::core::shell::downloads_dir().join(name);
+            let Some(dest) = crate::core::shell::save_file(title.as_deref().unwrap_or("Save the file"), &default, &[]).await? else {
+                return json(Value::Null);
+            };
+            match c.download(&tok, &id, &path, &dest).await {
+                Ok(_) => json(dest.display().to_string()),
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
