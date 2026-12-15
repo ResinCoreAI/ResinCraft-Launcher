@@ -2688,6 +2688,8 @@ export interface ChatSync {
   voiceOn?: boolean
   /** Shared instances the account is in: share id → newest revision (a newer one than a copy has is pulled at once). */
   shares?: Record<string, number>
+  /** Each share's page version and newest news (sharePageState.ts). */
+  sharePages?: SharePagesSync
   /** Invites to shared instances waiting for an answer. */
   shareInvites?: number
 }
@@ -4701,6 +4703,8 @@ export interface ResinApi {
   ownerReports: OwnerReportsApi
   /** The tray menu's recent games (tray.rs). */
   tray: TrayApi
+  /** A shared instance's server page, news, the public instances list and owner tools (sharing/page.rs). */
+  sharePage: SharePageApi
   /** FreeMcHosting servers (fmch/), behind Settings' fmchPreview. Errors are `fmch:<code>` (see FmchErrorCode). */
   fmch: FmchApi
   /** Streamers' Twitch and YouTube chat and alerts over the game and in OBS (src-tauri/src/stream). */
@@ -4769,8 +4773,9 @@ export interface ResinApi {
 // ---------- Shared instances (src-tauri/src/sharing, relay instshare.rs) ----------
 
 /** What a role may do: content (mods, packs = resource packs and shaders, configs, version = Minecraft and loader,
- * worlds) and members (invite, kick, roles = change roles and make custom ones). */
-export type SharedPerm = 'mods' | 'packs' | 'configs' | 'version' | 'worlds' | 'invite' | 'kick' | 'roles' | 'reports'
+ * worlds), members (invite, kick, roles = change roles and make custom ones), crash reports (reports) and the share's
+ * own page (page = its server page and pictures, news = post, edit and delete news). */
+export type SharedPerm = 'mods' | 'packs' | 'configs' | 'version' | 'worlds' | 'invite' | 'kick' | 'roles' | 'reports' | 'page' | 'news'
 /** "owner", "editor", "viewer" or a custom role's id (`c-…`). */
 export type SharedRole = string
 export interface SharedCustomRole {
@@ -5036,6 +5041,171 @@ export interface SharedInstApi {
   onRelay(revs: Record<string, number>): Promise<string[]>
   /** A shared copy changed (updated, published, its share changed). */
   changed(cb: (e: { instanceId: string }) => void): () => void
+}
+
+// ---------- A shared instance's server page, news and public listing (src-tauri/src/sharing/page.rs) ----------
+
+export type SharePageButtonKind = 'discord' | 'website' | 'tiktok' | 'youtube' | 'store' | 'other'
+export interface SharePageButton {
+  label: string
+  /** http or https only (the relay refuses anything else, and the page opens nothing else). */
+  url: string
+  kind: SharePageButtonKind
+}
+export interface SharePageGalleryItem {
+  /** The relay's image id. */
+  img: string
+  caption: string
+  /** Its address (from the engine). */
+  url?: string | null
+}
+/** A server page as the owner keeps it. */
+export interface SharePageFields {
+  title: string
+  short: string
+  /** Markdown. */
+  long: string
+  banner: string | null
+  icon: string | null
+  gallery: SharePageGalleryItem[]
+  buttons: SharePageButton[]
+  /** "", "host" or "host:port": Play joins it. */
+  server: string
+}
+export interface SharePageData extends SharePageFields {
+  /** `long` as the relay's sanitized HTML (shown through SafeHtml). */
+  longHtml: string
+  /** Unix seconds. */
+  updated: number
+  bannerUrl?: string | null
+  iconUrl?: string | null
+}
+export interface ShareNewsPost {
+  id: string
+  title: string
+  /** Markdown. */
+  body: string
+  /** `body` as the relay's sanitized HTML. */
+  bodyHtml: string
+  image: string | null
+  imageUrl?: string | null
+  /** Unix seconds. */
+  at: number
+  edited: number | null
+  by: string
+  byName: string
+}
+/** The categories a public instance can be in (the relay's keys). */
+export const SHARE_CATEGORIES = ['survival', 'creative', 'modded', 'pvp', 'rpg', 'skyblock', 'minigames', 'tech', 'magic', 'adventure', 'building', 'other'] as const
+export type ShareCategory = (typeof SHARE_CATEGORIES)[number]
+export type ShareReportReason = 'spam' | 'abuse' | 'scam' | 'nsfw' | 'other'
+/** A share's public listing (only its owner changes it). */
+export interface SharePublicSettings {
+  listed: boolean
+  joinable: boolean
+  joinRole: SharedRole
+  joinRoleName?: string
+  category: ShareCategory
+  tags: string[]
+  blurb: string
+  /** An admin hid it from the list (with a note). Members only. */
+  hidden?: boolean
+  hiddenNote?: string
+}
+export interface SharePageAnswer {
+  id: string
+  name: string
+  mc: string
+  loader: string
+  members: number
+  ownerName: string
+  rev: number
+  /** False for someone looking at a public share they aren't in. */
+  member: boolean
+  role: SharedRole | null
+  roleName: string | null
+  can: { page: boolean; news: boolean; public: boolean }
+  page: SharePageData
+  /** Newest first. */
+  news: ShareNewsPost[]
+  public: SharePublicSettings
+  /** Bumps with every page or news change (the chat sync's `sharePages[id].v`). */
+  ver: number
+  img: string
+  /** The absolute address the share's image ids go after. */
+  imgBase: string
+}
+export interface SharePublicItem {
+  id: string
+  name: string
+  title: string
+  short: string
+  blurb: string
+  category: ShareCategory
+  tags: string[]
+  mc: string
+  loader: string
+  members: number
+  icon: string | null
+  banner: string | null
+  iconUrl?: string | null
+  bannerUrl?: string | null
+  img: string
+  server: string
+  joinable: boolean
+  member: boolean
+  ownerName: string
+  updated: number
+}
+export interface SharePublicList {
+  items: SharePublicItem[]
+  total: number
+  categories: string[]
+}
+export type SharePublicSort = 'members' | 'new' | 'updated'
+export interface ShareImageUpload {
+  img: string
+  mime: string
+  width: number
+  height: number
+  size: number
+  url: string | null
+}
+export interface SharePackImport {
+  rev: number
+  added: number
+  removed: number
+  changed: number
+  refs: number
+  blobs: number
+  skipped: { path: string; why: string }[]
+  pack: { name: string; version: string }
+  mc: string
+  loader: string
+  loaderVersion: string
+}
+/** The chat sync's `sharePages`: each share's page version and its newest news post (unix seconds, 0: none). */
+export type SharePagesSync = Record<string, { v: number; news: number }>
+export interface SharePageApi {
+  /** A share's server page and news (members; anyone signed in for a public share). */
+  get(shareId: string): Promise<SharePageAnswer>
+  save(shareId: string, page: SharePageFields): Promise<{ ok: boolean; ver: number; page: SharePageData }>
+  /** Picks a picture and uploads it for the page (null: the picker was closed). */
+  pickImage(shareId: string, kind: 'banner' | 'icon' | 'gallery' | 'news'): Promise<ShareImageUpload | null>
+  newsPost(shareId: string, title: string, body: string, image: string | null): Promise<{ ok: boolean; post: ShareNewsPost; ver: number }>
+  newsEdit(shareId: string, postId: string, title: string, body: string, image: string | null): Promise<{ ok: boolean; post: ShareNewsPost; ver: number }>
+  newsDelete(shareId: string, postId: string): Promise<{ ok: boolean; ver: number }>
+  publicSet(shareId: string, settings: Omit<SharePublicSettings, 'hidden' | 'hiddenNote' | 'joinRoleName'>): Promise<{ ok: boolean; public: SharePublicSettings }>
+  publicList(query: string, category: ShareCategory | '', sort: SharePublicSort, offset: number): Promise<SharePublicList>
+  /** Joins a public share: the new copy (or the one this PC has). */
+  publicJoin(shareId: string): Promise<Instance>
+  report(shareId: string, reason: ShareReportReason, text: string): Promise<{ ok: boolean }>
+  /** Picks a .mrpack and sends it to the share (null: the picker was closed). */
+  importPack(instanceId: string, mode: 'replace' | 'merge', note: string): Promise<SharePackImport | null>
+  /** Opens a one-time sign-in link to the relay's web dashboard in the browser. */
+  webLink(shareId: string): Promise<void>
+  /** Opens an http(s) link from a server page in the browser. */
+  openLink(url: string): Promise<void>
 }
 
 // ---------- FreeMcHosting (fmch/) ----------

@@ -2,6 +2,7 @@
 // SteveMines's share with you as an editor and a couple of changes of your own; Alex_Builds has invited you to
 // another one (Library page). 25 seconds after the Share tab first opens, Steve publishes an update, which the
 // preview takes in at once like a launcher that's online would.
+import { mockPublicSharesAdmin, setMockShareAdopter } from './mock-sharepage'
 import type { Instance, SharedCustomRole, SharedDetails, SharedDiff, SharedInfo, SharedInstApi, SharedLink, SharedPerm, SharedRemovedCopy, SharedSync, SharedWorld } from '@shared/types'
 
 const ME = '8667ba71b85a4004af54457a9734eed7'
@@ -11,8 +12,8 @@ const NAMES: Record<string, string> = { [ME]: 'Puirkle', [STEVE]: 'SteveMines', 
 /** Friend codes in the preview: Alex's, typed as ALEX-CODE would be ABCD-EF23. */
 const FRIEND_CODES: Record<string, string> = { ABCDEF23: ALEX }
 const cleanCode = (typed: string) => typed.replace(/^[sS]-/, '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
-const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles', 'reports']
-const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds']
+const PERMS: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'invite', 'kick', 'roles', 'reports', 'page', 'news']
+const EDITOR: SharedPerm[] = ['mods', 'packs', 'configs', 'version', 'worlds', 'page', 'news']
 
 const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))
 const now = () => Math.floor(Date.now() / 1000)
@@ -569,6 +570,15 @@ export function mockSharedInst(getInstances: () => Instance[], addInstance: (i: 
       return () => listeners.delete(cb)
     }
   }
+  // Joining a public instance (mock-sharepage.ts) adds a copy here, like a download.
+  setMockShareAdopter(async (sid, name, role, mc, loader) => {
+    shares[sid] ??= { id: sid, name, owner: STEVE, ownerName: '', rev: 3, role, roleName: role, perms: permsOf(role, []) ?? [], roles: [], members: [{ uuid: ME, name: NAMES[ME], role, roleName: role, joined: now(), online: true }], invites: [], revisions: [{ rev: 3, by: STEVE, byName: '', at: now() - 3600, note: '', added: 40, removed: 0, changed: 0, base: false }], events: [] }
+    const inst: Instance = { id: `${sid.slice(0, 8)}-${Date.now().toString(36)}`, name, mcVersion: mc, loader, loaderVersion: '', color: '#93c5fd', createdAt: Date.now(), playtime: 0 } as Instance
+    addInstance(inst)
+    copies[inst.id] = { link: { instanceId: inst.id, share: sid, name, role, rev: 3, pending: false, removed: false, conflicts: [] }, local: { files: [] }, worlds: [], base: `${mc} ${loader}`, files: 40 }
+    changed(inst.id)
+    return wait(inst, 1500)
+  })
   return self
 }
 
@@ -579,6 +589,7 @@ const ADMIN_SHARES = [
   { id: '78c14f82992f6a69', name: '1.20.1', owner: ALEX, ownerName: 'Alex_Builds', rev: 1, members: 2, blobs: 0, bytes: 0, created: Math.floor(Date.now() / 1000) - 3600, updated: Math.floor(Date.now() / 1000) - 3600, code: false, onLeave: 'keep' }
 ]
 export function mockSharesAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
+  if (path === '/api/shares/public' || path.startsWith('/api/shares/public/')) return mockPublicSharesAdmin(method, path, b)
   if (method === 'POST' && path === '/api/shares/delete') {
     const i = ADMIN_SHARES.findIndex((s) => s.id === b.id)
     if (i < 0) throw new Error("The relay refused: there's no such shared instance")

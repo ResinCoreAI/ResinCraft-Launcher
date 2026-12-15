@@ -592,6 +592,21 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
     shareLocks: { list: fn('shareLocks:list'), set: fn('shareLocks:set') },
     ownerReports: { target: fn('ownerReports:target'), preview: fn('ownerReports:preview'), send: fn('ownerReports:send'), call: fn('ownerReports:call') },
     tray: { show: fn('tray:show'), onPlay: on('trayPlay') },
+    sharePage: {
+      get: fn('sharePage:get'),
+      save: fn('sharePage:save'),
+      pickImage: fn('sharePage:pickImage'),
+      newsPost: fn('sharePage:newsPost'),
+      newsEdit: fn('sharePage:newsEdit'),
+      newsDelete: fn('sharePage:newsDelete'),
+      publicSet: fn('sharePage:publicSet'),
+      publicList: fn('sharePage:publicList'),
+      publicJoin: fn('sharePage:publicJoin'),
+      report: fn('sharePage:report'),
+      importPack: fn('sharePage:importPack'),
+      webLink: fn('sharePage:webLink'),
+      openLink: fn('sharePage:openLink')
+    },
     migrate: { scan: fn('migrate:scan'), scanFolder: fn('migrate:scanFolder'), size: fn('migrate:size'), import: fn('migrate:import') },
     on: { task: on('task'), game: on('game'), friends: on('friends'), log: on('log'), login: on('login'), server: on('server'), serverLog: on('serverLog'), serverRequests: on('serverRequests'), joinAnswered: on('joinAnswered'), joinStates: on('joinStates'), gameCrash: on('gameCrash'), gameRestart: on('gameRestart'), liveMods: on('liveMods'), liveModFailed: on('liveModFailed'), modDeps: on('modDeps'), threats: on('threats'), sandboxBlocked: on('sandboxBlocked'), sandboxSkipped: on('sandboxSkipped'), gameWindow: on('gameWindow'), update: on('update'), listChanged: on('listChanged'), remote: on('remote'), remoteAction: on('remoteAction'), remoteViewPush: on('remoteViewPush'), remoteViewGone: on('remoteViewGone'), openFile: on('openFile'), openLink: on('openLink'), memoryTrim: on('memoryTrim'), chatOpen: on('chatOpen'), screenShare: on('screenShare'), screenAudio: on('screenAudio') }
   } as ResinApi
