@@ -31,6 +31,7 @@ import { mockShare } from './mock-send'
 import { mockSharedInst } from './mock-sharedinst'
 import { mockOwnerReports } from './mock-ownerreports'
 import { mockSharePage } from './mock-sharepage'
+import { mockShareLinks } from './mock-sharelinks'
 import { mockStream } from './mock-stream'
 import { mockMsLogin, mockResinAccounts } from './mock-resin'
 import { engineError } from './i18n'
@@ -439,7 +440,8 @@ export function mockApi(): ResinApi {
       sound: async (name) => mockSounds.get(name) ?? null,
       gameTexture: async () => null,
       pendingOpen: async () => null,
-      pendingLink: async () => null,
+      // The preview's stand-in for a link that started the launcher: ?link=resincraft://… in the address.
+      pendingLink: async () => new URLSearchParams(location.search).get('link'),
       copyPng: async () => {},
       savePng: async (name) => `C:\\Users\\you\\Downloads\\${name}.png`,
       discordPage: async () => {},
@@ -1055,6 +1057,7 @@ export function mockApi(): ResinApi {
     // Crash reports to an owner, locked files and the tray (mock-ownerreports.ts), over the shares above.
     ...mockOwnerReports(() => import('./api').then((m) => m.api.sharedInst.links())),
     sharePage: mockSharePage(),
+    shareLinks: mockShareLinks(() => import('./api').then((m) => m.api)),
     on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: (cb) => {
         modDepsListeners.add(cb)
         return () => void modDepsListeners.delete(cb)

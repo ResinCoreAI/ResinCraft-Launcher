@@ -14,6 +14,7 @@
 //! changes are never sent), and files changed on both sides take the shared one, with this copy's saved under
 //! `shared-conflicts/` in the instance folder.
 
+pub mod links;
 pub mod locks;
 pub mod model;
 pub mod ownerreports;

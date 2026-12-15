@@ -10,6 +10,8 @@ import { useStore } from '../../store'
 import { currentLanguage } from '../../i18n'
 import { FileImage } from './ChatMedia'
 import { modLinkOf } from './Embeds'
+import { shareLinkOf } from '../../shareLinks'
+import { askJoinShare } from '../ShareLinks'
 import { EMOJI_TOKEN_AT } from './chatEmoji'
 
 type Emoji = Map<string, string>
@@ -48,7 +50,10 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
         e.preventDefault()
         // A mod's share link opens its page here in the launcher, not the website in a browser.
         const mod = modLinkOf(href)
+        // A shared instance's share link: "Join …?" here, not its page in the browser.
+        const share = mod ? undefined : shareLinkOf(href)
         if (mod) go({ page: 'discover', project: mod.id })
+        else if (share) askJoinShare(share)
         else void api.app.openExternal(href)
       }}
     >

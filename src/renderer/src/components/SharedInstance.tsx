@@ -889,6 +889,7 @@ function ShareCode({ inst, info, run, busy, choices }: { inst: Instance; info: S
   const share = info.share!
   const custom = share.roles
   const copy = useCopy()
+  const { toast } = useStore()
   const code = share.code
   const role = share.codeRole ?? 'viewer'
   const make = (r: SharedRole, reset: boolean) => run('code', () => api.sharedInst.shareCode(inst.id, true, r, reset), reset && code ? t('sharedInst.code.renewed') : undefined)
@@ -903,6 +904,9 @@ function ShareCode({ inst, info, run, busy, choices }: { inst: Instance; info: S
         <>
           <button className="btn ghost si-code-value" title={t('sharedInst.code.copy')} onClick={() => void copy(code, t('sharedInst.code.copied'))}>
             <span className="mono">{code}</span> <Copy />
+          </button>
+          <button className="btn ghost" title={t('shareLink.copyHint')} onClick={() => void api.shareLinks.link(code).then((url) => copy(url, t('shareLink.copied')), (e) => toast(bad(e), 'error'))}>
+            <Link2 /> {t('shareLink.copy')}
           </button>
           <select className="select" value={role} aria-label={t('sharedInst.code.role')} disabled={!!busy} onChange={(e) => void make(e.target.value, false)}>
             {choices.map((r) => (

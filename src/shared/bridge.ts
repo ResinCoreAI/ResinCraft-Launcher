@@ -591,6 +591,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       changed: on('sharedInst:changed')
     },
     shareLocks: { list: fn('shareLocks:list'), set: fn('shareLocks:set') },
+    shareLinks: { preview: fn('shareLinks:preview'), link: fn('shareLinks:link') },
     ownerReports: { target: fn('ownerReports:target'), preview: fn('ownerReports:preview'), send: fn('ownerReports:send'), call: fn('ownerReports:call') },
     tray: { show: fn('tray:show'), onPlay: on('trayPlay') },
     sharePage: {

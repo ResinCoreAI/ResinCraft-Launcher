@@ -1,0 +1,70 @@
+/* Share links for shared instances (components/ShareLinks.tsx): the chat card, over the mod card's look (chat.css),
+ * with the server page's banner on top when it has one; and the "Join …?" confirm. */
+.chat-embed.share-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.chat-embed.share-card.gone {
+  flex-direction: row;
+  border-left-color: var(--border-strong);
+}
+.share-card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.share-card-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--surface-3);
+}
+.share-card-facts {
+  font-size: 12px;
+}
+.chat-modcard-title:disabled {
+  color: var(--text-dim);
+  cursor: default;
+}
+
+.share-confirm {
+  display: grid;
+  gap: 12px;
+}
+.share-confirm p {
+  margin: 0;
+}
+.share-confirm-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.share-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.share-confirm-head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.share-confirm-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.share-confirm-icon.blank {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}

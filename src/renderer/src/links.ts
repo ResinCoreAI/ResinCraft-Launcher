@@ -4,6 +4,8 @@
  *   resincraft://join/<address>?name=<name>&edition=bedrock   a server: Quick join opens with it ready to add
  *   resincraft://friend/<code>                                 a friend's world: the invite code is filled in
  *   resincraft://mod/<project id>                              a mod or modpack: its page in Discover, to install
+ *   resincraft://share/<share code>                            a shared instance's share link (shareLinks.ts):
+ *                                                              "Join …?" first, then it joins by the code
  *   resincraft://open                                          just brings ResinCraft to the front (the website's
  *                                                              /open page, from the Discord status button)
  *   resincraft://play/<instance id>                            a desktop shortcut: the instance starts. The engine
@@ -11,11 +13,14 @@
  *                                                              argument and never accepts it as a real link.
  */
 
+import { cleanShareCode } from './shareLinks'
+
 export type LinkTarget =
   | { kind: 'join'; address: string; name: string; edition: 'java' | 'bedrock' }
   | { kind: 'friend'; code: string }
   | { kind: 'play'; id: string }
   | { kind: 'mod'; id: string }
+  | { kind: 'share'; code: string }
   | { kind: 'open' }
 
 const SCHEME = 'resincraft://'
@@ -48,6 +53,12 @@ export function parseLink(url: string): LinkTarget | undefined {
       // A project id as the launcher writes it: bare (Modrinth) or with its source ("cf:238222", "gh:owner/repo").
       const id = value.trim()
       return /^[a-z]{2,10}:[\w.\-/]{1,100}$|^[\w.\-]{1,100}$/i.test(id) && !id.includes('..') ? { kind: 'mod', id } : undefined
+    }
+    case 'share': {
+      // One share code (S-ABCD-EF23, as typed), nothing after it.
+      if (parts.length !== 1) return undefined
+      const code = cleanShareCode(value)
+      return code ? { kind: 'share', code } : undefined
     }
     case 'open':
       return { kind: 'open' }

@@ -3,6 +3,7 @@ import type { Dict } from '..'
 import sharedinst from './sharedinst/ja'
 import ownerreports from './ownerreports/ja'
 import sharepage from './sharepage/ja'
+import sharelinks from './sharelinks/ja'
 import modsettings from './modsettings/ja'
 import crashfix from './crashfix/ja'
 import safety from './safety/ja'
@@ -23,6 +24,8 @@ const dict: Dict = {
   ...ownerreports,
   // Server pages, news and public instances (./sharepage).
   ...sharepage,
+  // Share links for shared instances (./sharelinks).
+  ...sharelinks,
   // Mod settings (./modsettings).
   ...modsettings,
   // The crash fixer's new parts (./crashfix).

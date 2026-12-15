@@ -2,8 +2,10 @@
 import type { MigrateApi } from './migrate'
 import type { StreamApi } from './stream'
 import type { OwnerReportsApi, ShareLocksApi, TrayApi } from './ownerreports'
+import type { ShareLinksApi } from './sharelinks'
 export type * from './stream'
 export type * from './ownerreports'
+export type * from './sharelinks'
 
 export type LoaderType = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge' | 'liteloader' | 'horizon' | 'legacyfabric' | 'ornithe'
 /** `world`: a map from CurseForge's Worlds, unpacked into saves/ (see `content.installWorld`). */
@@ -4699,6 +4701,8 @@ export interface ResinApi {
   sharedInst: SharedInstApi
   /** Files of a shared instance only some roles or players get (sharing/locks.rs). */
   shareLocks: ShareLocksApi
+  /** Share links for shared instances: a share code as a link, and its chat card (sharing/links.rs). */
+  shareLinks: ShareLinksApi
   /** Crash reports to a shared instance's or a pack server's owner (sharing/ownerreports.rs). */
   ownerReports: OwnerReportsApi
   /** The tray menu's recent games (tray.rs). */

@@ -81,6 +81,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("sharedInst", _) => crate::sharing::handle(channel, args).await,
         // Files of a shared instance only some roles or players get (sharing/locks.rs).
         ("shareLocks", _) => crate::sharing::locks::handle(channel, args).await,
+        // Share links for shared instances: a share code as a link, and its card (sharing/links.rs).
+        ("shareLinks", _) => crate::sharing::links::handle(channel, args).await,
         // Crash reports to a shared instance's or a pack server's owner (sharing/ownerreports.rs).
         ("ownerReports", _) => crate::sharing::ownerreports::handle(channel, args).await,
         // The tray menu's recent games (tray.rs).

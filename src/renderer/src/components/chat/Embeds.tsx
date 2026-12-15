@@ -1,6 +1,6 @@
 // Cards under a chat message: a ResinCraft Relay server address in the text (copy it, or join it from Quick join), a
-// Store item someone shared, a mod or modpack share link (its card, as Discord shows it), and image links. Images
-// load only when clicked, so the site they're on doesn't see who's looking until then.
+// Store item someone shared, a mod or modpack share link (its card, as Discord shows it), a shared instance's share
+// link (its card with Join, ShareLinks.tsx), and image links. Images load only when clicked, so the site they're on doesn't see who's looking until then.
 import { useEffect, useState } from 'react'
 import { Copy, ExternalLink, Image as ImageIcon, Package, Play, Server, ShoppingBag } from 'lucide-react'
 import type { ChatEmbed, ChatMessage, ProjectHit } from '@shared/types'
@@ -9,6 +9,8 @@ import { money } from '../../storeStatus'
 import { useStore } from '../../store'
 import { t } from '../../i18n'
 import { ReceiveModal } from './SendItems'
+import { shareLinksIn } from '../../shareLinks'
+import { ShareCard } from '../ShareLinks'
 
 const SERVER = /\b([a-z0-9][a-z0-9-]{0,62})\.rscraft\.resincore\.tech(?::\d{2,5})?\b/gi
 const IMAGE = /https?:\/\/[^\s<>"]+?\.(?:png|jpe?g|gif|webp)(?:\?[^\s<>"]*)?(?=[\s)>\]]|$)/gi
@@ -179,6 +181,7 @@ export default function Embeds({ m }: { m: ChatMessage }) {
   const text = m.body.replace(/```[\s\S]*?```/g, ' ')
   const servers = [...new Set([...text.matchAll(SERVER)].map((x) => x[0].toLowerCase()))].slice(0, 3)
   const images = [...new Set([...text.matchAll(IMAGE)].map((x) => x[0]))].slice(0, 3)
+  const shares = shareLinksIn(text).slice(0, 3)
   const seen = new Set<string>()
   const mods = [...text.matchAll(MOD)]
     .map((x) => ({ id: decodeURIComponent(x[1]).replace(/[).,!]+$/, ''), version: x[2] ? decodeURIComponent(x[2]).replace(/[).,!]+$/, '') : undefined }))
@@ -186,10 +189,13 @@ export default function Embeds({ m }: { m: ChatMessage }) {
     .slice(0, 100)
   // Mods sent from an instance carry their exact versions: all of them can go into one instance at once.
   const exact = mods.filter((x) => x.version)
-  if (!shared && !servers.length && !images.length && !mods.length) return null
+  if (!shared && !servers.length && !images.length && !mods.length && !shares.length) return null
   return (
     <div className="chat-embeds">
       {shared?.type === 'store' && <StoreCard e={shared} />}
+      {shares.map((c) => (
+        <ShareCard key={c} code={c} />
+      ))}
       {exact.length > 1 && instances.length > 0 && (
         <div className="chat-embed-more">
           <button className="btn sm primary" onClick={() => setAddingAll(true)}>
