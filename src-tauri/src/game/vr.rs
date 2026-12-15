@@ -493,7 +493,7 @@ pub async fn install_vanilla(id: &str) -> Result<&'static str> {
             Ok(()) => "Resin VR",
             Err(_) => {
                 let mut guard = crate::content::dupes::Guard::open(&fabric, ContentKind::Mod, &idx).await;
-                let res = crate::content::modrinth::install_into(&fabric, &task, &mut idx, &mut guard, VIVECRAFT_MODRINTH, ContentKind::Mod, None).await;
+                let res = crate::content::modrinth::install_into(&fabric, &task, &mut idx, &mut guard, VIVECRAFT_MODRINTH, ContentKind::Mod, None, &mut crate::content::fit::Fit::off()).await;
                 guard.save().await;
                 res?;
                 "Vivecraft"

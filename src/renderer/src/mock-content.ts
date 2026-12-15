@@ -1,6 +1,6 @@
 // Mock CurseForge results and the duplicate check, so the browser preview can show the "same mod on two sites"
 // dialog: Iris and Sodium are on both mocked sites, and Sodium is already installed from Modrinth.
-import type { ContentFileRef, ContentItem, DuplicateCheck, InstallManyResult, ModPick, ProjectHit } from '@shared/types'
+import type { AlsoUpdated, ContentFileRef, ContentItem, DuplicateCheck, InstallManyResult, LoaderNeed, ModDepsEvent, ModPick, ProjectHit } from '@shared/types'
 import { sourceOf } from '@shared/types'
 
 export function mockCurseForgeHits(now: number): ProjectHit[] {
@@ -82,15 +82,32 @@ export function mockDuplicates(picks: ModPick[], installed: ContentItem[]): Dupl
   return out
 }
 
-/** Applies a batch install to the mock instance's content list. */
-export function mockInstallMany(installed: ContentItem[], picks: ModPick[], replace: ContentFileRef[] = []): InstallManyResult {
+/**
+ * Applies a batch install to the mock instance's content list. Like the engine's version fitting (content/fit.rs),
+ * `news` hears what came of it: installing Iris also updates Sodium, and Entity Culling waits for a newer Fabric
+ * Loader (held back, and asked about in the dock) unless `fitted` (the loader was just updated).
+ */
+export function mockInstallMany(
+  installed: ContentItem[],
+  picks: ModPick[],
+  replace: ContentFileRef[] = [],
+  news?: (e: Pick<ModDepsEvent, 'updated' | 'needsLoader'>) => void,
+  fitted = false
+): InstallManyResult {
   for (const r of replace) {
     const i = installed.findIndex((m) => m.kind === r.kind && m.filename === r.filename)
     if (i >= 0) installed.splice(i, 1)
   }
-  for (const p of picks) {
+  const held = fitted ? [] : picks.filter((p) => p.slug === 'entityculling')
+  const needsLoader: LoaderNeed[] = held.map((p) => ({ name: p.title, loader: 'Fabric Loader', want: '>=0.17.0', have: '0.16.9', range: ['>=0.17.0'], pick: p }))
+  const updated: AlsoUpdated[] = picks.some((p) => p.slug.startsWith('iris'))
+    ? [{ name: 'Sodium', from: '0.5.11', to: '0.6.13', who: 'Iris Shaders', range: '>=0.6' }]
+    : []
+  if (news && (updated.length || needsLoader.length)) setTimeout(() => news({ updated, needsLoader }), 0)
+  const go = picks.filter((p) => !held.includes(p))
+  for (const p of go) {
     if (installed.some((m) => m.projectId === p.id)) continue
     installed.push({ filename: `${p.slug}-mock.jar`, enabled: true, size: 900_000, kind: p.kind, title: p.title, projectId: p.id, versionNumber: '1.0.0' })
   }
-  return { installed: picks.map((p) => p.id), failed: [] }
+  return { installed: go.map((p) => p.id), failed: [], held: held.map((p) => p.id) }
 }

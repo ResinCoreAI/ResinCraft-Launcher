@@ -13,6 +13,7 @@ pub mod devmods;
 pub mod dupes;
 pub mod fileinfo;
 pub mod export;
+pub mod fit;
 pub mod ftb;
 pub mod github;
 pub mod held;
@@ -152,6 +153,15 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "content:installMany" => {
             let id: String = args.get(0)?;
             let out = dupes::install_many(&id, args.get(1)?, args.get::<Option<_>>(2)?.unwrap_or_default()).await?;
+            scan::after_install(&id);
+            autodeps::after_install(&id);
+            json(out)
+        }
+        // A mod held back for a newer loader (the modDeps event's needsLoader): [instanceId, ranges, picks] → the
+        // loader updated to the newest version inside every range, then the picks installed (content/fit.rs).
+        "content:fitLoader" => {
+            let id: String = args.get(0)?;
+            let out = fit::update_loader_and_install(&id, args.get(1)?, args.get::<Option<_>>(2)?.unwrap_or_default()).await?;
             scan::after_install(&id);
             autodeps::after_install(&id);
             json(out)

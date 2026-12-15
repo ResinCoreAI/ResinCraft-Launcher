@@ -12,7 +12,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::details;
-use super::dupes::{dedupe_pack, dep_facts, skipped_text, Guard, ModFacts};
+use super::dupes::{dedupe_pack, dep_facts, skipped_text, Guard, ModFacts, ModPick};
+use super::fit::{Cand, Fit};
 use super::index::{
     discard_instance, folder_of, index_key, load_index, loaders_for, open_zip, parse_date_ms, read_zip_text, remove_project_files, safe_name, save_index, ContentIndex, IndexEntry, InstanceGuard,
 };
@@ -462,6 +463,19 @@ fn to_hit(m: &CfMod) -> ProjectHit {
 
 // ---------- Versions ----------
 
+/// File lists asked lately (by request): one install asks about the same mod several times.
+const FILE_LISTS_KEPT: Duration = Duration::from_secs(180);
+static FILE_LISTS: Mutex<Option<HashMap<String, (Instant, Vec<CfFile>)>>> = Mutex::new(None);
+
+fn cand_of(f: &CfFile) -> Cand {
+    Cand { version_id: f.id.to_string(), number: f.display_name.clone(), url: f.url().map(str::to_string), size: f.file_length }
+}
+
+/// A mod's files for the instance, newest first, for fitting (content/fit.rs).
+pub(crate) async fn candidates(inst: &Instance, project_id: &str) -> Result<Vec<Cand>> {
+    Ok(files(cf_id(project_id), Some(inst), Some(ContentKind::Mod)).await?.iter().map(cand_of).collect())
+}
+
 async fn files(mod_id: u64, inst: Option<&Instance>, kind: Option<ContentKind>) -> Result<Vec<CfFile>> {
     let mut params = vec!["pageSize=50".to_string()];
     // A map's files are listed whatever their Minecraft version: the player is warned about a mismatch instead.
@@ -477,7 +491,21 @@ async fn files(mod_id: u64, inst: Option<&Instance>, kind: Option<ContentKind>) 
             }
         }
     }
-    let list: Vec<CfFile> = cf(&format!("/mods/{mod_id}/files?{}", params.join("&")), None).await?;
+    let path = format!("/mods/{mod_id}/files?{}", params.join("&"));
+    let kept = {
+        let mut kept = FILE_LISTS.lock().unwrap();
+        let kept = kept.get_or_insert_with(HashMap::new);
+        kept.retain(|_, (at, _)| at.elapsed() < FILE_LISTS_KEPT);
+        kept.get(&path).map(|(_, l)| l.clone())
+    };
+    let list: Vec<CfFile> = match kept {
+        Some(l) => l,
+        None => {
+            let l: Vec<CfFile> = cf(&path, None).await?;
+            FILE_LISTS.lock().unwrap().get_or_insert_with(HashMap::new).insert(path, (Instant::now(), l.clone()));
+            l
+        }
+    };
     let mut list: Vec<CfFile> = list
         .into_iter()
         .filter(|f| {
@@ -629,7 +657,10 @@ fn file_url(m: &CfMod, f: &CfFile) -> String {
     format!("{}/files/{}", m.links.website_url, f.id)
 }
 
-async fn install_file(inst: &Instance, kind: ContentKind, m: &CfMod, f: &CfFile, idx: &mut ContentIndex) -> Result<()> {
+async fn install_file(inst: &Instance, kind: ContentKind, m: &CfMod, f: &CfFile, idx: &mut ContentIndex, fit: &mut Fit) -> Result<()> {
+    if fit.already_there(inst, idx, &prefixed(m.id), &f.id.to_string()) {
+        return Ok(());
+    }
     let folder = folder_of(inst, kind);
     let Some(url) = f.url() else {
         return Err(BlockedDownloadError {
@@ -661,6 +692,7 @@ async fn install_file(inst: &Instance, kind: ContentKind, m: &CfMod, f: &CfFile,
             sha1: sha1.unwrap_or_default(),
         },
     );
+    fit.installed(&prefixed(m.id), &f.file_name);
     Ok(())
 }
 
@@ -677,8 +709,12 @@ pub async fn install(instance_id: &str, project_id: &str, kind: ContentKind, ver
         let mut idx = load_index(&inst.id).await;
         let mut guard = Guard::open(&inst, kind, &idx).await;
         let mut blocked: Vec<PendingDownload> = Vec::new();
-        let result = install_into(&inst, &task, &mut idx, &mut guard, &project_id, kind, version_id, &mut blocked).await;
+        // A file asked for by id is installed as it is; otherwise the newest that fits (content/fit.rs).
+        let mut fit = if version_id.is_none() && kind == ContentKind::Mod { Fit::on() } else { Fit::off() };
+        fit.pick = Some(ModPick { id: project_id.clone(), kind, title: String::new(), author: String::new(), slug: String::new(), version_id: version_id.clone() });
+        let result = super::fit::install_pick(&inst, &task, &mut idx, &mut guard, &mut blocked, &project_id, kind, version_id, &mut fit).await;
         guard.save().await;
+        fit.report(&inst.id);
         save_index(&inst.id, &idx).await?;
         if !blocked.is_empty() {
             add_pending(&inst.id, blocked).await?;
@@ -691,6 +727,7 @@ pub async fn install(instance_id: &str, project_id: &str, kind: ContentKind, ver
 /// Installs a mod and the required dependencies the instance doesn't have yet, recording them in `idx`.
 /// A dependency the instance already has from Modrinth (see `guard`) is skipped rather than installed twice;
 /// one whose author blocks third-party downloads is added to `blocked` for the user to fetch by hand.
+/// With `fit` on, each mod's file is the newest whose needs the instance meets (content/fit.rs).
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn install_into(
     inst: &Instance,
@@ -701,6 +738,7 @@ pub(crate) async fn install_into(
     kind: ContentKind,
     version_id: Option<String>,
     blocked: &mut Vec<PendingDownload>,
+    fit: &mut Fit,
 ) -> Result<()> {
     let mut installed: HashSet<String> = idx.values().map(|e| e.project_id.clone()).collect();
     let file_id: Option<u64> = version_id.and_then(|v| v.parse().ok());
@@ -712,10 +750,21 @@ pub(crate) async fn install_into(
         }
         let m: CfMod = cf(&format!("/mods/{mod_id}"), None).await?;
         task.update(tr!("content.installingItem", "Installing {name}…", name = m.name), None);
+        let fitting = fit.is_on() && kind == ContentKind::Mod;
         let f = match fid {
             Some(fid) => Some(cf::<CfFile>(&format!("/mods/{mod_id}/files/{fid}"), None).await?),
+            None if fitting => {
+                let list = files(mod_id, Some(inst), Some(kind)).await?;
+                let cands: Vec<Cand> = list.iter().map(cand_of).collect();
+                let at = fit.choose(inst, &prefixed(m.id), &m.name, &cands, false).await?;
+                list.into_iter().nth(at)
+            }
             None => files(mod_id, Some(inst), Some(kind)).await?.into_iter().next(),
         };
+        // A file asked for by id: checked, never swapped for another.
+        if let (Some(f), Some(_), true) = (&f, fid, fitting) {
+            fit.choose(inst, &prefixed(m.id), &m.name, &[cand_of(f)], true).await?;
+        }
         let Some(f) = f else {
             if kind == ContentKind::Mod {
                 bail_tr!(
@@ -736,7 +785,7 @@ pub(crate) async fn install_into(
                 continue;
             }
         }
-        if let Err(e) = install_file(inst, kind, &m, &f, idx).await {
+        if let Err(e) = install_file(inst, kind, &m, &f, idx, fit).await {
             // A blocked dependency shouldn't stop the main install; list it for the user instead.
             match e.downcast::<BlockedDownloadError>() {
                 Ok(b) if is_dep => blocked.push(b.pending),

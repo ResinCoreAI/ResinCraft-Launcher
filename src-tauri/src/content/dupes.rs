@@ -38,7 +38,7 @@ use crate::{bail_tr, err_tr, tr};
 // ---------- What the UI sends and gets back ----------
 
 /// A project picked in Discover.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ModPick {
     pub id: String,
@@ -50,7 +50,7 @@ pub struct ModPick {
     #[serde(default)]
     pub slug: String,
     /// A specific version (file id on CurseForge); latest compatible when missing.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version_id: Option<String>,
 }
 
@@ -113,6 +113,8 @@ pub struct Failed {
 pub struct InstallManyResult {
     pub installed: Vec<String>,
     pub failed: Vec<Failed>,
+    /// Picks held back until the instance's loader is updated (the `modDeps` event asks the player).
+    pub held: Vec<String>,
 }
 
 // ---------- Facts and matching (pure) ----------
@@ -885,6 +887,8 @@ pub async fn install_many(instance_id: &str, picks: Vec<ModPick>, replace: Vec<R
         }
         let total = picks.len().max(1) as f64;
         let mut n = 0.0;
+        // Mods get the newest files that fit the instance and each other (content/fit.rs).
+        let mut fit = super::fit::Fit::on();
         for kind in kinds {
             let mut idx = load_index(&inst.id).await;
             let mut guard = Guard::open(&inst, kind, &idx).await;
@@ -896,10 +900,11 @@ pub async fn install_many(instance_id: &str, picks: Vec<ModPick>, replace: Vec<R
             for p in batch {
                 task.update(tr!("content.installingItem", "Installing {name}…", name = p.title), Some(n / total));
                 n += 1.0;
+                fit.pick = Some((*p).clone());
+                let held_before = fit.needs.len();
                 let r = match source_of(&p.id) {
-                    ContentSource::Modrinth => modrinth::install_into(&inst, &task, &mut idx, &mut guard, &p.id, kind, p.version_id.clone()).await,
-                    ContentSource::Curseforge => {
-                        curseforge::install_into(&inst, &task, &mut idx, &mut guard, &p.id, kind, p.version_id.clone(), &mut blocked).await
+                    ContentSource::Modrinth | ContentSource::Curseforge => {
+                        super::fit::install_pick(&inst, &task, &mut idx, &mut guard, &mut blocked, &p.id, kind, p.version_id.clone(), &mut fit).await
                     }
                     ContentSource::Github => super::github::install_into(&inst, &task, &mut idx, &p.id, kind, p.version_id.clone()).await,
                     ContentSource::Horizon => super::horizon::install_into(&inst, &task, &mut idx, &p.id, p.version_id.clone()).await,
@@ -908,6 +913,7 @@ pub async fn install_many(instance_id: &str, picks: Vec<ModPick>, replace: Vec<R
                 };
                 match r {
                     Ok(()) => result.installed.push(p.id.clone()),
+                    Err(_) if fit.needs.len() > held_before => result.held.push(p.id.clone()),
                     Err(e) => result.failed.push(Failed { id: p.id.clone(), error: error_payload(&e) }),
                 }
                 save_index(&inst.id, &idx).await?;
@@ -917,6 +923,7 @@ pub async fn install_many(instance_id: &str, picks: Vec<ModPick>, replace: Vec<R
         if !blocked.is_empty() {
             curseforge::add_pending(&inst.id, blocked).await?;
         }
+        fit.report(&inst.id);
         Ok(result)
     })
     .await

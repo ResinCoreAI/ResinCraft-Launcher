@@ -1251,6 +1251,41 @@ export interface InstallManyResult {
   installed: string[]
   /** `error` is shaped like a rejected engine call ({message, key?, params?}). */
   failed: { id: string; error: unknown }[]
+  /** Picks held back until the instance's loader is updated (the `modDeps` event's `needsLoader` asks the player). */
+  held?: string[]
+}
+
+/** An installed mod updated so another one runs (src-tauri/src/content/fit.rs). */
+export interface AlsoUpdated {
+  name: string
+  from: string
+  to: string
+  /** The mod that needs it. */
+  who: string
+  /** The versions `who` accepts, as it wrote them. */
+  range: string
+}
+
+/** A mod held back because it needs a newer loader than the instance has. */
+export interface LoaderNeed {
+  /** The mod. */
+  name: string
+  /** "Fabric Loader", "NeoForge"… */
+  loader: string
+  /** The loader versions the mod accepts, as it wrote them. */
+  want: string
+  /** The instance's loader version. */
+  have: string
+  /** `want` as `content.fitLoader` takes it back. */
+  range: string[]
+  /** What to install once the loader is updated. */
+  pick?: ModPick
+}
+
+/** What `content.fitLoader` did: the loader version now, and the install that followed. */
+export interface LoaderFixed {
+  version: string
+  result: InstallManyResult
 }
 
 export type PackFormat = 'mrpack' | 'curseforge'
@@ -3296,6 +3331,10 @@ export interface ModDepsEvent {
   added: ModNeed[]
   /** Not found on Modrinth or CurseForge for the instance's Minecraft version and loader. */
   notFound: ModNeed[]
+  /** Installed mods updated because a new or installed mod needs another version (any install, not only this check). */
+  updated?: AlsoUpdated[]
+  /** Mods held back until the loader is updated: the player is asked. */
+  needsLoader?: LoaderNeed[]
 }
 
 export interface LiveModFailedEvent {
@@ -4168,6 +4207,8 @@ export interface ResinApi {
     duplicates(instanceId: string, picks: ModPick[]): Promise<DuplicateCheck>
     /** Installs picks in one task, each from its own site, after moving `replace` to the Recycle Bin. */
     installMany(instanceId: string, picks: ModPick[], replace?: ContentFileRef[]): Promise<InstallManyResult>
+    /** Updates the loader to its newest version inside every one of `ranges` (`LoaderNeed.range`), then installs `picks`. */
+    fitLoader(instanceId: string, ranges: string[][], picks: ModPick[]): Promise<LoaderFixed>
     /** Resin Boost: our own one-click set of mods, in groups ('speed' | 'looks' | 'handy'). */
     boostGroups(): Promise<BoostGroup[]>
     boostPlan(instanceId: string, groups: BoostGroup[]): Promise<BoostPlan>

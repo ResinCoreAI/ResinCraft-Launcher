@@ -1241,12 +1241,14 @@ pub async fn apply(id: &str, fix: &Fix) -> Result<Option<u64>> {
             }
             steps
         }
-        // The newest version of the instance's own loader, as Instance settings → Version does when none is picked.
-        Fix::UpdateLoader { .. } => {
+        // The newest version of the instance's own loader that the mod accepts (the newest of all when its words
+        // can't be read), as installs do when a mod needs a newer loader (content/fit.rs).
+        Fix::UpdateLoader { needs, .. } => {
             if !(inst.loader.fabric_based() || matches!(inst.loader, LoaderType::Forge | LoaderType::Neoforge)) {
                 bail!("{} has no mod loader to update", inst.name);
             }
-            instances::set_version(id, &inst.mc_version, inst.loader, None).await?;
+            let wanted = range::Range::parse(needs);
+            crate::content::fit::set_newest_loader(id, |v| wanted.as_ref().is_none_or(|r| r.allows(v))).await?;
             vec![Step::Loader { version: inst.loader_version.clone() }]
         }
         // Only the game's own files are downloaded again: nothing of the player's changes, so nothing to undo.

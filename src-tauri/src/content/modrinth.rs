@@ -10,7 +10,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::details;
-use super::dupes::{dedupe_pack, dep_facts, skipped_text, Guard, ModFacts};
+use super::dupes::{dedupe_pack, dep_facts, skipped_text, Guard, ModFacts, ModPick};
+use super::fit::{Cand, Fit};
 use super::index::{
     discard_instance, display_cmp, folder_of, index_key, load_index, loaders_for, open_zip, read_zip_text, remove_project_files, safe_name, save_index, ContentIndex, IndexEntry, InstanceGuard,
 };
@@ -242,6 +243,11 @@ async fn version(version_id: &str) -> Result<MrVersion> {
     fetch_json(&format!("{API}/version/{}", enc(version_id))).await
 }
 
+/// Version lists asked lately (by URL): one install asks about the same mod several times (choosing its file,
+/// its dependencies, fitting other mods), and a batch asks about shared dependencies again.
+const VERSIONS_KEPT: Duration = Duration::from_secs(180);
+static VERSIONS: Mutex<Option<HashMap<String, (Instant, Vec<MrVersion>)>>> = Mutex::new(None);
+
 async fn project_versions(project_id: &str, inst: Option<&Instance>, kind: Option<ContentKind>) -> Result<Vec<MrVersion>> {
     let mut params = Vec::new();
     if let Some(inst) = inst {
@@ -250,7 +256,28 @@ async fn project_versions(project_id: &str, inst: Option<&Instance>, kind: Optio
             params.push(format!("loaders={}", enc(&serde_json::to_string(&loaders_for(inst))?)));
         }
     }
-    fetch_json(&format!("{API}/project/{}/version?{}", enc(project_id), params.join("&"))).await
+    let url = format!("{API}/project/{}/version?{}", enc(project_id), params.join("&"));
+    {
+        let mut kept = VERSIONS.lock().unwrap();
+        let kept = kept.get_or_insert_with(HashMap::new);
+        kept.retain(|_, (at, _)| at.elapsed() < VERSIONS_KEPT);
+        if let Some((_, list)) = kept.get(&url) {
+            return Ok(list.clone());
+        }
+    }
+    let list: Vec<MrVersion> = fetch_json(&url).await?;
+    VERSIONS.lock().unwrap().get_or_insert_with(HashMap::new).insert(url, (Instant::now(), list.clone()));
+    Ok(list)
+}
+
+fn cand_of(v: &MrVersion) -> Cand {
+    let f = v.files.iter().find(|f| f.primary).or_else(|| v.files.first());
+    Cand { version_id: v.id.clone(), number: v.version_number.clone(), url: f.map(|f| f.url.clone()), size: f.map(|f| f.size) }
+}
+
+/// A mod's files for the instance, newest first, for fitting (content/fit.rs).
+pub(crate) async fn candidates(inst: &Instance, project_id: &str) -> Result<Vec<Cand>> {
+    Ok(project_versions(project_id, Some(inst), Some(ContentKind::Mod)).await?.iter().map(cand_of).collect())
 }
 
 pub async fn versions(project_id: &str, instance_id: Option<&str>) -> Result<Vec<ProjectVersion>> {
@@ -467,7 +494,10 @@ pub async fn version_info(version_id: &str) -> Result<VersionInfo> {
 
 // ---------- Install ----------
 
-async fn install_version(inst: &Instance, kind: ContentKind, version: &MrVersion, project: &MrProject, idx: &mut ContentIndex) -> Result<()> {
+async fn install_version(inst: &Instance, kind: ContentKind, version: &MrVersion, project: &MrProject, idx: &mut ContentIndex, fit: &mut Fit) -> Result<()> {
+    if fit.already_there(inst, idx, &project.id, &version.id) {
+        return Ok(());
+    }
     let file = version
         .files
         .iter()
@@ -494,6 +524,7 @@ async fn install_version(inst: &Instance, kind: ContentKind, version: &MrVersion
             sha1: file.hashes.sha1.clone(),
         },
     );
+    fit.installed(&project.id, &file.filename);
     Ok(())
 }
 
@@ -511,8 +542,16 @@ pub async fn install(instance_id: &str, project_id: &str, kind: ContentKind, ver
     Task::run(tr!("modrinth.installing", "Installing content"), Some(id), move |task| async move {
         let mut idx = load_index(&inst.id).await;
         let mut guard = Guard::open(&inst, kind, &idx).await;
-        let res = install_into(&inst, &task, &mut idx, &mut guard, &project_id, kind, version_id).await;
+        // A file asked for by version is installed as it is; otherwise the newest that fits (content/fit.rs).
+        let mut fit = if version_id.is_none() && kind == ContentKind::Mod { Fit::on() } else { Fit::off() };
+        fit.pick = Some(ModPick { id: project_id.clone(), kind, title: String::new(), author: String::new(), slug: String::new(), version_id: version_id.clone() });
+        let mut blocked = Vec::new();
+        let res = super::fit::install_pick(&inst, &task, &mut idx, &mut guard, &mut blocked, &project_id, kind, version_id, &mut fit).await;
         guard.save().await;
+        fit.report(&inst.id);
+        if !blocked.is_empty() {
+            super::curseforge::add_pending(&inst.id, blocked).await?;
+        }
         res?;
         save_index(&inst.id, &idx).await
     })
@@ -521,6 +560,9 @@ pub async fn install(instance_id: &str, project_id: &str, kind: ContentKind, ver
 
 /// Installs a project and the required dependencies the instance doesn't have yet, recording them in `idx`.
 /// A dependency the instance already has from CurseForge (see `guard`) is skipped rather than installed twice.
+/// With `fit` on, each mod's file is the newest whose needs the instance meets (content/fit.rs); the installed mods
+/// it needs updated are left in `fit` for [`super::fit::apply`].
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn install_into(
     inst: &Instance,
     task: &Task,
@@ -529,6 +571,7 @@ pub(crate) async fn install_into(
     project_id: &str,
     kind: ContentKind,
     version_id: Option<String>,
+    fit: &mut Fit,
 ) -> Result<()> {
     let mut installed: HashSet<String> = idx.values().map(|e| e.project_id.clone()).collect();
     // Depth-first, like the recursive TypeScript version: (project, pinned version, is the root).
@@ -541,8 +584,18 @@ pub(crate) async fn install_into(
         task.update(tr!("content.installingItem", "Installing {name}…", name = project.title), None);
         let version = match &vid {
             Some(v) => Some(version(v).await?),
+            None if fit.is_on() && kind == ContentKind::Mod => {
+                let list = project_versions(&pid, Some(inst), Some(kind)).await?;
+                let cands: Vec<Cand> = list.iter().map(cand_of).collect();
+                let at = fit.choose(inst, &project.id, &project.title, &cands, false).await?;
+                list.into_iter().nth(at)
+            }
             None => project_versions(&pid, Some(inst), Some(kind)).await?.into_iter().next(),
         };
+        // A file asked for by version: checked, never swapped for another.
+        if let (Some(v), Some(_), true) = (&version, &vid, fit.is_on() && kind == ContentKind::Mod) {
+            fit.choose(inst, &project.id, &project.title, &[cand_of(v)], true).await?;
+        }
         let Some(version) = version else {
             if kind == ContentKind::Mod {
                 bail_tr!(
@@ -570,7 +623,7 @@ pub(crate) async fn install_into(
                 continue;
             }
         }
-        install_version(inst, kind, &version, &project, idx).await?;
+        install_version(inst, kind, &version, &project, idx, fit).await?;
         installed.insert(project.id.clone());
         guard.add(facts);
         // Pull in required dependencies we don't already have.

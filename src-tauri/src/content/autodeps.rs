@@ -5,8 +5,13 @@
 //! is short still starts. An id a turned-off jar provides is left alone: that jar was turned off on purpose (by the
 //! player, the crash fixer or the mod test), and a second copy would only clash with it once it's back on.
 //!
+//! Each one gets the newest version inside the ranges the mods that need it ask for, that runs on the instance's
+//! loader (content/fit.rs). Installed mods another mod needs in another version are switched to a version that fits
+//! every mod, when there is one.
+//!
 //! It runs after installs and before each launch; the launch check is skipped while the mods folder is the same as at
-//! its last check. What it added is told to the UI as the `modDeps` event.
+//! its last check (so nothing changes until the player changes the mods). What it added is told to the UI as the
+//! `modDeps` event.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -17,7 +22,8 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::dupes::Guard;
+use super::dupes::{Guard, ModPick};
+use super::fit::Fit;
 use super::index::{folder_of, load_index, save_index};
 use super::jarmeta::{remote_zip_texts, RemoteFile};
 use super::moddeps::{self, Links};
@@ -56,11 +62,15 @@ pub struct Outcome {
     pub added: Vec<Need>,
     /// Not found for this loader and Minecraft version.
     pub not_found: Vec<Need>,
+    /// Installed mods updated so other mods run.
+    pub updated: Vec<super::fit::AlsoUpdated>,
+    /// Mods held back until the instance's loader is updated.
+    pub needs_loader: Vec<super::fit::LoaderNeed>,
 }
 
 impl Outcome {
     pub fn is_empty(&self) -> bool {
-        self.added.is_empty() && self.not_found.is_empty()
+        self.added.is_empty() && self.not_found.is_empty() && self.updated.is_empty() && self.needs_loader.is_empty()
     }
 }
 
@@ -208,7 +218,7 @@ fn slugs(id: &str, loader: LoaderType) -> Vec<String> {
 }
 
 /// "fabric-api-base-0.4.42+6573ed8c19.jar" → "fabric-api-base": the mod id a bundled jar's file name starts with.
-fn nested_id(file: &str) -> Option<String> {
+pub(super) fn nested_id(file: &str) -> Option<String> {
     let stem = file.rsplit('/').next()?.strip_suffix(".jar")?;
     let mut cut = stem.len();
     for (i, _) in stem.match_indices(['-', '_']) {
@@ -224,7 +234,7 @@ fn nested_id(file: &str) -> Option<String> {
 const REMOTE_FILES: [&str; 5] = ["fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml", "META-INF/neoforge.mods.toml", "META-INF/jarjar/metadata.json"];
 
 /// The mod ids a jar provides, from its metadata texts: its own ids, `provides`, and the jars bundled in it by name.
-fn provided(texts: &BTreeMap<&str, String>) -> BTreeSet<String> {
+pub(super) fn provided(texts: &BTreeMap<&str, String>) -> BTreeSet<String> {
     let mut links = Links::default();
     if let Some(t) = texts.get("fabric.mod.json") {
         moddeps::fabric(t, &mut links);
@@ -332,7 +342,7 @@ pub async fn find(inst: &Instance, id: &str) -> Option<String> {
 // ---------- Installing what's missing ----------
 
 /// Installs what the mods in `inst` need and don't have, a few rounds deep (a new mod can need
-/// another). `task` shows the progress.
+/// another), then updates installed mods others need in another version. `task` shows the progress.
 pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
     let mut out = Outcome { instance_id: inst.id.clone(), ..Default::default() };
     if !(inst.loader.fabric_based() || matches!(inst.loader, LoaderType::Forge | LoaderType::Neoforge)) {
@@ -340,6 +350,7 @@ pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
     }
     let dir = folder_of(inst, ContentKind::Mod);
     let mut tried: BTreeSet<String> = BTreeSet::new();
+    let mut fit = Fit::on();
     for _round in 0..4 {
         let d = dir.clone();
         let jars = tokio::task::spawn_blocking(move || read_folder(&d)).await?;
@@ -364,10 +375,9 @@ pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
             };
             let before: BTreeSet<String> = idx.keys().cloned().collect();
             let files_before = super::clash::jar_names(&dir);
-            let r = match source_of(&project) {
-                ContentSource::Curseforge => curseforge::install_into(inst, task, &mut idx, &mut guard, &project, ContentKind::Mod, None, &mut blocked).await,
-                _ => modrinth::install_into(inst, task, &mut idx, &mut guard, &project, ContentKind::Mod, None).await,
-            };
+            fit.pick = Some(ModPick { id: project.clone(), kind: ContentKind::Mod, title: id.clone(), author: String::new(), slug: String::new(), version_id: None });
+            let held_before = fit.needs.len();
+            let r = super::fit::install_pick(inst, task, &mut idx, &mut guard, &mut blocked, &project, ContentKind::Mod, None, &mut fit).await;
             match r {
                 Ok(()) => {
                     // Each new jar, named as its index entry says: the one that provides `id` first, then what came
@@ -394,6 +404,8 @@ pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
                     }
                     out.added.push(main);
                 }
+                // Held for a newer loader: the event asks the player.
+                Err(_) if fit.needs.len() > held_before => {}
                 Err(e) => {
                     eprintln!("[autodeps] couldn't install {project} for {id}: {e:#}");
                     out.not_found.push(Need { name: id.clone(), id, needed_by: by });
@@ -406,6 +418,20 @@ pub async fn fill(inst: &Instance, task: &Task) -> Result<Outcome> {
             curseforge::add_pending(&inst.id, blocked).await?;
         }
     }
+    // Installed mods outside a range another mod asks for: a version that fits every mod, where one exists.
+    let mut idx = load_index(&inst.id).await;
+    let mut guard = Guard::open(inst, ContentKind::Mod, &idx).await;
+    let mut blocked = Vec::new();
+    if let Err(e) = super::fit::fix_ranges(inst, task, &mut idx, &mut guard, &mut blocked, &mut fit).await {
+        eprintln!("[autodeps] couldn't update a mod another one needs: {e:#}");
+    }
+    guard.save().await;
+    save_index(&inst.id, &idx).await?;
+    if !blocked.is_empty() {
+        curseforge::add_pending(&inst.id, blocked).await?;
+    }
+    out.updated = std::mem::take(&mut fit.updated);
+    out.needs_loader = std::mem::take(&mut fit.needs);
     Ok(out)
 }
 
@@ -434,10 +460,11 @@ async fn check(id: &str, force: bool) -> Result<Outcome> {
     if !force && std::fs::read_to_string(stamp_file(id)).ok().as_deref() == Some(stamp.as_str()) {
         return Ok(Outcome { instance_id: id.to_string(), ..Default::default() });
     }
-    // Nothing missing: no task in the dock, nothing online.
+    // Nothing missing and no mod outside another's range: no task in the dock, nothing online.
     let d = dir.clone();
     let loader = inst.loader;
-    let any = tokio::task::spawn_blocking(move || !missing(&read_folder(&d), loader).is_empty()).await?;
+    let (i, idx) = (inst.clone(), load_index(id).await);
+    let any = tokio::task::spawn_blocking(move || !missing(&read_folder(&d), loader).is_empty() || super::fit::has_out_of_range(&i, &idx)).await?;
     let outcome = if any {
         let inst2 = inst.clone();
         Task::run(tr!("autodeps.title", "Adding mods that other mods need"), Some(id.to_string()), move |task| async move { fill(&inst2, &task).await }).await?

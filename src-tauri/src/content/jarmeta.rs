@@ -390,10 +390,14 @@ where
 /// (modrinth.index.json, manifest.json). Entries bigger than 1 MB are skipped. None when it can't be read.
 pub async fn remote_zip_texts(url: &str, size: u64, wanted: &[&'static str]) -> Option<BTreeMap<&'static str, String>> {
     // Some download hosts only redirect plain requests and answer 404 to ranged ones (CurseForge's edge server),
-    // so follow the redirects once and read the ranges from where they end.
-    let url = match crate::core::net::unless_stalled(url, http().head(url).send()).await {
-        Ok(res) if res.status().is_success() => res.url().to_string(),
-        _ => url.to_string(),
+    // so follow the redirects once and read the ranges from where they end. Modrinth's CDN answers ranges itself.
+    let url = if url.starts_with("https://cdn.modrinth.com/") {
+        url.to_string()
+    } else {
+        match crate::core::net::unless_stalled(url, http().head(url).send()).await {
+            Ok(res) if res.status().is_success() => res.url().to_string(),
+            _ => url.to_string(),
+        }
     };
     let url = url.as_str();
     match read_remote_texts(size, |start, end| get_range(url, start, end), wanted).await? {
@@ -443,24 +447,26 @@ where
             Chunk::Whole(all) => return Some(RemoteTexts::Whole(all)),
         }
     };
-    let mut texts: BTreeMap<&'static str, String> = BTreeMap::new();
-    for e in find_entries(&dir, wanted) {
-        // The local header repeats the name and may carry a different extra field; ask for some slack.
-        let want = 30 + e.name.len() as u64 + e.compressed + 512;
-        let end = (e.offset + want).min(size) - 1;
-        let Some(Chunk::Part(mut local)) = fetch(e.offset, end).await.ok().flatten() else { continue };
-        if let (Some(n), Some(x)) = (u16_at(&local, 26), u16_at(&local, 28)) {
-            let need = 30 + n + x + e.compressed;
-            if need > local.len() as u64 && e.offset + need <= size {
-                if let Some(Chunk::Part(rest)) = fetch(e.offset + local.len() as u64, e.offset + need - 1).await.ok().flatten() {
-                    local.extend(rest);
+    // Each entry on its own, side by side: a jar's metadata files are far apart.
+    let reads = find_entries(&dir, wanted).into_iter().map(|e| {
+        let fetch = &fetch;
+        async move {
+            // The local header repeats the name and may carry a different extra field; ask for some slack.
+            let want = 30 + e.name.len() as u64 + e.compressed + 512;
+            let end = (e.offset + want).min(size) - 1;
+            let Some(Chunk::Part(mut local)) = fetch(e.offset, end).await.ok().flatten() else { return None };
+            if let (Some(n), Some(x)) = (u16_at(&local, 26), u16_at(&local, 28)) {
+                let need = 30 + n + x + e.compressed;
+                if need > local.len() as u64 && e.offset + need <= size {
+                    if let Some(Chunk::Part(rest)) = fetch(e.offset + local.len() as u64, e.offset + need - 1).await.ok().flatten() {
+                        local.extend(rest);
+                    }
                 }
             }
+            entry_text(&local, &e).map(|t| (e.name, t))
         }
-        if let Some(t) = entry_text(&local, &e) {
-            texts.insert(e.name, t);
-        }
-    }
+    });
+    let texts: BTreeMap<&'static str, String> = futures::future::join_all(reads).await.into_iter().flatten().collect();
     Some(RemoteTexts::Texts(texts))
 }
 

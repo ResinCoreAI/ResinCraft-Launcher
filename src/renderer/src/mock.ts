@@ -1,5 +1,5 @@
 // A fake backend so the UI can be designed and previewed in a normal browser (npm run dev, then open the Vite URL).
-import type { AccountView, BackupFormat, ContentItem,Instance, InstanceMemory, McVersion, MemoryCheck, ProjectHit, RemoteGrant, ResinApi, Settings, SyncInfo } from '@shared/types'
+import type { AccountView, BackupFormat, ContentItem,Instance, InstanceMemory, McVersion, MemoryCheck, ModDepsEvent, ProjectHit, RemoteGrant, ResinApi, Settings, SyncInfo } from '@shared/types'
 import { mockInstanceTabs } from './mock-instance-tabs'
 import { mockEngine } from './mock-engine'
 import { crashfix } from './mock-crashfix'
@@ -34,6 +34,9 @@ import { mockMsLogin, mockResinAccounts } from './mock-resin'
 import { engineError } from './i18n'
 
 export function mockApi(): ResinApi {
+  // The modDeps event (mods added, updated or held back for a newer loader by an install).
+  const modDepsListeners = new Set<(e: ModDepsEvent) => void>()
+  const modDepsNews = (instanceId: string, e: Partial<ModDepsEvent>) => modDepsListeners.forEach((cb) => cb({ instanceId, added: [], notFound: [], ...e }))
   const servers = mockServers()
   const migrate = mockMigrate((inst) => {
     instances = [inst, ...instances]
@@ -894,7 +897,8 @@ export function mockApi(): ResinApi {
         if (!/^https?:\/\//.test(url)) throw new Error("That isn't a web address")
       },
       duplicates: (i, picks) => wait(mockDuplicates(picks, contentOf(i)), 500),
-      installMany: (i, picks, replace) => wait(mockInstallMany(contentOf(i), picks, replace), 900),
+      installMany: (i, picks, replace) => wait(mockInstallMany(contentOf(i), picks, replace, (e) => modDepsNews(i, e)), 900),
+      fitLoader: (i, _ranges, picks) => wait({ version: '0.17.2', result: mockInstallMany(contentOf(i), picks, [], (e) => modDepsNews(i, e), true) }, 1200),
       boostGroups: () => wait(['speed', 'looks', 'handy', 'pvp', 'skyblock'] as const).then((g) => [...g]),
       boostPlan: (i, groups) => wait(mockBoostPlan(instances.find((x) => x.id === i), groups, contentOf(i).map((m) => m.title ?? m.filename)), 700),
       boostInstall: (i, groups) => wait(mockBoostInstall(instances.find((x) => x.id === i), groups, contentOf(i).map((m) => m.title ?? m.filename)), 1500),
@@ -1024,7 +1028,10 @@ export function mockApi(): ResinApi {
         instances = [inst, ...instances]
       }
     ),
-    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: () => () => {}, threats: scan.onThreats, sandboxBlocked: onSandboxBlocked, sandboxSkipped: () => () => {}, gameWindow: (cb) => {
+    on: { task: mockEngine.onTask, game: runs.onGame, friends: friends.onFriends, log: runs.onLog, login: msLogin.on, server: servers.onServer, serverLog: servers.onServerLog, serverRequests: servers.onServerRequests, joinAnswered: onJoinAnswered, joinStates: onJoinStates, gameCrash: runs.onGameCrash, gameRestart: runs.onRestart, liveMods: () => () => {}, liveModFailed: () => () => {}, modDeps: (cb) => {
+        modDepsListeners.add(cb)
+        return () => void modDepsListeners.delete(cb)
+      }, threats: scan.onThreats, sandboxBlocked: onSandboxBlocked, sandboxSkipped: () => () => {}, gameWindow: (cb) => {
         // The game's window "appears" 4 s after its process starts, or 4 s from now for one already running.
         const at = (e: { instanceId: string; runId: string }) => window.setTimeout(() => cb(e), 4000)
         const timers = [...startedGames.values()].map(at)

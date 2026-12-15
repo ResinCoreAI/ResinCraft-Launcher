@@ -248,26 +248,28 @@ pub async fn update_many(instance_id: &str, filenames: &[String]) -> Result<Upda
     .await
 }
 
-/// One mod to its update, on `idx` (a copy of the instance's index).
+/// One mod to its update, on `idx` (a copy of the instance's index). The update is checked against the instance's
+/// loader and the other mods first (content/fit.rs): installed mods it needs newer come along, and an update that
+/// can't run here fails saying why.
 async fn update_one(inst: &Instance, task: &Task, idx: &mut ContentIndex, m: &ContentItem) -> Result<()> {
     let (Some(pid), Some(u)) = (m.project_id.as_deref(), m.update.as_ref()) else { return Ok(()) };
     let vid = Some(u.version_id.clone());
     match source_of(pid) {
-        ContentSource::Curseforge => {
+        ContentSource::Curseforge | ContentSource::Modrinth => {
             let mut guard = Guard::open(inst, ContentKind::Mod, idx).await;
             let mut blocked = Vec::new();
-            let r = curseforge::install_into(inst, task, idx, &mut guard, pid, ContentKind::Mod, vid, &mut blocked).await;
+            let mut fit = super::fit::Fit::on();
+            let r = super::fit::install_pick(inst, task, idx, &mut guard, &mut blocked, pid, ContentKind::Mod, vid, &mut fit).await;
             if !blocked.is_empty() {
                 curseforge::add_pending(&inst.id, blocked).await?;
             }
+            // Only what was also updated: a loader that's too old is in the error, and Update all lists it.
+            fit.needs.clear();
+            fit.report(&inst.id);
             r
         }
         ContentSource::Github => github::install_into(inst, task, idx, pid, ContentKind::Mod, vid).await,
         ContentSource::Horizon => horizon::install_into(inst, task, idx, pid, vid).await,
-        ContentSource::Modrinth => {
-            let mut guard = Guard::open(inst, ContentKind::Mod, idx).await;
-            modrinth::install_into(inst, task, idx, &mut guard, pid, ContentKind::Mod, vid).await
-        }
         _ => Ok(()),
     }
 }

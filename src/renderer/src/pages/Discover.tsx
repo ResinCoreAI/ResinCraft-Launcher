@@ -689,16 +689,18 @@ export default function Discover({
       const picks = plan.picks.map((h) => toPick(h, versionId))
       const r = await api.content.installMany(inst.id, picks, plan.replace)
       const failed = new Map(r.failed.map((f) => [f.id, engineError(f.error).message]))
+      // Held for a newer loader: the dock asks whether to update it (ModDepsToasts), so no error here.
+      const held = new Set(r.held ?? [])
       for (const h of plan.picks) {
         const error = failed.get(h.id)
-        mark(error ? undefined : 'done', [h])
+        mark(error || held.has(h.id) ? undefined : 'done', [h])
         if (error) toast(t('discover.toast.installFailed', { title: h.title, error }), 'error')
       }
       const ok = r.installed.length
       if (ok) playSound('mod-added')
       if (plan.picks.length === 1) {
         if (ok) toast(t('discover.toast.installed', { title: plan.picks[0].title, instance: inst.name }))
-      } else if (plan.picks.length > 1) {
+      } else if (plan.picks.length > 1 && (ok || failed.size)) {
         toast(
           ok === plan.picks.length
             ? t('discover.toast.installedMany', { count: ok, instance: inst.name })
@@ -708,7 +710,7 @@ export default function Discover({
       }
       if (ok) celebrate(from)
       if (inst.id === target?.id) await loadInstalled()
-      return failed.size === 0
+      return failed.size === 0 && held.size === 0
     } catch (e) {
       toast((e as Error).message, 'error')
       mark(undefined, plan.picks)

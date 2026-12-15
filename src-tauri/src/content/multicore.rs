@@ -12,7 +12,7 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::index::{folder_of, load_index, loaders_for, natural_cmp, safe_name, ContentIndex};
+use super::index::{folder_of, load_index, loaders_for, safe_name, ContentIndex};
 use super::jarmeta::{read_jar, remote_zip_texts};
 use super::modrinth;
 use crate::bail_tr;
@@ -215,35 +215,10 @@ pub(super) fn rules_of(fabric_mod_json: &str) -> Rules {
     Rules { breaks, fabric_loader: need("fabricloader"), java: need("java") }
 }
 
-/// Whether `version` is inside a Fabric version range. A range this can't read counts as `unknown`.
-fn in_range(version: &str, range: &str, unknown: bool) -> bool {
-    use std::cmp::Ordering::{Equal, Greater, Less};
-    let range = range.trim();
-    if range == "*" {
-        return true;
-    }
-    // ">=1.0 <2.0": every part.
-    if range.contains(char::is_whitespace) {
-        return range.split_whitespace().all(|r| in_range(version, r, unknown));
-    }
-    let (ops, want): (&[std::cmp::Ordering], &str) = if let Some(r) = range.strip_prefix(">=") {
-        (&[Greater, Equal], r)
-    } else if let Some(r) = range.strip_prefix("<=") {
-        (&[Less, Equal], r)
-    } else if let Some(r) = range.strip_prefix('>') {
-        (&[Greater], r)
-    } else if let Some(r) = range.strip_prefix('<') {
-        (&[Less], r)
-    } else if range.starts_with(['^', '~']) {
-        return unknown;
-    } else {
-        (&[Equal], range.strip_prefix('=').unwrap_or(range))
-    };
-    ops.contains(&natural_cmp(version, want.trim()))
-}
-
+/// Whether `version` is inside any of these Fabric version ranges (`>=`, `<`, `~`, `^`, `1.2.x`, words joined by
+/// spaces all holding; content/fit.rs reads them). A range or version this can't read counts as `unknown`.
 pub(super) fn in_any_range(version: &str, ranges: &[String], unknown: bool) -> bool {
-    ranges.is_empty() || ranges.iter().any(|r| in_range(version, r, unknown))
+    ranges.is_empty() || ranges.iter().any(|r| super::fit::Req::fabric(std::slice::from_ref(r)).check(version, "").unwrap_or(unknown))
 }
 
 /// The newest stable build (the list is newest first), else the newest of any kind: C2ME only has alphas.
@@ -614,8 +589,12 @@ mod tests {
         let java17 = Target { java: Some(17), ..fabric() };
         assert_eq!(judge(slot("chunks"), Some(&f), &[], &java17).state, "oldJava");
         assert_eq!(judge(slot("chunks"), Some(&f), &[], &fabric()).state, "install");
-        // A range nobody can read doesn't block.
+        // Caret ranges are read; a range nobody can read doesn't block.
         let g = Found { rules: rules_of(r#"{"depends":{"fabricloader":"^0.18"}}"#), ..found() };
+        assert_eq!(judge(slot("chunks"), Some(&g), &[], &fabric()).state, "install");
+        let g = Found { rules: rules_of(r#"{"depends":{"fabricloader":"~0.17"}}"#), ..found() };
+        assert_eq!(judge(slot("chunks"), Some(&g), &[], &fabric()).state, "oldLoader");
+        let g = Found { rules: rules_of(r#"{"depends":{"fabricloader":"newest please"}}"#), ..found() };
         assert_eq!(judge(slot("chunks"), Some(&g), &[], &fabric()).state, "install");
     }
 

@@ -273,6 +273,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       importList: fn('content:importList'),
       duplicates: fn('content:duplicates'),
       installMany: fn('content:installMany'),
+      fitLoader: fn('content:fitLoader'),
       boostGroups: fn('content:boostGroups'),
       boostPlan: fn('content:boostPlan'),
       boostInstall: fn('content:boostInstall'),
