@@ -65,10 +65,12 @@ fn build(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     if let Some(w) = app.get_webview_window(LABEL) {
         return Some(w);
     }
-    let built = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
-        // pages/StreamPanel.tsx instead of the whole launcher.
-        .initialization_script("window.__RESIN_STREAM__ = true;")
-        .additional_browser_args(crate::webview::BROWSER_ARGS)
+    // pages/StreamPanel.tsx instead of the whole launcher.
+    let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into())).initialization_script("window.__RESIN_STREAM__ = true;");
+    // WebView2 (Windows) only: every window must start with the same arguments.
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(crate::webview::BROWSER_ARGS);
+    let built = builder
         .use_https_scheme(true)
         .title("ResinCraft stream")
         .decorations(false)

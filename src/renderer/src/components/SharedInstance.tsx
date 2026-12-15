@@ -1220,7 +1220,9 @@ function Rename({ inst, name, run }: { inst: Instance; name: string; run: Run })
         <b>{t('sharedInst.rename.title')}</b>
         <span>{t('sharedInst.rename.hint')}</span>
       </div>
-      <input className="input" value={value} maxLength={64} onChange={(e) => setValue(e.target.value)} aria-label={t('sharedInst.rename.title')} />
+      <div className="control">
+        <input className="input" value={value} maxLength={64} onChange={(e) => setValue(e.target.value)} aria-label={t('sharedInst.rename.title')} />
+      </div>
       <button className="btn" disabled={!value.trim() || value.trim() === name} onClick={() => void run('rename', () => api.sharedInst.rename(inst.id, value.trim()))}>
         {t('common.save')}
       </button>
