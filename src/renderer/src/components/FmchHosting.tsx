@@ -411,6 +411,8 @@ export function useFmchLink(): { buttons: ReactNode; modal: ReactNode } {
   const { toast } = useStore()
   const [linking, setLinking] = useState<FmchLinkStart>()
   const [joining, setJoining] = useState(false)
+  // One link at a time: a second press while the first is starting would open a second FMCH page.
+  const [starting, setStarting] = useState(false)
   const s = f.status
   const made = !!s?.canCreate && f.has('createAccount')
 
@@ -431,12 +433,16 @@ export function useFmchLink(): { buttons: ReactNode; modal: ReactNode } {
     }
   }
   const startLink = async () => {
+    if (starting || linking) return
+    setStarting(true)
     try {
       const l = await api.fmch.linkStart()
       if (!s?.mock) await api.app.openExternal(l.url)
       setLinking(l)
     } catch (e) {
       f.fail(e)
+    } finally {
+      setStarting(false)
     }
   }
 
@@ -451,8 +457,8 @@ export function useFmchLink(): { buttons: ReactNode; modal: ReactNode } {
           <ExternalLink /> {t('servers.fmch.makeAccount')}
         </button>
       )}
-      <button className="btn primary" disabled={joining} onClick={() => void startLink()}>
-        <Link2 /> {t('servers.fmch.link')}
+      <button className="btn primary" disabled={joining || starting || !!linking} onClick={() => void startLink()}>
+        {starting ? <Loader2 className="spin" /> : <Link2 />} {t('servers.fmch.link')}
       </button>
     </div>
   )
