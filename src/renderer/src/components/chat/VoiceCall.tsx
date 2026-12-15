@@ -155,8 +155,11 @@ export function CallStage({ conv }: { conv: string }) {
   if (!mine) {
     const others = (v.voice[conv] ?? []).filter((p) => p.uuid !== v.me)
     if (!others.length || !callsSupported()) return null
-    // A friend's call rings here until it's declined; then it's just a call you can still join.
-    const ringing = !isGroup(conv) && !callDeclined(conv, others[0].since)
+    // A friend's call rings here with Join and Decline. Declined, the strip goes away until they start a new call;
+    // the call's note in the chat still has Join. A group's voice channel just shows who's in it.
+    const friend = !isGroup(conv)
+    if (friend && callDeclined(conv, others[0].since)) return null
+    const ringing = friend && Date.now() / 1000 - startOf(conv, others[0].since) <= RING_SECS
     return (
       <div className={`call-strip ${ringing ? 'ringing' : ''}`}>
         <span className="call-strip-heads">
@@ -168,6 +171,17 @@ export function CallStage({ conv }: { conv: string }) {
           <b>{ringing ? t('voice.calling', { name: displayName(conv, others[0].uuid) }) : t('voice.inCall', { count: others.length })}</b>
           {others.some((p) => p.sharing) && <span className="hint">{t('voice.sharingNow')}</span>}
         </span>
+        {friend && (
+          <button
+            className="btn sm danger"
+            onClick={() => {
+              declineCall(conv, others[0].since)
+              playSound('call-end')
+            }}
+          >
+            <PhoneOff /> {t('voice.decline')}
+          </button>
+        )}
         <button className="btn sm play call-join" onClick={() => void joinCall(conv)}>
           <Phone /> {t('voice.join')}
         </button>
@@ -338,6 +352,8 @@ export function CallDock() {
   const c = useCall()
   const { toast } = useStore()
   const [, rerender] = useState(0)
+  // Declined from the chat's strip: the ringtone and this card stop too.
+  useDeclined()
   // A call that ended on its own says why.
   useEffect(() => {
     if (!c.error) return
