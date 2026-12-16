@@ -336,6 +336,14 @@ fn mod_ids(mods: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
+/// A jar that runs only in the game client, by what it says itself or ResinCraft's list (no network): a Fabric/Quilt
+/// mod marked client-only (not a multi-loader jar), or one of the known client mods. Friends' worlds use it to leave a
+/// player's own HUD and minimap mods alone (friends/joinmods.rs).
+pub fn client_only_jar(path: &Path) -> bool {
+    let jm = jar_meta(path);
+    (jm.client_marker && !jm.forge) || jm.ids.iter().any(|id| known_ids().contains(&id.to_lowercase()))
+}
+
 /// What a jar says about itself: the mods it holds, and the mods they need on a server.
 #[derive(Default)]
 struct JarMods {

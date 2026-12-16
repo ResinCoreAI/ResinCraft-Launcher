@@ -1,0 +1,92 @@
+/* "Prepare and join" in Quick join → Join a friend (components/FriendMods.tsx). */
+.jm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.jm .hint {
+  margin: 0;
+}
+.jm .hint svg {
+  vertical-align: -2px;
+}
+.jm .hint.ok {
+  color: var(--success);
+}
+.jm-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.jm-pick .select {
+  flex: 1;
+  min-width: 0;
+}
+.jm-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jm-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.jm-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  list-style: none;
+}
+.jm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.jm-row + .jm-row {
+  border-top: 1px solid var(--border);
+}
+.jm-row .spacer {
+  flex: 1;
+}
+.jm-row .hint {
+  font-size: 12px;
+}
+.jm-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jm-from.host {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.jm-take {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.jm-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

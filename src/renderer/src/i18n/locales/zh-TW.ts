@@ -8,6 +8,7 @@ import modsettings from './modsettings/zh-TW'
 import crashfix from './crashfix/zh-TW'
 import safety from './safety/zh-TW'
 import moddeps from './moddeps/zh-TW'
+import joinmods from './joinmods/zh-TW'
 import resinacc from './resinacc/zh-TW'
 import streaming from './streaming/zh-TW'
 import fmchlink from './fmchlink/zh-TW'
@@ -35,6 +36,8 @@ const dict: Dict = {
   ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Prepare and join a friend's world (./joinmods).
+  ...joinmods,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).
@@ -2540,7 +2543,7 @@ const dict: Dict = {
   'friends.relayEnding': 'ResinCraft Relay 將在約 {minutes} 分鐘後停止。',
   'friends.relayContinue': '保持開啟',
   'friends.join.title': '加入朋友',
-  'friends.join.how': '貼上朋友的邀請碼。你需要與對方相同的 Minecraft 版本和模組，以及一個擁有該遊戲的 Microsoft 帳戶。',
+  'friends.join.how': "貼上朋友的邀請碼。ResinCraft 會將你的模組與對方的比較，並取得缺少的模組。你需要擁有該遊戲的 Microsoft 帳戶。",
   'friends.join.code': '邀請碼',
   'friends.join.connect': '連線',
   'friends.join.world': 'Minecraft {version}，{max} 名玩家中有 {online} 名在線',

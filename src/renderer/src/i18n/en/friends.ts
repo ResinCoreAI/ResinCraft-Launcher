@@ -22,7 +22,7 @@ export default {
   'friends.relayEnding': 'ResinCraft Relay stops in about {minutes} minutes.',
   'friends.relayContinue': 'Keep it on',
   'friends.join.title': 'Join a friend',
-  'friends.join.how': "Paste your friend's code. You need the same Minecraft version and mods as they have, and a Microsoft account that owns the game.",
+  'friends.join.how': "Paste your friend's code. ResinCraft checks your mods against theirs and gets what's missing. You need a Microsoft account that owns the game.",
   'friends.join.code': 'Invite code',
   'friends.join.connect': 'Connect',
   'friends.join.world': 'Minecraft {version}, {online} of {max} players',

@@ -8,6 +8,7 @@ import modsettings from './modsettings/tr'
 import crashfix from './crashfix/tr'
 import safety from './safety/tr'
 import moddeps from './moddeps/tr'
+import joinmods from './joinmods/tr'
 import resinacc from './resinacc/tr'
 import streaming from './streaming/tr'
 import fmchlink from './fmchlink/tr'
@@ -35,6 +36,8 @@ const dict: Dict = {
   ...safety,
   // Required mods added on their own (./moddeps).
   ...moddeps,
+  // Prepare and join a friend's world (./joinmods).
+  ...joinmods,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).
@@ -2563,7 +2566,7 @@ const dict: Dict = {
   'friends.relayEnding': 'ResinCraft Relay yaklaşık {minutes} dakika sonra duracak.',
   'friends.relayContinue': 'Açık tut',
   'friends.join.title': 'Bir arkadaşa katıl',
-  'friends.join.how': 'Arkadaşının kodunu yapıştır. Onunla aynı Minecraft sürümüne ve aynı modlara, ayrıca oyuna sahip bir Microsoft hesabına ihtiyacın var.',
+  'friends.join.how': "Arkadaşının kodunu yapıştır. ResinCraft modlarını onunkilerle karşılaştırır ve eksik olanları getirir. Oyuna sahip bir Microsoft hesabı gerekir.",
   'friends.join.code': 'Davet kodu',
   'friends.join.connect': 'Bağlan',
   'friends.join.world': 'Minecraft {version}, {max} oyuncudan {online} kişi çevrimiçi',

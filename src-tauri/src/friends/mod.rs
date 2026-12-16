@@ -9,6 +9,8 @@
 pub mod code;
 pub mod guest;
 pub mod host;
+pub mod joinmods;
+pub mod modlist;
 pub mod offline;
 pub mod portmap;
 pub mod secure;
@@ -245,6 +247,8 @@ async fn start_invite(run_id: &str) -> Result<FriendsState> {
     let relay_port = relay_door.local_addr()?.port();
     let secret = new_secret();
     let gate = Gate::new(secret, world.port);
+    // The world's mod list, for friends' launchers to prepare with (joinmods.rs); ready a few seconds later.
+    tokio::spawn(joinmods::publish(gate.mods.clone(), world.instance_id.clone()));
     let expires = now_ms() / 1000 + CODE_LIFETIME_SECS;
 
     let (mapped, public, tunnel) = tokio::join!(
@@ -395,6 +399,7 @@ async fn end_invite(why: Option<&str>) {
 }
 
 fn leave() {
+    joinmods::forget();
     let joined = {
         let mut s = state().lock().unwrap();
         s.view.joined = None;
@@ -449,6 +454,15 @@ async fn join(req: JoinRequest) -> Result<()> {
     game::launch_then(&req.instance_id, req.account_id.as_deref(), Some(game::launch::Target::Server(address)), Some(Box::new(leave))).await
 }
 
+/// The open tunnel's way to the host's launcher, and the key its mod list is kept under.
+fn door() -> Result<(guest::Door, String)> {
+    let s = state().lock().unwrap();
+    match (s.joined.as_ref(), s.view.joined.as_ref()) {
+        (Some(j), Some(v)) => Ok((j.door.clone(), v.address.clone())),
+        _ => Err(crate::err_tr!("friends.notConnected", "Paste your friend's code first.")),
+    }
+}
+
 /// Takes the router mapping and relay name down when the launcher closes.
 pub async fn shutdown() {
     let _ = tokio::time::timeout(Duration::from_secs(5), end_invite(None)).await;
@@ -474,6 +488,15 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "friends:join" => {
             join(args.get(0)?).await?;
             done()
+        }
+        // The world's mods next to the player's, and getting an instance ready for them (joinmods.rs).
+        "friends:mods" => {
+            let (door, key) = door()?;
+            json(joinmods::check(door, &key, args.get::<Option<joinmods::ModsRequest>>(0)?.unwrap_or_default()).await?)
+        }
+        "friends:prepare" => {
+            let (door, key) = door()?;
+            json(joinmods::prepare(door, &key, args.get(0)?).await?)
         }
         "friends:leave" => {
             leave();

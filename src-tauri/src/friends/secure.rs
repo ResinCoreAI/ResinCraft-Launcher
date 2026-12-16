@@ -178,9 +178,13 @@ async fn seal<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(plain: &mut R, sealed
 }
 
 async fn open<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(sealed: &mut R, plain: &mut W, keys: &StatelessTransportState) -> Result<()> {
+    open_from(sealed, plain, keys, 0).await
+}
+
+/// `open`, from the frame numbered `nonce` on (the ones before it were read already).
+async fn open_from<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(sealed: &mut R, plain: &mut W, keys: &StatelessTransportState, mut nonce: u64) -> Result<()> {
     let mut frame = Vec::with_capacity(32 * 1024);
     let mut out = vec![0u8; MAX_FRAME];
-    let mut nonce = 0u64;
     loop {
         match read_frame(sealed, &mut frame).await {
             Ok(()) => {}
@@ -194,8 +198,36 @@ async fn open<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(sealed: &mut R, plain
     }
 }
 
+/// The friend's first message after the handshake. The host reads it before choosing where the tunnel goes: a game
+/// (a Minecraft handshake) or the friend's launcher asking about mods (friends/joinmods.rs). Hand it to `pump_after`.
+pub async fn first_message<R: AsyncRead + Unpin>(sealed: &mut R, keys: &Keys) -> Result<Vec<u8>> {
+    let mut frame = Vec::new();
+    read_frame(sealed, &mut frame).await?;
+    let mut out = vec![0u8; MAX_FRAME];
+    let n = keys.state.read_message(0, &frame, &mut out)?;
+    out.truncate(n);
+    Ok(out)
+}
+
 /// Carries `plain` (the game's connection) over `sealed` until either side closes or a frame fails to decrypt.
 pub async fn pump<A, B>(sealed: B, plain: A, keys: Keys) -> Result<()>
+where
+    A: AsyncRead + AsyncWrite + Unpin,
+    B: AsyncRead + AsyncWrite + Unpin,
+{
+    pump_inner(sealed, plain, keys, None).await
+}
+
+/// `pump` after `first_message`: what it returned goes to `plain` first.
+pub async fn pump_after<A, B>(sealed: B, plain: A, keys: Keys, first: Vec<u8>) -> Result<()>
+where
+    A: AsyncRead + AsyncWrite + Unpin,
+    B: AsyncRead + AsyncWrite + Unpin,
+{
+    pump_inner(sealed, plain, keys, Some(first)).await
+}
+
+async fn pump_inner<A, B>(sealed: B, plain: A, keys: Keys, first: Option<Vec<u8>>) -> Result<()>
 where
     A: AsyncRead + AsyncWrite + Unpin,
     B: AsyncRead + AsyncWrite + Unpin,
@@ -203,9 +235,17 @@ where
     let (mut sealed_r, mut sealed_w) = tokio::io::split(sealed);
     let (mut plain_r, mut plain_w) = tokio::io::split(plain);
     let state = keys.state.clone();
+    let start = match first {
+        Some(first) => {
+            plain_w.write_all(&first).await?;
+            plain_w.flush().await?;
+            1
+        }
+        None => 0,
+    };
     let ended = tokio::select! {
         r = seal(&mut plain_r, &mut sealed_w, &state) => r,
-        r = open(&mut sealed_r, &mut plain_w, &state) => r,
+        r = open_from(&mut sealed_r, &mut plain_w, &state, start) => r,
     };
     let _ = sealed_w.shutdown().await;
     let _ = plain_w.shutdown().await;

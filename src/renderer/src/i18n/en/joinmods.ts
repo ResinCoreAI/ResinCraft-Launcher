@@ -1,0 +1,38 @@
+// Strings for this area of the UI (see ../index.tsx for the format).
+// "Prepare and join": a friend's world's mods next to the player's, before joining through an invite code
+// (components/FriendMods.tsx; src-tauri/src/friends/joinmods.rs). Engine strings are engine.joinMods.* in engine.ts.
+export default {
+  'joinmods.checking': "Checking your friend's mods…",
+  'joinmods.noList': "Your friend's launcher didn't send its mod list (it may be an older version). You need the same Minecraft version and mods as they have.",
+  'joinmods.world': 'Minecraft {version} with {loader}. Gameplay mods: {count}',
+  'joinmods.clientOnly': "Their client-only mods (HUD, minimap, shaders) aren't needed: {count}. Yours stay on.",
+  'joinmods.playWith': 'Play with',
+  'joinmods.instanceReady': '{name}: mods match',
+  'joinmods.instanceChanges': '{name}: changes needed: {count}',
+  'joinmods.newInstance': 'A new instance',
+  'joinmods.noFit': 'None of your instances is Minecraft {version} with {loader}, so ResinCraft makes a new one.',
+  'joinmods.ready': 'Your mods match theirs.',
+  'joinmods.missing': 'Missing',
+  'joinmods.wrong': 'Different version',
+  'joinmods.extra': 'Turned off for this world',
+  'joinmods.extraHint': "Gameplay mods your friend doesn't have. They're only turned off in the copy.",
+  'joinmods.versions': 'yours {have}, theirs {version}',
+  'joinmods.from.modrinth': 'Modrinth',
+  'joinmods.from.curseforge': 'CurseForge',
+  'joinmods.from.host': 'Only your friend has this',
+  'joinmods.hostTake': "Get it from my friend's PC",
+  'joinmods.hostWarn': "No mod site has these files. If you take them, they come straight from your friend's PC, and ResinCraft's mod scanner checks them before they're installed. Only take files from friends you trust.",
+  'joinmods.copyNote': 'ResinCraft prepares a copy of {name} for this world. Your instance stays as it is.',
+  'joinmods.newNote': 'ResinCraft makes a new instance with Minecraft {version}, {loader} and these mods.',
+  'joinmods.prepare': 'Prepare and join',
+  'joinmods.joinAsIs': 'Join without changes',
+  'joinmods.joinAnyway': 'Join anyway',
+  'joinmods.copyName': "{name} (friend's world)",
+  'joinmods.newName': "Friend's world {version}",
+  'joinmods.done': 'Ready to join. Mods added: {count}',
+  'joinmods.problems': "Some mods weren't added",
+  'joinmods.flagged': "ResinCraft's mod scanner found something in {name}, so it wasn't installed.",
+  'joinmods.manual': "{name} can only be downloaded on CurseForge's site. Put it in the instance's mods folder, then join.",
+  'joinmods.openCurseforge': 'Open CurseForge',
+  'joinmods.skipped': 'Not installed: {name}. The world may refuse you without it.'
+} as const
