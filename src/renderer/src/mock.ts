@@ -34,6 +34,7 @@ import { mockCapes } from './mock-capes'
 import { mockSharePage } from './mock-sharepage'
 import { mockShareLinks } from './mock-sharelinks'
 import { mockStream } from './mock-stream'
+import { mockClips } from './mock-clips'
 import { mockMsLogin, mockResinAccounts } from './mock-resin'
 import { engineError } from './i18n'
 
@@ -1045,6 +1046,7 @@ export function mockApi(): ResinApi {
     ...migrate,
     ...mockOverlay(),
     ...mockStream(),
+    ...mockClips(),
     ...mockFmch(),
     sharedInst: mockSharedInst(
       () => instances,

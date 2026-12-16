@@ -12,9 +12,11 @@
 //! - `updater`: checking for and installing new ResinCraft versions
 //! - `discord`: Discord Rich Presence for running games
 //! - `stream`: streamers' Twitch and YouTube chat and alerts over the game and in OBS
+//! - `clips`: the replay buffer (beta): the last seconds of a game saved as a clip with a hotkey
 
 pub mod app_cmds;
 pub mod chat;
+pub mod clips;
 pub mod content;
 pub mod core;
 pub mod discord;
@@ -104,6 +106,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Clips' videos and thumbnails for the Clips page's player (clips/mod.rs `serve`), read off the UI's thread.
+        .register_asynchronous_uri_scheme_protocol("clip", |_ctx, request, responder| {
+            std::thread::spawn(move || responder.respond(clips::serve(&request)));
+        })
         .setup(|app| {
             let data_dir = core::paths::default_data_dir(app.path().config_dir().ok());
             std::fs::create_dir_all(&data_dir)?;
@@ -141,6 +147,8 @@ pub fn run() {
             overlay::init();
             // Streamers' chat and alerts: the connections, the OBS page and the panel over the game.
             stream::init();
+            // Clips (beta): the replay buffer while a game runs, and its hotkey.
+            clips::init();
             tray::build(app.handle())?;
             Ok(())
         })
