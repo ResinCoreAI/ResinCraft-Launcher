@@ -171,7 +171,7 @@ export function FmchAdmin() {
                         {x.status} · {ago(x.at)}
                       </span>
                     </div>
-                    <div className="file mono">{x.shape}</div>
+                    <div className="file mono" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text' }}>{x.shape}</div>
                   </div>
                 </div>
               ))}
