@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "Serwer na jakimś PC używa teraz tej nazwy. Najpierw go tam zatrzymaj.",
   "servers.fmch.error.noAddress": "FreeMcHosting nie nadał jeszcze adresu temu serwerowi. Spróbuj ponownie, gdy go dostanie.",
   "servers.fmch.error.tooManyNames": "Masz już tyle nazw relay, ile możesz. Najpierw zwolnij jedną w Serwery → Zarezerwowane nazwy relay.",
-  "servers.fmch.error.nameInvalid": "Tej nazwy nie można użyć. Użyj 3–24 małych liter, cyfr i myślników."
+  "servers.fmch.error.nameInvalid": "Tej nazwy nie można użyć. Użyj 3–24 małych liter, cyfr i myślników.",
+  "servers.fmch.eula.title": "Ten serwer wymaga zgody na EULA Minecrafta",
+  "servers.fmch.eula.body": "Serwery Minecrafta nie uruchomią się, dopóki właściciel nie zaakceptuje EULA Mojang. Zaakceptuj ją tutaj: ResinCraft zapisze to w pliku eula.txt serwera na FreeMcHosting i uruchomi serwer.",
+  "servers.fmch.eula.accept": "Zaakceptuj EULA",
+  "servers.fmch.addons.removed": "Usunięto {name}",
+  "servers.fmch.addons.noVersion": "FreeMcHosting nie podaje jeszcze wersji Minecrafta tego serwera. Uruchom go raz (lub wybierz wersję w Ustawieniach), żeby ResinCraft znalazł pasujące pluginy.",
+  "servers.fmch.addons.failed": "Instalacja się nie zakończyła. Spróbuj ponownie.",
+  "servers.place.relayNameYours": "Twoje wolne nazwy:"
 }
 
 export default dict

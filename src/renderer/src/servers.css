@@ -1216,6 +1216,23 @@ a svg.inline {
   align-items: center;
   margin-bottom: 12px;
 }
+.fmch-relay-names {
+  align-items: center;
+  gap: 6px;
+}
+.fmch-relay-names button.chip {
+  cursor: pointer;
+  font-family: var(--font-mono, monospace);
+}
+.fmch-relay-names button.chip:hover,
+.fmch-relay-names button.chip.on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.fmch-eula {
+  align-items: center;
+  margin: 0 0 16px;
+}
 .fmch-icon {
   position: relative;
   overflow: visible;

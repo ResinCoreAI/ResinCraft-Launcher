@@ -18,6 +18,7 @@ import { FMCH_DASHBOARD, fmchMessage, fmchPrice, fmtCredits, fmtMb, isFmchCode, 
 import { BlockArt, ConfirmModal, Modal, openMenuBelow, useCopy, type ContextEntry } from './ui'
 import { useRemotePc } from './RemotePcs'
 import { jobActive, jobLine } from './FmchAddons'
+import EulaModal, { eulaAccepted, eulaSaysYes } from './EulaModal'
 
 export { fmchMessage, FMCH_DASHBOARD }
 
@@ -180,11 +181,28 @@ export function fmchResources(s: FmchServer): string {
     .join(' · ')
 }
 
-/** Start, stop, restart and kill for an FMCH server, and Kill's confirm window (data may be lost). */
+/** Servers that don't read eula.txt (proxies, Bedrock). */
+const NO_EULA = /velocity|bungee|waterfall|gate|bedrock|nukkit|pocketmine/i
+
+/** What the server's eula.txt says: `needed` when it's missing or says no (Minecraft won't start then), with its
+ * text to keep; null when the launcher can't tell (files not offered, FMCH unreachable): Start isn't held up then. */
+export async function fmchEula(s: FmchServer, files: boolean): Promise<{ needed: boolean; text: string } | null> {
+  if (!files || NO_EULA.test(s.software ?? '')) return null
+  try {
+    const text = (await api.fmch.readFile(s.id, '/eula.txt')).content
+    return { needed: !eulaSaysYes(text), text }
+  } catch (e) {
+    return isFmchCode(e, 'notFound') ? { needed: true, text: '' } : null
+  }
+}
+
+/** Start, stop, restart and kill for an FMCH server, and Kill's confirm window (data may be lost). Start asks for the
+ * Minecraft EULA first while the server's eula.txt doesn't say yes; agreeing writes it, then starts. */
 export function useFmchPower(s: FmchServer) {
   const f = useFmch()
   const [acting, setActing] = useState<FmchPowerAction>()
   const [killing, setKilling] = useState(false)
+  const [eula, setEula] = useState<string>()
   const run = async (action: FmchPowerAction) => {
     setActing(action)
     try {
@@ -197,17 +215,48 @@ export function useFmchPower(s: FmchServer) {
       setActing(undefined)
     }
   }
-  const ask = (action: FmchPowerAction) => (action === 'kill' ? setKilling(true) : void run(action))
-  const modal = killing && (
-    <ConfirmModal
-      title={t('servers.fmch.power.killTitle', { name: s.name })}
-      body={t('servers.fmch.power.killBody')}
-      confirm={t('servers.fmch.power.kill')}
-      onConfirm={() => run('kill')}
-      onClose={() => setKilling(false)}
-    />
+  const ask = async (action: FmchPowerAction) => {
+    if (action === 'kill') return setKilling(true)
+    if (action === 'start') {
+      setActing('start')
+      const e = await fmchEula(s, f.has('files'))
+      setActing(undefined)
+      if (e?.needed) return setEula(e.text)
+    }
+    await run(action)
+  }
+  const modal = (
+    <>
+      {killing && (
+        <ConfirmModal
+          title={t('servers.fmch.power.killTitle', { name: s.name })}
+          body={t('servers.fmch.power.killBody')}
+          confirm={t('servers.fmch.power.kill')}
+          onConfirm={() => run('kill')}
+          onClose={() => setKilling(false)}
+        />
+      )}
+      {eula !== undefined && (
+        <EulaModal
+          name={s.name}
+          onClose={() => setEula(undefined)}
+          onAgree={async () => {
+            try {
+              await api.fmch.writeFile(s.id, '/eula.txt', eulaAccepted(eula))
+            } catch (e) {
+              f.fail(e)
+              return
+            }
+            setEula(undefined)
+            if (f.has('power')) await run('start')
+          }}
+        />
+      )}
+    </>
   )
-  return { power: f.has('power'), acting, ask, modal, busy: !!acting || jobActive(f.jobs[s.id]) }
+  /** The EULA window for eula.txt's current text (the banner's Accept). */
+  const agree = (text: string) => setEula(text)
+  return { power: f.has('power'), acting, ask, agree, modal, busy: !!acting || jobActive(f.jobs[s.id]) }
 }
 
 /** Start or Stop for an FMCH server, with Restart and Kill on its ▾: greyed out, with why, while FMCH doesn't offer
@@ -248,6 +297,40 @@ export function FmchPower({ s, size = '' }: { s: FmchServer; size?: 'lg' | '' })
       </div>
       {p.modal}
     </span>
+  )
+}
+
+/** Over a stopped server whose eula.txt doesn't say yes (made on FMCH's site, or stopped by Minecraft for it):
+ * Accept opens the EULA window, which writes eula.txt and starts the server. */
+export function FmchEulaBanner({ s }: { s: FmchServer }) {
+  const f = useFmch()
+  const p = useFmchPower(s)
+  const files = f.has('files')
+  const stopped = s.status === 'offline' || s.status === 'unknown'
+  const [text, setText] = useState<string>()
+  useEffect(() => {
+    setText(undefined)
+    if (!stopped) return
+    let live = true
+    void fmchEula(s, files).then((e) => live && setText(e?.needed ? e.text : undefined))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.id, s.software, stopped, files])
+  if (text === undefined) return null
+  return (
+    <div className="callout fmch-eula">
+      <ShieldAlert />
+      <div className="grow">
+        <b>{t('servers.fmch.eula.title')}</b>
+        <div>{t('servers.fmch.eula.body')}</div>
+      </div>
+      <button className="btn primary sm" disabled={p.busy} onClick={() => p.agree(text)}>
+        {t('servers.fmch.eula.accept')}
+      </button>
+      {p.modal}
+    </div>
   )
 }
 

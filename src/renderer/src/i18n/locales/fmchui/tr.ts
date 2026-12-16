@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "Bir PC'deki sunucu şu anda bu adı kullanıyor. Önce orada durdur.",
   "servers.fmch.error.noAddress": "FreeMcHosting bu sunucuya henüz adres vermedi. Adresi olunca tekrar dene.",
   "servers.fmch.error.tooManyNames": "Sahip olabileceğin kadar relay adın var. Önce Sunucular → Ayrılmış relay adları bölümünden birini bırak.",
-  "servers.fmch.error.nameInvalid": "Bu ad kullanılamaz. 3–24 küçük harf, rakam ve tire kullan."
+  "servers.fmch.error.nameInvalid": "Bu ad kullanılamaz. 3–24 küçük harf, rakam ve tire kullan.",
+  "servers.fmch.eula.title": "Bu sunucu Minecraft EULA onayı istiyor",
+  "servers.fmch.eula.body": "Minecraft sunucuları, sahibi Mojang'ın EULA'sını kabul edene kadar başlamaz. Burada kabul et: ResinCraft bunu sunucunun FreeMcHosting'deki eula.txt dosyasına yazar ve sunucuyu başlatır.",
+  "servers.fmch.eula.accept": "EULA'yı kabul et",
+  "servers.fmch.addons.removed": "{name} kaldırıldı",
+  "servers.fmch.addons.noVersion": "FreeMcHosting bu sunucunun Minecraft sürümünü henüz söylemiyor. ResinCraft'ın uygun eklentileri bulabilmesi için sunucuyu bir kez başlat (ya da sürümü Ayarlar'dan seç).",
+  "servers.fmch.addons.failed": "Kurulum tamamlanmadı. Tekrar dene.",
+  "servers.place.relayNameYours": "Boştaki adların:"
 }
 
 export default dict

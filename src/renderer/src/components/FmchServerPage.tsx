@@ -4,15 +4,18 @@
 // relay's `features` (fmchState's fmchHas), so they light up when it adds them. Settings shows what FMCH says about
 // the server and the Danger zone's Delete (only servers made in ResinCraft).
 import { useEffect, useState, type ReactNode } from 'react'
-import { Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Puzzle, RefreshCw, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
-import type { FmchRelayName, FmchServer } from '@shared/types'
+import { CircleCheck, CircleX, Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Plus, Puzzle, RefreshCw, Search, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
+import type { FmchAddon, FmchRelayName, FmchServer } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t } from '../i18n'
 import { FMCH_DASHBOARD, fmchMessage, fmtCredits, fmtMb, isBanned, setFmch, useFmch } from '../fmchState'
 import { Empty, Modal, openMenuBelow, useCopy, type ContextEntry } from './ui'
-import FmchAddons, { fmchAddonKind, jobActive, jobLine } from './FmchAddons'
-import { FmchIcon, FmchPower, FmchStatePill, fmchPool, fmchResources, useFmchEarn } from './FmchHosting'
+import { fmchAddonKind, jobActive, jobLine } from './FmchAddons'
+import FmchAddonBrowser, { followFmchJob } from './FmchAddonBrowser'
+import { ADDON_SOURCE_LABEL } from './AddonBrowser'
+import { relayNameOk } from './ServerRelay'
+import { FmchEulaBanner, FmchIcon, FmchPower, FmchStatePill, fmchPool, fmchResources, useFmchEarn } from './FmchHosting'
 import FmchFiles from './FmchFiles'
 import { FmchAddonFolder, FmchConsole, FmchPlayers, FmchProperties } from './FmchServerTabs'
 
@@ -116,6 +119,7 @@ export default function FmchServerPage({ id }: { id: string }) {
         </button>
         <FmchPower s={s} size="lg" />
       </div>
+      <FmchEulaBanner s={s} />
 
       <div className="tabs" role="tablist">
         {tabs.map((x) =>
@@ -151,27 +155,103 @@ export default function FmchServerPage({ id }: { id: string }) {
 }
 
 /** Mods and plugins, sent by ResinCraft Relay over SFTP: what's happening, and the window to pick them. */
+/** Mods or plugins ResinCraft put on the server, laid out like a PC server's list (ServerAddons.tsx), with the same
+ * add-on browser; files go through ResinCraft Relay as install jobs. */
 function AddonsTab({ s }: { s: FmchServer }) {
   const f = useFmch()
-  const [open, setOpen] = useState(false)
-  const kind = fmchAddonKind(s)
+  const { toast } = useStore()
+  const plugins = fmchAddonKind(s) === 'plugins'
   const job = f.jobs[s.id]
+  const [items, setItems] = useState<FmchAddon[]>()
+  const [q, setQ] = useState('')
+  const [browsing, setBrowsing] = useState(false)
+  const [removing, setRemoving] = useState<string>()
+  const load = () => api.fmch.addons(s.id).then(setItems, (e) => (setItems([]), f.fail(e)))
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.id, job?.stage === 'done'])
+
+  const remove = async (a: FmchAddon) => {
+    setRemoving(a.projectId)
+    try {
+      await followFmchJob(await api.fmch.install(s.id, [], [a.projectId]))
+      toast(t('servers.fmch.addons.removed', { name: a.title }))
+      await load()
+    } catch (e) {
+      toast(fmchMessage(e), 'error')
+    } finally {
+      setRemoving(undefined)
+    }
+  }
+
+  const needle = q.trim().toLowerCase()
+  const shown = (items ?? []).filter((a) => !needle || a.title.toLowerCase().includes(needle) || a.file.toLowerCase().includes(needle))
+  const add = (
+    <button className="btn primary" disabled={s.status === 'creating' || !s.minecraftVersion} title={s.minecraftVersion ? undefined : t('servers.fmch.addons.noVersion')} onClick={() => setBrowsing(true)}>
+      <Plus /> {t(plugins ? 'servers.addons.addPlugins' : 'servers.addons.addMods')}
+    </button>
+  )
   return (
     <div className="settings-section">
-      <div className="card">
-        <div className="setting">
-          <div className="text">
-            <b>{t(kind === 'plugins' ? 'servers.fmch.addons.plugins' : 'servers.fmch.addons.mods')}</b>
-            <span>{jobActive(job) ? jobLine(job!) : t('servers.place.addonsHint')}</span>
-          </div>
-          <div className="control">
-            <button className="btn primary" disabled={s.status === 'creating'} onClick={() => setOpen(true)}>
-              <Puzzle /> {t(kind === 'plugins' ? 'servers.fmch.addons.plugins' : 'servers.fmch.addons.mods')}
-            </button>
-          </div>
+      {jobActive(job) && (
+        <div className="callout" style={{ marginBottom: 12 }}>
+          <Loader2 className="spin" /> {jobLine(job!)}
         </div>
+      )}
+      {!s.minecraftVersion && <div className="callout" style={{ marginBottom: 12 }}>{t('servers.fmch.addons.noVersion')}</div>}
+      <div className="toolbar">
+        <div className="search">
+          <Search />
+          <input className="input" placeholder={t(plugins ? 'servers.addons.filterPlugins' : 'servers.addons.filterMods')} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <button className="btn icon" title={t('common.refresh')} onClick={() => void load()}>
+          <RefreshCw />
+        </button>
+        {add}
       </div>
-      {open && <FmchAddons server={s} job={job} onClose={() => setOpen(false)} onStarted={(j) => setFmch((x) => ({ jobs: { ...x.jobs, [j.serverId]: j } }))} onFail={f.fail} />}
+      {!items ? (
+        <div className="results">
+          <div className="skeleton" style={{ height: 62 }} />
+        </div>
+      ) : items.length === 0 ? (
+        <Empty icon={<Puzzle />} title={t(plugins ? 'servers.addons.emptyPlugins' : 'servers.addons.emptyMods')} action={add}>
+          {t('servers.fmch.addons.ownFiles')}
+        </Empty>
+      ) : (
+        <div className="list">
+          {shown.map((a) => (
+            <div key={a.projectId} className="list-row sv-addon">
+              <div className="ico">
+                {a.iconUrl ? <img loading="lazy" decoding="async" src={a.iconUrl} alt="" onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} /> : <Puzzle />}
+              </div>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="title ellipsis">
+                  {a.title}
+                  <span className={`sv-src ${a.source}`}>{ADDON_SOURCE_LABEL[a.source]}</span>
+                </div>
+                <div className="file ellipsis">
+                  {a.file} · {a.version}
+                  {a.requiredBy?.length ? ` · ${t('servers.fmch.addons.neededBy', { names: a.requiredBy.join(', ') })}` : ''}
+                </div>
+              </div>
+              <button
+                className="btn ghost icon sm danger"
+                disabled={!!removing || jobActive(job)}
+                title={t('servers.fmch.addons.remove')}
+                aria-label={t('servers.fmch.addons.remove')}
+                onClick={() => void remove(a)}
+              >
+                {removing === a.projectId ? <Loader2 className="spin" /> : <Trash2 />}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="hint fmch-relay-note">
+        <Server /> {t('servers.place.addonsHint')}
+      </p>
+      {browsing && <FmchAddonBrowser s={s} installed={new Set((items ?? []).map((a) => a.projectId))} onInstalled={() => void load()} onClose={() => setBrowsing(false)} />}
     </div>
   )
 }
@@ -230,7 +310,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
             ),
             t('servers.place.addressHint')
           )}
-          {row(t('servers.place.relayName'), <RelayNamePick s={s} />, t('servers.place.relayNameHint'))}
+          <RelayNamePick s={s} />
         </div>
       </div>
 
@@ -327,13 +407,16 @@ function SoftwarePick({ s, onSaved }: { s: FmchServer; onSaved: () => void }) {
   )
 }
 
-/** A ResinCraft Relay name for the server: players who join it go straight to the server's FMCH address (relay fmch.rs). */
+/** A ResinCraft Relay name for the server: players who join it go straight to the server's FMCH address (relay fmch.rs).
+ * Laid out like a PC server's relay address (ServerRelay.tsx RelaySettings): the name, `.<domain>` after it, the
+ * player's free names to pick from. A name nobody has is reserved for the player when it's used. */
 function RelayNamePick({ s }: { s: FmchServer }) {
   const { toast } = useStore()
   const copy = useCopy()
   const [cur, setCur] = useState<FmchRelayName>()
   const [mine, setMine] = useState<string[]>([])
   const [typed, setTyped] = useState('')
+  const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     api.fmch.relayName(s.id).then(setCur, () => setCur({ name: null }))
@@ -344,41 +427,90 @@ function RelayNamePick({ s }: { s: FmchServer }) {
     try {
       const r = await fn()
       toast(done(r), 'success')
-      setCur(r)
+      setCur((c) => ({ ...r, baseDomain: r.baseDomain ?? c?.baseDomain }))
       setTyped('')
+      setEditing(false)
     } catch (e) {
       toast(fmchMessage(e), 'error')
     } finally {
       setBusy(false)
     }
   }
-  if (!cur) return <Loader2 className="spin" />
-  if (cur.name) {
-    const address = cur.address ?? cur.name
-    return (
-      <>
-        <button className="btn sm fmch-address-btn" title={t('common.copy')} onClick={() => void copy(address)}>
-          <span className="mono">{address}</span> <Copy />
-        </button>
-        <button className="btn sm" disabled={busy} onClick={() => void act(() => api.fmch.clearRelayName(s.id), () => t('servers.place.relayNameRemoved', { address }))}>
-          {t('common.remove')}
-        </button>
-      </>
-    )
-  }
+  const domain = cur?.baseDomain ?? ''
+  const suggested = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24)
   const name = typed.trim().toLowerCase()
+  const valid = relayNameOk(name)
+  const canSave = valid && !busy && s.status !== 'creating' && name !== cur?.name
+  const save = () => void act(() => api.fmch.setRelayName(s.id, name), (r) => t('servers.place.relayNameSet', { address: r.address ?? name }))
+  const address = cur?.name ? (cur.address ?? cur.name) : ''
+
   return (
-    <span className="fmch-pick">
-      <input className="mono" list={`relay-names-${s.id}`} value={typed} placeholder={t('servers.place.relayNameNone')} size={16} aria-label={t('servers.place.relayName')} onChange={(e) => setTyped(e.target.value)} />
-      <datalist id={`relay-names-${s.id}`}>
-        {mine.map((n) => (
-          <option key={n} value={n} />
-        ))}
-      </datalist>
-      <button className="btn sm primary" disabled={!name || busy || s.status === 'creating'} onClick={() => void act(() => api.fmch.setRelayName(s.id, name), (r) => t('servers.place.relayNameSet', { address: r.address ?? name }))}>
-        {busy ? <Loader2 className="spin" /> : null} {t('servers.place.relayNameUse')}
-      </button>
-    </span>
+    <div className="setting stack sv-relay">
+      <div className="text">
+        <b>{t('servers.place.relayName')}</b>
+        <span>{t('servers.place.relayNameHint')}</span>
+      </div>
+      {!cur ? (
+        <Loader2 className="spin" />
+      ) : cur.name && !editing ? (
+        <div className="row wrap">
+          <button className="btn sm fmch-address-btn" title={t('common.copy')} onClick={() => void copy(address)}>
+            <span className="mono">{address}</span> <Copy />
+          </button>
+          <button className="btn sm" disabled={busy} onClick={() => (setTyped(cur.name ?? ''), setEditing(true))}>
+            {t('servers.place.change')}
+          </button>
+          <button className="btn sm ghost danger" disabled={busy} onClick={() => void act(() => api.fmch.clearRelayName(s.id), () => t('servers.place.relayNameRemoved', { address }))}>
+            {busy ? <Loader2 className="spin" /> : null} {t('common.remove')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="row wrap">
+            <label className="sv-relay-field">
+              <input
+                className="mono"
+                value={typed}
+                placeholder={suggested || t('servers.place.relayNameNone')}
+                spellCheck={false}
+                maxLength={24}
+                aria-label={t('servers.place.relayName')}
+                onChange={(e) => setTyped(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                onKeyDown={(e) => e.key === 'Enter' && canSave && save()}
+              />
+              {domain && <span className="mono">.{domain}</span>}
+            </label>
+            <button className="btn sm primary" disabled={!canSave} onClick={save}>
+              {busy && <Loader2 className="spin" />} {t('servers.place.relayNameUse')}
+            </button>
+            {editing && (
+              <button className="btn sm ghost" disabled={busy} onClick={() => (setTyped(''), setEditing(false))}>
+                {t('common.cancel')}
+              </button>
+            )}
+          </div>
+          {name && !valid ? (
+            <span className="hint bad">
+              <CircleX /> {t('engine.hostRelay.nameInvalid')}
+            </span>
+          ) : name && mine.includes(name) ? (
+            <span className="hint ok">
+              <CircleCheck /> {t('servers.relay.mine', { address: domain ? `${name}.${domain}` : name })}
+            </span>
+          ) : null}
+          {mine.length > 0 && (
+            <div className="row wrap fmch-relay-names">
+              <span className="hint">{t('servers.place.relayNameYours')}</span>
+              {mine.map((n) => (
+                <button key={n} className={`chip ${n === name ? 'on' : ''}`} onClick={() => setTyped(n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   )
 }
 

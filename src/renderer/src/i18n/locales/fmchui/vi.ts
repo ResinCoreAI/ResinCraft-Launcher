@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "Một máy chủ trên PC đang dùng tên đó. Hãy dừng nó ở đó trước.",
   "servers.fmch.error.noAddress": "FreeMcHosting chưa cấp địa chỉ cho máy chủ này. Hãy thử lại khi đã có.",
   "servers.fmch.error.tooManyNames": "Bạn đã có đủ số tên relay được phép. Hãy bỏ một tên trong Máy chủ → Tên relay đã giữ trước.",
-  "servers.fmch.error.nameInvalid": "Không dùng được tên đó. Dùng 3–24 chữ thường, số và dấu gạch ngang."
+  "servers.fmch.error.nameInvalid": "Không dùng được tên đó. Dùng 3–24 chữ thường, số và dấu gạch ngang.",
+  "servers.fmch.eula.title": "Máy chủ này cần chấp nhận EULA của Minecraft",
+  "servers.fmch.eula.body": "Máy chủ Minecraft chỉ khởi động khi chủ sở hữu đồng ý với EULA của Mojang. Hãy chấp nhận tại đây: ResinCraft sẽ ghi vào eula.txt của máy chủ trên FreeMcHosting và khởi động máy chủ.",
+  "servers.fmch.eula.accept": "Chấp nhận EULA",
+  "servers.fmch.addons.removed": "Đã gỡ {name}",
+  "servers.fmch.addons.noVersion": "FreeMcHosting chưa cho biết máy chủ này chạy Minecraft phiên bản nào. Hãy khởi động nó một lần (hoặc chọn phiên bản trong Cài đặt) để ResinCraft tìm plugin phù hợp.",
+  "servers.fmch.addons.failed": "Cài đặt chưa xong. Hãy thử lại.",
+  "servers.place.relayNameYours": "Tên trống của bạn:"
 }
 
 export default dict

@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "Un serveur sur un PC utilise ce nom en ce moment. Arrête-le d'abord là-bas.",
   "servers.fmch.error.noAddress": "FreeMcHosting n'a pas encore donné d'adresse à ce serveur. Réessaie quand il en aura une.",
   "servers.fmch.error.tooManyNames": "Tu as autant de noms de relay que permis. Libères-en un dans Serveurs → Noms de relay réservés d'abord.",
-  "servers.fmch.error.nameInvalid": "Ce nom n'est pas possible. Utilise 3 à 24 minuscules, chiffres et tirets."
+  "servers.fmch.error.nameInvalid": "Ce nom n'est pas possible. Utilise 3 à 24 minuscules, chiffres et tirets.",
+  "servers.fmch.eula.title": "Ce serveur a besoin du CLUF de Minecraft",
+  "servers.fmch.eula.body": "Les serveurs Minecraft ne démarrent pas tant que leur propriétaire n'a pas accepté le CLUF de Mojang. Acceptez-le ici : ResinCraft l'inscrit dans le eula.txt du serveur sur FreeMcHosting et démarre le serveur.",
+  "servers.fmch.eula.accept": "Accepter le CLUF",
+  "servers.fmch.addons.removed": "{name} a été retiré",
+  "servers.fmch.addons.noVersion": "FreeMcHosting n'indique pas encore la version de Minecraft de ce serveur. Démarre-le une fois (ou choisis la version dans Paramètres) pour que ResinCraft trouve des plugins compatibles.",
+  "servers.fmch.addons.failed": "L'installation n'a pas abouti. Réessaie.",
+  "servers.place.relayNameYours": "Tes noms libres :"
 }
 
 export default dict

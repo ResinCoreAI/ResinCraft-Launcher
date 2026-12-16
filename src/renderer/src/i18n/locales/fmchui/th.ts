@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "มีเซิร์ฟเวอร์บนพีซีเครื่องหนึ่งใช้ชื่อนี้อยู่ หยุดเซิร์ฟเวอร์นั้นก่อน",
   "servers.fmch.error.noAddress": "FreeMcHosting ยังไม่ได้ให้ที่อยู่กับเซิร์ฟเวอร์นี้ ลองอีกครั้งเมื่อมีแล้ว",
   "servers.fmch.error.tooManyNames": "คุณมีชื่อรีเลย์ครบจำนวนที่มีได้แล้ว ปล่อยชื่อหนึ่งในเซิร์ฟเวอร์ → ชื่อรีเลย์ที่จองไว้ ก่อน",
-  "servers.fmch.error.nameInvalid": "ใช้ชื่อนี้ไม่ได้ ใช้ตัวพิมพ์เล็ก ตัวเลข และขีด 3–24 ตัว"
+  "servers.fmch.error.nameInvalid": "ใช้ชื่อนี้ไม่ได้ ใช้ตัวพิมพ์เล็ก ตัวเลข และขีด 3–24 ตัว",
+  "servers.fmch.eula.title": "เซิร์ฟเวอร์นี้ต้องยอมรับ Minecraft EULA ก่อน",
+  "servers.fmch.eula.body": "เซิร์ฟเวอร์ Minecraft จะไม่เริ่มจนกว่าเจ้าของจะยอมรับ EULA ของ Mojang ยอมรับได้ที่นี่ แล้ว ResinCraft จะเขียนลงใน eula.txt ของเซิร์ฟเวอร์บน FreeMcHosting และเริ่มเซิร์ฟเวอร์ให้",
+  "servers.fmch.eula.accept": "ยอมรับ EULA",
+  "servers.fmch.addons.removed": "ลบ {name} แล้ว",
+  "servers.fmch.addons.noVersion": "FreeMcHosting ยังไม่บอกว่าเซิร์ฟเวอร์นี้ใช้ Minecraft เวอร์ชันไหน เปิดเซิร์ฟเวอร์สักครั้ง (หรือเลือกเวอร์ชันในการตั้งค่า) เพื่อให้ ResinCraft หาปลั๊กอินที่เข้ากันได้",
+  "servers.fmch.addons.failed": "ติดตั้งไม่สำเร็จ ลองอีกครั้ง",
+  "servers.place.relayNameYours": "ชื่อว่างของคุณ:"
 }
 
 export default dict

@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "PC의 서버가 지금 그 이름을 쓰고 있어요. 먼저 그 서버를 멈추세요.",
   "servers.fmch.error.noAddress": "FreeMcHosting가 아직 이 서버에 주소를 주지 않았어요. 주소가 생기면 다시 시도하세요.",
   "servers.fmch.error.tooManyNames": "가질 수 있는 릴레이 이름을 모두 쓰고 있어요. 먼저 서버 → 예약한 릴레이 이름에서 하나를 해제하세요.",
-  "servers.fmch.error.nameInvalid": "그 이름은 쓸 수 없어요. 소문자, 숫자, 하이픈으로 3~24자를 쓰세요."
+  "servers.fmch.error.nameInvalid": "그 이름은 쓸 수 없어요. 소문자, 숫자, 하이픈으로 3~24자를 쓰세요.",
+  "servers.fmch.eula.title": "이 서버는 Minecraft EULA 동의가 필요합니다",
+  "servers.fmch.eula.body": "Minecraft 서버는 소유자가 Mojang의 EULA에 동의해야 시작됩니다. 여기서 동의하면 ResinCraft가 FreeMcHosting에 있는 서버의 eula.txt에 기록하고 서버를 시작합니다.",
+  "servers.fmch.eula.accept": "EULA 동의",
+  "servers.fmch.addons.removed": "{name}을(를) 제거했습니다",
+  "servers.fmch.addons.noVersion": "FreeMcHosting이 아직 이 서버의 Minecraft 버전을 알려 주지 않습니다. 한 번 시작하거나 설정에서 버전을 고르면 ResinCraft가 맞는 플러그인을 찾을 수 있습니다.",
+  "servers.fmch.addons.failed": "설치가 끝나지 않았습니다. 다시 시도하세요.",
+  "servers.place.relayNameYours": "사용 가능한 내 이름:"
 }
 
 export default dict

@@ -70,6 +70,7 @@ import { PackUpdateBadge } from '../components/PackUpdates'
 import RelayNames from '../components/RelayNames'
 import { FmchGroup, SvGroupHead, useFmchFollow, useFmchOn, type Place } from '../components/FmchHosting'
 import FmchServerPage from '../components/FmchServerPage'
+import EulaModal from '../components/EulaModal'
 import { useFmch } from '../fmchState'
 import { StoreLink } from '../components/StoreLink'
 import { ServerPriority } from '../components/RelayPlan'
@@ -100,7 +101,6 @@ import { ServerMulticore } from '../components/Multicore'
 import PlayerHead from '../components/PlayerHead'
 import { CommonProperties, DEFAULTS, FRIENDLY } from '../components/ServerPropertiesForm'
 
-const EULA_URL = 'https://aka.ms/MinecraftEULA'
 const MAX_LOG = 3000
 const isPluginServer = (s: ServerInfo) => PLUGIN_SERVERS.includes(s.type)
 /** Plugins and mods together (two tabs). */
@@ -248,7 +248,7 @@ export default function Servers({ id, fromInstance }: { id?: string; fromInstanc
       {importing && <MigrateModal servers onClose={() => setImporting(false)} onImported={() => void load()} />}
       {eulaFor && (
         <EulaModal
-          server={eulaFor}
+          name={eulaFor.name}
           onClose={() => setEulaFor(undefined)}
           onAgree={async () => {
             await api.server.acceptEula(eulaFor.id)
@@ -1727,58 +1727,6 @@ function RegenerateWorld({ s, onClose }: { s: ServerInfo; onClose: () => void })
       <label className="field">
         {t('servers.regen.typeName', { name: s.name })}
         <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
-      </label>
-    </Modal>
-  )
-}
-
-function EulaModal({ server, onAgree, onClose }: { server: ServerInfo; onAgree: () => Promise<void>; onClose: () => void }) {
-  const [agreed, setAgreed] = useState(false)
-  const [busy, setBusy] = useState(false)
-  return (
-    <Modal
-      title={t('servers.eula.title')}
-      subtitle={server.name}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button
-            className="btn primary"
-            disabled={!agreed || busy}
-            onClick={async () => {
-              setBusy(true)
-              try {
-                await onAgree()
-              } finally {
-                setBusy(false)
-              }
-            }}
-          >
-            {busy && <Loader2 className="spin" />} {t('servers.eula.start')}
-          </button>
-        </>
-      }
-    >
-      <p className="muted" style={{ margin: 0 }}>
-        {t('servers.eula.body')}
-      </p>
-      <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => void api.app.openExternal(EULA_URL)}>
-        {t('servers.eula.read')}
-      </button>
-      <label className="sv-agree">
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-        <span>
-          {rich('servers.eula.agree', {
-            link: (x) => (
-              <a href={EULA_URL} onClick={(e) => (e.preventDefault(), void api.app.openExternal(EULA_URL))}>
-                {x}
-              </a>
-            )
-          })}
-        </span>
       </label>
     </Modal>
   )

@@ -82,5 +82,12 @@ export default {
   "servers.fmch.error.nameInUse": "A server on a PC is using that name right now. Stop it there first.",
   "servers.fmch.error.noAddress": "FreeMcHosting hasn't given this server an address yet. Try again once it has one.",
   "servers.fmch.error.tooManyNames": "You have as many relay names as you may. Free one in Servers → Reserved relay names first.",
-  "servers.fmch.error.nameInvalid": "That name can't be used. Use 3–24 lowercase letters, numbers and dashes."
+  "servers.fmch.error.nameInvalid": "That name can't be used. Use 3–24 lowercase letters, numbers and dashes.",
+  "servers.fmch.eula.title": "This server needs the Minecraft EULA",
+  "servers.fmch.eula.body": "Minecraft servers don't start until their owner agrees to Mojang's EULA. Accept it here: ResinCraft writes it to the server's eula.txt on FreeMcHosting and starts the server.",
+  "servers.fmch.eula.accept": "Accept the EULA",
+  "servers.fmch.addons.removed": "{name} was removed",
+  "servers.fmch.addons.noVersion": "FreeMcHosting doesn't say which Minecraft version this server runs yet. Start it once (or pick the version in Settings) so ResinCraft can find plugins that fit.",
+  "servers.fmch.addons.failed": "Installing didn't finish. Try again.",
+  "servers.place.relayNameYours": "Your free names:"
 }

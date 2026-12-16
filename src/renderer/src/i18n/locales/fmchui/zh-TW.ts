@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "某台電腦上的伺服器正在使用這個名稱。請先在那裡停止它。",
   "servers.fmch.error.noAddress": "FreeMcHosting 還沒給這台伺服器分配位址。等有了位址再試。",
   "servers.fmch.error.tooManyNames": "你的中繼名稱已達上限。請先在 伺服器 → 已保留的中繼名稱 中釋放一個。",
-  "servers.fmch.error.nameInvalid": "這個名稱不能用。請使用 3–24 個小寫字母、數字和連字號。"
+  "servers.fmch.error.nameInvalid": "這個名稱不能用。請使用 3–24 個小寫字母、數字和連字號。",
+  "servers.fmch.eula.title": "此伺服器需要同意 Minecraft EULA",
+  "servers.fmch.eula.body": "Minecraft 伺服器在擁有者同意 Mojang 的 EULA 之前不會啟動。在這裡同意後，ResinCraft 會將它寫入伺服器在 FreeMcHosting 上的 eula.txt 並啟動伺服器。",
+  "servers.fmch.eula.accept": "同意 EULA",
+  "servers.fmch.addons.removed": "已移除 {name}",
+  "servers.fmch.addons.noVersion": "FreeMcHosting 尚未告知此伺服器的 Minecraft 版本。啟動一次(或在設定中選擇版本),ResinCraft 才能找到合適的外掛。",
+  "servers.fmch.addons.failed": "安裝未完成。請再試一次。",
+  "servers.place.relayNameYours": "你閒置的名稱:"
 }
 
 export default dict

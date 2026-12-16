@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Download, ExternalLink, KeyRound, Link2, Loader2, LogIn, LogOut, Puzzle, Search, Star } from 'lucide-react'
-import type { AddonArea, AddonSource, BuiltByBitStatus, ServerAddonHit, ServerInfo } from '@shared/types'
+import type { AddonArea, AddonSource, BuiltByBitStatus, ServerAddonHit, ServerAddonResult, ServerInfo } from '@shared/types'
 import { PLUGIN_SERVERS } from '@shared/types'
 import { api } from '../api'
 import { AutoLoadMore } from './AutoLoadMore'
@@ -56,15 +56,46 @@ function merge(list: Hit[], incoming: ServerAddonHit[]): Hit[] {
   return out
 }
 
+/** Where the browser searches and installs: a server on this PC (the default), or one on FreeMcHosting
+ * (FmchAddonBrowser.tsx), which installs through ResinCraft Relay. */
+export interface AddonBackend {
+  /** Changes when the server or folder does (searches start over). */
+  key: string
+  plugins: boolean
+  subtitle: string
+  sources(): Promise<AddonSource[]>
+  search(query: string, source: AddonSource, offset: number): Promise<ServerAddonResult>
+  install(h: ServerAddonHit): Promise<void>
+  /** Links and store pages (paid plugins): absent where they can't be installed. */
+  fromSite?(url: string, meta: { projectId?: string; title?: string }): Promise<{ queued?: boolean; title: string }>
+  fromLink?(url: string): Promise<void>
+}
+
+function localBackend(server: ServerInfo, area?: AddonArea): AddonBackend {
+  return {
+    key: `${server.id}:${area ?? ''}`,
+    plugins: area ? area === 'plugins' : PLUGIN_SERVERS.includes(server.type),
+    subtitle: t('servers.addons.browseSubtitle', { type: SERVER_LABEL[server.type], version: server.mcVersion }),
+    sources: () => api.server.addonSources(server.id, area),
+    search: (query, source, offset) => api.server.addonSearch(server.id, query, source, offset, area),
+    install: (h) => api.server.addonInstall(server.id, h.id, undefined, area),
+    fromSite: (url, meta) => api.server.addonFromSite(server.id, url, meta, area),
+    fromLink: (url) => api.server.addonFromLink(server.id, url, area)
+  }
+}
+
 /** Search and install plugins (plugin servers) or server-side mods (mod servers) from several sites, or all at once. */
 export default function AddonBrowser({
   server,
+  backend,
   area,
   installed,
   onInstalled,
   onClose
 }: {
-  server: ServerInfo
+  /** A server on this PC; or `backend` instead. */
+  server?: ServerInfo
+  backend?: AddonBackend
   /** Hybrid servers: which folder ('plugins' or 'mods'). */
   area?: AddonArea
   /** Project ids already on the server. */
@@ -87,7 +118,10 @@ export default function AddonBrowser({
   const [linking, setLinking] = useState(false)
   /** "All": how far each site's results go. */
   const cursor = useRef<Partial<Record<AddonSource, { next: number; total: number }>>>({})
-  const plugins = area ? area === 'plugins' : PLUGIN_SERVERS.includes(server.type)
+  const b = useMemo(() => backend ?? localBackend(server!, area), [backend, server, area])
+  const plugins = b.plugins
+  /** A link in the search box installs what it points to (where the backend can). */
+  const asLink = (q: string) => !!b.fromLink && isLink(q)
   const noCurseForge = info?.curseforge === false
   // BuiltByBit lists what the player owns, so it needs their sign-in.
   const [bbb, setBbb] = useState<BuiltByBitStatus>()
@@ -130,12 +164,12 @@ export default function AddonBrowser({
   }
 
   useEffect(() => {
-    void api.server.addonSources(server.id, area).then((s) => {
+    void b.sources().then((s) => {
       setSources(s)
       if (choice !== 'all' && s.length && !s.includes(choice)) setChoice('all')
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server.id, area])
+  }, [b.key])
 
   /** One page from every usable site, interleaved; `fresh` starts over. */
   const searchAll = async (fresh: boolean): Promise<{ hits: ServerAddonHit[]; failed: Partial<Record<AddonSource, string>> }> => {
@@ -143,7 +177,7 @@ export default function AddonBrowser({
     const from = usable
       .filter((s) => fresh || (cursor.current[s] && cursor.current[s]!.next < cursor.current[s]!.total))
       .sort((a, b) => Number(b === 'geysermc') - Number(a === 'geysermc'))
-    const settled = await Promise.allSettled(from.map((s) => api.server.addonSearch(server.id, query, s, fresh ? 0 : (cursor.current[s]?.next ?? 0), area)))
+    const settled = await Promise.allSettled(from.map((s) => b.search(query, s, fresh ? 0 : (cursor.current[s]?.next ?? 0))))
     const lists: ServerAddonHit[][] = []
     const why: Partial<Record<AddonSource, string>> = {}
     settled.forEach((r, i) => {
@@ -164,7 +198,7 @@ export default function AddonBrowser({
     setHits(undefined)
     setError(undefined)
     setFailed({})
-    if (isLink(query) || bbbLocked) {
+    if (asLink(query) || bbbLocked) {
       setHits([])
       return
     }
@@ -183,8 +217,7 @@ export default function AddonBrowser({
           .catch((e) => live && (setHits([]), setError((e as Error).message)))
         return
       }
-      api.server
-        .addonSearch(server.id, query, choice, 0, area)
+      b.search(query, choice, 0)
         .then((r) => {
           if (!live) return
           setHits(r.hits)
@@ -197,7 +230,7 @@ export default function AddonBrowser({
       clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server.id, area, query, choice, usable, bbbLocked])
+  }, [b.key, query, choice, usable, bbbLocked])
 
   const hasMore = choice === 'all' ? Object.values(cursor.current).some((c) => c && c.next < c.total) : !!hits && hits.length < total
 
@@ -208,7 +241,7 @@ export default function AddonBrowser({
         const r = await searchAll(false)
         setHits((h) => merge(h ?? [], r.hits))
       } else {
-        const r = await api.server.addonSearch(server.id, query, choice, hits?.length ?? 0, area)
+        const r = await b.search(query, choice, hits?.length ?? 0)
         setHits((h) => [...(h ?? []), ...r.hits.filter((x) => !h?.some((y) => y.id === x.id))])
       }
     } catch (e) {
@@ -221,7 +254,7 @@ export default function AddonBrowser({
   const install = async (h: ServerAddonHit) => {
     setBusy((b) => new Set(b).add(h.id))
     try {
-      await api.server.addonInstall(server.id, h.id, undefined, area)
+      await b.install(h)
       setDone((d) => new Set(d).add(h.id))
       toast(t('servers.addons.installed', { name: h.title }))
       onInstalled()
@@ -242,7 +275,8 @@ export default function AddonBrowser({
     setBusy((b) => new Set(b).add(id))
     toast(t('servers.addons.site.opened'), 'info')
     try {
-      const r = await api.server.addonFromSite(server.id, url, h ? { projectId: h.id, title: h.title } : {}, area)
+      if (!b.fromSite) return
+      const r = await b.fromSite(url, h ? { projectId: h.id, title: h.title } : {})
       setDone((d) => new Set(d).add(id))
       toast(t(r.queued ? 'servers.addons.site.queued' : 'servers.addons.installed', { name: r.title }))
       if (!h) setQuery('')
@@ -261,7 +295,7 @@ export default function AddonBrowser({
   const installLink = async () => {
     setLinking(true)
     try {
-      await api.server.addonFromLink(server.id, query.trim(), area)
+      await b.fromLink?.(query.trim())
       toast(t('servers.addons.linkInstalled'))
       setQuery('')
       onInstalled()
@@ -281,12 +315,12 @@ export default function AddonBrowser({
   return (
     <Modal
       title={t(plugins ? 'servers.addons.browsePlugins' : 'servers.addons.browseMods')}
-      subtitle={t('servers.addons.browseSubtitle', { type: SERVER_LABEL[server.type], version: server.mcVersion })}
+      subtitle={b.subtitle}
       onClose={onClose}
       wide
     >
       <div className="row wrap">
-        <Segmented<Choice> value={choice} onChange={setChoice} options={options} />
+        {sources.length > 1 && <Segmented<Choice> value={choice} onChange={setChoice} options={options} />}
         <div className="search grow">
           <Search />
           <input
@@ -298,7 +332,7 @@ export default function AddonBrowser({
           />
         </div>
       </div>
-      <span className="hint">{t(`servers.addons.sourceHint.${choice}` as Key)}</span>
+      {b.fromLink && <span className="hint">{t(`servers.addons.sourceHint.${choice}` as Key)}</span>}
       {choice === 'builtbybit' && bbb?.signedIn && (
         <div className="row bbb-account">
           <span className="hint">{t('servers.addons.bbb.signedInAs', { name: bbb.username ?? 'BuiltByBit' })}</span>
@@ -350,7 +384,7 @@ export default function AddonBrowser({
               </div>
             </div>
           </div>
-        ) : isLink(query) ? (
+        ) : asLink(query) ? (
           <div className="result">
             <div className="ico">
               <Link2 />
@@ -421,7 +455,7 @@ export default function AddonBrowser({
                       <span className="chip success">
                         <Check /> {t('servers.addons.installedChip')}
                       </span>
-                    ) : h.paid ? (
+                    ) : h.paid && b.fromSite ? (
                       <button className="btn sm primary" disabled={busy.has(h.id)} title={t('servers.addons.site.paidHint')} onClick={() => void fromSite(h.url, h)}>
                         {busy.has(h.id) ? <Loader2 className="spin" /> : <KeyRound />} {t('servers.addons.site.signInDownload')}
                       </button>

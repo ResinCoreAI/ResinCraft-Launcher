@@ -5,7 +5,7 @@
 // ?fmch=allfeatures for a relay where FMCH also offers the earn link, accounts for players and deleting files,
 // ?fmch=oldrelay for a relay from before files, properties and players (those tabs grey out), ?fmch=linked for an
 // account linked from the start with a few servers, ?fmch=price for create options that say what a server costs,
-// ?fmch=low for that with too few credits, ?fmch=noscope for a link without the console and file scopes; several go together with commas, e.g. ?fmch=linked,allfeatures). Like the
+// ?fmch=low for that with too few credits, ?fmch=noscope for a link without the console and file scopes, ?fmch=eula for stopped servers without the EULA accepted; several go together with commas, e.g. ?fmch=linked,allfeatures). Like the
 // relay today, servers start, stop, restart and are killed, the console connects for a moment and then streams lines
 // with the server's state and usage, commands change the whitelist, operators and bans, and each server has a small
 // file tree to browse, edit, upload to and download from; deleting files, the earn link and accounts made for players
@@ -215,7 +215,13 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   const gate = () => (kase('banned') ? fail('bannedIp') : kase('down') ? fail('unreachable') : linked ? null : fail('notLinked'))
   // Seqs are large, like the relay's (unique across the relay process).
   const push = (x: MockServer, text: string) => x.log.push({ seq: (x.log.at(-1)?.seq ?? 4_200_000_000) + 1, text })
-  const filesOf = (x: MockServer) => (x.files ??= seedFiles(x.s))
+  // ?fmch=eula: stopped servers whose eula.txt says false (Start asks for the EULA; the server page shows a banner).
+  const filesOf = (x: MockServer) =>
+    (x.files ??= (() => {
+      const m = seedFiles(x.s)
+      if (kase('eula') && x.s.status !== 'online') m.set('/eula.txt', { dir: false, data: '#By changing the setting below to TRUE you are indicating your agreement to our EULA.\neula=false\n', modified: Math.floor(Date.now() / 1000) })
+      return m
+    })())
   const tree = (id: string) => {
     const x = find(id)
     return x ? filesOf(x) : null
@@ -593,7 +599,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         if (x) Object.assign(x.s, { software: software.toLowerCase(), minecraftVersion: version ?? '' })
         return gate() ?? wait(undefined)
       },
-      relayName: (id) => gate() ?? wait(relayNames.get(id) ?? { name: null }),
+      relayName: (id) => gate() ?? wait(relayNames.get(id) ?? { name: null, baseDomain: 'rscraft.invalid' }),
       setRelayName: (id, name) => {
         const n = name.toLowerCase()
         if (n === 'taken') return fail('api:nameNotYours')
@@ -601,7 +607,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         relayNames.set(id, r)
         return gate() ?? wait(r)
       },
-      clearRelayName: (id) => (relayNames.delete(id), gate() ?? wait({ name: null })),
+      clearRelayName: (id) => (relayNames.delete(id), gate() ?? wait({ name: null, baseDomain: 'rscraft.invalid' })),
       addons: (id) => gate() ?? wait(find(id)?.addons ?? []),
       addonSearch: (id, query) => {
         const g = gate()

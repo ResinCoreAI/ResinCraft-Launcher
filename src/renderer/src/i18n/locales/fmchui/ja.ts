@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "PC 上のサーバーが今その名前を使っています。先にそちらを停止してください。",
   "servers.fmch.error.noAddress": "FreeMcHosting はまだこのサーバーにアドレスを割り当てていません。割り当て後にもう一度試してください。",
   "servers.fmch.error.tooManyNames": "持てるリレー名の上限に達しています。先にサーバー → 予約済みのリレー名で 1 つ解放してください。",
-  "servers.fmch.error.nameInvalid": "その名前は使えません。小文字・数字・ハイフンで 3〜24 文字にしてください。"
+  "servers.fmch.error.nameInvalid": "その名前は使えません。小文字・数字・ハイフンで 3〜24 文字にしてください。",
+  "servers.fmch.eula.title": "このサーバーには Minecraft EULA への同意が必要です",
+  "servers.fmch.eula.body": "Minecraft サーバーは、所有者が Mojang の EULA に同意するまで起動しません。ここで同意すると、ResinCraft が FreeMcHosting 上のサーバーの eula.txt に書き込み、サーバーを起動します。",
+  "servers.fmch.eula.accept": "EULA に同意",
+  "servers.fmch.addons.removed": "{name} を削除しました",
+  "servers.fmch.addons.noVersion": "FreeMcHosting はまだこのサーバーの Minecraft バージョンを示していません。一度起動する(または設定でバージョンを選ぶ)と、ResinCraft が合うプラグインを探せます。",
+  "servers.fmch.addons.failed": "インストールが完了しませんでした。もう一度お試しください。",
+  "servers.place.relayNameYours": "空いている自分の名前:"
 }
 
 export default dict

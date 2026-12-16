@@ -81,7 +81,14 @@ const dict: FmchUiStrings = {
   "servers.fmch.error.nameInUse": "Server di sebuah PC sedang memakai nama itu. Hentikan di sana dulu.",
   "servers.fmch.error.noAddress": "FreeMcHosting belum memberi alamat untuk server ini. Coba lagi setelah ada.",
   "servers.fmch.error.tooManyNames": "Nama relay-mu sudah sebanyak yang diizinkan. Lepaskan satu di Server → Nama relay yang dipesan dulu.",
-  "servers.fmch.error.nameInvalid": "Nama itu tidak bisa dipakai. Gunakan 3–24 huruf kecil, angka, dan tanda hubung."
+  "servers.fmch.error.nameInvalid": "Nama itu tidak bisa dipakai. Gunakan 3–24 huruf kecil, angka, dan tanda hubung.",
+  "servers.fmch.eula.title": "Server ini memerlukan EULA Minecraft",
+  "servers.fmch.eula.body": "Server Minecraft tidak akan berjalan sebelum pemiliknya menyetujui EULA Mojang. Setujui di sini: ResinCraft menuliskannya ke eula.txt server di FreeMcHosting lalu menyalakan server.",
+  "servers.fmch.eula.accept": "Setujui EULA",
+  "servers.fmch.addons.removed": "{name} dihapus",
+  "servers.fmch.addons.noVersion": "FreeMcHosting belum memberi tahu versi Minecraft server ini. Jalankan sekali (atau pilih versinya di Pengaturan) agar ResinCraft bisa menemukan plugin yang cocok.",
+  "servers.fmch.addons.failed": "Pemasangan tidak selesai. Coba lagi.",
+  "servers.place.relayNameYours": "Nama bebasmu:"
 }
 
 export default dict
