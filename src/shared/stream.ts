@@ -61,6 +61,8 @@ export interface StreamSettings {
   tiktok: StreamShows
   panel: StreamPanelSettings
   obs: { enabled: boolean; port: number; token: string }
+  /** The event feed for the streamer's own extension programs (stream/extensions.rs). */
+  extensions: { enabled: boolean; port: number; key: string }
 }
 
 /** Any part of the settings; the engine merges it in. */
@@ -71,6 +73,7 @@ export type StreamSettingsPatch = {
   tiktok?: Partial<StreamShows>
   panel?: Partial<StreamPanelSettings>
   obs?: Partial<Pick<StreamSettings['obs'], 'enabled' | 'port'>>
+  extensions?: Partial<Pick<StreamSettings['extensions'], 'enabled' | 'port'>>
 }
 
 /** One chat line or alert, the same for every platform. */
@@ -117,6 +120,9 @@ export interface StreamStatus {
   /** The OBS page's address while it's served. */
   obsUrl: string | null
   obsError: string | null
+  /** The extensions' feed address while it's served (without the key). */
+  extensionsUrl: string | null
+  extensionsError: string | null
   /** The panel follows the game's window (Windows); elsewhere it sits on the main monitor. */
   followsGame: boolean
   /** How "Show on stream" off hides the panel: Windows' or macOS' capture exclusion, or not at all (Linux). */
@@ -148,6 +154,10 @@ export interface StreamApi {
   test(): Promise<void>
   /** A new OBS page address (the old one stops working). */
   obsReset(): Promise<StreamStatus>
+  /** A new key for the extensions' feed; the old one stops working. */
+  extensionsReset(): Promise<StreamSettings>
+  /** One of each event, marked test, to the extensions listening. */
+  extensionsTest(): Promise<void>
   /** The alert strings in the UI language, for the OBS page: `{ lang, messages: { key: Msg } }`. */
   setStrings(strings: { lang: string; messages: Record<string, unknown> }): Promise<void>
   onEvent(cb: (e: StreamEvent) => void): () => void

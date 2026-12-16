@@ -13,10 +13,14 @@
 //!   events also set off the streamer's TikTok actions (tiktok/rules.rs): commands in their game or hosted server,
 //!   alerts, goals.
 //!
+//! Only chat shows in the launcher (CHAT_ONLY). Every event, chat and alerts, also goes to the streamer's own
+//! extensions over a local feed (extensions.rs) when they turn it on.
+//!
 //! Settings live in `stream.json`; the platforms' tokens in `stream-accounts.json`, sealed like the launcher's own
 //! sign-ins (`accounts::seal`: Windows encrypts them for this user). Errors are `stream.err.<code>` keys the UI shows
 //! in the player's language.
 
+pub mod extensions;
 pub mod obs;
 pub mod tiktok;
 pub mod twitch;
@@ -113,6 +117,17 @@ pub struct Obs {
     pub token: String,
 }
 
+/// The event feed for the streamer's own extension programs (extensions.rs).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Extensions {
+    pub enabled: bool,
+    /// On 127.0.0.1; 0: extensions::DEFAULT_PORT.
+    pub port: u16,
+    /// What an extension connects with, made when the feed is first turned on.
+    pub key: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StreamSettings {
@@ -123,6 +138,7 @@ pub struct StreamSettings {
     pub tiktok: Shows,
     pub panel: Panel,
     pub obs: Obs,
+    pub extensions: Extensions,
 }
 
 impl Default for StreamSettings {
@@ -135,6 +151,7 @@ impl Default for StreamSettings {
             tiktok: Shows { raids: false, ..Shows::default() },
             panel: Panel::default(),
             obs: Obs::default(),
+            extensions: Extensions::default(),
         }
     }
 }
@@ -241,6 +258,10 @@ async fn set_settings(patch: Value) -> Result<StreamSettings> {
     if s.obs.enabled && s.obs.token.is_empty() {
         s.obs.token = obs::new_token();
     }
+    s.extensions.key = old.extensions.key.clone();
+    if s.extensions.enabled && s.extensions.key.is_empty() {
+        s.extensions.key = obs::new_token();
+    }
     save_settings(&s).await?;
     applied(&s).await;
     Ok(s)
@@ -250,6 +271,7 @@ async fn set_settings(patch: Value) -> Result<StreamSettings> {
 async fn applied(s: &StreamSettings) {
     emit("streamSettings", s.clone());
     obs::sync(s);
+    extensions::sync(s);
     window::changed();
     sync().await;
 }
@@ -322,8 +344,14 @@ pub fn recent() -> Vec<StreamEvent> {
     RECENT_EVENTS.lock().unwrap().iter().cloned().collect()
 }
 
-/// An event from a platform: shown if its switch is on.
+/// An event from a platform: to the extensions, and shown if it's chat (CHAT_ONLY) or its switch is on.
 pub fn publish(e: StreamEvent) {
+    publish_with(e, &Value::Null);
+}
+
+/// The same, with fields only the extensions get (TikTok's @handle and a gift's coins).
+pub fn publish_with(e: StreamEvent, extra: &Value) {
+    extensions::send(&e, extra);
     if !settings_now().wants(&e) {
         return;
     }
@@ -475,6 +503,9 @@ pub struct StreamStatus {
     /// The OBS page's address while it's served.
     pub obs_url: Option<String>,
     pub obs_error: Option<String>,
+    /// The extensions' feed address while it's served (the key isn't in it).
+    pub extensions_url: Option<String>,
+    pub extensions_error: Option<String>,
     /// The panel can follow the game's window here (Windows); elsewhere it sits on the main monitor.
     pub follows_game: bool,
     /// How "Show on stream" off hides the panel: "windows" | "macos" | "none" (Linux: it can't).
@@ -492,6 +523,7 @@ pub fn status() -> StreamStatus {
     let (url, error) = obs::state();
     s.obs_url = url;
     s.obs_error = error;
+    (s.extensions_url, s.extensions_error) = extensions::state();
     s.follows_game = cfg!(windows);
     s.capture = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "none" }.into();
     for p in [&mut s.twitch, &mut s.youtube, &mut s.tiktok] {
@@ -514,6 +546,7 @@ pub fn set_status(platform: &str, f: impl FnOnce(&mut PlatformStatus)) {
         });
     }
     emit("streamStatus", status());
+    extensions::status_changed();
 }
 
 /// A platform's connection state, keeping who is connected.
@@ -627,11 +660,20 @@ async fn disconnect(platform: &str) -> Result<()> {
 pub fn init() {
     tauri::async_runtime::spawn(async {
         let mut s = settings().await;
+        let mut changed = false;
         if s.obs.enabled && s.obs.token.is_empty() {
             s.obs.token = obs::new_token();
+            changed = true;
+        }
+        if s.extensions.enabled && s.extensions.key.is_empty() {
+            s.extensions.key = obs::new_token();
+            changed = true;
+        }
+        if changed {
             let _ = save_settings(&s).await;
         }
         obs::sync(&s);
+        extensions::sync(&s);
         sync().await;
     });
     tiktok::init();
@@ -677,6 +719,18 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             save_settings(&s).await?;
             obs::sync(&s);
             json(status())
+        }
+        "stream:extensionsReset" => {
+            let mut s = settings().await;
+            s.extensions.key = obs::new_token();
+            save_settings(&s).await?;
+            applied(&s).await;
+            json(s)
+        }
+        // One of each kind, marked test, for whoever is making an extension.
+        "stream:extensionsTest" => {
+            extensions::send_tests();
+            done()
         }
         c if c.starts_with("stream:tiktok") => tiktok::handle(c, args).await,
         _ => bail!("Unknown request: {channel}"),

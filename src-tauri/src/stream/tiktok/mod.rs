@@ -267,8 +267,14 @@ fn engine() -> EngineGuard {
 
 /// One TikTok event (from the page or a mock): it shows on the panel, counts for goals, and sets off rules.
 pub fn incoming(e: TtEvent) {
-    if let Some(se) = e.to_stream() {
-        super::publish(se);
+    let extra = e.extension_extra();
+    match e.to_stream() {
+        Some(se) => super::publish_with(se, &extra),
+        None => {
+            if let Some(se) = e.to_extension_only() {
+                super::extensions::send(&se, &extra);
+            }
+        }
     }
     // Chat only: goals and actions are for extensions now.
     if super::CHAT_ONLY {

@@ -152,7 +152,7 @@ pub fn parse_batch(v: &Value, now: i64) -> Vec<TtEvent> {
 impl TtEvent {
     /// How the panel over the game and the OBS page show it; None for likes and joins, which would flood the chat,
     /// and for a gift combo still going.
-    pub fn to_stream(&self) -> Option<StreamEvent> {
+    fn base(&self) -> StreamEvent {
         let mut badges = Vec::new();
         if self.moderator {
             badges.push("moderator".to_string());
@@ -160,7 +160,25 @@ impl TtEvent {
         if self.subscriber {
             badges.push("subscriber".to_string());
         }
-        let base = StreamEvent { id: self.id.clone(), platform: "tiktok".into(), user: self.nickname.clone(), badges, at: self.at, ..Default::default() };
+        StreamEvent { id: self.id.clone(), platform: "tiktok".into(), user: self.nickname.clone(), badges, at: self.at, ..Default::default() }
+    }
+
+    /// Likes and viewer joins: never shown, but extensions get them.
+    pub fn to_extension_only(&self) -> Option<StreamEvent> {
+        Some(match self.kind {
+            Kind::Like => StreamEvent { kind: "like".into(), count: Some(self.count), ..self.base() },
+            Kind::Join => StreamEvent { kind: "join".into(), ..self.base() },
+            _ => return None,
+        })
+    }
+
+    /// What extensions get besides the event: the viewer's @handle, and a gift's coins.
+    pub fn extension_extra(&self) -> serde_json::Value {
+        serde_json::json!({ "handle": self.user, "coins": (self.kind == Kind::Gift).then_some(self.coins) })
+    }
+
+    pub fn to_stream(&self) -> Option<StreamEvent> {
+        let base = self.base();
         Some(match self.kind {
             Kind::Chat => StreamEvent { kind: "chat".into(), text: Some(self.text.clone()), ..base },
             Kind::Gift if !self.streaking => StreamEvent { kind: "gift".into(), amount: Some(self.gift.clone()), count: Some(self.count), ..base },

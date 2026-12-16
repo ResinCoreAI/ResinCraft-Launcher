@@ -21,7 +21,8 @@ let settings: StreamSettings = {
   youtube: { chat: true, follows: true, gifts: true, raids: false },
   tiktok: { chat: true, follows: true, gifts: true, raids: false },
   panel: { enabled: true, corner: 'top-right', width: 340, height: 420, opacity: 0.85, fontSize: 14, chat: true, alerts: true, key: 'Ctrl+Shift+L', showOnStream: false },
-  obs: { enabled: false, port: 0, token: '' }
+  obs: { enabled: false, port: 0, token: '' },
+  extensions: { enabled: false, port: 0, key: '' }
 }
 const off = (available: boolean) => ({ available, connected: false, user: null, state: 'off' as const, error: null, quota: null })
 let status: StreamStatus = {
@@ -30,6 +31,8 @@ let status: StreamStatus = {
   tiktok: off(true),
   obsUrl: null,
   obsError: null,
+  extensionsUrl: null,
+  extensionsError: null,
   followsGame: true,
   capture: 'windows'
 }
@@ -42,6 +45,7 @@ function setStatus(next: Partial<StreamStatus>) {
   status.youtube = { ...status.youtube, state: status.youtube.error ? 'error' : live('youtube'), quota: status.youtube.connected ? { used: 214, budget: 1800 } : null }
   if (!settings.enabled && status.tiktok.connected) status.tiktok = { ...status.tiktok, state: 'off' }
   status.obsUrl = settings.enabled && settings.obs.enabled ? `http://127.0.0.1:47620/stream/${settings.obs.token}` : null
+  status.extensionsUrl = settings.enabled && settings.extensions.enabled ? 'ws://127.0.0.1:47621/events' : null
   listeners.status.forEach((cb) => cb(status))
 }
 
@@ -111,9 +115,11 @@ export function mockStream(): Pick<ResinApi, 'stream'> {
           youtube: { ...settings.youtube, ...patch.youtube, raids: false },
           tiktok: { ...settings.tiktok, ...patch.tiktok, raids: false },
           panel: { ...settings.panel, ...patch.panel },
-          obs: { ...settings.obs, ...patch.obs }
+          obs: { ...settings.obs, ...patch.obs },
+          extensions: { ...settings.extensions, ...patch.extensions }
         }
         if (settings.obs.enabled && !settings.obs.token) settings.obs.token = Math.random().toString(16).slice(2).padEnd(32, '7')
+        if (settings.extensions.enabled && !settings.extensions.key) settings.extensions.key = Math.random().toString(16).slice(2).padEnd(64, '5')
         listeners.settings.forEach((cb) => cb(settings))
         setStatus({})
         return settings
@@ -141,6 +147,11 @@ export function mockStream(): Pick<ResinApi, 'stream'> {
         return status
       },
       test: async () => testEvents(),
+      extensionsReset: async () => {
+        settings = { ...settings, extensions: { ...settings.extensions, key: Math.random().toString(16).slice(2).padEnd(64, '9') } }
+        return wait(settings)
+      },
+      extensionsTest: async () => {},
       obsReset: async () => {
         settings = { ...settings, obs: { ...settings.obs, token: Math.random().toString(16).slice(2).padEnd(32, '3') } }
         setStatus({})

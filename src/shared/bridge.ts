@@ -520,6 +520,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       disconnect: fn('stream:disconnect'),
       test: fn('stream:test'),
       obsReset: fn('stream:obsReset'),
+      extensionsReset: fn('stream:extensionsReset'),
+      extensionsTest: fn('stream:extensionsTest'),
       setStrings: fn('stream:setStrings'),
       onEvent: on('stream'),
       onStatus: on('streamStatus'),

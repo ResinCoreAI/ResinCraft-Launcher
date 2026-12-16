@@ -392,18 +392,19 @@ fn unescape_tag(v: &str) -> String {
     out
 }
 
-/// One IRC line: a chat message as a stream event; None for anything else.
-pub fn irc_chat(line: &str) -> Option<StreamEvent> {
+/// One IRC line as a stream event; None for anything else. PRIVMSG is chat (a cheer when it carries bits);
+/// USERNOTICE is a sub, resub, gifted subs or a raid. Chat shows in the launcher; the rest goes to extensions.
+pub fn irc_event(line: &str) -> Option<StreamEvent> {
     let (tags, rest) = match line.strip_prefix('@') {
         Some(r) => r.split_once(' ')?,
         None => ("", line),
     };
     let (prefix, rest) = rest.strip_prefix(':')?.split_once(' ')?;
-    let (_channel, text) = rest.strip_prefix("PRIVMSG ")?.split_once(" :")?;
-    let login = prefix.split('!').next().unwrap_or_default();
+    let (command, rest) = rest.split_once(' ').unwrap_or((rest, ""));
+    let text = rest.split_once(" :").map(|(_, t)| t);
     let tag = |k: &str| tags.split(';').find_map(|kv| kv.split_once('=').filter(|(a, _)| *a == k).map(|(_, v)| unescape_tag(v)));
-    // "/me waves" comes as CTCP ACTION.
-    let text = text.strip_prefix("\u{1}ACTION ").and_then(|t| t.strip_suffix('\u{1}')).unwrap_or(text);
+    let num = |k: &str| tag(k).and_then(|v| v.parse::<u64>().ok());
+    let login = tag("login").unwrap_or_else(|| prefix.split('!').next().unwrap_or_default().to_string());
     let badges = tag("badges")
         .unwrap_or_default()
         .split(',')
@@ -412,17 +413,52 @@ pub fn irc_chat(line: &str) -> Option<StreamEvent> {
         .map(str::to_string)
         .collect();
     let at = tag("tmi-sent-ts").and_then(|t| t.parse().ok()).unwrap_or_else(now_ms);
-    Some(StreamEvent {
+    let base = StreamEvent {
         id: tag("id").filter(|i| !i.is_empty()).unwrap_or_else(|| format!("{login}-{at}")),
         platform: "twitch".into(),
-        kind: "chat".into(),
-        user: tag("display-name").filter(|n| !n.is_empty()).unwrap_or_else(|| login.to_string()),
+        user: tag("display-name").filter(|n| !n.is_empty()).unwrap_or_else(|| login.clone()),
         color: tag("color").filter(|c| !c.is_empty()),
-        text: Some(text.to_string()),
         badges,
         at,
         ..Default::default()
-    })
+    };
+    match command {
+        "PRIVMSG" => {
+            let text = text?;
+            // "/me waves" comes as CTCP ACTION.
+            let text = text.strip_prefix("\u{1}ACTION ").and_then(|t| t.strip_suffix('\u{1}')).unwrap_or(text).to_string();
+            Some(match num("bits").filter(|b| *b > 0) {
+                Some(bits) => StreamEvent { kind: "bits".into(), count: Some(bits), amount: Some(bits.to_string()), text: Some(text), ..base },
+                None => StreamEvent { kind: "chat".into(), text: Some(text), ..base },
+            })
+        }
+        "USERNOTICE" => {
+            let tier = tag("msg-param-sub-plan").map(|p| match p.as_str() {
+                "2000" => "2".to_string(),
+                "3000" => "3".to_string(),
+                "Prime" => "prime".to_string(),
+                _ => "1".to_string(),
+            });
+            let message = text.map(str::to_string);
+            let anonymous = login == "ananonymousgifter";
+            let gifter = |e: StreamEvent| if anonymous { StreamEvent { user: String::new(), ..e } } else { e };
+            match tag("msg-id")?.as_str() {
+                "sub" => Some(StreamEvent { kind: "sub".into(), tier, text: message, ..base }),
+                "resub" => Some(StreamEvent { kind: "resub".into(), tier, months: num("msg-param-cumulative-months"), text: message, ..base }),
+                // One gift; part of a bigger gift (it has a community gift id) is counted by that one's line.
+                "subgift" if tag("msg-param-community-gift-id").is_none() => Some(gifter(StreamEvent { kind: "giftsub".into(), tier, count: Some(1), ..base })),
+                "submysterygift" => Some(gifter(StreamEvent { kind: "giftsub".into(), tier, count: num("msg-param-mass-gift-count").or(Some(1)), ..base })),
+                "raid" => Some(StreamEvent {
+                    kind: "raid".into(),
+                    user: tag("msg-param-displayName").filter(|n| !n.is_empty()).unwrap_or(base.user.clone()),
+                    count: num("msg-param-viewerCount"),
+                    ..base
+                }),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 
 /// One anonymous IRC connection to the channel's chat, until it ends; why it ended.
@@ -466,7 +502,7 @@ async fn chat_session(channel: &str) -> String {
                 set_state("twitch", "live", None);
             } else if line.contains(" RECONNECT") {
                 return "Twitch asked to reconnect".into();
-            } else if let Some(e) = irc_chat(line) {
+            } else if let Some(e) = irc_event(line) {
                 publish(e);
             }
         }
@@ -657,16 +693,33 @@ mod tests {
     #[test]
     fn irc_chat_lines_become_chat_events() {
         let line = r"@badge-info=;badges=moderator/1,premium/1;color=#1E90FF;display-name=Steve_MC;id=abc-1;tmi-sent-ts=1797440000000 :steve_mc!steve_mc@steve_mc.tmi.twitch.tv PRIVMSG #puirkle :hi\sthere :)";
-        let e = irc_chat(line).unwrap();
+        let e = irc_event(line).unwrap();
         assert_eq!((e.id.as_str(), e.user.as_str(), e.kind.as_str(), e.at), ("abc-1", "Steve_MC", "chat", 1_797_440_000_000));
         assert_eq!(e.text.as_deref(), Some(r"hi\sthere :)"), "only tags are unescaped, not the message");
         assert_eq!((e.color.as_deref(), e.badges.clone()), (Some("#1E90FF"), vec!["moderator".to_string()]));
-        let me = irc_chat(":alex!alex@alex.tmi.twitch.tv PRIVMSG #puirkle :\u{1}ACTION waves\u{1}").unwrap();
+        let me = irc_event(":alex!alex@alex.tmi.twitch.tv PRIVMSG #puirkle :\u{1}ACTION waves\u{1}").unwrap();
         assert_eq!((me.user.as_str(), me.text.as_deref()), ("alex", Some("waves")));
         assert_eq!(unescape_tag(r"a\sb\:c\\d"), "a b;c\\d");
         for other in ["PING :tmi.twitch.tv", ":tmi.twitch.tv 001 justinfan1 :Welcome", "@room-id=1 :tmi.twitch.tv ROOMSTATE #puirkle"] {
-            assert!(irc_chat(other).is_none(), "{other}");
+            assert!(irc_event(other).is_none(), "{other}");
         }
+    }
+
+    #[test]
+    fn irc_alerts_are_read_for_extensions() {
+        let cheer = irc_event(r"@bits=100;display-name=Alex;id=c1;tmi-sent-ts=5 :alex!alex@alex.tmi.twitch.tv PRIVMSG #puirkle :Cheer100 gg").unwrap();
+        assert_eq!((cheer.kind.as_str(), cheer.count, cheer.text.as_deref()), ("bits", Some(100), Some("Cheer100 gg")));
+        let resub = irc_event(r"@display-name=Bob;id=r1;login=bob;msg-id=resub;msg-param-cumulative-months=6;msg-param-sub-plan=2000;tmi-sent-ts=5 :tmi.twitch.tv USERNOTICE #puirkle :six\smonths").unwrap();
+        assert_eq!((resub.kind.as_str(), resub.user.as_str(), resub.months, resub.tier.as_deref()), ("resub", "Bob", Some(6), Some("2")));
+        assert_eq!(resub.text.as_deref(), Some(r"six\smonths"));
+        let sub = irc_event(r"@display-name=Cat;id=s1;login=cat;msg-id=sub;msg-param-sub-plan=Prime :tmi.twitch.tv USERNOTICE #puirkle").unwrap();
+        assert_eq!((sub.kind.as_str(), sub.tier.as_deref(), sub.text), ("sub", Some("prime"), None));
+        let mystery = irc_event(r"@display-name=AnAnonymousGifter;id=m1;login=ananonymousgifter;msg-id=submysterygift;msg-param-mass-gift-count=5;msg-param-sub-plan=1000 :tmi.twitch.tv USERNOTICE #puirkle").unwrap();
+        assert_eq!((mystery.kind.as_str(), mystery.user.as_str(), mystery.count), ("giftsub", "", Some(5)));
+        assert!(irc_event(r"@display-name=Dan;id=g2;login=dan;msg-id=subgift;msg-param-community-gift-id=99 :tmi.twitch.tv USERNOTICE #puirkle").is_none(), "counted by its mystery gift");
+        let raid = irc_event(r"@display-name=eve;id=x1;login=eve;msg-id=raid;msg-param-displayName=Eve;msg-param-viewerCount=42 :tmi.twitch.tv USERNOTICE #puirkle").unwrap();
+        assert_eq!((raid.kind.as_str(), raid.user.as_str(), raid.count), ("raid", "Eve", Some(42)));
+        assert!(irc_event(r"@msg-id=announcement;login=a :tmi.twitch.tv USERNOTICE #puirkle :hi").is_none());
     }
 
 }

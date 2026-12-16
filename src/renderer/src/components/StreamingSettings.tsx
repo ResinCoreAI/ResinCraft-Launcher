@@ -307,6 +307,46 @@ export function StreamingSection() {
         )}
       </div>
 
+      <h3>{t('stream.ext.title')}</h3>
+      <div className="card">
+        <div className="setting">
+          <div className="text">
+            <b>{t('stream.ext.enabled')}</b>
+            <span>{t('stream.ext.enabledHint')}</span>
+          </div>
+          <Switch on={s.extensions.enabled} onChange={(v) => set({ extensions: { enabled: v } })} label={t('stream.ext.enabled')} />
+        </div>
+        {s.extensions.enabled && (
+          <div className="setting">
+            {!s.enabled ? (
+              <span className="hint">{t('stream.ext.off')}</span>
+            ) : st.extensionsError ? (
+              <span className="stream-state error">{t('stream.ext.error', { error: st.extensionsError })}</span>
+            ) : st.extensionsUrl ? (
+              <>
+                <div className="text">
+                  <input className="input stream-url" readOnly value={`${st.extensionsUrl}?key=${'•'.repeat(12)}`} aria-label={t('stream.ext.enabled')} />
+                  <span>{t('stream.ext.keyHint')}</span>
+                </div>
+                <div className="row">
+                  <button className="btn sm primary" onClick={() => void copy(`${st.extensionsUrl}?key=${s.extensions.key}`, t('stream.ext.copied'))}>
+                    <Copy /> {t('stream.ext.copy')}
+                  </button>
+                  <button className="btn sm" onClick={() => void api.stream.extensionsTest().then(() => toast(t('stream.ext.tested'), 'success'), (e) => toast(streamError(e), 'error'))}>
+                    <Send /> {t('stream.ext.test')}
+                  </button>
+                  <button className="btn sm" title={t('stream.ext.resetHint')} onClick={() => void api.stream.extensionsReset().then(setS, (e) => toast(streamError(e), 'error'))}>
+                    <RefreshCw /> {t('stream.ext.reset')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <span className="hint">{t('stream.ext.starting')}</span>
+            )}
+          </div>
+        )}
+      </div>
+
     </section>
   )
 }
