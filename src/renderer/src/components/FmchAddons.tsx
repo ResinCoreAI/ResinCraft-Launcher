@@ -12,9 +12,11 @@ import { ADDON_SOURCE_LABEL } from './AddonBrowser'
 import { Modal, Segmented, TaskBar } from './ui'
 import { fmchMessage } from '../fmchState'
 
+const PLUGIN_SERVERS = ['paper', 'purpur', 'folia', 'spigot', 'bukkit', 'pufferfish', 'leaf']
+
 /** "mods", "plugins", or null for a server that takes neither (vanilla). */
 export const fmchAddonKind = (s: FmchServer): 'mods' | 'plugins' | null =>
-  s.software === 'paper' ? 'plugins' : s.software === 'vanilla' ? null : 'mods'
+  PLUGIN_SERVERS.includes(s.software.toLowerCase()) ? 'plugins' : s.software === 'vanilla' ? null : 'mods'
 
 export const jobActive = (j?: FmchJob) => !!j && j.stage !== 'done' && j.stage !== 'failed'
 

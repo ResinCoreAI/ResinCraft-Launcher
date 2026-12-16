@@ -215,9 +215,12 @@ export function useFmchPower(s: FmchServer) {
 export function FmchPower({ s, size = '' }: { s: FmchServer; size?: 'lg' | '' }) {
   const p = useFmchPower(s)
   const up = s.status === 'online' || s.status === 'starting'
+  // FMCH's "Ready" (shown for 'unknown') doesn't say running or stopped, so every action stays open then.
+  const unsure = s.status === 'unknown'
   const menu: ContextEntry[] = [
-    { label: t('servers.fmch.power.restart'), icon: <RotateCw />, disabled: s.status !== 'online', onSelect: () => p.ask('restart') },
-    { label: t('servers.fmch.power.kill'), icon: <Power />, danger: true, hint: t('servers.fmch.power.killHint'), disabled: !(up || s.status === 'stopping'), onSelect: () => p.ask('kill') }
+    ...(unsure ? [{ label: t('servers.stop'), icon: <Square />, onSelect: () => p.ask('stop') }] : []),
+    { label: t('servers.fmch.power.restart'), icon: <RotateCw />, disabled: !(s.status === 'online' || unsure), onSelect: () => p.ask('restart') },
+    { label: t('servers.fmch.power.kill'), icon: <Power />, danger: true, hint: t('servers.fmch.power.killHint'), disabled: !(up || unsure || s.status === 'stopping'), onSelect: () => p.ask('kill') }
   ]
   // A disabled button gets no hover, so the reason is on a span around it.
   return (
@@ -228,13 +231,13 @@ export function FmchPower({ s, size = '' }: { s: FmchServer; size?: 'lg' | '' })
             {p.acting === 'stop' ? <Loader2 className="spin" /> : <Square />} {t('servers.stop')}
           </button>
         ) : (
-          <button className={`play-btn primary btn ${size}`} disabled={!p.power || s.status !== 'offline' || p.busy} onClick={() => p.ask('start')}>
+          <button className={`play-btn primary btn ${size}`} disabled={!p.power || !(s.status === 'offline' || unsure) || p.busy} onClick={() => p.ask('start')}>
             {p.power && (fmchBusy(s) || p.acting) ? <Loader2 className="spin" /> : <Play />} {t('servers.start')}
           </button>
         )}
         <button
           className={`btn play-caret ${up ? '' : 'primary'} ${size}`}
-          disabled={!p.power || p.busy || s.status === 'creating' || s.status === 'unknown'}
+          disabled={!p.power || p.busy || s.status === 'creating'}
           title={t('servers.fmch.power.more')}
           aria-label={t('servers.fmch.power.more')}
           aria-haspopup="menu"

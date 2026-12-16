@@ -27,7 +27,7 @@ const TIMEOUT: Duration = Duration::from_secs(45);
 /// Uploads and downloads: big files on slow connections.
 const LONG: Duration = Duration::from_secs(2 * 3600);
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 pub struct RelayClient;
 
 /// The relay's `GET /api/fmch/status`.

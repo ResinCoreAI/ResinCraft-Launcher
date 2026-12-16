@@ -54,7 +54,7 @@ const dict: FmchUiStrings = {
   "servers.place.openFmch": "Mở trên FreeMcHosting",
   "servers.place.tabAddons": "Mod và plugin",
   "servers.place.notYetTabs": "Các tab và nút bị làm mờ là những thứ FreeMcHosting chưa cung cấp cho ResinCraft. Chúng sẽ bật khi được hỗ trợ.",
-  "servers.place.addonsHint": "ResinCraft Relay gửi chúng lên máy chủ qua SFTP, nên không dùng mạng internet của bạn.",
+  "servers.place.addonsHint": "ResinCraft tải chúng về rồi đặt vào thư mục của máy chủ qua ResinCraft Relay, sau đó xóa bản sao của mình.",
   "servers.place.software": "Phần mềm",
   "servers.place.softwareHint": "Việc đổi phần mềm hoặc phiên bản được thực hiện trên FreeMcHosting.",
   "servers.place.change": "Đổi",

@@ -54,7 +54,7 @@ const dict: FmchUiStrings = {
   "servers.place.openFmch": "Buka di FreeMcHosting",
   "servers.place.tabAddons": "Mod dan plugin",
   "servers.place.notYetTabs": "Tab dan tombol yang abu-abu belum disediakan FreeMcHosting untuk ResinCraft. Semuanya aktif begitu tersedia.",
-  "servers.place.addonsHint": "ResinCraft Relay mengirimnya ke server lewat SFTP, jadi internetmu tidak terpakai.",
+  "servers.place.addonsHint": "ResinCraft mengunduhnya lalu menaruhnya di folder server lewat ResinCraft Relay, kemudian menghapus salinannya sendiri.",
   "servers.place.software": "Perangkat lunak",
   "servers.place.softwareHint": "Perangkat lunak atau versi diubah di FreeMcHosting.",
   "servers.place.change": "Ubah",

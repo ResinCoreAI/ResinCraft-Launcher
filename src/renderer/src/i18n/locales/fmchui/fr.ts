@@ -54,7 +54,7 @@ const dict: FmchUiStrings = {
   "servers.place.openFmch": "Ouvrir sur FreeMcHosting",
   "servers.place.tabAddons": "Mods et plugins",
   "servers.place.notYetTabs": "Les onglets et boutons grisés sont ceux que FreeMcHosting ne propose pas encore à ResinCraft. Ils s'activeront dès que ce sera le cas.",
-  "servers.place.addonsHint": "ResinCraft Relay les envoie au serveur par SFTP, ta connexion internet n'est donc pas utilisée.",
+  "servers.place.addonsHint": "ResinCraft les télécharge et les place dans le dossier du serveur via ResinCraft Relay, puis supprime sa propre copie.",
   "servers.place.software": "Logiciel",
   "servers.place.softwareHint": "Le logiciel ou la version se changent sur FreeMcHosting.",
   "servers.place.change": "Changer",

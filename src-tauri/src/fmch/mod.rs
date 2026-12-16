@@ -17,6 +17,7 @@ pub mod addons;
 pub mod client;
 pub mod mock;
 pub mod relay;
+pub mod remote;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, OnceLock};
@@ -237,8 +238,9 @@ async fn relay_status() -> Result<Value> {
         "enabled": true,
         "mock": false,
         "available": available,
-        // Mods and plugins through the relay don't exist yet (the stand-in only).
-        "addons": false,
+        // Mods and plugins: the launcher downloads them and uploads them through the relay (remote.rs), so they work
+        // wherever FMCH's file access does.
+        "addons": features.files,
         "signedIn": true,
         "canCreate": available && can_create && features.create_account && owner.microsoft,
         "linked": linked,
@@ -299,7 +301,12 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
         "fmch:servers" => {
             let (owner, tok) = token(mode).await?;
             match c.servers(&tok).await {
-                Ok(list) => json(list.into_iter().map(view).collect::<Vec<_>>()),
+                Ok(mut list) => {
+                    if mode == Mode::Relay {
+                        remote::fill(c, &tok, &mut list).await;
+                    }
+                    json(list.into_iter().map(view).collect::<Vec<_>>())
+                }
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
@@ -485,8 +492,47 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
-        // Mods and plugins go through ResinCraft Relay (it sends the files over SFTP and deletes its copy). The relay
-        // side doesn't exist yet, so only the stand-in answers.
+        // Mods and plugins with the relay: the launcher picks them on Modrinth, downloads each file, uploads it into the
+        // server's folder through the relay and deletes its copy (remote.rs).
+        "fmch:addons" | "fmch:addonSearch" | "fmch:plan" | "fmch:install" | "fmch:job" if mode == Mode::Relay => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            if channel == "fmch:job" {
+                return match remote::job(&id) {
+                    Ok(j) => json(j),
+                    Err(e) => Err(fail(&owner, e).await),
+                };
+            }
+            let server = match one_server(c, &tok, &id).await {
+                Ok(s) => s,
+                Err(e) => return Err(fail(&owner, e).await),
+            };
+            let r = match channel {
+                "fmch:addons" => remote::addons(c, &tok, &server).await.map(|v| jv!(v)),
+                "fmch:addonSearch" => {
+                    let q: Option<String> = args.get(1)?;
+                    remote::search(&server, &q.unwrap_or_default()).await.map(|v| jv!(v))
+                }
+                _ => {
+                    let add: Option<Vec<String>> = args.get(1)?;
+                    let remove: Option<Vec<String>> = args.get(2)?;
+                    let (add, remove) = (add.unwrap_or_default(), remove.unwrap_or_default());
+                    if channel == "fmch:plan" {
+                        remote::plan(&server, &add, &remove).await.map(|v| jv!(v))
+                    } else {
+                        remote::install(RelayClient, tok, server, add, remove).await.map(|v| jv!(v))
+                    }
+                }
+            };
+            match r {
+                Ok(v) => Ok(v),
+                Err(e) => match e.downcast::<FmchError>() {
+                    Ok(fe) => Err(fail(&owner, fe).await),
+                    Err(e) => Err(e),
+                },
+            }
+        }
+        // The stand-in answers these itself.
         "fmch:addons" | "fmch:addonSearch" | "fmch:plan" | "fmch:install" | "fmch:job" => {
             if mode != Mode::Mock {
                 return Err(FmchError::Unavailable.into());
@@ -518,6 +564,13 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
         }
         _ => bail!("Unknown request: {channel}"),
     }
+}
+
+/// One server, with what it runs filled in when FMCH doesn't say (remote.rs).
+async fn one_server<C: FmchClient>(c: &C, tok: &str, id: &str) -> Result<FmchServer, FmchError> {
+    let mut list = c.servers(tok).await?;
+    remote::fill(c, tok, &mut list).await;
+    list.into_iter().find(|s| s.id == id).ok_or(FmchError::NotFound)
 }
 
 #[cfg(test)]

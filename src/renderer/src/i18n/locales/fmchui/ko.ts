@@ -54,7 +54,7 @@ const dict: FmchUiStrings = {
   "servers.place.openFmch": "FreeMcHosting에서 열기",
   "servers.place.tabAddons": "모드와 플러그인",
   "servers.place.notYetTabs": "회색 탭과 버튼은 FreeMcHosting이 아직 ResinCraft에 제공하지 않는 기능이에요. 제공되면 켜져요.",
-  "servers.place.addonsHint": "ResinCraft Relay가 SFTP로 서버에 보내서 내 인터넷은 쓰지 않아요.",
+  "servers.place.addonsHint": "ResinCraft가 내려받아 ResinCraft Relay를 통해 서버 폴더에 넣고, 그 뒤 자신의 사본은 삭제합니다.",
   "servers.place.software": "소프트웨어",
   "servers.place.softwareHint": "소프트웨어나 버전은 FreeMcHosting에서 바꿔요.",
   "servers.place.change": "변경",

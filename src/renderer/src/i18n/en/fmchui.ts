@@ -55,7 +55,7 @@ export default {
   "servers.place.openFmch": "Open on FreeMcHosting",
   "servers.place.tabAddons": "Mods and plugins",
   "servers.place.notYetTabs": "Greyed-out tabs and buttons are ones FreeMcHosting doesn't offer to ResinCraft yet. They turn on when it does.",
-  "servers.place.addonsHint": "ResinCraft Relay sends them to the server over SFTP, so your internet isn't used.",
+  "servers.place.addonsHint": "ResinCraft downloads them and puts them in the server's folder through ResinCraft Relay, then deletes its own copy.",
   "servers.place.software": "Software",
   "servers.place.softwareHint": "Changing the software or version is done on FreeMcHosting.",
   "servers.place.change": "Change",
