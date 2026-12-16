@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "{value} disk",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "{pool} havuzu"
+  "servers.fmch.poolShort": "{pool} havuzu",
+  "servers.place.softwarePickHint": "FreeMcHosting bu sunucuda ne çalıştığını söylemiyor. ResinCraft doğru modları ya da eklentileri kursun diye seç.",
+  "servers.place.softwareChoose": "Seç…",
+  "servers.place.softwareVersion": "Minecraft sürümü",
+  "servers.place.relayName": "ResinCraft Relay adresi",
+  "servers.place.relayNameHint": "Oyuncuların katılabileceği kısa bir adres. Doğrudan bu sunucuya gider. Relay adlarından birini seç ya da yeni bir ad yaz.",
+  "servers.place.relayNameUse": "Bu adı kullan",
+  "servers.place.relayNameNone": "Henüz relay adresi yok",
+  "servers.place.relayNameSet": "Oyuncular artık {address} adresinden katılabilir.",
+  "servers.place.relayNameRemoved": "{address} artık bu sunucuya gitmiyor.",
+  "servers.fmch.error.nameNotYours": "Bu relay adı başkasına ait.",
+  "servers.fmch.error.nameInUse": "Bir PC'deki sunucu şu anda bu adı kullanıyor. Önce orada durdur.",
+  "servers.fmch.error.noAddress": "FreeMcHosting bu sunucuya henüz adres vermedi. Adresi olunca tekrar dene.",
+  "servers.fmch.error.tooManyNames": "Sahip olabileceğin kadar relay adın var. Önce Sunucular → Ayrılmış relay adları bölümünden birini bırak.",
+  "servers.fmch.error.nameInvalid": "Bu ad kullanılamaz. 3–24 küçük harf, rakam ve tire kullan."
 }
 
 export default dict

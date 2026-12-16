@@ -41,6 +41,9 @@ pub struct Software {
     pub version: String,
     /// Unix ms when read.
     pub at: i64,
+    /// The player picked it (FMCH said nothing and the files didn't tell): kept until they pick again.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub picked: bool,
 }
 
 /// Plugin servers (`plugins/`); every other known software but vanilla takes mods (`mods/`).
@@ -216,7 +219,7 @@ pub async fn fill<C: FmchClient>(c: &C, tok: &str, servers: &mut [FmchServer]) {
     let mut changed = false;
     let now = now_ms();
     for s in servers.iter_mut().filter(|s| s.software.is_empty() && s.status != ServerStatus::Creating) {
-        let stale = map.get(&s.id).is_none_or(|k| now - k.at > REFRESH_KNOWN_MS);
+        let stale = map.get(&s.id).is_none_or(|k| !k.picked && now - k.at > REFRESH_KNOWN_MS);
         let due = tried().lock().unwrap().get(&s.id).is_none_or(|(t, st)| *st != s.status || t.elapsed() > RETRY_UNKNOWN);
         if stale && due {
             tried().lock().unwrap().insert(s.id.clone(), (Instant::now(), s.status));
@@ -236,6 +239,19 @@ pub async fn fill<C: FmchClient>(c: &C, tok: &str, servers: &mut [FmchServer]) {
     if changed {
         let _ = write_json(&paths::root().join(SOFTWARE_FILE), &map).await;
     }
+}
+
+/// The player says what the server runs (FMCH didn't, and its files didn't tell); empty `software`: forget it.
+pub async fn pick(id: &str, software: &str, version: &str) -> Result<()> {
+    let mut map = known().await;
+    let software = software.trim().to_ascii_lowercase();
+    if software.is_empty() {
+        map.remove(id);
+    } else {
+        map.insert(id.to_string(), Software { software, version: version.trim().to_string(), at: now_ms(), picked: true });
+    }
+    tried().lock().unwrap().remove(id);
+    write_json(&paths::root().join(SOFTWARE_FILE), &map).await
 }
 
 // ---------- Modrinth ----------

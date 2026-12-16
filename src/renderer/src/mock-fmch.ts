@@ -209,6 +209,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   ]
   n = servers.length
   const jobs = new Map<string, { job: FmchJob; plan: FmchPlan; since: number; restart: boolean }>()
+  const relayNames = new Map<string, { name: string | null; address?: string; baseDomain?: string }>()
   const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))
   const fail = (code: string) => Promise.reject(new Error(`fmch:${code}`))
   const gate = () => (kase('banned') ? fail('bannedIp') : kase('down') ? fail('unreachable') : linked ? null : fail('notLinked'))
@@ -587,6 +588,20 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
       },
       credits: () => gate() ?? wait({ balance }),
       earn: () => notYet('earnLink') ?? gate() ?? wait('https://fmch.invalid/rewards?login=mock'),
+      setSoftware: (id, software, version) => {
+        const x = find(id)
+        if (x) Object.assign(x.s, { software: software.toLowerCase(), minecraftVersion: version ?? '' })
+        return gate() ?? wait(undefined)
+      },
+      relayName: (id) => gate() ?? wait(relayNames.get(id) ?? { name: null }),
+      setRelayName: (id, name) => {
+        const n = name.toLowerCase()
+        if (n === 'taken') return fail('api:nameNotYours')
+        const r = { name: n, address: `${n}.rscraft.invalid`, baseDomain: 'rscraft.invalid' }
+        relayNames.set(id, r)
+        return gate() ?? wait(r)
+      },
+      clearRelayName: (id) => (relayNames.delete(id), gate() ?? wait({ name: null })),
       addons: (id) => gate() ?? wait(find(id)?.addons ?? []),
       addonSearch: (id, query) => {
         const g = gate()
@@ -660,13 +675,18 @@ let fmchAdmin = {
     { uuid: '8667ba71b85a4004af54457a9734eed7', name: 'Puirkle', fmchId: 'fm_10422', fmchName: 'PuirkleFM', linkedAt: nowSecs() - 86400 * 3, lastUsed: nowSecs() - 90 },
     { uuid: '1f2e3d4c5b6a49788796a5b4c3d2e1f0', name: 'SteveMines', fmchId: 'fm_10431', fmchName: 'steve.mines', linkedAt: nowSecs() - 86400, lastUsed: nowSecs() - 600 },
     { uuid: '2a3b4c5d6e7f88818293a4b5c6d7e8f9', name: 'Alex_Builds', fmchId: 'fm_10460', fmchName: 'alexb', linkedAt: nowSecs() - 3600, lastUsed: null }
-  ]
+  ],
+  forwards: [{ name: 'puirklesmp', address: 'puirklesmp.rscraft.resincore.tech', uuid: '8667ba71b85a4004af54457a9734eed7', playerName: 'Puirkle', server: '101', target: '45.13.237.208:5025', at: nowSecs() - 7200 }]
 }
 export function mockFmchAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
   if (method === 'POST' && path === '/api/fmch-admin/unlink') {
     const uuid = String(b.uuid ?? '').replace(/-/g, '')
     if (!fmchAdmin.accounts.some((a) => a.uuid === uuid)) throw new Error('The relay refused: that account has no FreeMcHosting link')
     fmchAdmin = { ...fmchAdmin, accounts: fmchAdmin.accounts.filter((a) => a.uuid !== uuid) }
+  }
+  if (method === 'POST' && path === '/api/fmch-admin/forward/remove') {
+    if (!fmchAdmin.forwards.some((f) => f.name === b.name)) throw new Error("The relay refused: that name isn't pointed at a FreeMcHosting server")
+    fmchAdmin = { ...fmchAdmin, forwards: fmchAdmin.forwards.filter((f) => f.name !== b.name) }
   }
   return { ...fmchAdmin, linked: fmchAdmin.accounts.length, day: new Date().toISOString().slice(0, 10) }
 }

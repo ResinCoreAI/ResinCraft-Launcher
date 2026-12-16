@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "FreeMcHosting yanıtları",
   "servers.admin.fmch.shapesLead": "Relay başladığından beri her çağrıya FreeMcHosting'in verdiği son yanıttaki anahtar adları (değerler asla gösterilmez); relay'in bunları doğru okuduğunu kontrol etmek için.",
   "servers.admin.fmch.noShapes": "Henüz FreeMcHosting çağrısı yok.",
+  "servers.admin.fmch.forwards": "FreeMcHosting sunucularındaki relay adları",
+  "servers.admin.fmch.forwardsLead": "Bu adlarla katılan oyuncular, FreeMcHosting'in verdiği adresteki FreeMcHosting sunucusuna doğrudan gider. Trafikleri her relay sunucusu gibi sayılır.",
+  "servers.admin.fmch.noForwards": "FreeMcHosting sunucularını gösteren relay adı yok.",
+  "servers.admin.fmch.takeOff": "Kaldır",
+  "servers.admin.fmch.takeOffTitle": "{address} kaldırılsın mı?",
+  "servers.admin.fmch.takeOffBody": "{name} onu yeniden bir sunucuya yönlendirene kadar {address} adresine katılanlar \"çevrimdışı\" görür.",
+  "servers.admin.fmch.tookOff": "{address} kaldırıldı",
 }
 export default dict

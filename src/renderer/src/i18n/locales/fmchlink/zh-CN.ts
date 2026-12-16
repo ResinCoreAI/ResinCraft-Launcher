@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "FreeMcHosting 的响应",
   "servers.admin.fmch.shapesLead": "自中继启动以来，FreeMcHosting 对每种调用最近一次响应的键名（从不显示值），用于检查中继是否读取正确。",
   "servers.admin.fmch.noShapes": "还没有对 FreeMcHosting 的调用。",
+  "servers.admin.fmch.forwards": "FreeMcHosting 服务器上的中继名称",
+  "servers.admin.fmch.forwardsLead": "通过这些名称加入的玩家会直接连到 FreeMcHosting 服务器，使用 FreeMcHosting 分配的地址。流量与其他中继服务器一样计算。",
+  "servers.admin.fmch.noForwards": "没有中继名称指向 FreeMcHosting 服务器。",
+  "servers.admin.fmch.takeOff": "取下",
+  "servers.admin.fmch.takeOffTitle": "取下 {address}？",
+  "servers.admin.fmch.takeOffBody": "在 {name} 再次把它指向服务器之前，加入 {address} 的玩家会看到“离线”。",
+  "servers.admin.fmch.tookOff": "已取下 {address}",
 }
 export default dict

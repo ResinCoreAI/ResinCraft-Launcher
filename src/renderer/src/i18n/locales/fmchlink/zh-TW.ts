@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "FreeMcHosting 的回應",
   "servers.admin.fmch.shapesLead": "自中繼啟動以來，FreeMcHosting 對每種呼叫最近一次回應的鍵名（絕不顯示值），用來檢查中繼是否讀取正確。",
   "servers.admin.fmch.noShapes": "還沒有對 FreeMcHosting 的呼叫。",
+  "servers.admin.fmch.forwards": "FreeMcHosting 伺服器上的中繼名稱",
+  "servers.admin.fmch.forwardsLead": "透過這些名稱加入的玩家會直接連到 FreeMcHosting 伺服器，使用 FreeMcHosting 分配的位址。流量與其他中繼伺服器一樣計算。",
+  "servers.admin.fmch.noForwards": "沒有中繼名稱指向 FreeMcHosting 伺服器。",
+  "servers.admin.fmch.takeOff": "取下",
+  "servers.admin.fmch.takeOffTitle": "取下 {address}？",
+  "servers.admin.fmch.takeOffBody": "在 {name} 再次把它指向伺服器之前，加入 {address} 的玩家會看到「離線」。",
+  "servers.admin.fmch.tookOff": "已取下 {address}",
 }
 export default dict

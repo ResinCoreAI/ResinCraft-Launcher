@@ -3,9 +3,9 @@
 // (FmchServerTabs.tsx, FmchFiles.tsx). Tabs and buttons FMCH can't back yet are greyed out with why, keyed off the
 // relay's `features` (fmchState's fmchHas), so they light up when it adds them. Settings shows what FMCH says about
 // the server and the Danger zone's Delete (only servers made in ResinCraft).
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Puzzle, RefreshCw, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
-import type { FmchServer } from '@shared/types'
+import type { FmchRelayName, FmchServer } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t } from '../i18n'
@@ -207,13 +207,13 @@ function SettingsTab({ s }: { s: FmchServer }) {
                   <Server /> {s.software} {s.minecraftVersion}
                 </span>
               ) : (
-                known(null)
+                <SoftwarePick s={s} onSaved={() => void f.load()} />
               )}
               <button className="btn sm" onClick={() => void api.app.openExternal(FMCH_DASHBOARD)}>
                 <ExternalLink /> {t('servers.place.change')}
               </button>
             </>,
-            t('servers.place.softwareHint')
+            s.software ? t('servers.place.softwareHint') : t('servers.place.softwarePickHint')
           )}
           {row(t('servers.fmch.pool'), <span className="fmch-value">{fmchPool(s.tier)}</span>)}
           {row(t('servers.fmch.memory'), <span className="fmch-value mono">{known(s.memoryMb != null ? fmtMb(s.memoryMb) : null)}</span>)}
@@ -230,6 +230,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
             ),
             t('servers.place.addressHint')
           )}
+          {row(t('servers.place.relayName'), <RelayNamePick s={s} />, t('servers.place.relayNameHint'))}
         </div>
       </div>
 
@@ -285,6 +286,99 @@ function SettingsTab({ s }: { s: FmchServer }) {
         />
       )}
     </>
+  )
+}
+
+/** FMCH doesn't say what the server runs and its files didn't tell: the player picks it (kept on this PC, remote.rs). */
+const SOFTWARE = ['paper', 'purpur', 'fabric', 'forge', 'neoforge', 'quilt', 'spigot', 'vanilla']
+const softwareName = (v: string) => ({ neoforge: 'NeoForge' } as Record<string, string>)[v] ?? v[0].toUpperCase() + v.slice(1)
+
+function SoftwarePick({ s, onSaved }: { s: FmchServer; onSaved: () => void }) {
+  const { toast } = useStore()
+  const [software, setSoftware] = useState('')
+  const [version, setVersion] = useState(s.minecraftVersion)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    try {
+      await api.fmch.setSoftware(s.id, software, version.trim())
+      onSaved()
+    } catch (e) {
+      toast(fmchMessage(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <span className="fmch-pick">
+      <select value={software} onChange={(e) => setSoftware(e.target.value)} aria-label={t('servers.place.software')}>
+        <option value="">{t('servers.place.softwareChoose')}</option>
+        {SOFTWARE.map((v) => (
+          <option key={v} value={v}>
+            {softwareName(v)}
+          </option>
+        ))}
+      </select>
+      <input className="mono" value={version} placeholder="1.21.4" size={8} aria-label={t('servers.place.softwareVersion')} title={t('servers.place.softwareVersion')} onChange={(e) => setVersion(e.target.value)} />
+      <button className="btn sm primary" disabled={!software || busy} onClick={() => void save()}>
+        {busy ? <Loader2 className="spin" /> : null} {t('common.save')}
+      </button>
+    </span>
+  )
+}
+
+/** A ResinCraft Relay name for the server: players who join it go straight to the server's FMCH address (relay fmch.rs). */
+function RelayNamePick({ s }: { s: FmchServer }) {
+  const { toast } = useStore()
+  const copy = useCopy()
+  const [cur, setCur] = useState<FmchRelayName>()
+  const [mine, setMine] = useState<string[]>([])
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api.fmch.relayName(s.id).then(setCur, () => setCur({ name: null }))
+    api.server.relayNames().then((r) => setMine(r.names.filter((n) => !n.online && n.servers.length === 0).map((n) => n.name)), () => {})
+  }, [s.id])
+  const act = async (fn: () => Promise<FmchRelayName>, done: (r: FmchRelayName) => string) => {
+    setBusy(true)
+    try {
+      const r = await fn()
+      toast(done(r), 'success')
+      setCur(r)
+      setTyped('')
+    } catch (e) {
+      toast(fmchMessage(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!cur) return <Loader2 className="spin" />
+  if (cur.name) {
+    const address = cur.address ?? cur.name
+    return (
+      <>
+        <button className="btn sm fmch-address-btn" title={t('common.copy')} onClick={() => void copy(address)}>
+          <span className="mono">{address}</span> <Copy />
+        </button>
+        <button className="btn sm" disabled={busy} onClick={() => void act(() => api.fmch.clearRelayName(s.id), () => t('servers.place.relayNameRemoved', { address }))}>
+          {t('common.remove')}
+        </button>
+      </>
+    )
+  }
+  const name = typed.trim().toLowerCase()
+  return (
+    <span className="fmch-pick">
+      <input className="mono" list={`relay-names-${s.id}`} value={typed} placeholder={t('servers.place.relayNameNone')} size={16} aria-label={t('servers.place.relayName')} onChange={(e) => setTyped(e.target.value)} />
+      <datalist id={`relay-names-${s.id}`}>
+        {mine.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+      <button className="btn sm primary" disabled={!name || busy || s.status === 'creating'} onClick={() => void act(() => api.fmch.setRelayName(s.id, name), (r) => t('servers.place.relayNameSet', { address: r.address ?? name }))}>
+        {busy ? <Loader2 className="spin" /> : null} {t('servers.place.relayNameUse')}
+      </button>
+    </span>
   )
 }
 

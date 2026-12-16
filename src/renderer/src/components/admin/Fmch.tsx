@@ -29,6 +29,15 @@ interface FmchShapeRow {
   /** Key names only, never values. */
   shape: string
 }
+interface FmchForwardRow {
+  name: string
+  address: string
+  uuid: string
+  playerName: string
+  server: string
+  target: string
+  at: number
+}
 interface FmchAdminData {
   configured: boolean
   /** FMCH's partner API base the relay uses; apiBaseFixed: relay.toml's api_base ended in /api and got /partner/v1. */
@@ -47,6 +56,8 @@ interface FmchAdminData {
   callsToday: number
   errors: FmchErrorRow[]
   accounts: FmchLinkRow[]
+  /** Relay names pointed at players' FMCH servers (older relays: missing). */
+  forwards?: FmchForwardRow[]
   /** FMCH console sockets the relay holds open for players' consoles (older relays: missing). */
   consoles?: { open: number; max: number; perPlayer: number; idleSecs: number }
   /** What the relay passes through for files (older relays: missing). */
@@ -58,6 +69,7 @@ export function FmchAdmin() {
   const act = useAct(reload)
   const copy = useCopy()
   const [unlinking, setUnlinking] = useState<FmchLinkRow>()
+  const [takingOff, setTakingOff] = useState<FmchForwardRow>()
   if (!data) return <Loading error={error} />
   const linkKeys = data.missing.filter((k) => k !== 'api_key' && k !== 'partner_id')
 
@@ -134,6 +146,37 @@ export function FmchAdmin() {
         )}
       </div>
 
+      {data.forwards && (
+        <div className="settings-section">
+          <h3>{t('servers.admin.fmch.forwards')}</h3>
+          <p className="hint">{t('servers.admin.fmch.forwardsLead')}</p>
+          {data.forwards.length === 0 ? (
+            <p className="hint">{t('servers.admin.fmch.noForwards')}</p>
+          ) : (
+            <div className="list">
+              {data.forwards.map((f) => (
+                <div className="list-row" key={f.name}>
+                  <div className="grow">
+                    <div className="title">
+                      <span className="mono">{f.address}</span> <span className="hint">{f.playerName || shortId(f.uuid)}</span>
+                    </div>
+                    <div className="file">
+                      <span className="mono">
+                        {f.server} → {f.target}
+                      </span>{' '}
+                      · <span title={when(f.at)}>{ago(f.at)}</span>
+                    </div>
+                  </div>
+                  <button className="btn sm ghost danger" onClick={() => setTakingOff(f)}>
+                    <Unlink /> {t('servers.admin.fmch.takeOff')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="settings-section">
         <h3>{t('servers.admin.fmch.errors')}</h3>
         {data.errors.length === 0 ? (
@@ -180,6 +223,15 @@ export function FmchAdmin() {
         </div>
       )}
 
+      {takingOff && (
+        <ConfirmModal
+          title={t('servers.admin.fmch.takeOffTitle', { address: takingOff.address })}
+          body={t('servers.admin.fmch.takeOffBody', { address: takingOff.address, name: takingOff.playerName || shortId(takingOff.uuid) })}
+          confirm={t('servers.admin.fmch.takeOff')}
+          onClose={() => setTakingOff(undefined)}
+          onConfirm={async () => void (await act('/api/fmch-admin/forward/remove', { name: takingOff.name }, 'servers.admin.fmch.tookOff', { address: takingOff.address }))}
+        />
+      )}
       {unlinking && (
         <ConfirmModal
           title={t('servers.admin.fmch.unlinkTitle', { name: unlinking.name || shortId(unlinking.uuid) })}

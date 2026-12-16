@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "RAM {value}",
   "servers.fmch.resDisk": "ดิสก์ {value}",
   "servers.fmch.resCpu": "CPU {value}",
-  "servers.fmch.poolShort": "พูล {pool}"
+  "servers.fmch.poolShort": "พูล {pool}",
+  "servers.place.softwarePickHint": "FreeMcHosting ไม่ได้บอกว่าเซิร์ฟเวอร์นี้ใช้อะไร เลือกเองเพื่อให้ ResinCraft ติดตั้งม็อดหรือปลั๊กอินที่ถูกต้อง",
+  "servers.place.softwareChoose": "เลือก…",
+  "servers.place.softwareVersion": "เวอร์ชัน Minecraft",
+  "servers.place.relayName": "ที่อยู่ ResinCraft Relay",
+  "servers.place.relayNameHint": "ที่อยู่สั้นๆ ให้ผู้เล่นเข้า ส่งตรงไปยังเซิร์ฟเวอร์นี้ เลือกชื่อรีเลย์ที่คุณจองไว้ หรือพิมพ์ชื่อใหม่",
+  "servers.place.relayNameUse": "ใช้ชื่อนี้",
+  "servers.place.relayNameNone": "ยังไม่มีที่อยู่รีเลย์",
+  "servers.place.relayNameSet": "ตอนนี้ผู้เล่นเข้าได้ที่ {address}",
+  "servers.place.relayNameRemoved": "{address} ไม่ได้ไปที่เซิร์ฟเวอร์นี้แล้ว",
+  "servers.fmch.error.nameNotYours": "มีคนอื่นใช้ชื่อรีเลย์นี้แล้ว",
+  "servers.fmch.error.nameInUse": "มีเซิร์ฟเวอร์บนพีซีเครื่องหนึ่งใช้ชื่อนี้อยู่ หยุดเซิร์ฟเวอร์นั้นก่อน",
+  "servers.fmch.error.noAddress": "FreeMcHosting ยังไม่ได้ให้ที่อยู่กับเซิร์ฟเวอร์นี้ ลองอีกครั้งเมื่อมีแล้ว",
+  "servers.fmch.error.tooManyNames": "คุณมีชื่อรีเลย์ครบจำนวนที่มีได้แล้ว ปล่อยชื่อหนึ่งในเซิร์ฟเวอร์ → ชื่อรีเลย์ที่จองไว้ ก่อน",
+  "servers.fmch.error.nameInvalid": "ใช้ชื่อนี้ไม่ได้ ใช้ตัวพิมพ์เล็ก ตัวเลข และขีด 3–24 ตัว"
 }
 
 export default dict

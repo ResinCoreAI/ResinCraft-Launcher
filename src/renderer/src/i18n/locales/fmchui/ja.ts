@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "ディスク {value}",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "{pool}プール"
+  "servers.fmch.poolShort": "{pool}プール",
+  "servers.place.softwarePickHint": "FreeMcHosting はこのサーバーで何が動いているかを教えてくれません。ResinCraft が正しい Mod やプラグインを入れられるよう、選んでください。",
+  "servers.place.softwareChoose": "選択…",
+  "servers.place.softwareVersion": "Minecraft のバージョン",
+  "servers.place.relayName": "ResinCraft Relay のアドレス",
+  "servers.place.relayNameHint": "プレイヤーが参加できる短いアドレスです。このサーバーに直接つながります。予約済みのリレー名を選ぶか、新しい名前を入力してください。",
+  "servers.place.relayNameUse": "この名前を使う",
+  "servers.place.relayNameNone": "リレーのアドレスはまだありません",
+  "servers.place.relayNameSet": "プレイヤーは今から {address} で参加できます。",
+  "servers.place.relayNameRemoved": "{address} はこのサーバーにつながらなくなりました。",
+  "servers.fmch.error.nameNotYours": "そのリレー名は他の人が使っています。",
+  "servers.fmch.error.nameInUse": "PC 上のサーバーが今その名前を使っています。先にそちらを停止してください。",
+  "servers.fmch.error.noAddress": "FreeMcHosting はまだこのサーバーにアドレスを割り当てていません。割り当て後にもう一度試してください。",
+  "servers.fmch.error.tooManyNames": "持てるリレー名の上限に達しています。先にサーバー → 予約済みのリレー名で 1 つ解放してください。",
+  "servers.fmch.error.nameInvalid": "その名前は使えません。小文字・数字・ハイフンで 3〜24 文字にしてください。"
 }
 
 export default dict

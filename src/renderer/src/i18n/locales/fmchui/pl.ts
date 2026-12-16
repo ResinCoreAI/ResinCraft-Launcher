@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "{value} dysku",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "Pula {pool}"
+  "servers.fmch.poolShort": "Pula {pool}",
+  "servers.place.softwarePickHint": "FreeMcHosting nie podaje, co działa na tym serwerze. Wybierz to, żeby ResinCraft instalował właściwe mody lub pluginy.",
+  "servers.place.softwareChoose": "Wybierz…",
+  "servers.place.softwareVersion": "Wersja Minecrafta",
+  "servers.place.relayName": "Adres ResinCraft Relay",
+  "servers.place.relayNameHint": "Krótki adres, przez który gracze mogą dołączyć. Prowadzi prosto do tego serwera. Wybierz jedną ze swoich nazw relay lub wpisz nową.",
+  "servers.place.relayNameUse": "Użyj tej nazwy",
+  "servers.place.relayNameNone": "Brak adresu relay",
+  "servers.place.relayNameSet": "Gracze mogą teraz dołączyć przez {address}.",
+  "servers.place.relayNameRemoved": "{address} nie prowadzi już do tego serwera.",
+  "servers.fmch.error.nameNotYours": "Ktoś inny ma tę nazwę relay.",
+  "servers.fmch.error.nameInUse": "Serwer na jakimś PC używa teraz tej nazwy. Najpierw go tam zatrzymaj.",
+  "servers.fmch.error.noAddress": "FreeMcHosting nie nadał jeszcze adresu temu serwerowi. Spróbuj ponownie, gdy go dostanie.",
+  "servers.fmch.error.tooManyNames": "Masz już tyle nazw relay, ile możesz. Najpierw zwolnij jedną w Serwery → Zarezerwowane nazwy relay.",
+  "servers.fmch.error.nameInvalid": "Tej nazwy nie można użyć. Użyj 3–24 małych liter, cyfr i myślników."
 }
 
 export default dict

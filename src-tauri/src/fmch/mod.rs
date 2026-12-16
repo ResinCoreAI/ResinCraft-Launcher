@@ -478,6 +478,32 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
+        // What the server runs, when FMCH doesn't say and its files don't tell: the player picks it.
+        "fmch:setSoftware" => {
+            let id: String = args.get(0)?;
+            let software: String = args.get(1)?;
+            let version: Option<String> = args.get(2)?;
+            remote::pick(&id, &software, version.as_deref().unwrap_or("")).await?;
+            done()
+        }
+        // A ResinCraft Relay name for the server: players who join it are sent straight to the server's FMCH address.
+        "fmch:relayName" | "fmch:setRelayName" | "fmch:clearRelayName" if mode == Mode::Relay => {
+            let (owner, _) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let r = match channel {
+                "fmch:relayName" => RelayClient.relay_name(&id).await,
+                "fmch:setRelayName" => {
+                    let name: String = args.get(1)?;
+                    RelayClient.set_relay_name(&id, &name).await
+                }
+                _ => RelayClient.clear_relay_name(&id).await,
+            };
+            match r {
+                Ok(v) => json(jv!({ "name": v.get("name").cloned().unwrap_or(Value::Null), "address": v.get("address").cloned().unwrap_or(Value::Null), "baseDomain": v.get("baseDomain").cloned().unwrap_or(Value::Null) })),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:relayName" | "fmch:setRelayName" | "fmch:clearRelayName" => json(jv!({ "name": Value::Null })),
         "fmch:credits" => {
             let (owner, tok) = token(mode).await?;
             match c.credits(&tok).await {

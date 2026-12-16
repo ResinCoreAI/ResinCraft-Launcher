@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "Ответы FreeMcHosting",
   "servers.admin.fmch.shapesLead": "Имена ключей из последнего ответа FreeMcHosting на каждый запрос с момента запуска relay (без значений), чтобы проверить, что relay читает их правильно.",
   "servers.admin.fmch.noShapes": "Запросов к FreeMcHosting пока не было.",
+  "servers.admin.fmch.forwards": "Имена в релее для серверов FreeMcHosting",
+  "servers.admin.fmch.forwardsLead": "Игроки, заходящие по этим именам, попадают прямо на сервер FreeMcHosting по адресу, который выдал FreeMcHosting. Их трафик считается как у любого сервера релея.",
+  "servers.admin.fmch.noForwards": "Нет имён в релее, указывающих на серверы FreeMcHosting.",
+  "servers.admin.fmch.takeOff": "Отвязать",
+  "servers.admin.fmch.takeOffTitle": "Отвязать {address}?",
+  "servers.admin.fmch.takeOffBody": "Игроки, заходящие на {address}, будут видеть «не в сети», пока {name} снова не направит его на сервер.",
+  "servers.admin.fmch.tookOff": "{address} отвязан",
 }
 export default dict

@@ -125,6 +125,7 @@ async fn call(method: &str, path: &str, body: Option<Value>) -> FmchResult<Value
         Ok(match method {
             "POST" => http().post(url).json(&body.clone().unwrap_or_else(|| json!({}))),
             "DELETE" => http().delete(url).json(&body.clone().unwrap_or_else(|| json!({}))),
+            "PUT" => http().put(url).json(&body.clone().unwrap_or_else(|| json!({}))),
             _ => http().get(url),
         }
         .timeout(TIMEOUT))
@@ -184,6 +185,20 @@ impl RelayClient {
     pub async fn status(&self) -> FmchResult<RelayStatus> {
         let v = call("GET", "status", None).await?;
         serde_json::from_value(v).map_err(|_| FmchError::Unavailable)
+    }
+
+    /// The relay name pointed at this server (`{name, baseDomain}`; name null when none).
+    pub async fn relay_name(&self, id: &str) -> FmchResult<Value> {
+        call("GET", &format!("servers/{id}/relay-name"), None).await
+    }
+
+    /// Points one of the player's reserved relay names at this server: players who join it go straight to the server.
+    pub async fn set_relay_name(&self, id: &str, name: &str) -> FmchResult<Value> {
+        call("PUT", &format!("servers/{id}/relay-name"), Some(json!({ "name": name }))).await
+    }
+
+    pub async fn clear_relay_name(&self, id: &str) -> FmchResult<Value> {
+        call("DELETE", &format!("servers/{id}/relay-name"), None).await
     }
 }
 

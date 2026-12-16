@@ -5554,6 +5554,13 @@ export interface FmchApi {
   credits(): Promise<FmchCredits>
   /** A one-time link to FMCH's credit page that signs the player in there; credits are earned on FMCH's site. */
   earn(): Promise<string>
+  /** What the server runs, when FMCH doesn't say and its files don't tell; empty `software` forgets the pick. */
+  setSoftware(serverId: string, software: string, version?: string): Promise<void>
+  /** The ResinCraft Relay name pointed at this server: players who join it go straight to the server. */
+  relayName(serverId: string): Promise<FmchRelayName>
+  /** Points one of the player's reserved relay names at this server. */
+  setRelayName(serverId: string, name: string): Promise<FmchRelayName>
+  clearRelayName(serverId: string): Promise<FmchRelayName>
 
   // Mods and plugins. ResinCraft Relay sends the files over SFTP (the player's internet isn't used) and deletes its
   // copy once they're sent. Only what ResinCraft installed is listed or touched; the player's own files are left alone.
@@ -5566,6 +5573,13 @@ export interface FmchApi {
   /** Hands the plan to ResinCraft Relay; follow it with job(). */
   install(serverId: string, add: string[], remove: string[]): Promise<FmchJob>
   job(jobId: string): Promise<FmchJob>
+}
+
+export interface FmchRelayName {
+  name: string | null
+  /** `<name>.<base domain>`, when a name is set. */
+  address?: string | null
+  baseDomain?: string | null
 }
 
 export interface FmchAddon {

@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "FreeMcHosting의 응답",
   "servers.admin.fmch.shapesLead": "릴레이가 시작된 뒤 호출마다 받은 FreeMcHosting의 최근 응답 키 이름이에요(값은 보여 주지 않아요). 릴레이가 제대로 읽는지 확인할 때 쓰세요.",
   "servers.admin.fmch.noShapes": "아직 FreeMcHosting 호출이 없어요.",
+  "servers.admin.fmch.forwards": "FreeMcHosting 서버의 릴레이 이름",
+  "servers.admin.fmch.forwardsLead": "이 이름으로 접속한 플레이어는 FreeMcHosting가 준 주소의 FreeMcHosting 서버로 바로 연결돼요. 트래픽은 다른 릴레이 서버처럼 계산돼요.",
+  "servers.admin.fmch.noForwards": "FreeMcHosting 서버를 가리키는 릴레이 이름이 없어요.",
+  "servers.admin.fmch.takeOff": "해제",
+  "servers.admin.fmch.takeOffTitle": "{address}을(를) 해제할까요?",
+  "servers.admin.fmch.takeOffBody": "{name}이(가) 다시 서버를 지정할 때까지 {address}에 접속한 플레이어에게는 \"오프라인\"으로 보여요.",
+  "servers.admin.fmch.tookOff": "{address} 해제됨",
 }
 export default dict

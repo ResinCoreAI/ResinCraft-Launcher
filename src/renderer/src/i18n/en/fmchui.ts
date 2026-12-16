@@ -68,5 +68,19 @@ export default {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "{value} disk",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "{pool} pool"
+  "servers.fmch.poolShort": "{pool} pool",
+  "servers.place.softwarePickHint": "FreeMcHosting doesn't say what this server runs. Pick it so ResinCraft installs the right mods or plugins.",
+  "servers.place.softwareChoose": "Choose…",
+  "servers.place.softwareVersion": "Minecraft version",
+  "servers.place.relayName": "ResinCraft Relay address",
+  "servers.place.relayNameHint": "A short address players can join. It goes straight to this server. Pick one of your relay names or type a new one.",
+  "servers.place.relayNameUse": "Use this name",
+  "servers.place.relayNameNone": "No relay address yet",
+  "servers.place.relayNameSet": "Players can join {address} now.",
+  "servers.place.relayNameRemoved": "{address} no longer goes to this server.",
+  "servers.fmch.error.nameNotYours": "Someone else has that relay name.",
+  "servers.fmch.error.nameInUse": "A server on a PC is using that name right now. Stop it there first.",
+  "servers.fmch.error.noAddress": "FreeMcHosting hasn't given this server an address yet. Try again once it has one.",
+  "servers.fmch.error.tooManyNames": "You have as many relay names as you may. Free one in Servers → Reserved relay names first.",
+  "servers.fmch.error.nameInvalid": "That name can't be used. Use 3–24 lowercase letters, numbers and dashes."
 }

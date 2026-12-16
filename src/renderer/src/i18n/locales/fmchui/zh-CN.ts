@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "{value} 磁盘",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "{pool} 资源池"
+  "servers.fmch.poolShort": "{pool} 资源池",
+  "servers.place.softwarePickHint": "FreeMcHosting 没有说明这台服务器运行的是什么。选一下，ResinCraft 才能装对模组或插件。",
+  "servers.place.softwareChoose": "选择…",
+  "servers.place.softwareVersion": "Minecraft 版本",
+  "servers.place.relayName": "ResinCraft Relay 地址",
+  "servers.place.relayNameHint": "玩家可以加入的短地址，直接连到这台服务器。选一个你的中继名称，或输入新名称。",
+  "servers.place.relayNameUse": "使用这个名称",
+  "servers.place.relayNameNone": "还没有中继地址",
+  "servers.place.relayNameSet": "玩家现在可以通过 {address} 加入。",
+  "servers.place.relayNameRemoved": "{address} 不再指向这台服务器。",
+  "servers.fmch.error.nameNotYours": "这个中继名称属于别人。",
+  "servers.fmch.error.nameInUse": "某台电脑上的服务器正在使用这个名称。请先在那里停止它。",
+  "servers.fmch.error.noAddress": "FreeMcHosting 还没给这台服务器分配地址。等有了地址再试。",
+  "servers.fmch.error.tooManyNames": "你的中继名称已达上限。请先在 服务器 → 已保留的中继名称 中释放一个。",
+  "servers.fmch.error.nameInvalid": "这个名称不能用。请使用 3–24 个小写字母、数字和连字符。"
 }
 
 export default dict

@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "디스크 {value}",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "{pool} 풀"
+  "servers.fmch.poolShort": "{pool} 풀",
+  "servers.place.softwarePickHint": "FreeMcHosting가 이 서버에서 무엇이 돌아가는지 알려 주지 않아요. ResinCraft가 맞는 모드나 플러그인을 설치하도록 골라 주세요.",
+  "servers.place.softwareChoose": "선택…",
+  "servers.place.softwareVersion": "Minecraft 버전",
+  "servers.place.relayName": "ResinCraft Relay 주소",
+  "servers.place.relayNameHint": "플레이어가 접속할 수 있는 짧은 주소예요. 이 서버로 바로 연결돼요. 예약한 릴레이 이름을 고르거나 새 이름을 입력하세요.",
+  "servers.place.relayNameUse": "이 이름 사용",
+  "servers.place.relayNameNone": "아직 릴레이 주소가 없어요",
+  "servers.place.relayNameSet": "이제 플레이어가 {address}(으)로 접속할 수 있어요.",
+  "servers.place.relayNameRemoved": "{address}은(는) 더 이상 이 서버로 연결되지 않아요.",
+  "servers.fmch.error.nameNotYours": "다른 사람이 그 릴레이 이름을 가지고 있어요.",
+  "servers.fmch.error.nameInUse": "PC의 서버가 지금 그 이름을 쓰고 있어요. 먼저 그 서버를 멈추세요.",
+  "servers.fmch.error.noAddress": "FreeMcHosting가 아직 이 서버에 주소를 주지 않았어요. 주소가 생기면 다시 시도하세요.",
+  "servers.fmch.error.tooManyNames": "가질 수 있는 릴레이 이름을 모두 쓰고 있어요. 먼저 서버 → 예약한 릴레이 이름에서 하나를 해제하세요.",
+  "servers.fmch.error.nameInvalid": "그 이름은 쓸 수 없어요. 소문자, 숫자, 하이픈으로 3~24자를 쓰세요."
 }
 
 export default dict

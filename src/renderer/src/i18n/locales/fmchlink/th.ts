@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "คำตอบของ FreeMcHosting",
   "servers.admin.fmch.shapesLead": "ชื่อคีย์ในคำตอบล่าสุดของ FreeMcHosting สำหรับการเรียกแต่ละแบบตั้งแต่รีเลย์เริ่มทำงาน (ไม่แสดงค่า) เพื่อตรวจว่ารีเลย์อ่านได้ถูกต้อง",
   "servers.admin.fmch.noShapes": "ยังไม่มีการเรียก FreeMcHosting",
+  "servers.admin.fmch.forwards": "ชื่อรีเลย์บนเซิร์ฟเวอร์ FreeMcHosting",
+  "servers.admin.fmch.forwardsLead": "ผู้เล่นที่เข้าด้วยชื่อเหล่านี้จะไปที่เซิร์ฟเวอร์ FreeMcHosting โดยตรง ตามที่อยู่ที่ FreeMcHosting ให้ไว้ ทราฟฟิกนับเหมือนเซิร์ฟเวอร์รีเลย์ทั่วไป",
+  "servers.admin.fmch.noForwards": "ไม่มีชื่อรีเลย์ที่ชี้ไปยังเซิร์ฟเวอร์ FreeMcHosting",
+  "servers.admin.fmch.takeOff": "ถอดออก",
+  "servers.admin.fmch.takeOffTitle": "ถอด {address} ออกไหม?",
+  "servers.admin.fmch.takeOffBody": "ผู้เล่นที่เข้า {address} จะเห็น \"ออฟไลน์\" จนกว่า {name} จะชี้ไปยังเซิร์ฟเวอร์อีกครั้ง",
+  "servers.admin.fmch.tookOff": "ถอด {address} ออกแล้ว",
 }
 export default dict

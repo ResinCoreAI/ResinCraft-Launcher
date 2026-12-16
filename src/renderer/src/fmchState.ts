@@ -44,6 +44,8 @@ export function fmchMessage(e: unknown): string {
     const fmchCode = /^([^:]*):/.exec(detail)?.[1]
     if (fmchCode === 'consoleUnreadable') return t('servers.fmch.console.unreadable')
     if (fmchCode === 'consoleLimit') return t('servers.fmch.console.limit')
+    // A relay name for the server (fmch.rs set_relay_name).
+    if (fmchCode && ['nameNotYours', 'nameInUse', 'noAddress', 'tooManyNames', 'nameInvalid'].includes(fmchCode)) return t(`servers.fmch.error.${fmchCode}` as Key)
     return t('servers.fmch.error.api', { message: detail.replace(/^[^:]*:\s*/, '') })
   }
   return t(`servers.fmch.error.${code}` as Key)

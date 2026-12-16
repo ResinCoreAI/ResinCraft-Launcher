@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "{value} disk",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "Pool {pool}"
+  "servers.fmch.poolShort": "Pool {pool}",
+  "servers.place.softwarePickHint": "FreeMcHosting tidak menyebutkan apa yang dijalankan server ini. Pilih agar ResinCraft memasang mod atau plugin yang tepat.",
+  "servers.place.softwareChoose": "Pilih…",
+  "servers.place.softwareVersion": "Versi Minecraft",
+  "servers.place.relayName": "Alamat ResinCraft Relay",
+  "servers.place.relayNameHint": "Alamat pendek yang bisa dimasuki pemain. Langsung menuju server ini. Pilih salah satu nama relay-mu atau ketik yang baru.",
+  "servers.place.relayNameUse": "Pakai nama ini",
+  "servers.place.relayNameNone": "Belum ada alamat relay",
+  "servers.place.relayNameSet": "Pemain sekarang bisa masuk ke {address}.",
+  "servers.place.relayNameRemoved": "{address} tidak lagi menuju server ini.",
+  "servers.fmch.error.nameNotYours": "Orang lain sudah memakai nama relay itu.",
+  "servers.fmch.error.nameInUse": "Server di sebuah PC sedang memakai nama itu. Hentikan di sana dulu.",
+  "servers.fmch.error.noAddress": "FreeMcHosting belum memberi alamat untuk server ini. Coba lagi setelah ada.",
+  "servers.fmch.error.tooManyNames": "Nama relay-mu sudah sebanyak yang diizinkan. Lepaskan satu di Server → Nama relay yang dipesan dulu.",
+  "servers.fmch.error.nameInvalid": "Nama itu tidak bisa dipakai. Gunakan 3–24 huruf kecil, angka, dan tanda hubung."
 }
 
 export default dict

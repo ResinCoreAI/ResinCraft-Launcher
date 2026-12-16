@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "FreeMcHostingの応答",
   "servers.admin.fmch.shapesLead": "リレー起動以降の各呼び出しに対するFreeMcHostingの最新の応答のキー名です（値は含みません）。リレーが正しく読めているかの確認用です。",
   "servers.admin.fmch.noShapes": "FreeMcHostingへの呼び出しはまだありません。",
+  "servers.admin.fmch.forwards": "FreeMcHosting サーバーのリレー名",
+  "servers.admin.fmch.forwardsLead": "これらの名前で参加したプレイヤーは、FreeMcHosting が割り当てたアドレスの FreeMcHosting サーバーへ直接つながります。通信量は他のリレーサーバーと同じように数えられます。",
+  "servers.admin.fmch.noForwards": "FreeMcHosting サーバーを指すリレー名はありません。",
+  "servers.admin.fmch.takeOff": "外す",
+  "servers.admin.fmch.takeOffTitle": "{address} を外しますか？",
+  "servers.admin.fmch.takeOffBody": "{name} が再びサーバーに向けるまで、{address} に参加したプレイヤーには「オフライン」と表示されます。",
+  "servers.admin.fmch.tookOff": "{address} を外しました",
 }
 export default dict

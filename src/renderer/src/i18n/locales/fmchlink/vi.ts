@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "Phản hồi của FreeMcHosting",
   "servers.admin.fmch.shapesLead": "Tên các khóa trong phản hồi mới nhất của FreeMcHosting cho mỗi lượt gọi kể từ khi relay khởi động (không bao giờ kèm giá trị), để kiểm tra relay đọc đúng.",
   "servers.admin.fmch.noShapes": "Chưa có lượt gọi nào tới FreeMcHosting.",
+  "servers.admin.fmch.forwards": "Tên relay trên máy chủ FreeMcHosting",
+  "servers.admin.fmch.forwardsLead": "Người chơi vào bằng các tên này được đưa thẳng tới máy chủ FreeMcHosting, tại địa chỉ FreeMcHosting cấp. Lưu lượng được tính như mọi máy chủ relay.",
+  "servers.admin.fmch.noForwards": "Không có tên relay nào trỏ tới máy chủ FreeMcHosting.",
+  "servers.admin.fmch.takeOff": "Gỡ",
+  "servers.admin.fmch.takeOffTitle": "Gỡ {address}?",
+  "servers.admin.fmch.takeOffBody": "Người vào {address} sẽ thấy \"ngoại tuyến\" cho tới khi {name} trỏ nó tới một máy chủ lần nữa.",
+  "servers.admin.fmch.tookOff": "Đã gỡ {address}",
 }
 export default dict

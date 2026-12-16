@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "Respostas do FreeMcHosting",
   "servers.admin.fmch.shapesLead": "Os nomes das chaves da última resposta do FreeMcHosting a cada chamada desde que o relay iniciou (nunca os valores), para conferir se o relay as lê direito.",
   "servers.admin.fmch.noShapes": "Nenhuma chamada ao FreeMcHosting ainda.",
+  "servers.admin.fmch.forwards": "Nomes do relay em servidores do FreeMcHosting",
+  "servers.admin.fmch.forwardsLead": "Quem entra por esses nomes vai direto ao servidor do FreeMcHosting, no endereço que o FreeMcHosting deu. O tráfego conta como o de qualquer servidor do relay.",
+  "servers.admin.fmch.noForwards": "Nenhum nome do relay aponta para servidores do FreeMcHosting.",
+  "servers.admin.fmch.takeOff": "Tirar",
+  "servers.admin.fmch.takeOffTitle": "Tirar {address}?",
+  "servers.admin.fmch.takeOffBody": "Quem entrar em {address} verá \"offline\" até que {name} o aponte de novo para um servidor.",
+  "servers.admin.fmch.tookOff": "{address} tirado",
 }
 export default dict

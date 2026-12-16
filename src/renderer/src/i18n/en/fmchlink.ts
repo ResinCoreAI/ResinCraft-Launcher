@@ -72,4 +72,11 @@ export default {
   "servers.admin.fmch.shapes": "FreeMcHosting's answers",
   "servers.admin.fmch.shapesLead": "The key names of FreeMcHosting's latest answer to each call since the relay started (never the values), to check the relay reads them right.",
   "servers.admin.fmch.noShapes": "No calls to FreeMcHosting yet.",
+  "servers.admin.fmch.forwards": "Relay names on FreeMcHosting servers",
+  "servers.admin.fmch.forwardsLead": "Players who join these names go straight to the FreeMcHosting server, at the address FreeMcHosting gave for it. Their traffic counts like any relay server's.",
+  "servers.admin.fmch.noForwards": "No relay names point at FreeMcHosting servers.",
+  "servers.admin.fmch.takeOff": "Take off",
+  "servers.admin.fmch.takeOffTitle": "Take {address} off?",
+  "servers.admin.fmch.takeOffBody": "Players who join {address} get \"offline\" until {name} points it at a server again.",
+  "servers.admin.fmch.tookOff": "{address} taken off",
 }

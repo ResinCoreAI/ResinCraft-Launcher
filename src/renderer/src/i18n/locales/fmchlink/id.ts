@@ -72,5 +72,12 @@ const dict: FmchLinkStrings = {
   "servers.admin.fmch.shapes": "Jawaban FreeMcHosting",
   "servers.admin.fmch.shapesLead": "Nama key dari jawaban terakhir FreeMcHosting untuk setiap panggilan sejak relay dimulai (tanpa nilainya), untuk memastikan relay membacanya dengan benar.",
   "servers.admin.fmch.noShapes": "Belum ada panggilan ke FreeMcHosting.",
+  "servers.admin.fmch.forwards": "Nama relay di server FreeMcHosting",
+  "servers.admin.fmch.forwardsLead": "Pemain yang masuk lewat nama ini langsung menuju server FreeMcHosting, di alamat yang diberikan FreeMcHosting. Lalu lintasnya dihitung seperti server relay lainnya.",
+  "servers.admin.fmch.noForwards": "Tidak ada nama relay yang menuju server FreeMcHosting.",
+  "servers.admin.fmch.takeOff": "Lepas",
+  "servers.admin.fmch.takeOffTitle": "Lepas {address}?",
+  "servers.admin.fmch.takeOffBody": "Pemain yang masuk ke {address} akan melihat \"offline\" sampai {name} mengarahkannya lagi ke server.",
+  "servers.admin.fmch.tookOff": "{address} dilepas",
 }
 export default dict

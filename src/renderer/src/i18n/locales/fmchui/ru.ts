@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "{value} диска",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "Пул {pool}"
+  "servers.fmch.poolShort": "Пул {pool}",
+  "servers.place.softwarePickHint": "FreeMcHosting не сообщает, что работает на этом сервере. Выберите сами, чтобы ResinCraft ставил подходящие моды или плагины.",
+  "servers.place.softwareChoose": "Выбрать…",
+  "servers.place.softwareVersion": "Версия Minecraft",
+  "servers.place.relayName": "Адрес ResinCraft Relay",
+  "servers.place.relayNameHint": "Короткий адрес для входа игроков. Ведёт прямо на этот сервер. Выберите одно из своих имён в релее или введите новое.",
+  "servers.place.relayNameUse": "Использовать это имя",
+  "servers.place.relayNameNone": "Адреса в релее пока нет",
+  "servers.place.relayNameSet": "Теперь игроки могут зайти по адресу {address}.",
+  "servers.place.relayNameRemoved": "{address} больше не ведёт на этот сервер.",
+  "servers.fmch.error.nameNotYours": "Это имя в релее занято другим игроком.",
+  "servers.fmch.error.nameInUse": "Сервер на одном из ПК сейчас использует это имя. Сначала остановите его там.",
+  "servers.fmch.error.noAddress": "FreeMcHosting ещё не выдал этому серверу адрес. Попробуйте снова, когда он появится.",
+  "servers.fmch.error.tooManyNames": "У вас уже максимум имён в релее. Сначала освободите одно в разделе Серверы → Зарезервированные имена.",
+  "servers.fmch.error.nameInvalid": "Это имя нельзя использовать. Нужно 3–24 строчные латинские буквы, цифры и дефисы."
 }
 
 export default dict

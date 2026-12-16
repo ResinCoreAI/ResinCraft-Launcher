@@ -67,7 +67,21 @@ const dict: FmchUiStrings = {
   "servers.fmch.resMemory": "{value} RAM",
   "servers.fmch.resDisk": "{value} ổ đĩa",
   "servers.fmch.resCpu": "{value} CPU",
-  "servers.fmch.poolShort": "Pool {pool}"
+  "servers.fmch.poolShort": "Pool {pool}",
+  "servers.place.softwarePickHint": "FreeMcHosting không cho biết máy chủ này chạy gì. Hãy chọn để ResinCraft cài đúng mod hoặc plugin.",
+  "servers.place.softwareChoose": "Chọn…",
+  "servers.place.softwareVersion": "Phiên bản Minecraft",
+  "servers.place.relayName": "Địa chỉ ResinCraft Relay",
+  "servers.place.relayNameHint": "Một địa chỉ ngắn để người chơi vào. Nó dẫn thẳng tới máy chủ này. Chọn một tên relay của bạn hoặc nhập tên mới.",
+  "servers.place.relayNameUse": "Dùng tên này",
+  "servers.place.relayNameNone": "Chưa có địa chỉ relay",
+  "servers.place.relayNameSet": "Người chơi giờ có thể vào {address}.",
+  "servers.place.relayNameRemoved": "{address} không còn dẫn tới máy chủ này.",
+  "servers.fmch.error.nameNotYours": "Người khác đã có tên relay đó.",
+  "servers.fmch.error.nameInUse": "Một máy chủ trên PC đang dùng tên đó. Hãy dừng nó ở đó trước.",
+  "servers.fmch.error.noAddress": "FreeMcHosting chưa cấp địa chỉ cho máy chủ này. Hãy thử lại khi đã có.",
+  "servers.fmch.error.tooManyNames": "Bạn đã có đủ số tên relay được phép. Hãy bỏ một tên trong Máy chủ → Tên relay đã giữ trước.",
+  "servers.fmch.error.nameInvalid": "Không dùng được tên đó. Dùng 3–24 chữ thường, số và dấu gạch ngang."
 }
 
 export default dict

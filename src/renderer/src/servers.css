@@ -1263,6 +1263,17 @@ a svg.inline {
   width: 14px;
   height: 14px;
 }
+/* Settings: picking the software, and a relay name, inline. */
+.fmch-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fmch-pick select,
+.fmch-pick input {
+  height: 30px;
+}
 
 /* Create a server: where it runs. */
 .sv-where {
