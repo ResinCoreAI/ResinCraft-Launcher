@@ -220,19 +220,12 @@ pub async fn fill<C: FmchClient>(c: &C, tok: &str, servers: &mut [FmchServer]) {
     let mut changed = false;
     let now = now_ms();
     for s in servers.iter_mut().filter(|s| (s.software.is_empty() || s.minecraft_version.is_empty()) && s.status != ServerStatus::Creating) {
-        // Kept until it's old, unless the player picked it or it already has what's missing.
-        let stale = map
-            .get(&s.id)
-            .is_none_or(|k| !k.picked && (now - k.at > REFRESH_KNOWN_MS || (k.version.is_empty() && s.minecraft_version.is_empty())));
         let due = tried().lock().unwrap().get(&s.id).is_none_or(|(t, st)| *st != s.status || t.elapsed() > RETRY_UNKNOWN);
-        if stale && due {
+        if due && needs_reading(map.get(&s.id), s.minecraft_version.is_empty(), now) {
             tried().lock().unwrap().insert(s.id.clone(), (Instant::now(), s.status));
-            let mut found = detect(c, tok, &s.id).await;
-            if found.software.is_empty() {
-                found.software = s.software.to_ascii_lowercase();
-            }
-            if !found.software.is_empty() || !found.version.is_empty() {
-                map.insert(s.id.clone(), found);
+            let found = detect(c, tok, &s.id).await;
+            if let Some(k) = merged(map.get(&s.id), found, &s.software) {
+                map.insert(s.id.clone(), k);
                 changed = true;
             }
         }
@@ -248,6 +241,28 @@ pub async fn fill<C: FmchClient>(c: &C, tok: &str, servers: &mut [FmchServer]) {
     if changed {
         let _ = write_json(&paths::root().join(SOFTWARE_FILE), &map).await;
     }
+}
+
+/// Whether a server's files are read again: never read, read long ago (unless the player picked it), or the version
+/// is still missing (even after a pick that left it empty).
+fn needs_reading(known: Option<&Software>, version_missing: bool, now: i64) -> bool {
+    known.is_none_or(|k| (k.version.is_empty() && version_missing) || (!k.picked && now - k.at > REFRESH_KNOWN_MS))
+}
+
+/// What's kept after reading the files: a player's pick keeps its software (and its version, if it had one) and only
+/// takes the version read; otherwise what was read, with FMCH's software where the files didn't say. None: nothing new.
+fn merged(old: Option<&Software>, found: Software, fmch_software: &str) -> Option<Software> {
+    if let Some(k) = old.filter(|k| k.picked) {
+        if !k.version.is_empty() || found.version.is_empty() {
+            return None;
+        }
+        return Some(Software { version: found.version, at: found.at, ..k.clone() });
+    }
+    let mut found = found;
+    if found.software.is_empty() {
+        found.software = fmch_software.to_ascii_lowercase();
+    }
+    (!found.software.is_empty() || !found.version.is_empty()).then_some(found)
 }
 
 /// The player says what the server runs (FMCH didn't, and its files didn't tell); empty `software`: forget it.
@@ -708,5 +723,30 @@ mod tests {
         assert_eq!(code_of(&anyhow!(FmchError::NotAvailableYet("files".into()))), "notAvailableYet");
         assert_eq!(code_of(&anyhow!(FmchError::TooLarge)), "tooLarge");
         assert_eq!(code_of(&anyhow!("network down")), "unreachable");
+    }
+
+    fn sw(software: &str, version: &str, picked: bool) -> Software {
+        Software { software: software.into(), version: version.into(), at: 1, picked }
+    }
+
+    #[test]
+    fn a_pick_without_a_version_still_gets_the_version_read() {
+        let now = 2;
+        let picked = sw("paper", "", true);
+        assert!(needs_reading(Some(&picked), true, now), "picked paper, no version: read the files");
+        assert!(!needs_reading(Some(&sw("paper", "1.21.4", true)), true, now), "a full pick is kept");
+        assert!(!needs_reading(Some(&picked), false, now), "FMCH gives the version");
+        let kept = merged(Some(&picked), sw("purpur", "1.21.4", false), "").unwrap();
+        assert_eq!((kept.software.as_str(), kept.version.as_str(), kept.picked), ("paper", "1.21.4", true));
+        assert!(merged(Some(&picked), sw("", "", false), "").is_none(), "nothing read: nothing new");
+    }
+
+    #[test]
+    fn fmch_software_fills_in_when_the_files_only_tell_the_version() {
+        let k = merged(None, sw("", "1.21.4", false), "Paper").unwrap();
+        assert_eq!((k.software.as_str(), k.version.as_str(), k.picked), ("paper", "1.21.4", false));
+        assert!(needs_reading(None, true, 0));
+        assert!(needs_reading(Some(&sw("paper", "", false)), true, 0), "read before, version still missing");
+        assert!(!needs_reading(Some(&sw("paper", "1.21.4", false)), true, 0), "known and fresh");
     }
 }

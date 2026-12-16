@@ -282,7 +282,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
           {row(
             t('servers.place.software'),
             <>
-              {s.software ? (
+              {s.software && s.minecraftVersion ? (
                 <span className="chip">
                   <Server /> {s.software} {s.minecraftVersion}
                 </span>
@@ -293,7 +293,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
                 <ExternalLink /> {t('servers.place.change')}
               </button>
             </>,
-            s.software ? t('servers.place.softwareHint') : t('servers.place.softwarePickHint')
+            s.software && s.minecraftVersion ? t('servers.place.softwareHint') : t('servers.place.softwarePickHint')
           )}
           {row(t('servers.fmch.pool'), <span className="fmch-value">{fmchPool(s.tier)}</span>)}
           {row(t('servers.fmch.memory'), <span className="fmch-value mono">{known(s.memoryMb != null ? fmtMb(s.memoryMb) : null)}</span>)}
@@ -375,7 +375,7 @@ const softwareName = (v: string) => ({ neoforge: 'NeoForge' } as Record<string, 
 
 function SoftwarePick({ s, onSaved }: { s: FmchServer; onSaved: () => void }) {
   const { toast } = useStore()
-  const [software, setSoftware] = useState('')
+  const [software, setSoftware] = useState(SOFTWARE.includes(s.software.toLowerCase()) ? s.software.toLowerCase() : '')
   const [version, setVersion] = useState(s.minecraftVersion)
   const [busy, setBusy] = useState(false)
   const save = async () => {
@@ -400,7 +400,7 @@ function SoftwarePick({ s, onSaved }: { s: FmchServer; onSaved: () => void }) {
         ))}
       </select>
       <input className="mono" value={version} placeholder="1.21.4" size={8} aria-label={t('servers.place.softwareVersion')} title={t('servers.place.softwareVersion')} onChange={(e) => setVersion(e.target.value)} />
-      <button className="btn sm primary" disabled={!software || busy} onClick={() => void save()}>
+      <button className="btn sm primary" disabled={!software || !version.trim() || busy} onClick={() => void save()}>
         {busy ? <Loader2 className="spin" /> : null} {t('common.save')}
       </button>
     </span>
