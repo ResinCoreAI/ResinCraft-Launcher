@@ -14,7 +14,12 @@ const dict: FriendjoinStrings = {
   "friendjoin.card.ends": "새 플레이어는 {time}까지 참가할 수 있습니다.",
   "friendjoin.card.ended": "이 초대는 끝났습니다. 새 초대를 요청하세요.",
   "friendjoin.inviteHere": "내 월드에 초대",
-  "friendjoin.invited": "초대를 보냈습니다"
+  "friendjoin.invited": "초대를 보냈습니다",
+  "friendjoin.joinWorld": "{name} 님의 월드에 참가",
+  "friendjoin.playingNow": "지금 플레이 중인 친구",
+  "friendjoin.switch": "친구는 코드 없이 참가할 수 있음",
+  "friendjoin.switchHint": "초대하는 동안 친구에게 내가 플레이 중인 게임 옆에 참가 버튼이 보입니다.",
+  "friendjoin.switchNoActivity": "친구에게 참가 버튼이 보이지 않습니다: 설정 → {section}에서 \"{setting}\"이(가) 꺼져 있습니다."
 }
 
 export default dict

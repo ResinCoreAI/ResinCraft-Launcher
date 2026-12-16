@@ -14,7 +14,12 @@ const dict: FriendjoinStrings = {
   "friendjoin.card.ends": "Novos jogadores podem entrar até {time}.",
   "friendjoin.card.ended": "Este convite acabou. Peça um novo.",
   "friendjoin.inviteHere": "Convidar para o meu mundo",
-  "friendjoin.invited": "Convite enviado"
+  "friendjoin.invited": "Convite enviado",
+  "friendjoin.joinWorld": "Entrar no mundo de {name}",
+  "friendjoin.playingNow": "Amigos jogando agora",
+  "friendjoin.switch": "Amigos podem entrar sem o código",
+  "friendjoin.switchHint": "Enquanto você convida, os amigos veem Entrar ao lado do que você está jogando.",
+  "friendjoin.switchNoActivity": "Os amigos não verão Entrar: \"{setting}\" está desligado em Configurações → {section}."
 }
 
 export default dict

@@ -71,6 +71,7 @@ export function mockFriends(): Pick<ResinApi, 'friends'> & { onFriends: ResinApi
       },
       stopInvite: async () => void set({ ...state, invite: undefined }),
       relayContinue: async () => {},
+      shareJoin: async () => {},
       open: async () => {
         await new Promise((r) => setTimeout(r, 900))
         const joined = {

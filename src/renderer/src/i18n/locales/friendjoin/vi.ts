@@ -14,7 +14,12 @@ const dict: FriendjoinStrings = {
   "friendjoin.card.ends": "Người chơi mới có thể tham gia đến {time}.",
   "friendjoin.card.ended": "Lời mời này đã hết hạn. Hãy xin một lời mời mới.",
   "friendjoin.inviteHere": "Mời vào thế giới của tôi",
-  "friendjoin.invited": "Đã gửi lời mời"
+  "friendjoin.invited": "Đã gửi lời mời",
+  "friendjoin.joinWorld": "Tham gia thế giới của {name}",
+  "friendjoin.playingNow": "Bạn bè đang chơi",
+  "friendjoin.switch": "Bạn bè có thể tham gia mà không cần mã",
+  "friendjoin.switchHint": "Khi bạn đang mời, bạn bè sẽ thấy nút Tham gia cạnh trò bạn đang chơi.",
+  "friendjoin.switchNoActivity": "Bạn bè sẽ không thấy nút Tham gia: \"{setting}\" đang tắt trong Cài đặt → {section}."
 }
 
 export default dict

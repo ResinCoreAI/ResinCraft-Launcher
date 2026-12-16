@@ -338,6 +338,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       invite: fn('friends:invite'),
       stopInvite: fn('friends:stopInvite'),
       relayContinue: fn('friends:relayContinue'),
+      shareJoin: fn('friends:shareJoin'),
       open: fn('friends:open'),
       join: fn('friends:join'),
       leave: fn('friends:leave'),

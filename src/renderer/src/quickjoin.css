@@ -415,3 +415,23 @@
 .qj-home-slot {
   display: contents;
 }
+
+/* Friends playing now (FriendJoin.tsx): friends whose world or server can be joined, above the two panels. */
+.friends-playing {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.friends-playing .list-row .player-head {
+  flex: none;
+  border-radius: 6px;
+}
+/* The panel's switches (friends can join without the code, offline players): a label and hint beside the switch. */
+.friends-panel .setting {
+  padding: 4px 0;
+  gap: 12px;
+  border-bottom: 0;
+}
+.friends-panel .setting .text .warn {
+  color: var(--warning);
+}

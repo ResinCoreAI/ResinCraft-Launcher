@@ -13,7 +13,7 @@ import { modLinkOf } from './Embeds'
 import { shareLinkOf } from '../../shareLinks'
 import { askJoinShare } from '../ShareLinks'
 import { friendLinkOf } from '../../links'
-import { useJoinFriend } from '../Friends'
+import { useJoinFriend } from '../FriendJoin'
 import { EMOJI_TOKEN_AT } from './chatEmoji'
 
 type Emoji = Map<string, string>

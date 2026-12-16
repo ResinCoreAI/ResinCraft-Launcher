@@ -14,7 +14,12 @@ const dict: FriendjoinStrings = {
   "friendjoin.card.ends": "Yeni oyuncular {time} saatine kadar katılabilir.",
   "friendjoin.card.ended": "Bu davetin süresi doldu. Yenisini iste.",
   "friendjoin.inviteHere": "Dünyama davet et",
-  "friendjoin.invited": "Davet gönderildi"
+  "friendjoin.invited": "Davet gönderildi",
+  "friendjoin.joinWorld": "{name} adlı oyuncunun dünyasına katıl",
+  "friendjoin.playingNow": "Şu an oynayan arkadaşlar",
+  "friendjoin.switch": "Arkadaşlar kodsuz katılabilir",
+  "friendjoin.switchHint": "Davet ettiğin sürece arkadaşların oynadığın oyunun yanında Katıl'ı görür.",
+  "friendjoin.switchNoActivity": "Arkadaşların Katıl'ı görmez: Ayarlar → {section} bölümünde \"{setting}\" kapalı."
 }
 
 export default dict

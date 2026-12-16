@@ -14,7 +14,12 @@ const dict: FriendjoinStrings = {
   "friendjoin.card.ends": "ผู้เล่นใหม่เข้าร่วมได้ถึง {time}",
   "friendjoin.card.ended": "คำเชิญนี้หมดอายุแล้ว ขอคำเชิญใหม่",
   "friendjoin.inviteHere": "ชวนเข้าโลกของฉัน",
-  "friendjoin.invited": "ส่งคำเชิญแล้ว"
+  "friendjoin.invited": "ส่งคำเชิญแล้ว",
+  "friendjoin.joinWorld": "เข้าร่วมโลกของ {name}",
+  "friendjoin.playingNow": "เพื่อนที่กำลังเล่นอยู่",
+  "friendjoin.switch": "เพื่อนเข้าร่วมได้โดยไม่ต้องใช้โค้ด",
+  "friendjoin.switchHint": "ระหว่างที่คุณเชิญ เพื่อนจะเห็นปุ่มเข้าร่วมข้างเกมที่คุณเล่นอยู่",
+  "friendjoin.switchNoActivity": "เพื่อนจะไม่เห็นปุ่มเข้าร่วม: \"{setting}\" ปิดอยู่ในการตั้งค่า → {section}"
 }
 
 export default dict

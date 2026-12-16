@@ -14,7 +14,12 @@ const dict: FriendjoinStrings = {
   "friendjoin.card.ends": "新玩家可在 {time} 前加入。",
   "friendjoin.card.ended": "這個邀請已結束。請對方再傳一個。",
   "friendjoin.inviteHere": "邀請進入我的世界",
-  "friendjoin.invited": "邀請已傳送"
+  "friendjoin.invited": "邀請已傳送",
+  "friendjoin.joinWorld": "加入 {name} 的世界",
+  "friendjoin.playingNow": "正在玩的好友",
+  "friendjoin.switch": "好友不必代碼即可加入",
+  "friendjoin.switchHint": "邀請期間，好友會在你正在玩的內容旁看到「加入」。",
+  "friendjoin.switchNoActivity": "好友不會看到「加入」：設定 → {section} 中的「{setting}」已關閉。"
 }
 
 export default dict

@@ -49,6 +49,7 @@ import { CallButton, CallNote, CallStage } from './VoiceCall'
 import { NicknameModal, ProfileCard, ProfileModal, ProfileSide, STATUS_LABEL, StatusTextModal, statusMenu } from './ChatProfile'
 import { PlayingLine } from './NowPlaying'
 import { InviteHereButton } from '../Friends'
+import { FriendJoinButton } from '../FriendJoin'
 import '../../chat.css'
 import { useDropTarget, type DropTarget } from '../DropImport'
 import PlayerHead from '../PlayerHead'
@@ -805,6 +806,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                 <b>{displayName(open, peer)}</b>
                 {friend && peerGame ? <PlayingLine a={peerGame} time className="hint" /> : <span className="hint">{friend ? seen(friend) : t('chat.notFriends')}</span>}
               </span>
+              {friend && peerGame && <FriendJoinButton a={peerGame} name={displayName(open, peer)} />}
               {friend && (
                 <button className="btn sm" onClick={() => setGift(true)} disabled={!v.enabled || !!v.muted}>
                   <Gift /> {t('chat.sendGift')}

@@ -321,7 +321,26 @@ async fn start_invite(run_id: &str) -> Result<FriendsState> {
     };
     watch_invite(gate, expires);
     changed();
+    share_join().await;
     Ok(current)
+}
+
+/// Friends see Join next to the game while an invite runs and the player lets them (Settings `friends_join`): the
+/// code goes with the game's play (activity.rs). None while no invite runs or the code has run out.
+pub async fn share_join() {
+    let on = crate::core::settings::get().await.friends_join;
+    let (runs, inviting) = {
+        let s = state().lock().unwrap();
+        let invite = s.view.invite.as_ref().filter(|i| !i.expired);
+        (s.view.worlds.iter().map(|w| w.run_id.clone()).collect::<Vec<_>>(), invite.map(|i| (i.run_id.clone(), i.code.clone())))
+    };
+    for run in runs {
+        let code = match &inviting {
+            Some((id, code)) if *id == run && on => code.as_str(),
+            _ => "",
+        };
+        crate::activity::set_join(&run, code);
+    }
 }
 
 /// Keeps the friend count current, ends the code at its time, and ends the invite when the last friend leaves after it.
@@ -342,6 +361,7 @@ fn watch_invite(gate: Arc<Gate>, expires: i64) {
             if now_ms() / 1000 >= expires && !gate.accepting.is_cancelled() {
                 gate.accepting.cancel();
                 edit_invite(|i| i.expired = true);
+                share_join().await;
                 close_doors().await;
             }
             if gate.accepting.is_cancelled() && connected == 0 {
@@ -383,13 +403,18 @@ async fn close_doors() {
 }
 
 async fn end_invite(why: Option<&str>) {
-    let gate = {
+    let (gate, run) = {
         let mut s = state().lock().unwrap();
-        if s.view.invite.take().is_some() {
+        let invite = s.view.invite.take();
+        if invite.is_some() {
             s.view.ended = why.map(str::to_string);
         }
-        s.hosting.as_ref().map(|h| h.gate.clone())
+        (s.hosting.as_ref().map(|h| h.gate.clone()), invite.map(|i| i.run_id))
     };
+    // Friends no longer see Join (a closed world's game may still run).
+    if let Some(run) = run {
+        crate::activity::set_join(&run, "");
+    }
     if let Some(g) = gate {
         g.stop.cancel();
     }
@@ -475,6 +500,11 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "friends:invite" => json(start_invite(&args.get::<String>(0)?).await?),
         "friends:stopInvite" => {
             end_invite(None).await;
+            done()
+        }
+        // Settings `friends_join` changed: friends see Join, or no longer do, for the invite that runs.
+        "friends:shareJoin" => {
+            share_join().await;
             done()
         }
         "friends:relayContinue" => {

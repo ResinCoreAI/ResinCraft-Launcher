@@ -4,7 +4,7 @@
 // with the chat sync (the relay's `activity`), which wakes when a friend starts, moves or stops, so nothing here asks
 // for it; the only timer re-draws "for 25m" once a minute. Once the game closes, a friend's latest play is "last
 // played" in the Activity column again.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Gamepad2, Globe, Puzzle, User } from 'lucide-react'
 import type { FriendActivity, LoaderType } from '@shared/types'
 import { useChat } from '../../chatState'
@@ -88,7 +88,7 @@ export function PlayingLine({ a, time = false, className = '' }: { a: FriendActi
 }
 
 /** The profile card's "Playing now": the pack, its versions, where, the mods (a few by name) and for how long. */
-export function NowPlaying({ a, onOpen }: { a: FriendActivity; onOpen?: () => void }) {
+export function NowPlaying({ a, onOpen, action }: { a: FriendActivity; onOpen?: () => void; action?: ReactNode }) {
   useMinute(true)
   const { go } = useStore()
   const project = activityProject(a)
@@ -150,6 +150,7 @@ export function NowPlaying({ a, onOpen }: { a: FriendActivity; onOpen?: () => vo
           {mods > names.length && <span className="np-mod more">{t('chat.now.modsMore', { count: mods - names.length })}</span>}
         </span>
       )}
+      {action && <div className="np-action">{action}</div>}
     </section>
   )
 }

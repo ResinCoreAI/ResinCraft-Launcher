@@ -661,6 +661,8 @@ export interface Settings {
   useZgc: boolean
   /** Games start able to let offline players into their Open to LAN worlds (Quick join → Invite friends). */
   friendsOffline: boolean
+  /** While an invite runs, friends see Join next to the game and join without typing the code (needs "Share what I play"). */
+  friendsJoin: boolean
   /** Live mods (beta): Fabric games (1.21+) start with ResinCraft's agent, so simple mods change without a restart. */
   liveMods: boolean
   /** Live mixin mods (beta, with liveMods): those games run on JetBrains Runtime, and mods with mixins change live too. */
@@ -2718,6 +2720,8 @@ export interface FriendActivity {
   place?: 'server' | 'singleplayer' | ''
   /** A listed server's title on the relay's server list, or "". */
   serverName?: string
+  /** The world invite code friends join with, while the game runs and the player lets friends join (relay `joinCode`). */
+  joinCode?: string
 }
 
 export interface ChatSync {
@@ -4443,6 +4447,8 @@ export interface ResinApi {
     /** Ends the code, disconnects friends and removes the router mapping. */
     stopInvite(): Promise<void>
     relayContinue(): Promise<void>
+    /** Settings.friendsJoin changed: friends see Join for the invite that runs, or no longer do. */
+    shareJoin(): Promise<void>
     /** Checks a code and opens the tunnel. */
     open(code: string): Promise<FriendsJoined>
     /** Starts the game into the open tunnel. */

@@ -14,7 +14,12 @@ const dict: FriendjoinStrings = {
   "friendjoin.card.ends": "Pemain baru bisa bergabung sampai {time}.",
   "friendjoin.card.ended": "Undangan ini sudah berakhir. Minta yang baru.",
   "friendjoin.inviteHere": "Undang ke duniaku",
-  "friendjoin.invited": "Undangan terkirim"
+  "friendjoin.invited": "Undangan terkirim",
+  "friendjoin.joinWorld": "Gabung ke dunia {name}",
+  "friendjoin.playingNow": "Teman yang sedang bermain",
+  "friendjoin.switch": "Teman bisa bergabung tanpa kode",
+  "friendjoin.switchHint": "Selama kamu mengundang, teman melihat Gabung di samping game yang kamu mainkan.",
+  "friendjoin.switchNoActivity": "Teman tidak akan melihat Gabung: \"{setting}\" mati di Pengaturan → {section}."
 }
 
 export default dict

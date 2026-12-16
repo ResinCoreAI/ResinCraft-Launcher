@@ -14,5 +14,10 @@ export default {
   "friendjoin.card.ends": "New players can join until {time}.",
   "friendjoin.card.ended": "This invite has ended. Ask for a new one.",
   "friendjoin.inviteHere": "Invite to my world",
-  "friendjoin.invited": "Invite sent"
+  "friendjoin.invited": "Invite sent",
+  "friendjoin.joinWorld": "Join {name}'s world",
+  "friendjoin.playingNow": "Friends playing now",
+  "friendjoin.switch": "Friends can join without the code",
+  "friendjoin.switchHint": "Friends see Join next to what you're playing while you invite.",
+  "friendjoin.switchNoActivity": "Friends won't see Join: “{setting}” is off in Settings → {section}."
 }

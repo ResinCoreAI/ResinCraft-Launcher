@@ -28,7 +28,11 @@ function activityNow(): FriendActivity[] {
       started: now() - 4500, ended: null, tag: 'streak', streak: 3, instance: 'FO with Alex', loaderVersion: '0.16.5', mods: 87,
       modNames: ['Sodium', 'Iris Shaders', 'Lithium', 'Entity Culling', 'Zoomify', 'Mod Menu', 'Continuity', 'Fabric API'], place: 'server', serverName: 'Example SMP'
     },
-    { uuid: ALEX, key: 'vanilla:1.21.4', name: 'Vanilla 1.21.4', icon: '', mc: '1.21.4', loader: 'vanilla', source: '', project: '', server: '', started: now() - 86400 * 2 - 5400, ended: now() - 86400 * 2, tag: 'returning', streak: 1 }
+    // Alex invites friends into a world opened to LAN and lets them join without the code (FriendJoin.tsx).
+    {
+      uuid: ALEX, key: 'vanilla:1.21.4', name: 'Vanilla 1.21.4', icon: '', mc: '1.21.4', loader: 'vanilla', source: '', project: '', server: '',
+      started: now() - 1200, ended: null, tag: 'returning', streak: 1, place: 'singleplayer', joinCode: mockInviteCode(now() + 3 * 3600)
+    }
   ]
 }
 const names: Record<string, string> = { [ME]: 'Puirkle_Gamer', [STEVE]: 'SteveMines', [ALEX]: 'Alex_Builds', [NOTCH]: 'CreeperFan42' }

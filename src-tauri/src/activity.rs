@@ -13,6 +13,10 @@
 //! project (so a friend can open it in Discover), the mods' names. Nothing at all is sent while "Share what I play" is
 //! off (Settings → Voice & chat), and no server while "Show the server I'm on" is off; both live on the relay with the
 //! account, and the launcher keeps what the relay last said (every chat sync carries them).
+//!
+//! While the player invites friends into a world opened to LAN (friends/mod.rs) and lets friends join without the code
+//! (Settings `friends_join`), the invite code goes with the game's play (`{action: "join", key, code}`), so friends see
+//! Join next to it; it's taken back (`""`) when the invite ends, and the relay drops it when the game stops.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -59,6 +63,9 @@ struct Run {
     started: bool,
     /// The place and server the relay has.
     sent: (String, String),
+    /// The invite code friends may join with ("" for none), and the one the relay has.
+    join: String,
+    join_sent: String,
 }
 
 static PRIVACY: Mutex<Option<Privacy>> = Mutex::new(None);
@@ -77,7 +84,7 @@ pub fn started(run_id: &str, inst: &Instance, target: Option<&Target>) {
         Some(Target::World(_)) => Place::World,
         None => Place::Menu,
     };
-    runs(|m| m.insert(run_id.to_string(), Run { key: key_of(inst), body: play(inst), place, moves: 0, started: false, sent: Default::default() }));
+    runs(|m| m.insert(run_id.to_string(), Run { key: key_of(inst), body: play(inst), place, moves: 0, started: false, sent: Default::default(), join: String::new(), join_sent: String::new() }));
     let (run_id, inst) = (run_id.to_string(), inst.clone());
     tauri::async_runtime::spawn(async move {
         let (count, names) = mods_of(&inst).await;
@@ -116,6 +123,15 @@ pub fn line(run_id: &str, text: &str) {
             sync(&run_id).await;
         }
     });
+}
+
+/// Friends may join the world this game hosts with `code` ("" takes it back): sent with the game's play once the relay has it.
+pub fn set_join(run_id: &str, code: &str) {
+    let changed = runs(|m| m.get_mut(run_id).filter(|r| r.join != code).map(|r| r.join = code.to_string()).is_some());
+    if changed {
+        let run_id = run_id.to_string();
+        tauri::async_runtime::spawn(async move { sync(&run_id).await });
+    }
 }
 
 /// The game ended.
@@ -179,15 +195,26 @@ async fn sync(run_id: &str) {
     } else if sent != now {
         post(json!({ "action": "update", "key": key, "place": now.0, "server": now.1 })).await
     } else {
-        return;
+        true
     };
-    if ok {
-        runs(|m| {
-            if let Some(r) = m.get_mut(run_id) {
-                r.started = true;
-                r.sent = now;
-            }
-        });
+    if !ok {
+        return;
+    }
+    let join = runs(|m| {
+        let r = m.get_mut(run_id)?;
+        r.started = true;
+        r.sent = now;
+        (r.join != r.join_sent).then(|| r.join.clone())
+    });
+    // The invite code, once the relay has the play to put it on.
+    if let Some(code) = join {
+        if post(json!({ "action": "join", "key": key, "code": code })).await {
+            runs(|m| {
+                if let Some(r) = m.get_mut(run_id) {
+                    r.join_sent = code;
+                }
+            });
+        }
     }
 }
 

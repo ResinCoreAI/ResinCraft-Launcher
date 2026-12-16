@@ -54,6 +54,9 @@ pub struct Settings {
     /// Games start with friends/offline.rs's agent, so their Open to LAN worlds let offline players in (Quick join →
     /// Invite friends; off by default, nobody's name is checked then).
     pub friends_offline: bool,
+    /// While an invite runs (Quick join → Invite friends), friends see Join next to the game the player is playing and
+    /// join with the invite code without typing it (friends/mod.rs, activity.rs; needs "Share what I play"). On by default.
+    pub friends_join: bool,
     /// Live mods (beta, game/livemods.rs): Fabric games start with ResinCraft's agent, so mods that leave Minecraft's
     /// code alone can be added or turned off while the game runs.
     pub live_mods: bool,
@@ -193,6 +196,7 @@ impl Default for Settings {
             optimized_flags: true,
             use_zgc: false,
             friends_offline: false,
+            friends_join: true,
             live_mods: false,
             live_mixins: false,
             vr_mode: true,
