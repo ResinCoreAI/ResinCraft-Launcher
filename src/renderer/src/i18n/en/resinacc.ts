@@ -31,7 +31,7 @@ export default {
   'resinAcc.email': 'Email address',
   'resinAcc.emailHint': 'We send a code to confirm it. You can sign in with it, and get a new password if you forget yours. Other players never see it.',
   'resinAcc.code': 'Code',
-  'resinAcc.codeSent': 'We sent a 6-digit code to {email}. It works for 15 minutes.',
+  'resinAcc.codeSent': 'We sent a 6-digit code to {email}. It works for 10 minutes.',
   'resinAcc.sendCode': 'Send code',
   'resinAcc.sendAgain': 'Send again',
   'resinAcc.back': 'Back',

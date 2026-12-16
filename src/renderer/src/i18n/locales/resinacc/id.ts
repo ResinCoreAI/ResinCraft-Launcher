@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': 'Alamat email',
   'resinAcc.emailHint': 'Kami mengirim kode untuk mengonfirmasinya. Kamu bisa masuk dengan email ini, dan mendapat kata sandi baru kalau lupa. Pemain lain tidak pernah melihatnya.',
   'resinAcc.code': 'Kode',
-  'resinAcc.codeSent': 'Kami sudah mengirim kode 6 digit ke {email}. Kode berlaku 15 menit.',
+  'resinAcc.codeSent': 'Kami sudah mengirim kode 6 digit ke {email}. Kode berlaku 10 menit.',
   'resinAcc.sendCode': 'Kirim kode',
   'resinAcc.sendAgain': 'Kirim lagi',
   'resinAcc.back': 'Kembali',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': 'Akun Resin tidak punya skin, jubah, atau nama Minecraft. Masuk dengan akun Microsoft yang memiliki Minecraft untuk mengubahnya.',
   'engine.resinAcc.noRelay': 'Versi ResinCraft ini tidak punya relay, jadi tidak ada Akun Resin.',
   'engine.resinAcc.notYet': 'ResinCraft Relay ini belum punya Akun Resin.',
+  'engine.resinAcc.emailMicrosoft': 'Alamat email ini terhubung ke login Resin milik akun Microsoft. Masuk dengan Microsoft, atau gunakan Lupa kata sandi.',
+  'engine.resinAcc.emailResin': 'Alamat email ini sudah punya Akun Resin. Masuk dengan akun itu, atau gunakan Lupa kata sandi.',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Masuk lagi ke Akun Resin {name} kamu: Pengaturan → Akun Resin → Masuk.',
+  'engine.resinAcc.tooManyTries': 'Terlalu banyak percobaan. Tunggu 10 menit lalu coba lagi.',
   'engine.resinAcc.unreachable': 'Tidak bisa menjangkau ResinCraft Relay ({error}).'
 }
 

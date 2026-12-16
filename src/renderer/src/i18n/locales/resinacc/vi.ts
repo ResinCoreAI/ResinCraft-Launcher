@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': 'Địa chỉ email',
   'resinAcc.emailHint': 'Chúng tôi gửi một mã để xác nhận. Bạn có thể đăng nhập bằng email này và lấy mật khẩu mới nếu quên. Người chơi khác không bao giờ thấy nó.',
   'resinAcc.code': 'Mã',
-  'resinAcc.codeSent': 'Chúng tôi đã gửi mã 6 chữ số đến {email}. Mã có hiệu lực trong 15 phút.',
+  'resinAcc.codeSent': 'Chúng tôi đã gửi mã 6 chữ số đến {email}. Mã có hiệu lực trong 10 phút.',
   'resinAcc.sendCode': 'Gửi mã',
   'resinAcc.sendAgain': 'Gửi lại',
   'resinAcc.back': 'Quay lại',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': 'Tài khoản Resin không có skin, cape hay tên Minecraft. Hãy đăng nhập bằng tài khoản Microsoft có Minecraft để thay đổi.',
   'engine.resinAcc.noRelay': 'Bản ResinCraft này không có relay nên không có tài khoản Resin.',
   'engine.resinAcc.notYet': 'ResinCraft Relay này chưa có tài khoản Resin.',
+  'engine.resinAcc.emailMicrosoft': 'Địa chỉ email này đã liên kết với đăng nhập Resin của một tài khoản Microsoft. Hãy đăng nhập bằng Microsoft hoặc dùng Quên mật khẩu.',
+  'engine.resinAcc.emailResin': 'Địa chỉ email này đã có Tài khoản Resin. Hãy đăng nhập vào tài khoản đó hoặc dùng Quên mật khẩu.',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Hãy đăng nhập lại tài khoản Resin {name}: Cài đặt → Tài khoản Resin → Đăng nhập.',
+  'engine.resinAcc.tooManyTries': 'Thử quá nhiều lần. Hãy đợi 10 phút rồi thử lại.',
   'engine.resinAcc.unreachable': 'Không kết nối được ResinCraft Relay ({error}).'
 }
 

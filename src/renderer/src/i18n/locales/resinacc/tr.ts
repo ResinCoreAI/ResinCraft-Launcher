@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': 'E-posta adresi',
   'resinAcc.emailHint': 'Onaylamak için bir kod göndeririz. Onunla giriş yapabilir, parolanı unutursan yenisini alabilirsin. Diğer oyuncular onu asla görmez.',
   'resinAcc.code': 'Kod',
-  'resinAcc.codeSent': '{email} adresine 6 haneli bir kod gönderdik. 15 dakika geçerli.',
+  'resinAcc.codeSent': '{email} adresine 6 haneli bir kod gönderdik. 10 dakika geçerli.',
   'resinAcc.sendCode': 'Kod gönder',
   'resinAcc.sendAgain': 'Tekrar gönder',
   'resinAcc.back': 'Geri',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': "Resin hesaplarının Minecraft görünümü, pelerini veya adı yoktur. Bunları değiştirmek için Minecraft'a sahip bir Microsoft hesabıyla giriş yap.",
   'engine.resinAcc.noRelay': "ResinCraft'ın bu sürümünde aktarıcı yok, bu yüzden Resin hesapları da yok.",
   'engine.resinAcc.notYet': 'Bu ResinCraft Relay henüz Resin hesaplarını desteklemiyor.',
+  'engine.resinAcc.emailMicrosoft': 'Bu e-posta adresi bir Microsoft hesabının Resin girişine bağlı. Microsoft ile giriş yap ya da "Şifremi unuttum"u kullan.',
+  'engine.resinAcc.emailResin': 'Bu e-posta adresinin zaten bir Resin Hesabı var. O hesapla giriş yap ya da "Şifremi unuttum"u kullan.',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Resin hesabın {name} için tekrar giriş yap: Ayarlar → Resin hesapları → Giriş yap.',
+  'engine.resinAcc.tooManyTries': 'Çok fazla deneme. 10 dakika bekleyip yeniden dene.',
   'engine.resinAcc.unreachable': 'ResinCraft Relay’e ulaşılamadı ({error}).'
 }
 

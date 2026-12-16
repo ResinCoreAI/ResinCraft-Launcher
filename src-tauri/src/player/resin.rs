@@ -103,7 +103,16 @@ async fn call(method: &str, path: &str, body: Option<Value>, bearer: Option<&str
     let answer: Value = res.json().await.unwrap_or(Value::Null);
     if !status.is_success() {
         let why = answer.get("error").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("HTTP {}", status.as_u16()));
-        let err = err_tr!("resinAcc.relaySaid", "ResinCraft Relay: {error}", error = why);
+        // The relay's `reason` for answers the player should read in their own language.
+        let err = match answer.get("reason").and_then(Value::as_str) {
+            Some("email-resin") => err_tr!("resinAcc.emailResin", "This email address already has a Resin Account. Sign in to it, or use Forgot password."),
+            Some("email-microsoft") => err_tr!(
+                "resinAcc.emailMicrosoft",
+                "This email address is linked to a Microsoft account's Resin sign-in. Sign in with Microsoft, or use Forgot password."
+            ),
+            Some("rate-limited") => err_tr!("resinAcc.tooManyTries", "Too many tries. Wait 10 minutes and try again."),
+            _ => err_tr!("resinAcc.relaySaid", "ResinCraft Relay: {error}", error = why),
+        };
         if answer.get("twoFactor").and_then(Value::as_bool) == Some(true) {
             return Err(anyhow::Error::new(NeedsCode(err.to_string())));
         }

@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': 'メールアドレス',
   'resinAcc.emailHint': '確認用のコードを送ります。メールアドレスでサインインしたり、パスワードを忘れたときに新しいパスワードを設定したりできます。ほかのプレイヤーには表示されません。',
   'resinAcc.code': 'コード',
-  'resinAcc.codeSent': '{email} に6桁のコードを送りました。有効期間は15分です。',
+  'resinAcc.codeSent': '{email} に6桁のコードを送りました。有効期間は10分です。',
   'resinAcc.sendCode': 'コードを送信',
   'resinAcc.sendAgain': '再送信',
   'resinAcc.back': '戻る',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': 'ResinアカウントにはMinecraftのスキン、マント、名前がありません。これらを変更するには、Minecraftを所有するMicrosoftアカウントでサインインしてください。',
   'engine.resinAcc.noRelay': 'このビルドのResinCraftにはリレーがないため、Resinアカウントを使えません。',
   'engine.resinAcc.notYet': 'このResinCraft Relayはまだ Resinアカウントに対応していません。',
+  'engine.resinAcc.emailMicrosoft': 'このメールアドレスは Microsoft アカウントの Resin サインインに紐付いています。Microsoft でサインインするか、「パスワードを忘れた」を使ってください。',
+  'engine.resinAcc.emailResin': 'このメールアドレスにはすでに Resin アカウントがあります。そのアカウントでサインインするか、「パスワードを忘れた」を使ってください。',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Resinアカウント {name} に再度サインインしてください: 設定 → Resinアカウント → サインイン。',
+  'engine.resinAcc.tooManyTries': '試行回数が多すぎます。10 分待ってからもう一度お試しください。',
   'engine.resinAcc.unreachable': 'ResinCraft Relay に接続できませんでした（{error}）。'
 }
 

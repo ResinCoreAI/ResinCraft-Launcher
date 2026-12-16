@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': '電子郵件地址',
   'resinAcc.emailHint': '我們會寄送驗證碼來確認它。你可以用它登入，忘記密碼時也能用它取得新密碼。其他玩家永遠看不到它。',
   'resinAcc.code': '驗證碼',
-  'resinAcc.codeSent': '我們已將 6 位數驗證碼寄到 {email}，15 分鐘內有效。',
+  'resinAcc.codeSent': '我們已將 6 位數驗證碼寄到 {email}，10 分鐘內有效。',
   'resinAcc.sendCode': '寄送驗證碼',
   'resinAcc.sendAgain': '重新寄送',
   'resinAcc.back': '返回',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': 'Resin 帳戶沒有 Minecraft 外觀、披風或名稱。要變更這些，請用擁有 Minecraft 的 Microsoft 帳戶登入。',
   'engine.resinAcc.noRelay': '此版本的 ResinCraft 沒有中繼，因此沒有 Resin 帳戶。',
   'engine.resinAcc.notYet': '此 ResinCraft Relay 還不支援 Resin 帳戶。',
+  'engine.resinAcc.emailMicrosoft': '此電子郵件已連結到某個 Microsoft 帳戶的 Resin 登入。請用 Microsoft 登入，或使用「忘記密碼」。',
+  'engine.resinAcc.emailResin': '此電子郵件已有 Resin 帳戶。請登入該帳戶，或使用「忘記密碼」。',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay：{error}',
   'engine.resinAcc.signedOut': '請重新登入 Resin 帳戶 {name}：設定 → Resin 帳戶 → 登入。',
+  'engine.resinAcc.tooManyTries': '嘗試次數過多。請等待 10 分鐘後再試。',
   'engine.resinAcc.unreachable': '無法連線到 ResinCraft Relay（{error}）。'
 }
 

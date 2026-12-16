@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': '이메일 주소',
   'resinAcc.emailHint': '확인용 코드를 보내 드려요. 이메일로 로그인할 수 있고, 비밀번호를 잊으면 새 비밀번호를 받을 수 있어요. 다른 플레이어에게는 보이지 않아요.',
   'resinAcc.code': '코드',
-  'resinAcc.codeSent': '{email}(으)로 6자리 코드를 보냈어요. 15분 동안 유효해요.',
+  'resinAcc.codeSent': '{email}(으)로 6자리 코드를 보냈어요. 10분 동안 유효해요.',
   'resinAcc.sendCode': '코드 보내기',
   'resinAcc.sendAgain': '다시 보내기',
   'resinAcc.back': '뒤로',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': 'Resin 계정에는 Minecraft 스킨, 망토, 이름이 없어요. 이를 바꾸려면 Minecraft를 가진 Microsoft 계정으로 로그인하세요.',
   'engine.resinAcc.noRelay': '이 ResinCraft 빌드에는 릴레이가 없어서 Resin 계정을 쓸 수 없어요.',
   'engine.resinAcc.notYet': '이 ResinCraft Relay는 아직 Resin 계정을 지원하지 않아요.',
+  'engine.resinAcc.emailMicrosoft': '이 이메일 주소는 Microsoft 계정의 Resin 로그인에 연결되어 있습니다. Microsoft로 로그인하거나 \'비밀번호를 잊으셨나요?\'를 사용하세요.',
+  'engine.resinAcc.emailResin': '이 이메일 주소에는 이미 Resin 계정이 있습니다. 그 계정으로 로그인하거나 \'비밀번호를 잊으셨나요?\'를 사용하세요.',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Resin 계정 {name}에 다시 로그인하세요: 설정 → Resin 계정 → 로그인.',
+  'engine.resinAcc.tooManyTries': '시도 횟수가 너무 많습니다. 10분 후에 다시 시도하세요.',
   'engine.resinAcc.unreachable': 'ResinCraft Relay에 연결할 수 없었어요 ({error}).'
 }
 

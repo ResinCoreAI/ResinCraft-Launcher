@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': 'Indirizzo email',
   'resinAcc.emailHint': 'Ti mandiamo un codice per confermarlo. Puoi usarlo per accedere e per avere una nuova password se dimentichi la tua. Gli altri giocatori non lo vedono mai.',
   'resinAcc.code': 'Codice',
-  'resinAcc.codeSent': 'Abbiamo inviato un codice di 6 cifre a {email}. È valido per 15 minuti.',
+  'resinAcc.codeSent': 'Abbiamo inviato un codice di 6 cifre a {email}. È valido per 10 minuti.',
   'resinAcc.sendCode': 'Invia codice',
   'resinAcc.sendAgain': 'Invia di nuovo',
   'resinAcc.back': 'Indietro',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': "Gli account Resin non hanno skin, mantello né nome Minecraft. Per cambiarli, accedi con un account Microsoft che possiede Minecraft.",
   'engine.resinAcc.noRelay': 'Questa versione di ResinCraft non ha un relay, quindi non ha account Resin.',
   'engine.resinAcc.notYet': 'Questo ResinCraft Relay non ha ancora gli account Resin.',
+  'engine.resinAcc.emailMicrosoft': 'Questo indirizzo email è collegato all\'accesso Resin di un account Microsoft. Accedi con Microsoft o usa «Password dimenticata».',
+  'engine.resinAcc.emailResin': 'Questo indirizzo email ha già un account Resin. Accedi con quello o usa «Password dimenticata».',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Accedi di nuovo al tuo account Resin {name}: Impostazioni → Account Resin → Accedi.',
+  'engine.resinAcc.tooManyTries': 'Troppi tentativi. Attendi 10 minuti e riprova.',
   'engine.resinAcc.unreachable': 'Impossibile raggiungere ResinCraft Relay ({error}).'
 }
 

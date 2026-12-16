@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': 'Адрес email',
   'resinAcc.emailHint': 'Мы отправим код, чтобы его подтвердить. По нему можно входить и получить новый пароль, если забудешь свой. Другие игроки его не видят.',
   'resinAcc.code': 'Код',
-  'resinAcc.codeSent': 'Мы отправили 6-значный код на {email}. Он действует 15 минут.',
+  'resinAcc.codeSent': 'Мы отправили 6-значный код на {email}. Он действует 10 минут.',
   'resinAcc.sendCode': 'Отправить код',
   'resinAcc.sendAgain': 'Отправить ещё раз',
   'resinAcc.back': 'Назад',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': 'У аккаунтов Resin нет скина, плаща и ника Minecraft. Чтобы изменить их, войди через аккаунт Microsoft с Minecraft.',
   'engine.resinAcc.noRelay': 'В этой сборке ResinCraft нет ретранслятора, поэтому аккаунтов Resin тоже нет.',
   'engine.resinAcc.notYet': 'В этом ResinCraft Relay пока нет аккаунтов Resin.',
+  'engine.resinAcc.emailMicrosoft': 'Этот адрес привязан к входу Resin аккаунта Microsoft. Войдите через Microsoft или воспользуйтесь «Забыли пароль?».',
+  'engine.resinAcc.emailResin': 'Для этого адреса уже есть аккаунт Resin. Войдите в него или воспользуйтесь «Забыли пароль?».',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Войди в свой аккаунт Resin {name} снова: Настройки → Аккаунты Resin → Войти.',
+  'engine.resinAcc.tooManyTries': 'Слишком много попыток. Подождите 10 минут и попробуйте снова.',
   'engine.resinAcc.unreachable': 'Не удалось связаться с ResinCraft Relay ({error}).'
 }
 

@@ -31,7 +31,7 @@ const dict: ResinAccStrings = {
   'resinAcc.email': 'ที่อยู่อีเมล',
   'resinAcc.emailHint': 'เราจะส่งรหัสไปเพื่อยืนยันอีเมลนี้ คุณใช้อีเมลนี้ลงชื่อเข้าใช้ได้ และขอรหัสผ่านใหม่ได้หากลืม ผู้เล่นคนอื่นจะไม่เห็นอีเมลนี้',
   'resinAcc.code': 'รหัส',
-  'resinAcc.codeSent': 'เราส่งรหัส 6 หลักไปที่ {email} แล้ว รหัสใช้ได้ 15 นาที',
+  'resinAcc.codeSent': 'เราส่งรหัส 6 หลักไปที่ {email} แล้ว รหัสใช้ได้ 10 นาที',
   'resinAcc.sendCode': 'ส่งรหัส',
   'resinAcc.sendAgain': 'ส่งอีกครั้ง',
   'resinAcc.back': 'ย้อนกลับ',
@@ -177,8 +177,11 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.noProfile': 'บัญชี Resin ไม่มีสกิน ผ้าคลุม หรือชื่อใน Minecraft หากต้องการเปลี่ยน ให้ลงชื่อเข้าใช้ด้วยบัญชี Microsoft ที่มี Minecraft',
   'engine.resinAcc.noRelay': 'ResinCraft รุ่นนี้ไม่มีรีเลย์ จึงไม่มีบัญชี Resin',
   'engine.resinAcc.notYet': 'ResinCraft Relay นี้ยังไม่รองรับบัญชี Resin',
+  'engine.resinAcc.emailMicrosoft': 'อีเมลนี้ผูกกับการลงชื่อเข้าใช้ Resin ของบัญชี Microsoft อยู่แล้ว ลงชื่อเข้าใช้ด้วย Microsoft หรือใช้ "ลืมรหัสผ่าน"',
+  'engine.resinAcc.emailResin': 'อีเมลนี้มีบัญชี Resin อยู่แล้ว ลงชื่อเข้าใช้บัญชีนั้น หรือใช้ "ลืมรหัสผ่าน"',
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'ลงชื่อเข้าใช้บัญชี Resin {name} อีกครั้ง: การตั้งค่า → บัญชี Resin → ลงชื่อเข้าใช้',
+  'engine.resinAcc.tooManyTries': 'ลองหลายครั้งเกินไป รอ 10 นาทีแล้วลองใหม่',
   'engine.resinAcc.unreachable': 'เข้าถึง ResinCraft Relay ไม่ได้ ({error})'
 }
 
