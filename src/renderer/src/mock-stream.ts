@@ -95,8 +95,6 @@ hookTikTok({
 function testEvents() {
   const at = Date.now()
   emit({ id: `test-${at}-c`, platform: 'twitch', kind: 'chat', user: 'ResinCraft', color: '#9ec5ff', text: 'Hello from ResinCraft! 👋', at, badges: ['moderator'] }, false)
-  emit({ id: `test-${at}-f`, platform: 'twitch', kind: 'follow', user: 'ResinCraft', at }, false)
-  emit({ id: `test-${at}-s`, platform: 'youtube', kind: 'superchat', user: 'ResinCraft', amount: '$5.00', text: 'Great build!', at }, false)
 }
 
 const wait = <T>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms))
@@ -125,6 +123,12 @@ export function mockStream(): Pick<ResinApi, 'stream'> {
       connectTwitch: async () => {
         setTimeout(() => setStatus({ twitch: { ...status.twitch, connected: true, user: 'Puirkle', error: null } }), 6000)
         return wait({ userCode: 'WDJB-MJHT', verificationUri: 'https://www.twitch.tv/activate?device-code=WDJBMJHT', expiresIn: 1800 })
+      },
+      connectTwitchChannel: async (name: string) => {
+        const login = name.trim().replace(/[?#].*$/, '').split('/').filter(Boolean).pop()?.replace(/^@/, '').toLowerCase() ?? ''
+        if (!/^[a-z0-9_]{3,25}$/.test(login)) throw new Error('stream.err.twitchChannel')
+        setStatus({ twitch: { ...status.twitch, connected: true, user: login, error: null } })
+        return wait(status)
       },
       connectYoutube: async () => {
         setTimeout(() => setStatus({ youtube: { ...status.youtube, connected: true, user: 'Puirkle Plays', error: null } }), 5000)

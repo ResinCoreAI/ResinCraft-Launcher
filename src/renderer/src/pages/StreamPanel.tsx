@@ -43,6 +43,9 @@ export function AlertCard({ e, leaving }: { e: StreamEvent; leaving?: boolean })
   )
 }
 
+/** Chat only (the engine's stream CHAT_ONLY): alerts and goals are for extensions; their views stay for them. */
+const CHAT_ONLY = true
+
 /** TikTok actions' goals that show: a name, a count and a bar. */
 export function GoalBars({ goals }: { goals: TikTokGoalView[] }) {
   const shown = goals.filter((g) => g.show)
@@ -74,8 +77,8 @@ export function StreamView({ panel, lines, alerts, goals = [], empty }: { panel:
       className={`stream-view ${bottom ? 'bottom' : 'top'} ${panel.corner.endsWith('left') ? 'left' : 'right'}`}
       style={{ fontSize: panel.fontSize, ['--stream-o' as string]: String(panel.opacity) }}
     >
-      {panel.alerts && <GoalBars goals={goals} />}
-      {panel.alerts && alerts.length > 0 && (
+      {!CHAT_ONLY && panel.alerts && <GoalBars goals={goals} />}
+      {!CHAT_ONLY && panel.alerts && alerts.length > 0 && (
         <div className="stream-alerts">
           {alerts.map((a) => (
             <AlertCard key={a.e.platform + a.e.id} e={a.e} leaving={a.leaving} />

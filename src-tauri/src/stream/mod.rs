@@ -167,7 +167,17 @@ impl StreamSettings {
     }
 
     /// Whether this event shows, by its platform's switches.
+    /// Whether an event shows. Chat only (CHAT_ONLY): all chat, nothing else (Settings has no switches then, so an
+    /// old "chat off" mustn't hide it); otherwise the streamer's switches.
     pub fn wants(&self, e: &StreamEvent) -> bool {
+        if CHAT_ONLY {
+            return group(&e.kind) == "chat";
+        }
+        self.switch_on(e)
+    }
+
+    /// The streamer's switch for the event's kind on its platform.
+    fn switch_on(&self, e: &StreamEvent) -> bool {
         let s = self.shows(&e.platform);
         match group(&e.kind) {
             "chat" => s.chat,
@@ -177,6 +187,10 @@ impl StreamSettings {
         }
     }
 }
+
+/// Only chat shows: follows, subs, gifts, raids and TikTok actions stay out of the launcher (the streamer adds them with
+/// extensions). Their code stays, for those extensions.
+pub const CHAT_ONLY: bool = true;
 
 static SETTINGS: Mutex<Option<StreamSettings>> = Mutex::new(None);
 
@@ -332,7 +346,7 @@ pub(crate) fn send(e: StreamEvent) {
     emit("stream", e);
 }
 
-/// Settings' "Test": a chat line and an alert, so the streamer sees where the panel sits.
+/// Settings' "Test": a chat line (and an alert, unless chat only), so the streamer sees where the panel sits.
 fn test() {
     let at = now_ms();
     let id = |n: &str| format!("test-{at}-{n}");
@@ -347,6 +361,9 @@ fn test() {
         at,
         ..Default::default()
     });
+    if CHAT_ONLY {
+        return;
+    }
     send(StreamEvent { id: id("follow"), platform: "twitch".into(), kind: "follow".into(), user: "ResinCraft".into(), at, ..Default::default() });
     send(StreamEvent {
         id: id("superchat"),
@@ -373,6 +390,9 @@ pub struct Account {
     pub user_id: String,
     /// The channel's name as shown.
     pub name: String,
+    /// Twitch: chat read by channel name, with no sign-in (no tokens).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub anonymous: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -395,6 +415,9 @@ fn accounts_path() -> std::path::PathBuf {
 pub async fn account(platform: &str) -> Option<Account> {
     let all: Accounts = read_json(&accounts_path()).await.unwrap_or_default();
     let a = if platform == "youtube" { all.youtube } else { all.twitch }?;
+    if a.anonymous {
+        return (!a.name.is_empty()).then_some(a);
+    }
     let access = accounts::unseal(Some(&a.access)).ok()?;
     let refresh = accounts::unseal(Some(&a.refresh)).ok()?;
     (!refresh.is_empty() || !access.is_empty()).then_some(Account { access, refresh, ..a })
@@ -404,7 +427,7 @@ pub async fn account(platform: &str) -> Option<Account> {
 pub async fn save_account(platform: &str, account: Option<&Account>) -> Result<()> {
     let _guard = ACCOUNTS_LOCK.lock().await;
     let mut all: Accounts = read_json(&accounts_path()).await.unwrap_or_default();
-    let sealed = account.map(|a| Account { access: accounts::seal(&a.access), refresh: accounts::seal(&a.refresh), ..a.clone() });
+    let sealed = account.map(|a| if a.anonymous { a.clone() } else { Account { access: accounts::seal(&a.access), refresh: accounts::seal(&a.refresh), ..a.clone() } });
     if platform == "youtube" {
         all.youtube = sealed;
     } else {
@@ -462,7 +485,8 @@ static STATUS: Mutex<Option<StreamStatus>> = Mutex::new(None);
 
 pub fn status() -> StreamStatus {
     let mut s = STATUS.lock().unwrap().clone().unwrap_or_default();
-    s.twitch.available = twitch::client_id().is_some();
+    // Chat by channel name needs no app id; signing in (for alerts) does.
+    s.twitch.available = true;
     s.youtube.available = crate::server::relay::settings().is_some();
     s.tiktok.available = cfg!(desktop);
     let (url, error) = obs::state();
@@ -574,7 +598,7 @@ async fn disconnect(platform: &str) -> Result<()> {
     let acc = account(platform).await;
     match platform {
         "twitch" => {
-            if let Some(a) = &acc {
+            if let Some(a) = acc.as_ref().filter(|a| !a.anonymous) {
                 twitch::revoke(a).await;
             }
         }
@@ -621,6 +645,14 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "stream:status" => json(status()),
         "stream:recent" => json(recent()),
         "stream:connectTwitch" => json(twitch::begin_login().await?),
+        "stream:connectTwitchChannel" => {
+            let name = twitch::channel_name(&args.get::<String>(0)?).ok_or_else(|| anyhow::anyhow!("stream.err.twitchChannel"))?;
+            cancel_login();
+            save_account("twitch", Some(&Account { name, anonymous: true, ..Default::default() })).await?;
+            set_status("twitch", |p| p.error = None);
+            restart("twitch").await;
+            json(status())
+        }
         "stream:connectYoutube" => json(youtube::begin_login().await?),
         "stream:cancelConnect" => {
             cancel_login();
@@ -678,12 +710,19 @@ mod tests {
         let mut s = StreamSettings::default();
         s.twitch.gifts = false;
         let ev = |platform: &str, kind: &str| StreamEvent { platform: platform.into(), kind: kind.into(), ..Default::default() };
-        assert!(s.wants(&ev("twitch", "chat")));
-        assert!(!s.wants(&ev("twitch", "bits")));
-        assert!(!s.wants(&ev("twitch", "giftsub")));
-        assert!(s.wants(&ev("youtube", "superchat")), "another platform's switch");
-        assert!(s.wants(&ev("twitch", "resub")));
-        assert!(!s.wants(&ev("youtube", "raid")));
+        assert!(s.switch_on(&ev("twitch", "chat")));
+        assert!(!s.switch_on(&ev("twitch", "bits")));
+        assert!(!s.switch_on(&ev("twitch", "giftsub")));
+        assert!(s.switch_on(&ev("youtube", "superchat")), "another platform's switch");
+        assert!(s.switch_on(&ev("twitch", "resub")));
+        assert!(!s.switch_on(&ev("youtube", "raid")));
+        // Chat only: nothing but chat shows, whatever the switches say.
+        assert!(CHAT_ONLY && s.wants(&ev("tiktok", "chat")));
+        for kind in ["follow", "resub", "superchat", "gift", "raid", "custom", "goal"] {
+            assert!(!s.wants(&ev("youtube", kind)), "{kind}");
+        }
+        s.twitch.chat = false;
+        assert!(s.wants(&ev("twitch", "chat")), "an old chat switch left off doesn't hide chat");
         assert_eq!(group("milestone"), "follows");
         assert_eq!(group("supersticker"), "gifts");
     }

@@ -3,7 +3,7 @@ import type { TikTokStrings } from './types'
 
 const dict: TikTokStrings = {
   'tiktok.username': 'TikTok 用户名',
-  'tiktok.connectHint': '你的 TikTok @用户名。开启“直播聊天和提醒”时，ResinCraft 会读取你的 LIVE。',
+  'tiktok.connectHint': "你的 TikTok @用户名。直播聊天开启时，ResinCraft 会读取你的 LIVE 聊天。",
   'tiktok.howHint':
     'TikTok 没有用于 LIVE 的公开 API。ResinCraft 会在一个隐藏、静音的窗口中为你打开 TikTok 自己的 LIVE 页面，并读取页面上显示的内容，所以不会经过任何第三方。TikTok 一改页面，这个功能就可能失效。',
   'tiktok.checkHint': 'TikTok 要求验证或登录。请显示 TikTok 的页面并在那里完成。',

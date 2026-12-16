@@ -3,7 +3,7 @@ import type { TikTokStrings } from './types'
 
 const dict: TikTokStrings = {
   'tiktok.username': 'ชื่อผู้ใช้ TikTok',
-  'tiktok.connectHint': '@ชื่อผู้ใช้ TikTok ของคุณ ResinCraft จะอ่าน LIVE ของคุณขณะที่เปิด “แชทและการแจ้งเตือนสตรีม” อยู่',
+  'tiktok.connectHint': "@ชื่อผู้ใช้ TikTok ของคุณ ResinCraft จะอ่านแชท LIVE ของคุณขณะเปิดแชทสตรีม",
   'tiktok.howHint':
     'TikTok ไม่มี API สาธารณะสำหรับ LIVE ResinCraft จะเปิดหน้า LIVE ของ TikTok เองให้คุณในหน้าต่างที่ซ่อนและปิดเสียงไว้ แล้วอ่านสิ่งที่แสดงอยู่ จึงไม่มีอะไรผ่านคนอื่นเลย ฟีเจอร์นี้อาจใช้งานไม่ได้ทุกเมื่อที่ TikTok เปลี่ยนหน้าเว็บ',
   'tiktok.checkHint': 'TikTok ขอให้ยืนยันตัวตนหรือลงชื่อเข้าใช้ เปิดหน้า TikTok แล้วทำให้เสร็จที่นั่น',

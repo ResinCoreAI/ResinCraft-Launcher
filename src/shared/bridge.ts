@@ -514,6 +514,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       status: fn('stream:status'),
       recent: fn('stream:recent'),
       connectTwitch: fn('stream:connectTwitch'),
+      connectTwitchChannel: fn('stream:connectTwitchChannel'),
       connectYoutube: fn('stream:connectYoutube'),
       cancelConnect: fn('stream:cancelConnect'),
       disconnect: fn('stream:disconnect'),

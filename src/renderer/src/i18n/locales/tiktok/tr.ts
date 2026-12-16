@@ -3,7 +3,7 @@ import type { TikTokStrings } from './types'
 
 const dict: TikTokStrings = {
   'tiktok.username': 'TikTok kullanıcı adı',
-  'tiktok.connectHint': 'TikTok @kullanıcı adın. “Yayın sohbeti ve bildirimleri” açıkken ResinCraft LIVE’ını okur.',
+  'tiktok.connectHint': "TikTok @kullanıcı adın. Yayın sohbeti açıkken ResinCraft LIVE sohbetini okur.",
   'tiktok.howHint':
     'TikTok’un LIVE için herkese açık bir API’si yok. ResinCraft, TikTok’un kendi LIVE sayfasını senin için gizli ve sessiz bir pencerede açar ve orada görüneni okur; yani hiçbir şey başka birinin üzerinden geçmez. TikTok sayfasını değiştirdiğinde çalışmayı bırakabilir.',
   'tiktok.checkHint': 'TikTok bir doğrulama ya da giriş istiyor. TikTok’un sayfasını göster ve orada tamamla.',

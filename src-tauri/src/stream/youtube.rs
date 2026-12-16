@@ -101,7 +101,7 @@ async fn finish(state: &str) -> Result<Account> {
                 let refresh = s(&v, "refreshToken").unwrap_or_default().to_string();
                 let expires_at = now_ms() + v["expiresIn"].as_i64().unwrap_or(3600) * 1000;
                 let (user_id, name) = channel(&access).await.unwrap_or_default();
-                return Ok(Account { access, refresh, expires_at, user_id, name });
+                return Ok(Account { access, refresh, expires_at, user_id, name, anonymous: false });
             }
             403 => bail!("stream.err.declined"),
             404 => bail!("stream.err.codeExpired"),

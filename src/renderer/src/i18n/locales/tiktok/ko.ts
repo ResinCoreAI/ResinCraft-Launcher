@@ -3,7 +3,7 @@ import type { TikTokStrings } from './types'
 
 const dict: TikTokStrings = {
   'tiktok.username': 'TikTok 사용자 이름',
-  'tiktok.connectHint': 'TikTok @사용자 이름이에요. “방송 채팅과 알림”이 켜져 있는 동안 ResinCraft가 내 LIVE를 읽어요.',
+  'tiktok.connectHint': "TikTok @사용자 이름. 방송 채팅이 켜져 있는 동안 ResinCraft가 LIVE 채팅을 읽습니다.",
   'tiktok.howHint':
     'TikTok에는 LIVE용 공개 API가 없어요. ResinCraft는 TikTok의 LIVE 페이지를 숨겨지고 음소거된 창으로 열고 화면에 보이는 내용을 읽기 때문에, 다른 곳을 거치지 않아요. TikTok이 페이지를 바꾸면 언제든 작동이 멈출 수 있어요.',
   'tiktok.checkHint': 'TikTok에서 확인이나 로그인을 요청해요. TikTok 페이지를 열어서 마무리하세요.',

@@ -1,8 +1,9 @@
-// Settings → Streaming: connect Twitch, YouTube and TikTok LIVE (beta), pick which events show, place the panel over
-// the game, the OBS browser source, and TikTok actions (TikTokActions.tsx) (src-tauri/src/stream).
+// Settings → Streaming: chat only (src-tauri/src/stream CHAT_ONLY; alerts and actions are left to extensions). Twitch by
+// channel name (read anonymously), YouTube by sign-in, TikTok LIVE (beta) by username; the panel over the game and the
+// OBS browser source.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Copy, ExternalLink, Keyboard, Loader2, RefreshCw, Send, Unplug } from 'lucide-react'
-import type { StreamCorner, StreamPlatform, StreamPlatformStatus, StreamSettings, StreamSettingsPatch, StreamShows, StreamStatus, TwitchDeviceCode } from '@shared/types'
+import type { StreamCorner, StreamPlatform, StreamPlatformStatus, StreamSettings, StreamSettingsPatch, StreamStatus } from '@shared/types'
 import { api } from '../api'
 import { t, type Key } from '../i18n'
 import { useStore } from '../store'
@@ -11,7 +12,7 @@ import { pushStreamStrings, streamError } from '../streamText'
 import { combo, showKey } from './OverlayKey'
 import { Segmented, Switch, useCopy } from './ui'
 import { StreamView, useStreamFeed } from '../pages/StreamPanel'
-import { TikTokActionsSection, TikTokConnect } from './TikTokActions'
+import { TikTokConnect } from './TikTokActions'
 import '../stream.css'
 
 const CORNERS: StreamCorner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
@@ -27,27 +28,6 @@ function StateLine({ st }: { st: StreamPlatformStatus }) {
       {state}
       {st.state === 'off' && <span className="hint"> · {t('stream.state.off')}</span>}
     </span>
-  )
-}
-
-function Shows({ value, platform, disabled, onChange }: { value: StreamShows; platform: StreamPlatform; disabled?: boolean; onChange: (p: Partial<StreamShows>) => void }) {
-  const label = (what: 'follows' | 'gifts'): Key =>
-    platform === 'youtube' ? (`stream.show.${what}Youtube` as Key) : platform === 'tiktok' ? (`stream.show.${what}Tiktok` as Key) : (`stream.show.${what}` as Key)
-  const items: { key: keyof StreamShows; label: Key }[] = [
-    { key: 'chat', label: 'stream.show.chat' },
-    { key: 'follows', label: label('follows') },
-    { key: 'gifts', label: label('gifts') },
-    ...(platform === 'twitch' ? [{ key: 'raids' as const, label: 'stream.show.raids' as Key }] : [])
-  ]
-  return (
-    <div className="stream-shows">
-      {items.map((i) => (
-        <label key={i.key}>
-          <Switch on={value[i.key]} disabled={disabled} onChange={(v) => onChange({ [i.key]: v })} label={t(i.label)} />
-          {t(i.label)}
-        </label>
-      ))}
-    </div>
   )
 }
 
@@ -112,7 +92,7 @@ export function StreamingSection() {
   const copy = useCopy()
   const [s, setS] = useState<StreamSettings>()
   const [st, setSt] = useState<StreamStatus>()
-  const [code, setCode] = useState<TwitchDeviceCode>()
+  const [channel, setChannel] = useState('')
   const [googleUrl, setGoogleUrl] = useState<string>()
   const [busy, setBusy] = useState<StreamPlatform>()
   const feed = useStreamFeed()
@@ -123,8 +103,7 @@ export function StreamingSection() {
     void api.stream.status().then(setSt, () => {})
     const offStatus = api.stream.onStatus((next) => {
       setSt(next)
-      // A sign-in finished (or failed): the code or the "finish in your browser" line goes.
-      if (next.twitch.connected || next.twitch.error) setCode(undefined)
+      // A sign-in finished (or failed): the "finish in your browser" line goes.
       if (next.youtube.connected || next.youtube.error) setGoogleUrl(undefined)
     })
     const offSettings = api.stream.onSettings(setS)
@@ -143,9 +122,8 @@ export function StreamingSection() {
     setBusy(p)
     try {
       if (p === 'twitch') {
-        const c = await api.stream.connectTwitch()
-        setCode(c)
-        void api.app.openExternal(c.verificationUri)
+        setSt(await api.stream.connectTwitchChannel(channel))
+        setChannel('')
       } else {
         setGoogleUrl((await api.stream.connectYoutube()).url)
       }
@@ -156,7 +134,6 @@ export function StreamingSection() {
     }
   }
   const cancel = () => {
-    setCode(undefined)
     setGoogleUrl(undefined)
     void api.stream.cancelConnect()
     void api.stream.status().then(setSt, () => {})
@@ -176,8 +153,8 @@ export function StreamingSection() {
         <button className="btn sm" onClick={() => disconnect(p)}>
           <Unplug /> {t('stream.disconnect')}
         </button>
-      ) : (
-        <button className="btn sm primary" disabled={!status.available || busy === p || (p === 'twitch' ? !!code : !!googleUrl)} onClick={() => void connect(p)}>
+      ) : p === 'twitch' ? null : (
+        <button className="btn sm primary" disabled={!status.available || busy === p || !!googleUrl} onClick={() => void connect(p)}>
           {busy === p ? <Loader2 className="spin" /> : null} {t('stream.connect')}
         </button>
       )}
@@ -203,29 +180,27 @@ export function StreamingSection() {
 
       <div className="card stream-platform">
         {head('twitch', 'Twitch', st.twitch)}
-        {code && !st.twitch.connected && (
+        {!st.twitch.connected && (
           <div className="setting">
             <div className="text">
-              <span>{t('stream.twitch.code')}</span>
-              <span className="hint">{t('stream.twitch.waiting')}</span>
+              <span>{t('stream.twitch.channelHint')}</span>
             </div>
             <div className="row">
-              <span className="stream-code">{code.userCode}</span>
-              <button className="btn sm" onClick={() => void copy(code.userCode, t('stream.copied'))}>
-                <Copy /> {t('stream.copyCode')}
-              </button>
-              <button className="btn sm" onClick={() => void api.app.openExternal(code.verificationUri)}>
-                <ExternalLink /> {t('stream.twitch.open')}
-              </button>
-              <button className="btn sm ghost" onClick={cancel}>
-                {t('common.cancel')}
+              <input
+                className="input tt-user"
+                value={channel}
+                placeholder="twitch.tv/…"
+                aria-label={t('stream.twitch.channel')}
+                spellCheck={false}
+                onChange={(e) => setChannel(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && channel.trim() && void connect('twitch')}
+              />
+              <button className="btn sm primary" disabled={busy === 'twitch' || !channel.trim()} onClick={() => void connect('twitch')}>
+                {busy === 'twitch' ? <Loader2 className="spin" /> : null} {t('stream.connect')}
               </button>
             </div>
           </div>
         )}
-        <div className="setting">
-          <Shows value={s.twitch} platform="twitch" onChange={(p) => set({ twitch: p })} />
-        </div>
       </div>
 
       <div className="card stream-platform">
@@ -254,13 +229,10 @@ export function StreamingSection() {
         )}
         <div className="setting stack">
           <span className="hint">{t('stream.youtube.hint')}</span>
-          <Shows value={s.youtube} platform="youtube" onChange={(p) => set({ youtube: p })} />
         </div>
       </div>
 
-      <TikTokConnect st={st.tiktok} onStatus={setSt}>
-        <Shows value={s.tiktok} platform="tiktok" onChange={(p) => set({ tiktok: p })} />
-      </TikTokConnect>
+      <TikTokConnect st={st.tiktok} onStatus={setSt} />
 
       <h3>{t('stream.panel.title')}</h3>
       <div className="card">
@@ -281,18 +253,6 @@ export function StreamingSection() {
         <Range label="stream.panel.height" value={panel.height} min={120} max={1200} step={10} show={(n) => `${n} px`} onChange={(height) => set({ panel: { height } })} />
         <Range label="stream.panel.opacity" value={panel.opacity} min={0.2} max={1} step={0.05} show={(n) => `${Math.round(n * 100)} %`} onChange={(opacity) => set({ panel: { opacity } })} />
         <Range label="stream.panel.fontSize" value={panel.fontSize} min={10} max={32} step={1} show={(n) => `${n} px`} onChange={(fontSize) => set({ panel: { fontSize } })} />
-        <div className="setting">
-          <div className="stream-shows">
-            <label>
-              <Switch on={panel.chat} onChange={(v) => set({ panel: { chat: v } })} label={t('stream.panel.showChat')} />
-              {t('stream.panel.showChat')}
-            </label>
-            <label>
-              <Switch on={panel.alerts} onChange={(v) => set({ panel: { alerts: v } })} label={t('stream.panel.showAlerts')} />
-              {t('stream.panel.showAlerts')}
-            </label>
-          </div>
-        </div>
         {os === 'windows' && <KeySetting value={panel.key} onChange={(key) => set({ panel: { key } })} />}
         <div className="setting">
           <div className="text">
@@ -303,7 +263,7 @@ export function StreamingSection() {
         </div>
         <div className="setting stack">
           <div className="stream-preview">
-            <StreamView panel={{ ...panel, fontSize: Math.min(panel.fontSize, 18) }} lines={feed.lines.slice(-8)} alerts={feed.alerts} goals={feed.goals} empty />
+            <StreamView panel={{ ...panel, fontSize: Math.min(panel.fontSize, 18) }} lines={feed.lines.slice(-8)} alerts={[]} empty />
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => void api.stream.test()}>
@@ -347,7 +307,6 @@ export function StreamingSection() {
         )}
       </div>
 
-      <TikTokActionsSection streaming={s.enabled} />
     </section>
   )
 }

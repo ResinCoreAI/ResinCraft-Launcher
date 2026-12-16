@@ -138,6 +138,8 @@ export interface StreamApi {
   recent(): Promise<StreamEvent[]>
   /** Starts Twitch's device-code sign-in; the account arrives as a status change. */
   connectTwitch(): Promise<TwitchDeviceCode>
+  /** Twitch chat by channel name ("@name", a twitch.tv link): read with no sign-in. */
+  connectTwitchChannel(name: string): Promise<StreamStatus>
   /** Opens Google's sign-in (through ResinCraft Relay) in the browser; the account arrives as a status change. */
   connectYoutube(): Promise<{ url: string }>
   cancelConnect(): Promise<void>

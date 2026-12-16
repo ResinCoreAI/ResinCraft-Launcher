@@ -270,6 +270,10 @@ pub fn incoming(e: TtEvent) {
     if let Some(se) = e.to_stream() {
         super::publish(se);
     }
+    // Chat only: goals and actions are for extensions now.
+    if super::CHAT_ONLY {
+        return;
+    }
     let s = settings_now();
     let out = engine().on_event(&s.rules, &s.goals, &s.allow, &e, now_ms());
     take_outcome(&s, out);

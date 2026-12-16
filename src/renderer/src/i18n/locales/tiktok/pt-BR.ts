@@ -3,7 +3,7 @@ import type { TikTokStrings } from './types'
 
 const dict: TikTokStrings = {
   'tiktok.username': 'Nome de usuário do TikTok',
-  'tiktok.connectHint': 'Seu @username do TikTok. O ResinCraft lê sua LIVE enquanto “Chat e alertas da live” estiver ligado.',
+  'tiktok.connectHint': "Seu @usuário do TikTok. O ResinCraft lê o chat da sua LIVE enquanto Chat da live está ligado.",
   'tiktok.howHint':
     'O TikTok não tem API pública para LIVE. O ResinCraft abre a própria página de LIVE do TikTok para você numa janela oculta e sem som e lê o que ela mostra, então nada passa por mais ninguém. Pode parar de funcionar sempre que o TikTok mudar a página.',
   'tiktok.checkHint': 'O TikTok quer uma verificação ou um login. Mostre a página do TikTok e conclua lá.',

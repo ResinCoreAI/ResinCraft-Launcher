@@ -1,3 +1,7 @@
+//! Twitch chat by channel name: read anonymously over Twitch's IRC WebSocket (a `justinfan` nick needs no sign-in and no
+//! app id), so the streamer only types their channel. That's what Settings offers now (chat only, see mod.rs
+//! CHAT_ONLY). The signed-in way below stays for alerts:
+//!
 //! Twitch: the streamer signs in with the OAuth Device Code flow (a code to type at twitch.tv/activate), with the
 //! public client id the app is built with (`RESINCRAFT_TWITCH_CLIENT_ID` in keys.local.env, no client secret: a public
 //! client's tokens refresh without one). Then EventSub over WebSocket brings chat messages, follows, subs, resubs,
@@ -20,6 +24,7 @@ use crate::core::fsutil::now_ms;
 const ID: &str = "https://id.twitch.tv/oauth2";
 const HELIX: &str = "https://api.twitch.tv/helix";
 const EVENTSUB: &str = "wss://eventsub.wss.twitch.tv/ws";
+const IRC: &str = "wss://irc-ws.chat.twitch.tv:443";
 /// Chat, follows (as the channel's own moderator), subs, cheers. Raids need no scope.
 const SCOPES: &str = "user:read:chat moderator:read:followers channel:read:subscriptions bits:read";
 
@@ -112,7 +117,7 @@ async fn account_from(access: &str, refresh: &str, expires_in: i64) -> Result<Ac
         Ok(u) => s(&u["data"][0], "display_name").map(str::to_string).unwrap_or(login),
         Err(_) => login,
     };
-    Ok(Account { access: access.into(), refresh: refresh.into(), expires_at: now_ms() + expires_in * 1000, user_id, name })
+    Ok(Account { access: access.into(), refresh: refresh.into(), expires_at: now_ms() + expires_in * 1000, user_id, name, anonymous: false })
 }
 
 async fn helix_get(access: &str, path: &str) -> Result<Value> {
@@ -355,8 +360,140 @@ async fn session(acc: &Account, url: &str, fresh: bool) -> End {
     }
 }
 
+// ---------- Chat by channel name (IRC, anonymous) ----------
+
+/// A channel as the streamer types it ("@Name", "twitch.tv/name", a link): Twitch's login, or None if it can't be one.
+pub fn channel_name(typed: &str) -> Option<String> {
+    let t = typed.trim();
+    let t = t.split(['?', '#']).next().unwrap_or_default();
+    let t = t.rsplit('/').find(|p| !p.is_empty()).unwrap_or_default();
+    let t = t.trim_start_matches('@').to_ascii_lowercase();
+    (t.len() >= 3 && t.len() <= 25 && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(t)
+}
+
+/// IRCv3 tag values escape `;`, spaces, `\`, CR and LF.
+fn unescape_tag(v: &str) -> String {
+    let mut out = String::with_capacity(v.len());
+    let mut it = v.chars();
+    while let Some(c) = it.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match it.next() {
+            Some(':') => out.push(';'),
+            Some('s') => out.push(' '),
+            Some('r') => out.push('\r'),
+            Some('n') => out.push('\n'),
+            Some(o) => out.push(o),
+            None => {}
+        }
+    }
+    out
+}
+
+/// One IRC line: a chat message as a stream event; None for anything else.
+pub fn irc_chat(line: &str) -> Option<StreamEvent> {
+    let (tags, rest) = match line.strip_prefix('@') {
+        Some(r) => r.split_once(' ')?,
+        None => ("", line),
+    };
+    let (prefix, rest) = rest.strip_prefix(':')?.split_once(' ')?;
+    let (_channel, text) = rest.strip_prefix("PRIVMSG ")?.split_once(" :")?;
+    let login = prefix.split('!').next().unwrap_or_default();
+    let tag = |k: &str| tags.split(';').find_map(|kv| kv.split_once('=').filter(|(a, _)| *a == k).map(|(_, v)| unescape_tag(v)));
+    // "/me waves" comes as CTCP ACTION.
+    let text = text.strip_prefix("\u{1}ACTION ").and_then(|t| t.strip_suffix('\u{1}')).unwrap_or(text);
+    let badges = tag("badges")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|b| b.split('/').next())
+        .filter(|b| matches!(*b, "broadcaster" | "moderator" | "vip" | "subscriber"))
+        .map(str::to_string)
+        .collect();
+    let at = tag("tmi-sent-ts").and_then(|t| t.parse().ok()).unwrap_or_else(now_ms);
+    Some(StreamEvent {
+        id: tag("id").filter(|i| !i.is_empty()).unwrap_or_else(|| format!("{login}-{at}")),
+        platform: "twitch".into(),
+        kind: "chat".into(),
+        user: tag("display-name").filter(|n| !n.is_empty()).unwrap_or_else(|| login.to_string()),
+        color: tag("color").filter(|c| !c.is_empty()),
+        text: Some(text.to_string()),
+        badges,
+        at,
+        ..Default::default()
+    })
+}
+
+/// One anonymous IRC connection to the channel's chat, until it ends; why it ended.
+async fn chat_session(channel: &str) -> String {
+    let config = match tls() {
+        Ok(c) => c,
+        Err(e) => return e.to_string(),
+    };
+    let ws = match connect_async_tls_with_config(IRC, None, false, Some(Connector::Rustls(config))).await {
+        Ok((ws, _)) => ws,
+        Err(e) => return format!("Twitch: {e}"),
+    };
+    let (mut tx, mut rx) = ws.split();
+    let nick = format!("justinfan{}", 10_000 + now_ms().rem_euclid(89_999));
+    for line in ["CAP REQ :twitch.tv/tags twitch.tv/commands".to_string(), "PASS SCHMOOPIIE".into(), format!("NICK {nick}"), format!("JOIN #{channel}")] {
+        if let Err(e) = tx.send(Message::Text(line.into())).await {
+            return format!("Twitch: {e}");
+        }
+    }
+    loop {
+        // Twitch PINGs about every five minutes; longer silence means the line is dead.
+        let msg = match tokio::time::timeout(Duration::from_secs(400), rx.next()).await {
+            Err(_) => return "Twitch went quiet".into(),
+            Ok(None) => return "Twitch closed the connection".into(),
+            Ok(Some(Err(e))) => return format!("Twitch: {e}"),
+            Ok(Some(Ok(m))) => m,
+        };
+        let text = match msg {
+            Message::Text(t) => t.to_string(),
+            Message::Ping(p) => {
+                let _ = tx.send(Message::Pong(p)).await;
+                continue;
+            }
+            Message::Close(_) => return "Twitch closed the connection".into(),
+            _ => continue,
+        };
+        for line in text.split("\r\n").filter(|l| !l.is_empty()) {
+            if let Some(arg) = line.strip_prefix("PING") {
+                let _ = tx.send(Message::Text(format!("PONG{arg}").into())).await;
+            } else if line.contains(" ROOMSTATE ") {
+                set_state("twitch", "live", None);
+            } else if line.contains(" RECONNECT") {
+                return "Twitch asked to reconnect".into();
+            } else if let Some(e) = irc_chat(line) {
+                publish(e);
+            }
+        }
+    }
+}
+
+/// Keeps the channel's chat connected while streaming is on.
+async fn run_chat(channel: String) {
+    let mut wait = Duration::from_secs(2);
+    set_state("twitch", "connecting", None);
+    loop {
+        let started = std::time::Instant::now();
+        let why = chat_session(&channel).await;
+        if started.elapsed() > Duration::from_secs(60) {
+            wait = Duration::from_secs(2);
+        }
+        set_state("twitch", "connecting", Some(why));
+        tokio::time::sleep(wait).await;
+        wait = (wait * 2).min(Duration::from_secs(60));
+    }
+}
+
 /// Keeps the streamer's EventSub connection up while streaming is on (mod.rs starts and stops it).
 pub async fn run() {
+    if let Some(acc) = super::account("twitch").await.filter(|a| a.anonymous) {
+        return run_chat(acc.name).await;
+    }
     let mut wait = Duration::from_secs(2);
     let mut url = EVENTSUB.to_string();
     let mut fresh_session = true;
@@ -506,4 +643,30 @@ mod tests {
         let raid = subs.iter().find(|s| s.0 == "channel.raid").unwrap();
         assert_eq!(raid.2, json!({ "to_broadcaster_user_id": "1337" }), "raids coming in, not going out");
     }
+
+    #[test]
+    fn a_channel_is_read_from_what_the_streamer_types() {
+        for typed in ["puirkle", "@Puirkle", " https://www.twitch.tv/Puirkle?sr=a ", "twitch.tv/puirkle/"] {
+            assert_eq!(channel_name(typed).as_deref(), Some("puirkle"), "{typed}");
+        }
+        for bad in ["", "ab", "has space", "x".repeat(26).as_str(), "na-me"] {
+            assert_eq!(channel_name(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn irc_chat_lines_become_chat_events() {
+        let line = r"@badge-info=;badges=moderator/1,premium/1;color=#1E90FF;display-name=Steve_MC;id=abc-1;tmi-sent-ts=1797440000000 :steve_mc!steve_mc@steve_mc.tmi.twitch.tv PRIVMSG #puirkle :hi\sthere :)";
+        let e = irc_chat(line).unwrap();
+        assert_eq!((e.id.as_str(), e.user.as_str(), e.kind.as_str(), e.at), ("abc-1", "Steve_MC", "chat", 1_797_440_000_000));
+        assert_eq!(e.text.as_deref(), Some(r"hi\sthere :)"), "only tags are unescaped, not the message");
+        assert_eq!((e.color.as_deref(), e.badges.clone()), (Some("#1E90FF"), vec!["moderator".to_string()]));
+        let me = irc_chat(":alex!alex@alex.tmi.twitch.tv PRIVMSG #puirkle :\u{1}ACTION waves\u{1}").unwrap();
+        assert_eq!((me.user.as_str(), me.text.as_deref()), ("alex", Some("waves")));
+        assert_eq!(unescape_tag(r"a\sb\:c\\d"), "a b;c\\d");
+        for other in ["PING :tmi.twitch.tv", ":tmi.twitch.tv 001 justinfan1 :Welcome", "@room-id=1 :tmi.twitch.tv ROOMSTATE #puirkle"] {
+            assert!(irc_chat(other).is_none(), "{other}");
+        }
+    }
+
 }

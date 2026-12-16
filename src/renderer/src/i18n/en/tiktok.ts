@@ -3,7 +3,7 @@
 // diamond), commands and {placeholders} stay as they are in every language.
 export default {
   'tiktok.username': 'TikTok username',
-  'tiktok.connectHint': 'Your TikTok @username. ResinCraft reads your LIVE while Stream chat and alerts is on.',
+  'tiktok.connectHint': "Your TikTok @username. ResinCraft reads your LIVE chat while Stream chat is on.",
   'tiktok.howHint':
     'TikTok has no public API for LIVE. ResinCraft opens TikTok’s own LIVE page for you in a hidden, muted window and reads what it shows, so nothing goes through anyone else. It can stop working whenever TikTok changes its page.',
   'tiktok.checkHint': 'TikTok wants a check or a sign-in. Show TikTok’s page and finish it there.',
