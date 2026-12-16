@@ -521,7 +521,26 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       setStrings: fn('stream:setStrings'),
       onEvent: on('stream'),
       onStatus: on('streamStatus'),
-      onSettings: on('streamSettings')
+      onSettings: on('streamSettings'),
+      tiktok: {
+        settings: fn('stream:tiktokSettings'),
+        setSettings: fn('stream:tiktokSetSettings'),
+        connect: fn('stream:tiktokConnect'),
+        showPage: fn('stream:tiktokShowPage'),
+        mock: fn('stream:tiktokMock'),
+        testRule: fn('stream:tiktokTestRule'),
+        log: fn('stream:tiktokLog'),
+        goals: fn('stream:tiktokGoals'),
+        resetGoal: fn('stream:tiktokResetGoal'),
+        clearQueue: fn('stream:tiktokClearQueue'),
+        pause: fn('stream:tiktokPause'),
+        targets: fn('stream:tiktokTargets'),
+        queue: fn('stream:tiktokQueue'),
+        onSettings: on('tiktokSettings'),
+        onLog: on('tiktokLog'),
+        onGoals: on('tiktokGoals'),
+        onQueue: on('tiktokQueue')
+      }
     },
     clips: {
       settings: fn('clips:settings'),

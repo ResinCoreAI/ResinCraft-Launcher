@@ -796,7 +796,7 @@ fn build_args(inst: &Instance, settings: &Settings, p: &Prepared, auth: &LaunchA
     if settings.friends_offline && !matches!(target, Some(Target::Server(_))) {
         args.push(crate::friends::offline::agent_argument()?);
     }
-    if super::livemods::wanted(inst, settings) {
+    if super::livemods::wanted(inst, settings) || super::livemods::stream_wanted(inst, settings) {
         args.push(super::livemods::agent_argument()?);
         args.extend(super::livemods::enhanced_argument(std::path::Path::new(&p.java)));
     }
@@ -1419,6 +1419,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     super::rejoin::started(&run.run_id, id);
     if super::livemods::wanted(&inst, settings) {
         super::livemods::started(&run.run_id, id, super::livemods::mixins_wanted(&inst, settings));
+    } else if super::livemods::stream_wanted(&inst, settings) {
+        super::livemods::started_for_stream(&run.run_id);
     }
 
     // Readers: stdout as-is, stderr with "info" promoted to "warn".

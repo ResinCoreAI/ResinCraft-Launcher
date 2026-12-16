@@ -221,3 +221,217 @@ html.stream-mode #root {
 .chip.beta {
   color: var(--warning);
 }
+
+/* TikTok actions' goals on the panel (StreamPanel.tsx GoalBars) */
+.stream-goals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.stream-goal {
+  background: rgba(24, 24, 27, var(--stream-o, 0.85));
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: #ececee;
+}
+.stream-goal .top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stream-goal .bar,
+.tt-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  margin-top: 4px;
+  overflow: hidden;
+}
+.stream-goal .bar > div,
+.tt-bar > div {
+  height: 100%;
+  background: #25f4ee;
+  transition: width 0.4s;
+}
+.stream-alert.tiktok {
+  border-left-color: #25f4ee;
+}
+
+/* Settings → Streaming → TikTok actions (TikTokActions.tsx) */
+.tt-h {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+  text-transform: none;
+}
+/* A select at the end of a setting row: as wide as its words, like the other settings' pickers. */
+.tt-pick {
+  flex: none;
+  width: auto;
+  max-width: 280px;
+}
+.tt-user {
+  width: 200px;
+}
+.tt-num {
+  width: 96px;
+}
+.tt-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: flex-end;
+}
+.tt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+  min-width: 120px;
+}
+.tt-field.wide {
+  flex: 1 1 260px;
+}
+.tt-field .input.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.tt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  min-height: 32px;
+}
+.tt-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.tt-editor h4 {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.tt-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-actions li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.tt-actions li .tt-fields {
+  flex: 1;
+}
+.tt-row-tools {
+  display: flex;
+  gap: 2px;
+}
+.tt-placeholders code {
+  margin: 0 3px;
+  font-size: 11px;
+}
+.tt-editor-buttons {
+  gap: 8px;
+}
+.tt-rule {
+  gap: 12px;
+}
+.tt-rule .text {
+  flex: 1;
+  min-width: 0;
+}
+.tt-rule.off .text {
+  opacity: 0.55;
+}
+.tt-goal-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tt-goal-progress .tt-bar {
+  flex: 1;
+  margin: 0;
+}
+.tt-mocks {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tt-allow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.tt-allow .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.tt-chip-x {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  padding: 0;
+  cursor: pointer;
+}
+.tt-chip-x svg {
+  width: 12px;
+  height: 12px;
+}
+.tt-allow-add {
+  width: 160px;
+}
+.tt-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+.tt-log li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+.tt-log time {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.tt-log code {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.tt-log li.failed span:last-of-type,
+.tt-log li.blocked span:last-of-type {
+  color: var(--danger);
+}
+.tt-log li.dropped span:last-of-type,
+.tt-log li.paused span:last-of-type {
+  color: var(--warning);
+}

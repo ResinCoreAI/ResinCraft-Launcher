@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': '直播',
-  'stream.lead': '直播时把 Twitch 和 YouTube 的聊天与提醒显示在游戏上方，也能显示在 OBS 中。',
+  'stream.lead': '直播时把 Twitch、YouTube 和 TikTok 的聊天与提醒显示在游戏上方，也能显示在 OBS 中。',
   'stream.enabled': '直播聊天和提醒',
   'stream.enabledHint': 'ResinCraft 运行时连接下面的账户。关闭后不会连接，也不会显示任何内容。',
   'stream.connect': '连接',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': '直播中',
   'stream.state.waiting': '等待你开播',
   'stream.state.quota': '今天的聊天检查次数已用完',
+  'stream.state.check': 'TikTok 需要验证',
   'stream.quota': '今天已检查聊天 {used}/{budget} 次',
   'stream.show.chat': '聊天',
   'stream.show.follows': '关注和订阅',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': '重新打开登录页面',
   'stream.youtube.hint': '只在你直播时读取聊天。所有主播共用 YouTube 的每日上限，所以聊天每隔几秒才到一次。',
   'stream.tiktok.beta': '测试版：可能随时失效',
-  'stream.tiktok.later': '以后支持',
-  'stream.tiktok.laterHint': 'TikTok 没有用于 LIVE 聊天的公开 API。要读取聊天，需要一个由他人运营的签名服务，所以暂不支持。',
 
   'stream.panel.title': '屏幕显示',
   'stream.panel.enabled': '游戏上方的面板',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user} 发送了超级留言',
   'stream.alert.supersticker': '{user} 发送了超级贴纸',
   'stream.alert.gift': '{user} 送出了礼物',
+  'stream.alert.share': '{user} 分享了 LIVE',
+  'stream.alert.giftTiktok': { other: '{user} 送出了 {count} 个 {gift}' },
+  'stream.alert.goal': '目标达成：{name}',
   'stream.alert.raid': { other: '{user} 带着 {count} 名观众来突袭' },
 
   'stream.err.noTwitch': '此版本的 ResinCraft 不包含 Twitch 应用。',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'ResinCraft 今天的 YouTube 每日上限已用完。聊天明天恢复。',
   'stream.err.tooMany': '登录次数太多。请稍后再试。',
   'stream.err.unknownPlatform': '未知平台。',
+  'stream.err.tiktokName': '这不是 TikTok 用户名。请使用 @ 后面的名字，例如 @puirkle。',
+  'stream.err.tiktokEvent': '这不是 TikTok 事件。',
+  'stream.err.tiktokClosed': 'TikTok 页面已关闭。请断开后重新连接，才能读取你的 LIVE。',
+  'stream.err.tiktokDesktop': 'TikTok LIVE 只能在桌面版启动器中使用。',
 
   'servers.admin.nav.stream': '直播',
   'servers.admin.stream.lead': '所有主播的 YouTube 聊天检查共用一份 Google API 配额。每个账户有每日预算，中继会告诉启动器两次检查之间要等多久。',

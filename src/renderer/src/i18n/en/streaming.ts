@@ -3,7 +3,7 @@
 // (pages/StreamPanel.tsx), the OBS page's alerts (sent to the engine, src-tauri/src/stream/obs.rs) and Admin → Streaming.
 export default {
   'stream.nav': 'Streaming',
-  'stream.lead': 'Show your Twitch and YouTube chat and alerts on top of the game while you stream, and in OBS.',
+  'stream.lead': 'Show your Twitch, YouTube and TikTok chat and alerts on top of the game while you stream, and in OBS.',
   'stream.enabled': 'Stream chat and alerts',
   'stream.enabledHint': 'Connects the accounts below while ResinCraft runs. Off: nothing connects and nothing shows.',
   'stream.connect': 'Connect',
@@ -16,6 +16,7 @@ export default {
   'stream.state.live': 'Live',
   'stream.state.waiting': 'Waiting for you to go live',
   'stream.state.quota': 'Today’s chat checks are used up',
+  'stream.state.check': 'TikTok wants a check',
   'stream.quota': '{used} of {budget} chat checks today',
   'stream.show.chat': 'Chat',
   'stream.show.follows': 'Follows and subs',
@@ -34,8 +35,6 @@ export default {
   'stream.youtube.openAgain': 'Open the sign-in page again',
   'stream.youtube.hint': 'Chat is read while you’re live. All streamers share YouTube’s daily limit, so chat arrives every few seconds.',
   'stream.tiktok.beta': 'Beta: may stop working',
-  'stream.tiktok.later': 'Coming later',
-  'stream.tiktok.laterHint': 'TikTok has no public API for LIVE chat. Reading it would need a signing service run by someone else, so it isn’t available yet.',
 
   'stream.panel.title': 'On screen',
   'stream.panel.enabled': 'Panel over the game',
@@ -86,6 +85,9 @@ export default {
   'stream.alert.superchat': '{user} sent a Super Chat',
   'stream.alert.supersticker': '{user} sent a Super Sticker',
   'stream.alert.gift': '{user} sent a gift',
+  'stream.alert.share': '{user} shared the LIVE',
+  'stream.alert.giftTiktok': { one: '{user} sent {gift}', other: '{user} sent {count} × {gift}' },
+  'stream.alert.goal': 'Goal reached: {name}',
   'stream.alert.raid': { one: '{user} is raiding with {count} viewer', other: '{user} is raiding with {count} viewers' },
 
   'stream.err.noTwitch': 'This build of ResinCraft has no Twitch app.',
@@ -99,6 +101,10 @@ export default {
   'stream.err.quota': 'YouTube’s daily limit for ResinCraft is used up. Chat comes back tomorrow.',
   'stream.err.tooMany': 'Too many sign-ins. Try again later.',
   'stream.err.unknownPlatform': 'Unknown platform.',
+  'stream.err.tiktokName': 'That isn’t a TikTok username. Use the name after the @, like @puirkle.',
+  'stream.err.tiktokEvent': 'That isn’t a TikTok event.',
+  'stream.err.tiktokClosed': 'TikTok’s page was closed. Disconnect and connect again to read your LIVE.',
+  'stream.err.tiktokDesktop': 'TikTok LIVE works in the desktop launcher only.',
 
   'servers.admin.nav.stream': 'Streaming',
   'servers.admin.stream.lead': 'Streamers’ YouTube chat checks share one Google API quota. Each account gets a daily budget, and the relay tells launchers how long to wait between checks.',

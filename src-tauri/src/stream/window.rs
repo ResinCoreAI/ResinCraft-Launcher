@@ -122,8 +122,9 @@ fn track() {
         if games_checked.elapsed() >= Duration::from_secs(2) || DIRTY.load(Ordering::SeqCst) {
             games_checked = Instant::now();
             any_game = wanted(&s);
+            // TikTok actions' pause key works with the panel off too.
             #[cfg(windows)]
-            win::refresh_games(any_game);
+            win::refresh_games(any_game || (s.enabled && crate::stream::tiktok::settings_now().actions && !crate::game::launch::game_processes().is_empty()));
         }
         if !any_game {
             if let Some(w) = app.get_webview_window(LABEL) {
@@ -213,7 +214,9 @@ mod win {
     /// The running games' processes (a wrapper's Java included), read every 2 seconds by the panel's loop.
     static GAMES: Mutex<Vec<u32>> = Mutex::new(Vec::new());
     static KEY: Mutex<Option<Hotkey>> = Mutex::new(None);
-    /// The hotkey's key is held: its repeats and its release go nowhere.
+    /// TikTok actions' pause hotkey (while actions are on).
+    static PAUSE: Mutex<Option<Hotkey>> = Mutex::new(None);
+    /// A hotkey's key is held: its repeats and its release go nowhere.
     static HELD: AtomicBool = AtomicBool::new(false);
     /// The hook's thread, while the hook is in.
     static THREAD: AtomicU32 = AtomicU32::new(0);
@@ -229,6 +232,8 @@ mod win {
         *GAMES.lock().unwrap() = pids;
         let s = super::settings_now();
         *KEY.lock().unwrap() = parse(&s.panel.key);
+        let t = crate::stream::tiktok::settings_now();
+        *PAUSE.lock().unwrap() = if s.enabled && t.actions { parse(&t.pause_key) } else { None };
     }
 
     /// The game's visible rect when one of the running games is the window in front.
@@ -264,7 +269,7 @@ mod win {
     }
 
     fn needed() -> bool {
-        !GAMES.lock().unwrap().is_empty() && KEY.lock().unwrap().is_some()
+        !GAMES.lock().unwrap().is_empty() && (KEY.lock().unwrap().is_some() || PAUSE.lock().unwrap().is_some())
     }
 
     /// The hotkey's thread: a low-level keyboard hook only while a game runs (and the panel has a hotkey).
@@ -310,13 +315,15 @@ mod win {
         held(VK_CONTROL.0) == key.ctrl && held(VK_SHIFT.0) == key.shift && held(VK_MENU.0) == key.alt
     }
 
-    /// Only the panel's hotkey, only with a game in front; quick, since Windows drops a slow hook.
+    /// Only the panel's hotkey and TikTok actions' pause key, only with a game in front; quick, since Windows drops a
+    /// slow hook.
     unsafe extern "system" fn on_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code == HC_ACTION as i32 {
             // Safety: for WH_KEYBOARD_LL, lparam points at a KBDLLHOOKSTRUCT for the call's duration.
             let k = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-            let key = *KEY.lock().unwrap();
-            if let Some(key) = key.filter(|key| key.vk == k.vkCode) {
+            let panel = (*KEY.lock().unwrap()).filter(|key| key.vk == k.vkCode).map(|key| (key, false));
+            let pause = (*PAUSE.lock().unwrap()).filter(|key| key.vk == k.vkCode).map(|key| (key, true));
+            if let Some((key, is_pause)) = panel.filter(|(key, _)| modifiers_match(*key)).or(pause.filter(|(key, _)| modifiers_match(*key))).or(panel).or(pause) {
                 let down = matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
                 if !down {
                     if HELD.swap(false, Ordering::SeqCst) {
@@ -326,7 +333,11 @@ mod win {
                     return LRESULT(1);
                 } else if modifiers_match(key) && front_game().is_some() {
                     HELD.store(true, Ordering::SeqCst);
-                    HIDDEN.fetch_xor(true, Ordering::SeqCst);
+                    if is_pause {
+                        crate::stream::tiktok::toggle_pause();
+                    } else {
+                        HIDDEN.fetch_xor(true, Ordering::SeqCst);
+                    }
                     return LRESULT(1);
                 }
             }

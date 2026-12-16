@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': 'Streaming',
-  'stream.lead': "Pokazuj czat i alerty z Twitcha i YouTube'a nad grą podczas streamu, a także w OBS.",
+  'stream.lead': "Pokazuj czat i alerty z Twitcha, YouTube'a i TikToka nad grą podczas streamu, a także w OBS.",
   'stream.enabled': 'Czat i alerty streamu',
   'stream.enabledHint': 'Łączy poniższe konta, gdy ResinCraft działa. Wyłączone: nic się nie łączy i nic się nie wyświetla.',
   'stream.connect': 'Połącz',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': 'Na żywo',
   'stream.state.waiting': 'Czekam, aż zaczniesz stream',
   'stream.state.quota': 'Dzisiejszy limit sprawdzeń czatu się wyczerpał',
+  'stream.state.check': 'TikTok prosi o weryfikację',
   'stream.quota': '{used} z {budget} sprawdzeń czatu dzisiaj',
   'stream.show.chat': 'Czat',
   'stream.show.follows': 'Obserwacje i suby',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': 'Otwórz stronę logowania ponownie',
   'stream.youtube.hint': "Czat jest czytany, gdy nadajesz na żywo. Wszyscy streamerzy dzielą dzienny limit YouTube'a, więc czat przychodzi co kilka sekund.",
   'stream.tiktok.beta': 'Beta: może przestać działać',
-  'stream.tiktok.later': 'Wkrótce',
-  'stream.tiktok.laterHint': 'TikTok nie ma publicznego API do czatu LIVE. Czytanie go wymagałoby usługi podpisującej prowadzonej przez kogoś innego, więc na razie to niedostępne.',
 
   'stream.panel.title': 'Na ekranie',
   'stream.panel.enabled': 'Panel nad grą',
@@ -112,6 +111,14 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user} wysyła Super Chat',
   'stream.alert.supersticker': '{user} wysyła Super Sticker',
   'stream.alert.gift': '{user} wysyła prezent',
+  'stream.alert.share': '{user} udostępnia LIVE',
+  'stream.alert.giftTiktok': {
+    one: '{user} wysyła {gift}',
+    few: '{user} wysyła {count} × {gift}',
+    many: '{user} wysyła {count} × {gift}',
+    other: '{user} wysyła {count} × {gift}'
+  },
+  'stream.alert.goal': 'Cel osiągnięty: {name}',
   'stream.alert.raid': {
     one: '{user} robi najazd z {count} widzem',
     few: '{user} robi najazd z {count} widzami',
@@ -130,6 +137,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': "Dzienny limit YouTube'a dla ResinCraft się wyczerpał. Czat wróci jutro.",
   'stream.err.tooMany': 'Zbyt wiele logowań. Spróbuj później.',
   'stream.err.unknownPlatform': 'Nieznana platforma.',
+  'stream.err.tiktokName': 'To nie jest nazwa użytkownika TikToka. Użyj nazwy po @, np. @puirkle.',
+  'stream.err.tiktokEvent': 'To nie jest zdarzenie TikToka.',
+  'stream.err.tiktokClosed': 'Strona TikToka została zamknięta. Rozłącz i połącz ponownie, żeby czytać swój LIVE.',
+  'stream.err.tiktokDesktop': 'TikTok LIVE działa tylko w launcherze na komputer.',
 
   'servers.admin.nav.stream': 'Streaming',
   'servers.admin.stream.lead': 'Sprawdzanie czatu YouTube przez streamerów korzysta ze wspólnego limitu Google API. Każde konto ma dzienny budżet, a przekaźnik mówi launcherom, ile czekać między sprawdzeniami.',

@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': 'Yayın',
-  'stream.lead': 'Yayındayken Twitch ve YouTube sohbetini ve bildirimlerini oyunun üstünde, ayrıca OBS’te göster.',
+  'stream.lead': 'Yayındayken Twitch, YouTube ve TikTok sohbetini ve bildirimlerini oyunun üstünde, ayrıca OBS’te göster.',
   'stream.enabled': 'Yayın sohbeti ve bildirimleri',
   'stream.enabledHint': 'ResinCraft açıkken aşağıdaki hesapları bağlar. Kapalı: hiçbir şey bağlanmaz, hiçbir şey görünmez.',
   'stream.connect': 'Bağla',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': 'Canlı',
   'stream.state.waiting': 'Yayına başlamanı bekliyor',
   'stream.state.quota': 'Bugünkü sohbet kontrolleri bitti',
+  'stream.state.check': 'TikTok bir doğrulama istiyor',
   'stream.quota': 'Bugün {used}/{budget} sohbet kontrolü',
   'stream.show.chat': 'Sohbet',
   'stream.show.follows': 'Takipler ve abonelikler',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': 'Giriş sayfasını yeniden aç',
   'stream.youtube.hint': 'Sohbet sen canlıdayken okunur. Tüm yayıncılar YouTube’un günlük sınırını paylaşır, bu yüzden sohbet birkaç saniyede bir gelir.',
   'stream.tiktok.beta': 'Beta: çalışmayı bırakabilir',
-  'stream.tiktok.later': 'Yakında',
-  'stream.tiktok.laterHint': 'TikTok’un LIVE sohbeti için herkese açık bir API’si yok. Okumak için başkasının işlettiği bir imzalama hizmeti gerekir, bu yüzden henüz yok.',
 
   'stream.panel.title': 'Ekranda',
   'stream.panel.enabled': 'Oyunun üstünde panel',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user} bir Super Chat gönderdi',
   'stream.alert.supersticker': '{user} bir Super Sticker gönderdi',
   'stream.alert.gift': '{user} bir hediye gönderdi',
+  'stream.alert.share': '{user} LIVE’ı paylaştı',
+  'stream.alert.giftTiktok': { one: '{user} {gift} gönderdi', other: '{user} {count} × {gift} gönderdi' },
+  'stream.alert.goal': 'Hedefe ulaşıldı: {name}',
   'stream.alert.raid': { one: '{user} {count} izleyiciyle baskın yapıyor', other: '{user} {count} izleyiciyle baskın yapıyor' },
 
   'stream.err.noTwitch': 'Bu ResinCraft sürümünde Twitch uygulaması yok.',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'YouTube’un ResinCraft için günlük sınırı doldu. Sohbet yarın geri gelir.',
   'stream.err.tooMany': 'Çok fazla giriş denemesi. Daha sonra tekrar dene.',
   'stream.err.unknownPlatform': 'Bilinmeyen platform.',
+  'stream.err.tiktokName': 'Bu bir TikTok kullanıcı adı değil. @ işaretinden sonraki adı kullan, örneğin @puirkle.',
+  'stream.err.tiktokEvent': 'Bu bir TikTok olayı değil.',
+  'stream.err.tiktokClosed': 'TikTok’un sayfası kapatıldı. LIVE’ını okumak için bağlantıyı kesip yeniden bağla.',
+  'stream.err.tiktokDesktop': 'TikTok LIVE yalnızca masaüstü başlatıcıda çalışır.',
 
   'servers.admin.nav.stream': 'Yayın',
   'servers.admin.stream.lead': 'Yayıncıların YouTube sohbet kontrolleri tek bir Google API kotasını paylaşır. Her hesabın günlük bir bütçesi vardır ve röle, başlatıcılara kontroller arasında ne kadar bekleyeceklerini söyler.',

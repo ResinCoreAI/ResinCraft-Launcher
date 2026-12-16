@@ -148,6 +148,8 @@ public final class Agent {
         ClassLoader neo = Neo.game();
         // A command in the open world, for the launcher's checks (World.command).
         if (f[1].equals("command")) return World.command(neo != null ? neo : knot(), f[2]);
+        // A TikTok action's command (stream/tiktok in the launcher, which checked it against the streamer's allow-list).
+        if (f[1].equals("stream")) return World.stream(neo != null ? neo : knot(), f[2]);
         World.asked();
         // Several mods and packs at once: their reloads wait for the flush, which does each once (World.hold).
         if (f[1].equals("hold") || f[1].equals("flush") || f[1].equals("packs")) {

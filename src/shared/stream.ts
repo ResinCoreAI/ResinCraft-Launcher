@@ -5,7 +5,25 @@ export type StreamPlatform = 'twitch' | 'youtube' | 'tiktok'
 export type StreamCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 /** Which settings switch an event kind belongs to. */
 export type StreamGroup = 'chat' | 'follows' | 'gifts' | 'raids'
-export type StreamKind = 'chat' | 'follow' | 'sub' | 'resub' | 'giftsub' | 'member' | 'milestone' | 'bits' | 'superchat' | 'supersticker' | 'gift' | 'raid'
+export type StreamKind =
+  | 'chat'
+  | 'follow'
+  | 'sub'
+  | 'resub'
+  | 'giftsub'
+  | 'member'
+  | 'milestone'
+  | 'bits'
+  | 'superchat'
+  | 'supersticker'
+  | 'gift'
+  | 'raid'
+  /** TikTok. */
+  | 'share'
+  /** A TikTok action's own alert: its words are `text`. */
+  | 'custom'
+  /** A TikTok goal reached: its name is `text`. */
+  | 'goal'
 
 /** Which of a platform's events show. */
 export interface StreamShows {
@@ -64,9 +82,9 @@ export interface StreamEvent {
   user: string
   color?: string
   text?: string
-  /** As the platform shows it: "$5.00", "500". */
+  /** As the platform shows it: "$5.00", "500"; a TikTok gift's name. */
   amount?: string
-  /** Gifted subs or memberships, bits, raiders. */
+  /** Gifted subs or memberships, bits, raiders, a TikTok gift's count. */
   count?: number
   /** A resub's or milestone's months. */
   months?: number
@@ -84,7 +102,8 @@ export interface StreamPlatformStatus {
   available: boolean
   connected: boolean
   user: string | null
-  state: 'off' | 'connecting' | 'live' | 'waiting' | 'quota' | 'error'
+  /** TikTok's "check": its page wants a check or a sign-in the streamer has to do (Show TikTok's page). */
+  state: 'off' | 'connecting' | 'live' | 'waiting' | 'quota' | 'error' | 'check'
   /** A `stream.err.<code>` key, or the platform's own words. */
   error: string | null
   /** YouTube: polls this account used today, of its budget. */
@@ -132,4 +151,152 @@ export interface StreamApi {
   onEvent(cb: (e: StreamEvent) => void): () => void
   onStatus(cb: (s: StreamStatus) => void): () => void
   onSettings(cb: (s: StreamSettings) => void): () => void
+  /** TikTok LIVE (beta) and TikTok actions. */
+  tiktok: TikTokApi
+}
+
+// ---------- TikTok actions (src-tauri/src/stream/tiktok) ----------
+
+export type TikTokMatch = 'contains' | 'starts' | 'exact'
+export type TikTokWho = 'anyone' | 'followers' | 'subscribers' | 'moderators'
+export type TikTokCounts = 'likes' | 'coins' | 'gifts' | 'follows' | 'shares' | 'subscribes' | 'nothing'
+
+/** Which events a rule takes. */
+export type TikTokTrigger =
+  /** `gift` "" is any gift; `minCoins` is the event's whole value (coins × count). */
+  | { type: 'gift'; gift: string; minCount: number; minCoins: number }
+  /** Every `every` likes (the rest carries over). */
+  | { type: 'likes'; every: number }
+  | { type: 'follow' }
+  | { type: 'share' }
+  | { type: 'subscribe' }
+  | { type: 'join' }
+  /** `text` "" is any message. */
+  | { type: 'chat'; mode: TikTokMatch; text: string }
+  | { type: 'goal'; goal: string }
+export type TikTokTriggerType = TikTokTrigger['type']
+
+/** One thing a rule does. Text takes placeholders: {user} {nickname} {message} {gift} {count} {coins} {total} {likes}. */
+export type TikTokAction =
+  | { type: 'command'; command: string }
+  | { type: 'summon'; mob: string; count: number }
+  | { type: 'give'; item: string; count: number }
+  | { type: 'effect'; effect: string; seconds: number; level: number }
+  | { type: 'weather'; weather: 'clear' | 'rain' | 'thunder' }
+  | { type: 'time'; time: 'day' | 'noon' | 'night' | 'midnight' }
+  | { type: 'sound'; sound: string }
+  | { type: 'title'; title: string; subtitle: string }
+  | { type: 'message'; text: string }
+  | { type: 'particle'; particle: string }
+  | { type: 'alert'; text: string }
+  | { type: 'goal'; goal: string; add: number }
+  | { type: 'wait'; seconds: number }
+export type TikTokActionType = TikTokAction['type']
+
+export interface TikTokRule {
+  id: string
+  name: string
+  enabled: boolean
+  trigger: TikTokTrigger
+  who: TikTokWho
+  /** Seconds before the rule runs again. */
+  cooldown: number
+  /** Seconds before the same viewer can set it off again. */
+  userCooldown: number
+  /** Once per gift in a combo / per `every` likes, at most `maxRepeats`. */
+  repeat: boolean
+  maxRepeats: number
+  actions: TikTokAction[]
+}
+
+export interface TikTokGoal {
+  id: string
+  name: string
+  counts: TikTokCounts
+  target: number
+  /** Starts over when reached. */
+  again: boolean
+  /** On the panel and the OBS page. */
+  show: boolean
+}
+
+export interface TikTokSettings {
+  /** The @username, lowercase without the @; "" when not connected. */
+  username: string
+  actions: boolean
+  paused: boolean
+  /** "off" | "game" | "server:<id>" */
+  target: string
+  /** The Minecraft name commands run as; "" for the account the game runs with. */
+  player: string
+  perMinute: number
+  queue: number
+  allow: string[]
+  pauseKey: string
+  rules: TikTokRule[]
+  goals: TikTokGoal[]
+}
+
+export type TikTokSettingsPatch = Partial<TikTokSettings>
+
+export interface TikTokGoalView {
+  id: string
+  name: string
+  value: number
+  target: number
+  show: boolean
+}
+
+export interface TikTokLog {
+  at: number
+  kind: 'ran' | 'failed' | 'blocked' | 'cooldown' | 'userCooldown' | 'dropped' | 'paused' | 'resumed' | 'cleared'
+  rule: string
+  by: string
+  /** A failure's reason ("no-world", "no-game", "server-off", "no-target"), a blocked command, a count cleared. */
+  detail: string
+  count: number
+}
+
+export interface TikTokTarget {
+  /** "game" | "server:<id>" */
+  id: string
+  name: string
+  running: boolean
+}
+
+/** A mock TikTok event (Settings' test buttons): the same shape the page sends. */
+export interface TikTokMockEvent {
+  type: 'chat' | 'gift' | 'like' | 'follow' | 'share' | 'subscribe' | 'join'
+  user: string
+  nickname?: string
+  text?: string
+  gift?: string
+  count?: number
+  coins?: number
+  follower?: boolean
+  subscriber?: boolean
+  moderator?: boolean
+}
+
+export interface TikTokApi {
+  settings(): Promise<TikTokSettings>
+  setSettings(patch: TikTokSettingsPatch): Promise<TikTokSettings>
+  /** Connects @username (a link works too); errors are stream.err keys. */
+  connect(username: string): Promise<StreamStatus>
+  /** Brings TikTok's page on screen (a check, a sign-in) or back off-screen. */
+  showPage(on: boolean): Promise<boolean>
+  mock(e: TikTokMockEvent): Promise<void>
+  /** Runs a rule (saved or not) once with a made-up event that fits it. */
+  testRule(rule: TikTokRule): Promise<void>
+  log(): Promise<TikTokLog[]>
+  goals(): Promise<TikTokGoalView[]>
+  resetGoal(id: string): Promise<TikTokGoalView[]>
+  clearQueue(): Promise<void>
+  pause(on: boolean): Promise<TikTokSettings>
+  targets(): Promise<TikTokTarget[]>
+  queue(): Promise<number>
+  onSettings(cb: (s: TikTokSettings) => void): () => void
+  onLog(cb: (l: TikTokLog) => void): () => void
+  onGoals(cb: (g: TikTokGoalView[]) => void): () => void
+  onQueue(cb: (n: number) => void): () => void
 }

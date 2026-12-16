@@ -101,6 +101,48 @@ pub fn wanted(inst: &Instance, settings: &Settings) -> bool {
     inst.live_mods.unwrap_or(settings.live_mods) && supported(inst.loader, &inst.mc_version)
 }
 
+/// Whether this launch gets the agent only for a streamer's TikTok actions (Settings → Streaming → TikTok actions,
+/// target "this game"): live mods are off, but the agent's command request is how an action reaches the open world.
+/// Such a run's port stays out of every live-mods path (`port`), so its mods never change live.
+pub fn stream_wanted(inst: &Instance, settings: &Settings) -> bool {
+    !wanted(inst, settings) && supported(inst.loader, &inst.mc_version) && crate::stream::tiktok::wants_game_agent()
+}
+
+/// Runs whose agent is only there for TikTok actions (`stream_wanted`).
+static STREAM_ONLY: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+/// A game started with the agent for TikTok actions only.
+pub fn started_for_stream(run_id: &str) {
+    STREAM_ONLY.lock().unwrap().get_or_insert_with(HashSet::new).insert(run_id.to_string());
+}
+
+fn stream_only(run_id: &str) -> bool {
+    STREAM_ONLY.lock().unwrap().as_ref().is_some_and(|s| s.contains(run_id))
+}
+
+/// Runs one TikTok action's command in the open world of a running game with the agent, as the world's console does.
+/// The caller (stream/tiktok) has checked it against the streamer's allow-list. Ok when a game took it; Err with
+/// "no-game" (no game with the agent runs) or "no-world" (none has a world of its own open: the title screen, or
+/// someone else's server).
+pub async fn stream_command(text: &str) -> Result<(), String> {
+    if text.is_empty() || text.contains(['\n', '\r', '\t']) {
+        return Err("bad-request".into());
+    }
+    let all: Vec<u16> = ports(|m| m.values().copied().collect());
+    if all.is_empty() {
+        return Err("no-game".into());
+    }
+    let mut why = String::from("no-world");
+    for p in all {
+        match ask(p, &["stream", text]).await {
+            Ok(a) if a == "ok" => return Ok(()),
+            Ok(a) => why = a.trim_start_matches("fail\t").to_string(),
+            Err(e) => why = e.to_string(),
+        }
+    }
+    Err(why)
+}
+
 /// Whether this launch also gets live mixin mods (beta; the instance's own choice, else Settings): it runs on a
 /// JetBrains Runtime.
 pub fn mixins_wanted(inst: &Instance, settings: &Settings) -> bool {
@@ -241,13 +283,20 @@ fn port_in(text: &str) -> Option<u16> {
 
 pub fn exited(run_id: &str) {
     ports(|m| m.remove(run_id));
+    if let Some(runs) = STREAM_ONLY.lock().unwrap().as_mut() {
+        runs.remove(run_id);
+    }
     if let Some(runs) = MIXIN_RUNS.lock().unwrap().as_mut() {
         runs.remove(run_id);
     }
     metas(|m| m.remove(run_id));
 }
 
+/// The agent's port for live mods: none for a run that only has it for TikTok actions.
 fn port(run_id: &str) -> Option<u16> {
+    if stream_only(run_id) {
+        return None;
+    }
     ports(|m| m.get(run_id).copied())
 }
 

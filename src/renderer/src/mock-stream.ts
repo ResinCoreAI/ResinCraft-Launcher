@@ -3,6 +3,7 @@
 // alerts is on (Settings → Streaming), so the settings' preview and the panel (?stream) both move. Admin → Streaming's
 // relay side is `mockStreamAdmin`.
 import type { ResinApi, StreamEvent, StreamPlatform, StreamSettings, StreamStatus } from '@shared/types'
+import { hookTikTok, mockTikTok } from './mock-tiktok'
 
 type Cb<T> = (v: T) => void
 const listeners = { event: new Set<Cb<StreamEvent>>(), status: new Set<Cb<StreamStatus>>(), settings: new Set<Cb<StreamSettings>>() }
@@ -26,7 +27,7 @@ const off = (available: boolean) => ({ available, connected: false, user: null, 
 let status: StreamStatus = {
   twitch: { ...off(true), connected: true, user: 'Puirkle' },
   youtube: off(true),
-  tiktok: off(false),
+  tiktok: off(true),
   obsUrl: null,
   obsError: null,
   followsGame: true,
@@ -39,14 +40,15 @@ function setStatus(next: Partial<StreamStatus>) {
   const live = (p: 'twitch' | 'youtube') => (status[p].connected ? (settings.enabled ? 'live' : 'off') : 'off')
   status.twitch = { ...status.twitch, state: status.twitch.error ? 'error' : live('twitch') }
   status.youtube = { ...status.youtube, state: status.youtube.error ? 'error' : live('youtube'), quota: status.youtube.connected ? { used: 214, budget: 1800 } : null }
+  if (!settings.enabled && status.tiktok.connected) status.tiktok = { ...status.tiktok, state: 'off' }
   status.obsUrl = settings.enabled && settings.obs.enabled ? `http://127.0.0.1:47620/stream/${settings.obs.token}` : null
   listeners.status.forEach((cb) => cb(status))
 }
 
 function emit(e: StreamEvent, filtered = true) {
-  if (filtered) {
+  if (filtered && e.kind !== 'custom' && e.kind !== 'goal') {
     const s = settings[e.platform]
-    const group = e.kind === 'chat' ? 'chat' : ['follow', 'sub', 'resub', 'member', 'milestone'].includes(e.kind) ? 'follows' : e.kind === 'raid' ? 'raids' : 'gifts'
+    const group = e.kind === 'chat' ? 'chat' : ['follow', 'sub', 'resub', 'member', 'milestone', 'share'].includes(e.kind) ? 'follows' : e.kind === 'raid' ? 'raids' : 'gifts'
     if (!s[group]) return
   }
   recent.push(e)
@@ -83,6 +85,12 @@ function tick() {
   emit({ ...alerts[(n / 4) % alerts.length], id: `${id}-a`, at })
 }
 setInterval(tick, 3500)
+
+hookTikTok({
+  emit: (e) => emit(e),
+  status: () => status,
+  setTiktok: (p) => setStatus({ tiktok: { ...status.tiktok, ...p } })
+})
 
 function testEvents() {
   const at = Date.now()
@@ -124,7 +132,8 @@ export function mockStream(): Pick<ResinApi, 'stream'> {
       },
       cancelConnect: async () => {},
       disconnect: async (p: StreamPlatform) => {
-        if (p === 'twitch' || p === 'youtube') setStatus({ [p]: { ...status[p], connected: false, user: null, error: null } })
+        if (p === 'tiktok') await tiktok.setSettings({ username: '' })
+        setStatus({ [p]: { ...status[p], connected: false, user: null, error: null, state: 'off' } })
         return status
       },
       test: async () => testEvents(),
@@ -136,10 +145,13 @@ export function mockStream(): Pick<ResinApi, 'stream'> {
       setStrings: async () => {},
       onEvent: on(listeners.event),
       onStatus: on(listeners.status),
-      onSettings: on(listeners.settings)
+      onSettings: on(listeners.settings),
+      tiktok
     }
   }
 }
+
+const tiktok = mockTikTok()
 
 /** Admin → Streaming (`/api/stream-admin…` over adminCall), as the relay's stream.rs answers. */
 const admin = {

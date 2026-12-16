@@ -5,7 +5,7 @@
 //! it is off unless AI assistants are, and answers POSTs with a bearer token only). Two routes, both GET, both behind the
 //! random token: the page itself (HTML, CSS and JS in this file, nothing else to load) and its live feed as
 //! Server-Sent Events (`…/events`): the panel's settings, the alert strings in the launcher's language (the main window
-//! sends them, `stream:setStrings`), the recent events, then each new one.
+//! sends them, `stream:setStrings`), TikTok actions' goals, the recent events, then each new one.
 
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -30,7 +30,7 @@ static STATE: Mutex<(Option<String>, Option<String>)> = Mutex::new((None, None))
 static FEED: OnceLock<watch::Sender<Value>> = OnceLock::new();
 
 fn feed() -> &'static watch::Sender<Value> {
-    FEED.get_or_init(|| watch::channel(json!({ "panel": Value::Null, "strings": Value::Null })).0)
+    FEED.get_or_init(|| watch::channel(json!({ "panel": Value::Null, "strings": Value::Null, "goals": [] })).0)
 }
 
 pub fn new_token() -> String {
@@ -45,6 +45,18 @@ pub fn state() -> (Option<String>, Option<String>) {
 /// The panel's settings changed: open pages follow.
 pub fn settings_changed(s: &StreamSettings) {
     feed().send_modify(|v| v["panel"] = serde_json::to_value(&s.panel).unwrap_or(Value::Null));
+}
+
+/// TikTok actions' goals changed: open pages draw the ones that show.
+pub fn goals_changed(goals: &[super::tiktok::GoalView]) {
+    let v = serde_json::to_value(goals.iter().filter(|g| g.show).collect::<Vec<_>>()).unwrap_or(Value::Null);
+    feed().send_if_modified(|f| {
+        if f["goals"] == v {
+            return false;
+        }
+        f["goals"] = v;
+        true
+    });
 }
 
 /// The alert strings in the launcher's language: `{lang, messages: {key: string | {one, other…}}}`.
@@ -214,17 +226,20 @@ html,body{margin:0;background:transparent;color:var(--text);font:var(--fs)/1.4 "
 .badge{font-size:.75em;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:6px}
 .alert{background:var(--bg);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px 12px;animation:in .25s ease-out}
 .alert b{display:block}.alert .detail{color:var(--muted)}.alert .chip{float:right;color:var(--text);font-weight:600;margin-left:8px}
-.twitch.alert{border-left-color:#a970ff}.youtube.alert{border-left-color:#ff4e45}
+.twitch.alert{border-left-color:#a970ff}.youtube.alert{border-left-color:#ff4e45}.tiktok.alert{border-left-color:#25f4ee}
+#goals{display:flex;flex-direction:column;gap:6px}
+.goal{background:var(--bg);border-radius:8px;padding:6px 10px}.goal .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.goal .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:4px;overflow:hidden}.goal .fill{height:100%;background:#25f4ee;transition:width .4s}
 .gone{opacity:0;transition:opacity .4s}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style></head>
-<body><div id="wrap"><div id="alerts"></div><div id="chat"></div></div>
+<body><div id="wrap"><div id="goals"></div><div id="alerts"></div><div id="chat"></div></div>
 <script>
 'use strict'
 let panel = { chat: true, alerts: true, fontSize: 14, opacity: 0.85 }
 let strings = { lang: 'en', messages: {} }
 let plural = new Intl.PluralRules('en'), num = new Intl.NumberFormat('en')
-const chat = document.getElementById('chat'), alerts = document.getElementById('alerts')
+const chat = document.getElementById('chat'), alerts = document.getElementById('alerts'), goals = document.getElementById('goals')
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const fallback = { 'stream.anonymous': 'Anonymous', 'stream.tier': 'Tier {tier}' }
 function fmt(key, p) {
@@ -250,15 +265,27 @@ function line(e) {
   chat.append(d)
   while (chat.children.length > 60) chat.firstChild.remove()
 }
+function drawGoals(list) {
+  goals.replaceChildren(...(list || []).map((g) => {
+    const d = el('div', 'goal'), top = el('div', 'top'), bar = el('div', 'bar'), fill = el('div', 'fill')
+    top.append(el('span', null, g.name), el('span', null, num.format(g.value) + ' / ' + num.format(g.target)))
+    fill.style.width = Math.min(100, (g.value / Math.max(1, g.target)) * 100) + '%'
+    bar.append(fill)
+    d.append(top, bar)
+    return d
+  }))
+}
 function alertOf(e) {
-  const key = 'stream.alert.' + (e.kind === 'giftsub' && e.platform === 'youtube' ? 'giftmember' : e.kind)
+  const key = 'stream.alert.' + (e.kind === 'giftsub' && e.platform === 'youtube' ? 'giftmember' : e.kind === 'gift' && e.platform === 'tiktok' ? 'giftTiktok' : e.kind)
   const user = e.user || fmt('stream.anonymous', {})
   const count = e.count ?? e.months
   const a = el('div', 'alert ' + e.platform)
   const chip = e.amount && (e.kind === 'superchat' || e.kind === 'supersticker') ? e.amount : e.tier ? (/^[123]$/.test(e.tier) ? fmt('stream.tier', { tier: e.tier }) : e.tier === 'prime' ? 'Prime' : e.tier) : null
   if (chip) a.append(el('span', 'chip', chip))
-  a.append(el('b', null, fmt(key, { user, count, amount: e.amount })))
-  if (e.text) a.append(el('div', 'detail', e.text))
+  // A TikTok action's own alert says its words; a goal says its name.
+  const title = e.kind === 'custom' ? e.text : fmt(key, { user, count, amount: e.amount, gift: e.amount, name: e.text })
+  a.append(el('b', null, title || ''))
+  if (e.text && e.kind !== 'custom' && e.kind !== 'goal') a.append(el('div', 'detail', e.text))
   alerts.append(a)
   while (alerts.children.length > 3) alerts.firstChild.remove()
   setTimeout(() => { a.classList.add('gone'); setTimeout(() => a.remove(), 450) }, 8000)
@@ -273,6 +300,7 @@ function connect() {
     const v = JSON.parse(m.data)
     if (v.panel) panel = v.panel
     if (v.strings && v.strings.messages) { strings = v.strings; try { plural = new Intl.PluralRules(strings.lang); num = new Intl.NumberFormat(strings.lang) } catch {} }
+    drawGoals(v.goals)
     apply()
   })
   src.addEventListener('event', (m) => event(JSON.parse(m.data)))
