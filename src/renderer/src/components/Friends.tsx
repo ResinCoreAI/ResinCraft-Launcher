@@ -76,7 +76,7 @@ function InvitePanel({ state }: { state: FriendsState }) {
           <button className="btn primary sm" onClick={() => void copy(invite.code, t('friends.invite.copied'))}>
             <Copy /> {t('friends.invite.copy')}
           </button>
-          <button className="btn sm" title={t('links.friendHint')} onClick={() => void copy(friendLink(invite.code), t('links.copied'))}>
+          <button className="btn sm" title={t('links.friendHint')} onClick={() => void api.shareLinks.friendLink(invite.code).catch(() => friendLink(invite.code)).then((link) => copy(link, t('links.copied')))}>
             <Link2 /> {t('links.copyFriend')}
           </button>
           <button className="btn sm" onClick={() => void api.friends.stopInvite()}>

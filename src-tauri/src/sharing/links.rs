@@ -47,6 +47,29 @@ pub fn link(code: &str) -> Result<String> {
     Ok(link_for(crate::server::relay::settings().map(|s| s.domain).as_deref(), &code))
 }
 
+/// A friend's invite code as shown (friends/code.rs: groups of Crockford base32 with dashes), upper case, without
+/// spaces; None for anything else.
+fn friend_code(typed: &str) -> Option<String> {
+    let c: String = typed.chars().filter(|c| !c.is_whitespace()).map(|c| c.to_ascii_uppercase()).collect();
+    let letters = c.chars().filter(char::is_ascii_alphanumeric).count();
+    ((8..=120).contains(&letters) && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-')).then_some(c)
+}
+
+/// `shareLinks:friendLink`: a friend invite's link. On the relay's site (`/share/friend/<code>`, a page that opens
+/// ResinCraft or offers the download), so it works for friends who don't have ResinCraft yet; `resincraft://friend/…`
+/// without a relay.
+pub fn friend_link(code: &str) -> Result<String> {
+    let Some(code) = friend_code(code) else { bail!("That isn't an invite code.") };
+    Ok(friend_link_for(crate::server::relay::settings().map(|s| s.domain).as_deref(), &code))
+}
+
+fn friend_link_for(domain: Option<&str>, code: &str) -> String {
+    match domain {
+        Some(d) => format!("https://{d}/share/friend/{code}"),
+        None => format!("resincraft://friend/{code}"),
+    }
+}
+
 fn link_for(domain: Option<&str>, code: &str) -> String {
     match domain {
         Some(d) => format!("https://{d}/share/{}", show_code(code)),
@@ -77,6 +100,7 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
     match channel {
         "shareLinks:preview" => preview(&args.get::<String>(0)?).await,
         "shareLinks:link" => Ok(json!(link(&args.get::<String>(0)?)?)),
+        "shareLinks:friendLink" => Ok(json!(friend_link(&args.get::<String>(0)?)?)),
         _ => bail!("Unknown channel {channel}"),
     }
 }
@@ -84,6 +108,15 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn friend_links_go_to_the_relays_page() {
+        assert_eq!(friend_link_for(Some("rscraft.resincore.tech"), &friend_code(" 09x34-bkyjn-bfxmp ").unwrap()), "https://rscraft.resincore.tech/share/friend/09X34-BKYJN-BFXMP");
+        assert_eq!(friend_link_for(None, "09X34-BKYJN"), "resincraft://friend/09X34-BKYJN");
+        assert_eq!(friend_code("ABC"), None);
+        assert_eq!(friend_code("../../etc/passwd"), None);
+        assert_eq!(friend_code(&"A".repeat(121)), None);
+    }
 
     #[test]
     fn codes_as_typed_and_shown() {

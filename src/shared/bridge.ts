@@ -593,7 +593,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       changed: on('sharedInst:changed')
     },
     shareLocks: { list: fn('shareLocks:list'), set: fn('shareLocks:set') },
-    shareLinks: { preview: fn('shareLinks:preview'), link: fn('shareLinks:link') },
+    shareLinks: { preview: fn('shareLinks:preview'), link: fn('shareLinks:link'), friendLink: fn('shareLinks:friendLink') },
     capes: { mine: fn('capes:mine'), upload: fn('capes:upload'), rename: fn('capes:rename'), delete: fn('capes:delete'), wear: fn('capes:wear'), report: fn('capes:report') },
     ownerReports: { target: fn('ownerReports:target'), preview: fn('ownerReports:preview'), send: fn('ownerReports:send'), call: fn('ownerReports:call') },
     tray: { show: fn('tray:show'), onPlay: on('trayPlay') },

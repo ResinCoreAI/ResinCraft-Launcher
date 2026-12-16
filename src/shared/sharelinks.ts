@@ -27,4 +27,6 @@ export interface ShareLinksApi {
   preview(code: string): Promise<SharePreview | null>
   /** The link for a share code (on the relay's site). */
   link(code: string): Promise<string>
+  /** The link for a friend's invite code: the relay's page (Open in ResinCraft, or Download), else resincraft://friend/. */
+  friendLink(code: string): Promise<string>
 }

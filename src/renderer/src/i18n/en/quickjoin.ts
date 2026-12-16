@@ -60,6 +60,6 @@ export default {
   "links.unknown": "That ResinCraft link isn't one this version understands.",
   "links.copyJoin": "Copy invite link",
   "links.copyFriend": "Copy link",
-  "links.friendHint": "A link that opens ResinCraft with this code filled in. Anyone who has ResinCraft can click it.",
-  "links.copied": "Invite link copied. Anyone with ResinCraft can open it.",
+  "links.friendHint": "A link to a page that opens ResinCraft with this code filled in, or offers to download ResinCraft first.",
+  "links.copied": "Invite link copied. It opens ResinCraft, or offers to download it.",
 }

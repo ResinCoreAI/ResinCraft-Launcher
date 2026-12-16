@@ -81,6 +81,9 @@ export function mockShareLinks(api: () => Promise<ResinApi>): ShareLinksApi {
       const c = clean(code)
       if (c.length !== 8) throw new Error('A share code looks like S-ABCD-EF23.')
       return `https://rscraft.resincore.tech/share/${shown(c)}`
+    },
+    async friendLink(code) {
+      return `https://rscraft.resincore.tech/share/friend/${code.replace(/\s+/g, '').toUpperCase()}`
     }
   }
 }
