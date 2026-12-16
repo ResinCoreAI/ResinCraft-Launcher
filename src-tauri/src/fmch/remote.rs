@@ -21,8 +21,9 @@ use crate::core::paths;
 const API: &str = "https://api.modrinth.com/v2";
 const INSTALLED_FILE: &str = "fmch-addons.json";
 const SOFTWARE_FILE: &str = "fmch-software.json";
-/// A server whose software couldn't be read is asked again after this long.
-const RETRY_UNKNOWN: Duration = Duration::from_secs(10 * 60);
+/// A server whose software couldn't be read is asked again after this long, or as soon as its status changes (it has
+/// just started and written its log).
+const RETRY_UNKNOWN: Duration = Duration::from_secs(2 * 60);
 /// What was read is read again after this long (the player may change it on FMCH's site).
 const REFRESH_KNOWN_MS: i64 = 60 * 60 * 1000;
 
@@ -199,8 +200,8 @@ pub async fn detect<C: FmchClient>(c: &C, tok: &str, id: &str) -> Software {
     s
 }
 
-fn tried() -> &'static Mutex<HashMap<String, Instant>> {
-    static T: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
+fn tried() -> &'static Mutex<HashMap<String, (Instant, ServerStatus)>> {
+    static T: OnceLock<Mutex<HashMap<String, (Instant, ServerStatus)>>> = OnceLock::new();
     T.get_or_init(Default::default)
 }
 
@@ -216,9 +217,9 @@ pub async fn fill<C: FmchClient>(c: &C, tok: &str, servers: &mut [FmchServer]) {
     let now = now_ms();
     for s in servers.iter_mut().filter(|s| s.software.is_empty() && s.status != ServerStatus::Creating) {
         let stale = map.get(&s.id).is_none_or(|k| now - k.at > REFRESH_KNOWN_MS);
-        let due = tried().lock().unwrap().get(&s.id).is_none_or(|t| t.elapsed() > RETRY_UNKNOWN);
+        let due = tried().lock().unwrap().get(&s.id).is_none_or(|(t, st)| *st != s.status || t.elapsed() > RETRY_UNKNOWN);
         if stale && due {
-            tried().lock().unwrap().insert(s.id.clone(), Instant::now());
+            tried().lock().unwrap().insert(s.id.clone(), (Instant::now(), s.status));
             let found = detect(c, tok, &s.id).await;
             if !found.software.is_empty() {
                 map.insert(s.id.clone(), found);
