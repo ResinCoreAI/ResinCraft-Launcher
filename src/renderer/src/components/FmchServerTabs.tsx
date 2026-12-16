@@ -213,6 +213,7 @@ const PROPS = '/server.properties'
 export function FmchProperties({ s, power }: { s: FmchServer; power: boolean }) {
   const { toast } = useStore()
   const p = useFmchPower(s)
+  const { fail } = useFmch()
   const [saved, setSaved] = useState<string>()
   const [text, setText] = useState<string>()
   const [missing, setMissing] = useState(false)
@@ -236,10 +237,14 @@ export function FmchProperties({ s, power }: { s: FmchServer; power: boolean }) 
         setSaved('')
         setText('')
         setMissing(true)
-      } else setError(fmchMessage(e))
+      } else {
+        // Not offered (the link lacks the file scope) or banned: the tab goes grey instead.
+        if (isBanned(e) || isFmchCode(e, 'notAvailableYet')) fail(e)
+        setError(fmchMessage(e))
+      }
     }
     setEditorDirty(false)
-  }, [s.id])
+  }, [s.id, fail])
   useEffect(() => void load(), [load])
 
   const values = useMemo(() => propertyValues(text ?? ''), [text])
@@ -449,8 +454,9 @@ export function FmchPlayers({ s, command }: { s: FmchServer; command: boolean })
     } catch (e) {
       setEntries([])
       setLoadError(fmchMessage(e))
+      if (isBanned(e) || isFmchCode(e, 'notAvailableYet')) f.fail(e)
     }
-  }, [s.id, list.file, kind])
+  }, [s.id, list.file, kind, f.fail])
   useEffect(() => {
     setEntries(undefined)
     void load()

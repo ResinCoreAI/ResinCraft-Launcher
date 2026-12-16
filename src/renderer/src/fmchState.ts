@@ -57,6 +57,22 @@ const notYetFeature = (e: unknown) => {
   return m ? (m[1] ?? '') : undefined
 }
 
+/** What else stops working when FMCH refuses a feature: Players and Properties are built on the server's files (and
+ * Players on commands too), so a link without the file scope greys them with Files. */
+const BUILT_ON: Partial<Record<keyof FmchFeatures, (keyof FmchFeatures)[]>> = {
+  files: ['fileDelete', 'properties', 'players'],
+  command: ['players']
+}
+
+/** The notYet list after FMCH refused `feature` ('' for an answer that doesn't say which). */
+export function refuse(notYet: FmchFeatures, feature: string): FmchFeatures {
+  if (!feature) return notYet
+  const k = feature as keyof FmchFeatures
+  const off: Partial<Record<keyof FmchFeatures, boolean>> = { [k]: false }
+  for (const x of BUILT_ON[k] ?? []) off[x] = false
+  return { ...notYet, ...off }
+}
+
 /** Features newer than the relay's list: off until the relay says `true` (the older ones count as on when missing). */
 const NEWER: (keyof FmchFeatures)[] = ['players', 'properties', 'files', 'fileDelete']
 
@@ -106,7 +122,13 @@ export function useFmch() {
   const fail = useCallback(
     (e: unknown) => {
       const feature = notYetFeature(e)
-      if (feature) setFmch((x) => ({ notYet: { ...x.notYet, [feature]: false } }))
+      if (feature) {
+        // The tab or button goes grey, with the page's own line about grey ones: said once, not on every poll.
+        const known = state.notYet[feature as keyof FmchFeatures] === false
+        setFmch((x) => ({ notYet: refuse(x.notYet, feature) }))
+        if (!known) toast(fmchMessage(e), 'info')
+        return
+      }
       if (isBanned(e)) setFmch({ banned: true })
       else toast(fmchMessage(e), 'error')
     },

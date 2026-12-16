@@ -5,7 +5,7 @@
 // ?fmch=allfeatures for a relay where FMCH also offers the earn link, accounts for players and deleting files,
 // ?fmch=oldrelay for a relay from before files, properties and players (those tabs grey out), ?fmch=linked for an
 // account linked from the start with a few servers, ?fmch=price for create options that say what a server costs,
-// ?fmch=low for that with too few credits; several go together with commas, e.g. ?fmch=linked,allfeatures). Like the
+// ?fmch=low for that with too few credits, ?fmch=noscope for a link without the console and file scopes; several go together with commas, e.g. ?fmch=linked,allfeatures). Like the
 // relay today, servers start, stop, restart and are killed, the console connects for a moment and then streams lines
 // with the server's state and usage, commands change the whitelist, operators and bans, and each server has a small
 // file tree to browse, edit, upload to and download from; deleting files, the earn link and accounts made for players
@@ -171,7 +171,10 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   let relayChecks = 0
   let n = 0
   const features: FmchFeatures = kase('allfeatures') ? { ...FMCH_NOW, earnLink: true, createAccount: true, fileDelete: true } : kase('oldrelay') ? OLD_RELAY : FMCH_NOW
-  const notYet = (feature: keyof FmchFeatures) => (features[feature] ? null : fail(`notAvailableYet:${feature}`))
+  // ?fmch=noscope: the relay lists console and files, but the player's FMCH link lacks their scopes, so the calls
+  // answer notAvailableYet (the relay's fmch.rs scope_missing).
+  const noScope = (feature: keyof FmchFeatures) => kase('noscope') && (feature === 'console' || feature === 'command' || feature === 'files')
+  const notYet = (feature: keyof FmchFeatures) => (features[feature] && !noScope(feature) ? null : fail(`notAvailableYet:${feature}`))
   type MockServer = { s: FmchServer; since: number; log: FmchConsoleLine[]; addons: FmchAddon[]; dashboard?: boolean; files?: Map<string, MockNode>; polled?: number; connectedAt?: number; chatter?: number; players?: string[] }
   const servers: MockServer[] = [
     {
