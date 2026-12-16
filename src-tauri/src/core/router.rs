@@ -95,6 +95,8 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("overlay", _) => crate::overlay::handle(channel, args).await,
         // Streamers' Twitch and YouTube chat and alerts (stream/).
         ("stream", _) => crate::stream::handle(channel, args).await,
+        // Clips (beta): the replay buffer and the clips folder (clips/).
+        ("clips", _) => crate::clips::handle(channel, args).await,
         // FreeMcHosting servers, behind the fmchPreview setting (fmch/).
         ("fmch", _) => crate::fmch::handle(channel, args).await,
         _ => bail!("Unknown request: {channel}"),

@@ -1,0 +1,353 @@
+/* Clips (beta): the Clips page (pages/Clips.tsx) and Settings → Clips (components/ClipsSettings.tsx). Flat and
+   neutral like the rest of the launcher: colour comes from the clips' own pictures and the status roles. */
+
+.clips-beta {
+  font-size: 11px;
+  vertical-align: middle;
+  margin-left: 6px;
+  letter-spacing: 0.02em;
+}
+.page-head h1 .clips-beta {
+  position: relative;
+  top: -4px;
+}
+
+/* ---- The recorder's state ---- */
+.clips-rec {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.clips-rec .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.clips-rec .grow > span {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.clips-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-faint);
+}
+.clips-rec.ready .clips-dot {
+  background: var(--play);
+}
+.clips-rec.live .clips-dot {
+  background: var(--danger);
+  animation: clips-pulse 1.6s var(--ease) infinite;
+}
+@keyframes clips-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--danger-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 6px var(--danger-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clips-rec.live .clips-dot {
+    animation: none;
+  }
+}
+/* How full the buffer is: a clip can't be longer than what's been recorded. */
+.clips-buffer {
+  height: 3px;
+  margin-top: 8px;
+  max-width: 320px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.clips-buffer i {
+  display: block;
+  height: 100%;
+  background: var(--danger);
+  transition: width 0.6s var(--ease);
+}
+
+.clips-count {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ---- The grid ---- */
+.clips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.clip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.clip-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--cover);
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.clip-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s var(--ease);
+}
+.clip-thumb-none {
+  width: 32px;
+  height: 32px;
+  color: var(--text-faint);
+}
+.clip-play {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.clip-play svg {
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  fill: currentColor;
+}
+.clip-thumb:hover img,
+.clip-thumb:focus-visible img {
+  transform: scale(1.03);
+}
+.clip-thumb:hover .clip-play,
+.clip-thumb:focus-visible .clip-play {
+  opacity: 1;
+  transform: none;
+}
+.clip-len,
+.clip-tag {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.clip-len {
+  right: 8px;
+  bottom: 8px;
+}
+.clip-tag {
+  left: 8px;
+  top: 8px;
+}
+.clip-tag.kill {
+  color: var(--danger);
+}
+.clip-tag.death {
+  color: var(--text-dim);
+}
+.clip-tag.advancement {
+  color: var(--warning);
+}
+.clip-tag.trim {
+  color: var(--data);
+}
+.clip-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.clip-info .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.clip-info b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clip-info span {
+  font-size: 12.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- The player ---- */
+.clip-player {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.clip-player video,
+.clip-novideo {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 62vh;
+  background: #000;
+  border-radius: var(--radius-sm);
+}
+.clip-novideo {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 24px;
+}
+.clip-novideo svg {
+  width: 28px;
+  height: 28px;
+}
+.clip-player-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.clip-title {
+  flex: 1;
+  min-width: 200px;
+}
+.clip-trim {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.clip-trim .hint {
+  margin: 0;
+}
+.clip-trim-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.clip-trim-row b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.clip-trim-row.end {
+  justify-content: flex-end;
+}
+.clip-trim-row .hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+.trim-kept-text {
+  text-align: center;
+}
+.trim-bar {
+  position: relative;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  cursor: pointer;
+  touch-action: none;
+}
+.trim-kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--accent-soft);
+  border-top: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+}
+.trim-at {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  pointer-events: none;
+}
+.trim-handle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 12px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  cursor: ew-resize;
+  padding: 0;
+}
+.trim-handle:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---- Settings → Clips ---- */
+.clips-auto {
+  align-items: flex-start;
+}
+.clips-auto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.clips-auto-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.clips-path {
+  word-break: break-all;
+}
+.clips-folder-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.clips-note {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+
+/* The header's Clips link while a game is recorded. */
+.nav-item .live.rec {
+  background: var(--danger);
+}

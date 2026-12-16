@@ -11,6 +11,7 @@ import moddeps from './moddeps/de'
 import joinmods from './joinmods/de'
 import resinacc from './resinacc/de'
 import streaming from './streaming/de'
+import clips from './clips/de'
 import fmchlink from './fmchlink/de'
 import fmchui from './fmchui/de'
 import fmchtools from './fmchtools/de'
@@ -42,6 +43,8 @@ const dict: Dict = {
   ...resinacc,
   // Streamer chat and alerts (./streaming).
   ...streaming,
+  // Clips (./clips).
+  ...clips,
   // FreeMcHosting through the relay (./fmchlink).
   ...fmchlink,
   // FreeMcHosting in the Servers page (./fmchui).

@@ -2,9 +2,11 @@
 import type { MigrateApi } from './migrate'
 import type { CapesApi } from './capes'
 import type { StreamApi } from './stream'
+import type { ClipsApi } from './clips'
 import type { OwnerReportsApi, ShareLocksApi, TrayApi } from './ownerreports'
 import type { ShareLinksApi } from './sharelinks'
 export type * from './stream'
+export type * from './clips'
 export type * from './ownerreports'
 export type * from './sharelinks'
 
@@ -4779,6 +4781,8 @@ export interface ResinApi {
   fmch: FmchApi
   /** Streamers' Twitch and YouTube chat and alerts over the game and in OBS (src-tauri/src/stream). */
   stream: StreamApi
+  /** Clips (beta): the replay buffer while a game runs and the clips folder (src-tauri/src/clips). */
+  clips: ClipsApi
   /** The in-game mod store: a launcher window over the running game, opened with Settings' hotkey (overlay.rs). */
   overlay: {
     /** The game the store is open for; null when it's closed. */

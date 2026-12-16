@@ -523,6 +523,23 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       onStatus: on('streamStatus'),
       onSettings: on('streamSettings')
     },
+    clips: {
+      settings: fn('clips:settings'),
+      setSettings: fn('clips:setSettings'),
+      status: fn('clips:status'),
+      list: fn('clips:list'),
+      save: fn('clips:save'),
+      rename: fn('clips:rename'),
+      remove: fn('clips:remove'),
+      trim: fn('clips:trim'),
+      reveal: fn('clips:reveal'),
+      openFolder: fn('clips:openFolder'),
+      pickFolder: fn('clips:pickFolder'),
+      setStrings: fn('clips:setStrings'),
+      onEvent: on('clips'),
+      onStatus: on('clipsStatus'),
+      onSettings: on('clipsSettings')
+    },
     fmch: {
       status: fn('fmch:status'),
       createAccount: fn('fmch:createAccount'),

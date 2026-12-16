@@ -37,6 +37,7 @@ import sharepage from './sharepage'
 import sharelinks from './sharelinks'
 import modsettings from './modsettings'
 import streaming from './streaming'
+import clips from './clips'
 import fmchlink from './fmchlink'
 import fmchui from './fmchui'
 import fmchtools from './fmchtools'
@@ -88,6 +89,7 @@ const en = {
   ...sharelinks,
   ...modsettings,
   ...streaming,
+  ...clips,
   ...fmchlink,
   ...fmchui,
   ...fmchtools,

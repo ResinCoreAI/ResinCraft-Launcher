@@ -36,6 +36,8 @@ export type Route =
   | { page: 'status' }
   /** Mail from ResinCraft to the active account (pages/Inbox.tsx). */
   | { page: 'inbox' }
+  /** Clips (beta, pages/Clips.tsx); `open`: a clip to play as it opens. */
+  | { page: 'clips'; open?: string }
 
 export type GameState = GameEvent['state']
 

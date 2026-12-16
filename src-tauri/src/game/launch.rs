@@ -41,7 +41,8 @@ struct Run {
     max_mb: u32,
 }
 
-/// A running game's process, for the RAM display (see core/memory.rs).
+/// A running game's process, for the RAM display (see core/memory.rs) and Clips (clips/).
+#[derive(Clone, Debug)]
 pub struct GameProcess {
     pub instance_id: String,
     pub run_id: String,
@@ -1141,6 +1142,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             crate::friends::game_line(&run_id, &instance_id, &l.text);
             super::rejoin::line(&run_id, &l.text);
             crate::activity::line(&run_id, &l.text);
+            crate::clips::game_line(&run_id, &l.text);
             super::livemods::line(&run_id, &l.text);
             pending.lock().unwrap().push(l)
         }
