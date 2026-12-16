@@ -158,7 +158,7 @@ export function FmchStatePill({ s }: { s: FmchServer }) {
   return (
     <span className={`sv-state ${FMCH_STATE[s.status]}`}>
       <i />
-      {t(`servers.fmch.state.${s.status}` as Key)}
+      {s.status === 'unknown' && s.statusLabel ? s.statusLabel.slice(0, 32) : t(`servers.fmch.state.${s.status}` as Key)}
     </span>
   )
 }

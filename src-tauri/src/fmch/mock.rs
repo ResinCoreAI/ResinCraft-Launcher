@@ -635,6 +635,7 @@ fn seeded<'a>(st: &'a mut State, account: &str) -> &'a mut Vec<Server> {
             id: "9001".into(),
             name: "Dashboard SMP".into(),
             status: ServerStatus::Unknown,
+            status_label: Some("Ready".into()),
             address: Some("free.fmch.invalid".into()),
             port: Some(25601),
             minecraft_version: String::new(),
@@ -758,6 +759,7 @@ impl FmchClient for MockClient {
                 id: format!("srv_mock{n}"),
                 name: name.to_string(),
                 status: ServerStatus::Creating,
+                status_label: None,
                 address: Some("free.fmch.invalid".into()),
                 port: Some(25565 + (n % 100) as u16),
                 // The stand-in's mod installs (addons.rs) need a loader: its servers are Fabric.

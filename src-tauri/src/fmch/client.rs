@@ -79,6 +79,9 @@ pub struct FmchServer {
     pub id: String,
     pub name: String,
     pub status: ServerStatus,
+    /// FMCH's own words when the relay can't map its status (FMCH says "Ready", which isn't running or stopped).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_label: Option<String>,
     /// From the API per server (free and donation tiers use different IPs); never built by the launcher.
     pub address: Option<String>,
     pub port: Option<u16>,
@@ -603,6 +606,7 @@ mod tests {
             id: "a".into(),
             name: "a".into(),
             status: ServerStatus::Online,
+            status_label: None,
             address: Some("free.example".into()),
             port: Some(25565),
             minecraft_version: "1.21.1".into(),

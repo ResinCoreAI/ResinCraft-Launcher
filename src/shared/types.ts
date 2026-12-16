@@ -5427,6 +5427,8 @@ export interface FmchServer {
   id: string
   name: string
   status: FmchServerStatus
+  /** FMCH's own words when its status isn't one the relay maps (it says "Ready"); shown instead of "Unknown". */
+  statusLabel?: string | null
   /** From FMCH per server (free and donation tiers use different IPs). */
   address?: string | null
   port?: number | null

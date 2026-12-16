@@ -178,7 +178,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   type MockServer = { s: FmchServer; since: number; log: FmchConsoleLine[]; addons: FmchAddon[]; dashboard?: boolean; files?: Map<string, MockNode>; polled?: number; connectedAt?: number; chatter?: number; players?: string[] }
   const servers: MockServer[] = [
     {
-      s: { id: '9001', name: 'Dashboard SMP', status: 'unknown', address: 'free.fmch.invalid', port: 25601, joinAddress: 'free.fmch.invalid:25601', minecraftVersion: '', software: '', tier: 'free', playersOnline: 0, maxPlayers: 0, memoryMb: 1024, diskMb: 2048, cpu: 100 },
+      s: { id: '9001', name: 'Dashboard SMP', status: 'unknown', statusLabel: 'Ready', address: 'free.fmch.invalid', port: 25601, joinAddress: 'free.fmch.invalid:25601', minecraftVersion: '', software: '', tier: 'free', playersOnline: 0, maxPlayers: 0, memoryMb: 1024, diskMb: 2048, cpu: 100 },
       since: Date.now(),
       log: [],
       addons: [],
