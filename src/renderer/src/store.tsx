@@ -22,8 +22,9 @@ export type Route =
   | { page: 'servers'; id?: string; fromInstance?: string }
   | { page: 'bedrock' }
   | { page: 'horizon' }
-  /** `add`: a server from a resincraft://join link, ready to add; `friendCode`: from a resincraft://friend link. */
-  | { page: 'quickjoin'; add?: { name: string; address: string; edition: 'java' | 'bedrock' }; friendCode?: string }
+  /** `add`: a server from a resincraft://join link, ready to add; `friendCode`: from a resincraft://friend link;
+   * `focus: 'friends'`: scrolled to Play with friends (a friend's world joined from chat). */
+  | { page: 'quickjoin'; add?: { name: string; address: string; edition: 'java' | 'bedrock' }; friendCode?: string; focus?: 'friends' }
   | { page: 'admin' }
   | { page: 'store' }
   /** The public server list. */

@@ -11,6 +11,7 @@ import { Modal, type ContextEntry } from '../ui'
 import { ChatAvatar, FileImage } from './ChatMedia'
 import { GroupTile } from './ChatGroups'
 import { NowPlaying, usePlaying } from './NowPlaying'
+import { FriendJoinButton } from '../FriendJoin'
 
 export const STATUS_LABEL: Record<ChatStatus, Key> = {
   online: 'chat.status.online',
@@ -215,7 +216,7 @@ export function ProfileCard({ uuid, conv, onClose, onGift }: { uuid: string; con
           </span>
         </div>
         {p?.bio && <p className="chat-card-bio">{p.bio}</p>}
-        {game && <NowPlaying a={game} onOpen={onClose} />}
+        {game && <NowPlaying a={game} onOpen={onClose} action={<FriendJoinButton a={game} name={nameOf(uuid)} />} />}
         {p && (
           <p className="hint">
             {t('chat.profile.since', { date: new Date(p.since * 1000).toLocaleDateString(currentLanguage(), { dateStyle: 'medium' }) })}
@@ -292,7 +293,7 @@ export function ProfileSide({ uuid, conv, onClose, onGift, onRemove, onBlock }: 
       </div>
       {game && (
         <section className="chat-side-sect">
-          <NowPlaying a={game} />
+          <NowPlaying a={game} action={<FriendJoinButton a={game} name={nameOf(game.uuid)} />} />
         </section>
       )}
       {p?.bio && (

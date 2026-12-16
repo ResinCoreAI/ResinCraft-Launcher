@@ -9,6 +9,7 @@ import crashfix from './crashfix/it'
 import safety from './safety/it'
 import moddeps from './moddeps/it'
 import joinmods from './joinmods/it'
+import friendjoin from './friendjoin/it'
 import resinacc from './resinacc/it'
 import streaming from './streaming/it'
 import clips from './clips/it'
@@ -40,6 +41,8 @@ const dict: Dict = {
   ...moddeps,
   // Prepare and join a friend's world (./joinmods).
   ...joinmods,
+  // Joining friends from chat (./friendjoin).
+  ...friendjoin,
   // Resin Accounts (./resinacc).
   ...resinacc,
   // Streamer chat and alerts (./streaming).

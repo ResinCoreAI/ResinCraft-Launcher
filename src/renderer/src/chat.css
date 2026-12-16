@@ -1609,6 +1609,11 @@
   gap: 8px;
   margin: 2px 0;
 }
+/* Join, for a friend's game that can be joined (FriendJoin.tsx). */
+.np-action {
+  display: flex;
+  justify-content: flex-start;
+}
 .np-title {
   display: flex;
   align-items: center;

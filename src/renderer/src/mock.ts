@@ -201,6 +201,7 @@ export function mockApi(): ResinApi {
     optimizedFlags: true,
     useZgc: false,
     friendsOffline: false,
+    friendsJoin: true,
     liveMods: false,
     vrMode: true,
     autoController: true,

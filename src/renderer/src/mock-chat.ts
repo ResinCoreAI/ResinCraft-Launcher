@@ -28,7 +28,11 @@ function activityNow(): FriendActivity[] {
       started: now() - 4500, ended: null, tag: 'streak', streak: 3, instance: 'FO with Alex', loaderVersion: '0.16.5', mods: 87,
       modNames: ['Sodium', 'Iris Shaders', 'Lithium', 'Entity Culling', 'Zoomify', 'Mod Menu', 'Continuity', 'Fabric API'], place: 'server', serverName: 'Example SMP'
     },
-    { uuid: ALEX, key: 'vanilla:1.21.4', name: 'Vanilla 1.21.4', icon: '', mc: '1.21.4', loader: 'vanilla', source: '', project: '', server: '', started: now() - 86400 * 2 - 5400, ended: now() - 86400 * 2, tag: 'returning', streak: 1 }
+    // Alex invites friends into a world opened to LAN and lets them join without the code (FriendJoin.tsx).
+    {
+      uuid: ALEX, key: 'vanilla:1.21.4', name: 'Vanilla 1.21.4', icon: '', mc: '1.21.4', loader: 'vanilla', source: '', project: '', server: '',
+      started: now() - 1200, ended: null, tag: 'returning', streak: 1, place: 'singleplayer', joinCode: mockInviteCode(now() + 3 * 3600)
+    }
   ]
 }
 const names: Record<string, string> = { [ME]: 'Puirkle_Gamer', [STEVE]: 'SteveMines', [ALEX]: 'Alex_Builds', [NOTCH]: 'CreeperFan42' }
@@ -117,6 +121,27 @@ const nicknames: Record<string, Record<string, string>> = {}
 
 let seq = 0
 let nextId = 0
+/** A Play with friends invite code (friends/code.rs) that lets new friends in until `expires` (Unix seconds): a relay
+ * route, no real secret. The preview's friends:open takes any code. */
+function mockInviteCode(expires: number): string {
+  const name = [...'friend-mock'].map((c) => c.charCodeAt(0))
+  const bytes = [1, ...Array<number>(12).fill(7), (expires >>> 24) & 255, (expires >>> 16) & 255, (expires >>> 8) & 255, expires & 255, 3, name.length, ...name, 0x5a, 0x17]
+  const abc = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+  let out = ''
+  let acc = 0
+  let bits = 0
+  for (const b of bytes) {
+    acc = ((acc << 8) | b) & 0xffff
+    bits += 8
+    while (bits >= 5) {
+      bits -= 5
+      out += abc[(acc >> bits) & 31]
+    }
+  }
+  if (bits) out += abc[(acc << (5 - bits)) & 31]
+  return out.match(/.{1,5}/g)!.join('-')
+}
+
 const messages: ChatMessage[] = []
 function add(conv: string, sender: string, body: string, ago: number, extra: Partial<ChatMessage> = {}): ChatMessage {
   const m: ChatMessage = { id: ++nextId, seq: ++seq, conv, sender, at: now() - ago, kind: 'text', body, data: null, reply: null, edited: null, deleted: null, ...extra }
@@ -132,6 +157,9 @@ add(s, STEVE, '> the ending of the series\nno spoilers!! 😭', 7200)
 add(s, ME, '', 3600, { kind: 'gift', data: { gift: 'cg-1', kind: 'credit', amount: 5000, currency: 'thb' }, body: 'for the server rent' })
 add(s, STEVE, 'thanks!! ❤️ sending you something back', 3000)
 add(s, STEVE, '', 2900, { kind: 'gift', data: { gift: 'cg-2', kind: 'item', amount: 9900, currency: 'thb', product: 'relay-plus', name: 'Relay Plus', icon: 'rocket', yearly: false, days: 30, to: ME, open: false, expires: now() + 7 * 86400 }, body: '' })
+// Joining friends from chat (Embeds.tsx): Steve's world invite (open for two more hours) and a server's join link.
+add(s, STEVE, `come play in my world! https://rscraft.resincore.tech/share/friend/${mockInviteCode(now() + 2 * 3600)}`, 1500)
+add(s, STEVE, 'or our server: resincraft://join/play.example.net?name=Example+SMP', 1400)
 add(dm(ME, ALEX), ALEX, 'can you add me to the whitelist? `Alex_Builds`', 86400 * 2)
 // A group: the build crew, with a note, a shared Store item and a server address.
 const CREW = 'g:5eed5eed5eed5eed'

@@ -16,6 +16,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Server,
   Trash2,
   Link2,
@@ -48,6 +49,16 @@ import { t } from '../i18n'
 import { RecentWorldsSection } from '../components/RecentWorlds'
 import { FriendsSection } from '../components/Friends'
 import { joinLink } from '../links'
+import { sendToChat } from '../components/chat/SendToChat'
+
+/** Where friends reach a server: a server this PC hosts by its public address once it's open (none before), any
+ * other by its own address. */
+function friendAddress(item: QjItem): string | undefined {
+  if (!item.hosted) return item.address
+  const net = item.hosted.net
+  if (net?.state !== 'open') return undefined
+  return item.edition === 'bedrock' ? (net.bedrockAddress ?? net.address) : net.address
+}
 
 /** What's being dragged (a server row or a group header) and where the pointer is. */
 type Drag = { kind: 'entry' | 'group'; id: string; label: string; x: number; y: number }
@@ -249,6 +260,12 @@ export default function QuickJoin() {
         },
       { label: t('servers.connect.copy'), icon: <Copy />, onSelect: () => void copy(item.address) },
       { label: t('links.copyJoin'), icon: <Link2 />, onSelect: () => void copy(joinLink(item.address, item.name, item.edition), t('links.copied')) },
+      !!friendAddress(item) && {
+        label: t('chat.send.menu'),
+        hint: t('friendjoin.sendServerHint'),
+        icon: <Send />,
+        onSelect: () => sendToChat({ kind: 'link', title: item.name, url: joinLink(friendAddress(item)!, item.name, item.edition) })
+      },
       item.edition === 'java' && { label: t('common.refresh'), icon: <RefreshCw />, onSelect: () => pingAddress(item.address, true) },
       e && '-',
       e && groups.length > 0 && { label: t('quickjoin.moveToGroup'), icon: <FolderInput />, items: groupMoveItems(item) },
@@ -354,7 +371,7 @@ export default function QuickJoin() {
             </div>
           )}
 
-          <FriendsSection code={route.page === 'quickjoin' ? route.friendCode : undefined} />
+          <FriendsSection code={route.page === 'quickjoin' ? route.friendCode : undefined} focus={route.page === 'quickjoin' && route.focus ? route : undefined} />
 
           <RecentWorldsSection query={query} />
 

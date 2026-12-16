@@ -1,7 +1,7 @@
 // Tests for shared instances' share links (src/renderer/src/shareLinks.ts, and resincraft://share/ in links.ts):
 // which links are share links, which codes they carry, and that nothing else passes. Run: npx tsx tools/sharelink-test.ts
 import assert from 'node:assert/strict'
-import { parseLink } from '../src/renderer/src/links'
+import { friendLink, friendLinkOf, friendLinksIn, inviteEndsAt, joinLink, joinLinksIn, parseLink } from '../src/renderer/src/links'
 import { cleanShareCode, shareLinkOf, shareLinksIn } from '../src/renderer/src/shareLinks'
 
 let failed = 0
@@ -62,6 +62,49 @@ test('share links in a message', () => {
   assert.deepEqual(shareLinksIn('(https://rscraft.resincore.tech/share/S-ABCD-EF23)'), ['S-ABCD-EF23'], 'in brackets')
   assert.deepEqual(shareLinksIn('https://rscraft.resincore.tech/share/S-ABCD-EF20'), [], 'not a code')
   assert.deepEqual(shareLinksIn('https://rscraft.resincore.tech/share/S-ABCD-EF23-XYZ'), [], 'too long to be a code')
+})
+
+// friends/code.rs's sample(), as its test the_ui_tests_code_is_this_one has it.
+const SAMPLE = '043GE-1R70W-3GE1R-70W3G-EW9ZP-C003J-R0E44-P7V01-R2M02-533XG-12008-DQ000-00000-00000-00000-0ARZD-0C6PC-WK9CN-Q68BB-165H3-4RSK3-2YG'
+
+test('friend invite links in chat', () => {
+  assert.equal(friendLinkOf('https://rscraft.resincore.tech/share/friend/09X34-BKYJN-BFXMP'), '09X34-BKYJN-BFXMP')
+  assert.equal(friendLinkOf('https://rscraft.resincore.tech/share/friend/09x34-bkyjn-bfxmp/'), '09X34-BKYJN-BFXMP', 'lower case, a slash')
+  assert.equal(friendLinkOf('resincraft://friend/09X34-BKYJN'), '09X34-BKYJN')
+  assert.equal(friendLinkOf('https://rscraft.resincore.tech/share/S-ABCD-EF23'), undefined, 'a share link')
+  assert.equal(friendLinkOf('https://evil.example/share/friend/09X34-BKYJN'), undefined, 'another site')
+  assert.equal(friendLinkOf('https://rscraft.resincore.tech.evil.example/share/friend/09X34-BKYJN'), undefined, 'a look-alike host')
+  assert.equal(friendLinkOf('https://rscraft.resincore.tech/share/friend/09X34-BKYJN?x=1'), undefined, 'a query')
+  assert.equal(friendLinkOf('https://rscraft.resincore.tech/share/friend/ABC'), undefined, 'too short')
+  assert.deepEqual(
+    friendLinksIn('Come play! https://rscraft.resincore.tech/share/friend/09X34-BKYJN-BFXMP. Or resincraft://friend/09x34-bkyjn-bfxmp, or (resincraft://friend/AAAAA-BBBBB)'),
+    ['09X34-BKYJN-BFXMP', 'AAAAA-BBBBB']
+  )
+  assert.deepEqual(friendLinksIn('https://rscraft.resincore.tech/share/S-ABCD-EF23'), [])
+  // A link the Invite panel copies, read back.
+  assert.equal(friendLinkOf(friendLink(SAMPLE)), SAMPLE)
+  // A long code (four routes) opened from the relay's page.
+  assert.deepEqual(parseLink(friendLink(SAMPLE)), { kind: 'friend', code: SAMPLE })
+  assert.equal(parseLink(`resincraft://friend/${'A'.repeat(121)}`), undefined, 'over 120 letters')
+})
+
+test('server join links in chat', () => {
+  assert.deepEqual(joinLinksIn(`Server: ${joinLink('play.example.net', 'Example SMP')}. And ${joinLink('mc.example.org:25570')}!`), [
+    { kind: 'join', address: 'play.example.net', name: 'Example SMP', edition: 'java' },
+    { kind: 'join', address: 'mc.example.org:25570', name: 'mc.example.org:25570', edition: 'java' }
+  ])
+  assert.deepEqual(joinLinksIn(`${joinLink('geo.example.net', 'Geo', 'bedrock')} ${joinLink('GEO.example.net')}`), [
+    { kind: 'join', address: 'geo.example.net', name: 'Geo', edition: 'bedrock' }
+  ], 'each address once')
+  assert.deepEqual(joinLinksIn('resincraft://join/<script> and resincraft://join/'), [])
+})
+
+test('an invite code says when it ends', () => {
+  assert.equal(inviteEndsAt(SAMPLE), 1_900_000_000_000)
+  assert.equal(inviteEndsAt(SAMPLE.toLowerCase().replace(/-/g, ' ')), 1_900_000_000_000, 'as typed')
+  assert.equal(inviteEndsAt('09X34-BKYJN'), undefined, 'too short to be one')
+  assert.equal(inviteEndsAt('hello world!'), undefined)
+  assert.equal(inviteEndsAt('Z' + SAMPLE.slice(1)), undefined, 'a version this launcher does not know')
 })
 
 if (failed) {

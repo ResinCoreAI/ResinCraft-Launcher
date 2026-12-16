@@ -46,6 +46,7 @@ import devmods from './devmods'
 import crashfix from './crashfix'
 import moddeps from './moddeps'
 import joinmods from './joinmods'
+import friendjoin from './friendjoin'
 import sounds from './sounds'
 import resinacc from './resinacc'
 import safety from './safety'
@@ -99,6 +100,7 @@ const en = {
   ...crashfix,
   ...moddeps,
   ...joinmods,
+  ...friendjoin,
   ...sounds,
   ...resinacc,
   ...safety,
