@@ -1,13 +1,18 @@
 // Cards under a chat message: a ResinCraft Relay server address in the text (copy it, or join it from Quick join), a
 // Store item someone shared, a mod or modpack share link (its card, as Discord shows it), a shared instance's share
-// link (its card with Join, ShareLinks.tsx), and image links. Images load only when clicked, so the site they're on doesn't see who's looking until then.
+// link (its card with Join, ShareLinks.tsx), a friend's world invite link (Join connects and opens Quick join's Join a
+// friend), a server's join link (Join, with the instance to join with), and image links. Images load only when clicked, so the site they're on doesn't see who's looking until then.
 import { useEffect, useState } from 'react'
-import { Copy, ExternalLink, Image as ImageIcon, Package, Play, Server, ShoppingBag } from 'lucide-react'
+import { Copy, ExternalLink, Image as ImageIcon, Loader2, Package, Play, Plus, Server, ShoppingBag, Users } from 'lucide-react'
 import type { ChatEmbed, ChatMessage, ProjectHit } from '@shared/types'
 import { api } from '../../api'
 import { money } from '../../storeStatus'
 import { useStore } from '../../store'
-import { t } from '../../i18n'
+import { currentLanguage, t } from '../../i18n'
+import { displayName, useChat } from '../../chatState'
+import { friendLinksIn, inviteEndsAt, joinLinksIn, type JoinTarget } from '../../links'
+import { useJoinFriend } from '../Friends'
+import { JoinButton, type QjItem } from '../QuickJoin'
 import { ReceiveModal } from './SendItems'
 import { shareLinksIn } from '../../shareLinks'
 import { ShareCard } from '../ShareLinks'
@@ -114,6 +119,72 @@ function ServerCard({ address }: { address: string }) {
   )
 }
 
+/** "18:30", or with the date when it isn't today. */
+function endTime(ms: number): string {
+  const d = new Date(ms)
+  const today = d.toDateString() === new Date().toDateString()
+  return new Intl.DateTimeFormat(currentLanguage(), today ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(d)
+}
+
+/**
+ * A friend's invite link (Play with friends → Send to chat or Copy link): Join connects to their world, as pasting the
+ * code would, and opens Quick join to pick the instance. The code says until when it lets new friends in.
+ */
+function FriendWorldCard({ code, from, mine }: { code: string; from: string; mine: boolean }) {
+  const { busy, join } = useJoinFriend()
+  const ends = inviteEndsAt(code)
+  const ended = ends !== undefined && ends <= Date.now()
+  const note = ended ? t('friendjoin.card.ended') : mine ? t('friendjoin.card.mine') : ends ? t('friendjoin.card.ends', { time: endTime(ends) }) : ''
+  return (
+    <div className={`chat-embed chat-modcard friend-card ${ended ? 'gone' : ''}`}>
+      <div className="chat-modcard-text">
+        <span className="chat-modcard-site">{t('friendjoin.card.kind')}</span>
+        <b>{mine ? t('friendjoin.card.mineTitle') : t('friendjoin.card.title', { name: from })}</b>
+        {note && <span className="chat-modcard-desc hint">{note}</span>}
+        {!mine && !ended && (
+          <span className="chat-modcard-foot">
+            <button className="btn sm primary" disabled={busy} onClick={() => void join(code, from)}>
+              {busy ? <Loader2 className="spin" /> : <Play />} {t('friends.join.play')}
+            </button>
+          </span>
+        )}
+      </div>
+      <span className="chat-modcard-icon blank" aria-hidden>
+        <Users />
+      </span>
+    </div>
+  )
+}
+
+/** A server's join link (Quick join → Send to chat): Join with an instance, or add it to Quick join. */
+function JoinLinkCard({ target }: { target: JoinTarget }) {
+  const { go } = useStore()
+  const item: QjItem = { key: `chat:${target.address}`, source: 'mine', name: target.name, address: target.address, edition: target.edition, instanceIds: [] }
+  return (
+    <div className="chat-embed">
+      <span className="chat-embed-icon" aria-hidden>
+        <Server />
+      </span>
+      <span className="chat-embed-text">
+        <b className="ellipsis">{target.name}</b>
+        <span className="hint mono ellipsis">
+          {target.address}
+          {target.edition === 'bedrock' ? ' · Bedrock' : ''}
+        </span>
+      </span>
+      <button
+        className="btn ghost icon sm"
+        title={t('quickjoin.addToQuickJoin')}
+        aria-label={t('quickjoin.addToQuickJoin')}
+        onClick={() => go({ page: 'quickjoin', add: { name: target.name, address: target.address, edition: target.edition } })}
+      >
+        <Plus />
+      </button>
+      <JoinButton item={item} />
+    </div>
+  )
+}
+
 function ImageCard({ url }: { url: string }) {
   const [shown, setShown] = useState(false)
   const [broken, setBroken] = useState(false)
@@ -174,12 +245,16 @@ function StoreCard({ e }: { e: ChatEmbed }) {
 
 export default function Embeds({ m }: { m: ChatMessage }) {
   const { instances } = useStore()
+  const me = useChat().me
   const [allMods, setAllMods] = useState(false)
   const [addingAll, setAddingAll] = useState(false)
   if (m.deleted) return null
   const shared = m.data && 'embed' in m.data ? m.data.embed : null
   const text = m.body.replace(/```[\s\S]*?```/g, ' ')
-  const servers = [...new Set([...text.matchAll(SERVER)].map((x) => x[0].toLowerCase()))].slice(0, 3)
+  const joins = joinLinksIn(text).slice(0, 3)
+  const friendWorlds = friendLinksIn(text).slice(0, 3)
+  // A relay address inside a join link has that link's card already.
+  const servers = [...new Set([...text.matchAll(SERVER)].map((x) => x[0].toLowerCase()))].filter((a) => !joins.some((j) => j.address.toLowerCase() === a)).slice(0, 3)
   const images = [...new Set([...text.matchAll(IMAGE)].map((x) => x[0]))].slice(0, 3)
   const shares = shareLinksIn(text).slice(0, 3)
   const seen = new Set<string>()
@@ -189,10 +264,16 @@ export default function Embeds({ m }: { m: ChatMessage }) {
     .slice(0, 100)
   // Mods sent from an instance carry their exact versions: all of them can go into one instance at once.
   const exact = mods.filter((x) => x.version)
-  if (!shared && !servers.length && !images.length && !mods.length && !shares.length) return null
+  if (!shared && !servers.length && !images.length && !mods.length && !shares.length && !joins.length && !friendWorlds.length) return null
   return (
     <div className="chat-embeds">
       {shared?.type === 'store' && <StoreCard e={shared} />}
+      {friendWorlds.map((c) => (
+        <FriendWorldCard key={c} code={c} from={displayName(m.conv, m.sender)} mine={m.sender === me} />
+      ))}
+      {joins.map((j) => (
+        <JoinLinkCard key={j.address} target={j} />
+      ))}
       {shares.map((c) => (
         <ShareCard key={c} code={c} />
       ))}

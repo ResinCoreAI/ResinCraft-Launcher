@@ -12,6 +12,8 @@ import { FileImage } from './ChatMedia'
 import { modLinkOf } from './Embeds'
 import { shareLinkOf } from '../../shareLinks'
 import { askJoinShare } from '../ShareLinks'
+import { friendLinkOf } from '../../links'
+import { useJoinFriend } from '../Friends'
 import { EMOJI_TOKEN_AT } from './chatEmoji'
 
 type Emoji = Map<string, string>
@@ -42,6 +44,7 @@ function Spoiler({ children }: { children: ReactNode }) {
 
 function Link({ href, children }: { href: string; children: ReactNode }) {
   const { go } = useStore()
+  const friend = useJoinFriend()
   return (
     <a
       href={href}
@@ -52,8 +55,11 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
         const mod = modLinkOf(href)
         // A shared instance's share link: "Join …?" here, not its page in the browser.
         const share = mod ? undefined : shareLinkOf(href)
+        // A friend's invite link: connects to their world here, as its card's Join does.
+        const invite = mod || share ? undefined : friendLinkOf(href)
         if (mod) go({ page: 'discover', project: mod.id })
         else if (share) askJoinShare(share)
+        else if (invite) void friend.join(invite)
         else void api.app.openExternal(href)
       }}
     >

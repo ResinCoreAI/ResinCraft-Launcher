@@ -187,6 +187,15 @@ mod tests {
         assert_eq!(from_base32(&offline.encode()).unwrap()[0], VERSION_OFFLINE);
     }
 
+    /// tools/sharelink-test.ts reads the expiry out of this exact code (links.ts inviteEndsAt): keep the two in step.
+    #[test]
+    fn the_ui_tests_code_is_this_one() {
+        assert_eq!(
+            sample().encode(),
+            "043GE-1R70W-3GE1R-70W3G-EW9ZP-C003J-R0E44-P7V01-R2M02-533XG-12008-DQ000-00000-00000-00000-0ARZD-0C6PC-WK9CN-Q68BB-165H3-4RSK3-2YG"
+        );
+    }
+
     #[test]
     fn round_trip_with_messy_typing() {
         let code = sample().encode();

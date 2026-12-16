@@ -1,11 +1,13 @@
 // Playing together without a server: Invite friends (for a world opened to LAN) and Join a friend, on the Quick join page.
 import { friendLink } from '../links'
-import { useEffect, useMemo, useState } from 'react'
-import { Link2, AlertTriangle, Copy, Loader2, Play, Square, UserPlus, Users } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link2, AlertTriangle, Copy, Loader2, Play, Send, Square, UserPlus, Users } from 'lucide-react'
 import type { FriendsInvite, FriendsState } from '@shared/types'
 import { Motd } from './ServersTab'
 import { PrepareJoin } from './FriendMods'
 import { Switch, useCopy } from './ui'
+import { sendToChat } from './chat/SendToChat'
+import { chat } from '../chatState'
 import { useStore } from '../store'
 import { api } from '../api'
 import { t, tx } from '../i18n'
@@ -19,6 +21,62 @@ export function useFriends(): FriendsState {
     return api.on.friends(setState)
   }, [])
   return state
+}
+
+/** An invite's link: on the relay's page when there is one (it opens ResinCraft, or offers the download). */
+export function inviteLink(code: string): Promise<string> {
+  return api.shareLinks.friendLink(code).catch(() => friendLink(code))
+}
+
+/**
+ * Joining a friend's world from its invite code, from a chat card or a link clicked in chat: connects (the same as
+ * pasting the code into Join a friend), then opens Quick join on that panel to pick the instance and play.
+ */
+export function useJoinFriend() {
+  const { go, toast } = useStore()
+  const [busy, setBusy] = useState(false)
+  const join = async (code: string, from?: string) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await api.friends.open(code)
+      go({ page: 'quickjoin', focus: 'friends' })
+      toast(from ? t('friendjoin.connected', { name: from }) : t('friendjoin.connectedAny'), 'success')
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    }
+    setBusy(false)
+  }
+  return { busy, join }
+}
+
+/**
+ * The chat's "Invite to my world", while a world is open to LAN: sends this chat the invite's link, which shows as a
+ * card with Join (starting the invite first when it isn't running yet).
+ */
+export function InviteHereButton({ conv }: { conv: string }) {
+  const state = useFriends()
+  const { toast } = useStore()
+  const [busy, setBusy] = useState(false)
+  if (!state.invite && state.worlds.length === 0) return null
+  const send = async () => {
+    setBusy(true)
+    try {
+      const invite = state.invite ?? (await api.friends.invite(state.worlds[0].runId)).invite
+      if (invite) {
+        await chat.send(conv, await inviteLink(invite.code))
+        toast(t('friendjoin.invited'), 'success')
+      }
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    }
+    setBusy(false)
+  }
+  return (
+    <button className="btn ghost icon" disabled={busy} aria-label={t('friendjoin.inviteHere')} title={t('friendjoin.inviteHere')} onClick={() => void send()}>
+      {busy ? <Loader2 className="spin" /> : <UserPlus />}
+    </button>
+  )
 }
 
 /** Letting offline players in: the switch, what it risks, and whether this world does it yet. */
@@ -76,8 +134,15 @@ function InvitePanel({ state }: { state: FriendsState }) {
           <button className="btn primary sm" onClick={() => void copy(invite.code, t('friends.invite.copied'))}>
             <Copy /> {t('friends.invite.copy')}
           </button>
-          <button className="btn sm" title={t('links.friendHint')} onClick={() => void api.shareLinks.friendLink(invite.code).catch(() => friendLink(invite.code)).then((link) => copy(link, t('links.copied')))}>
+          <button className="btn sm" title={t('links.friendHint')} onClick={() => void inviteLink(invite.code).then((link) => copy(link, t('links.copied')))}>
             <Link2 /> {t('links.copyFriend')}
+          </button>
+          <button
+            className="btn sm"
+            title={t('friendjoin.sendHint')}
+            onClick={() => void inviteLink(invite.code).then((url) => sendToChat({ kind: 'link', title: t('friendjoin.sendTitle', { name: name(invite.instanceId) }), url }))}
+          >
+            <Send /> {t('chat.send.menu')}
           </button>
           <button className="btn sm" onClick={() => void api.friends.stopInvite()}>
             <Square /> {t('friends.invite.stop')}
@@ -242,12 +307,16 @@ function JoinPanel({ state, initialCode }: { state: FriendsState; initialCode?: 
   )
 }
 
-/** Both panels, side by side. */
-export function FriendsSection({ code }: { code?: string } = {}) {
+/** Both panels, side by side. `focus`: scrolled into view (a friend's world joined from chat). */
+export function FriendsSection({ code, focus }: { code?: string; focus?: object } = {}) {
   const state = useFriends()
+  const head = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (focus) head.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [focus])
   return (
     <>
-      <h2 className="section">
+      <h2 className="section" ref={head}>
         <Users size={18} /> {t('friends.title')}
       </h2>
       <div className="friends-card">

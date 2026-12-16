@@ -284,7 +284,9 @@ export function rankInstances(item: QjItem, instances: Instance[], ping?: Ping):
 // ---------- Join ----------
 
 /** Join (split button): plays the server's instance straight into it; ▾ picks another instance or account. */
-export function JoinButton({ item, q, size = 'sm' }: { item: QjItem; q: QuickJoinState; size?: 'sm' | '' }) {
+/** Join, with the instance to join with. `q`: the Quick join list it's in (its recent list and saved instance choice);
+ * none for a server that isn't in it, such as a join link's in chat. */
+export function JoinButton({ item, q, size = 'sm' }: { item: QjItem; q?: QuickJoinState; size?: 'sm' | '' }) {
   const store = useStore()
   const { instances, games, accounts, runs, join, go, toast } = store
   const [choosing, setChoosing] = useState(false)
@@ -300,7 +302,7 @@ export function JoinButton({ item, q, size = 'sm' }: { item: QjItem; q: QuickJoi
     const ok = await join(req)
     setBusy(false)
     if (ok) {
-      void q.refreshRecent()
+      void q?.refreshRecent()
       if (item.edition === 'bedrock') toast(t('quickjoin.openedBedrock', { name: item.name }), 'info')
     }
   }
@@ -375,7 +377,7 @@ export function JoinButton({ item, q, size = 'sm' }: { item: QjItem; q: QuickJoi
           ping={ping}
           onClose={() => setChoosing(false)}
           onPick={async (id, remember) => {
-            if (remember && item.entry) {
+            if (remember && item.entry && q) {
               const entryId = item.entry.id
               await q.update((d) => ({ ...d, entries: d.entries.map((e) => (e.id === entryId ? { ...e, instanceId: id } : e)) }))
             }

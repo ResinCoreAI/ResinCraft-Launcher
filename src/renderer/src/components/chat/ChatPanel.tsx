@@ -48,6 +48,7 @@ import { ChatAvatar, MessageFiles, VoiceRecorder } from './ChatMedia'
 import { CallButton, CallNote, CallStage } from './VoiceCall'
 import { NicknameModal, ProfileCard, ProfileModal, ProfileSide, STATUS_LABEL, StatusTextModal, statusMenu } from './ChatProfile'
 import { PlayingLine } from './NowPlaying'
+import { InviteHereButton } from '../Friends'
 import '../../chat.css'
 import { useDropTarget, type DropTarget } from '../DropImport'
 import PlayerHead from '../PlayerHead'
@@ -1018,6 +1019,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                       <Gift />
                     </button>
                   )}
+                  {open && (friend || group) && <InviteHereButton conv={open} />}
                   <ChatComposer
                     ref={box}
                     className="input chat-box"
