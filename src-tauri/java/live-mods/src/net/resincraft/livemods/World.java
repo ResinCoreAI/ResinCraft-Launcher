@@ -115,6 +115,19 @@ final class World {
         return "ok";
     }
 
+    /**
+     * A streamer's TikTok action: one command on the open world's server, as its console runs it (on the server's
+     * thread). The launcher only sends commands the streamer's allow-list lets through; this side refuses anything with
+     * a line break, so one request is one command. "fail\tno-world" on the title screen or on someone else's server.
+     */
+    static String stream(ClassLoader cl, String text) throws Exception {
+        if (text.isEmpty() || text.length() > 2000 || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) return "fail\tbad-request";
+        Object server = server(client(cl));
+        if (server == null) return "fail\tno-world";
+        run(server, text.startsWith("/") ? text.substring(1) : text);
+        return "ok";
+    }
+
     private static final String[] RESOURCE_MANAGER = {"getResourceManager", "method_1478", "m_91098_"};
     private static final String[] LIST = {"listResources", "method_14488", "m_214159_"};
     private static final String[] GET = {"getResource", "method_14486", "m_213713_"};

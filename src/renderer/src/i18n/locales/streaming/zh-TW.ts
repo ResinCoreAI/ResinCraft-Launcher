@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': '直播',
-  'stream.lead': '直播時把 Twitch 和 YouTube 的聊天室與通知顯示在遊戲上方，也能顯示在 OBS 中。',
+  'stream.lead': '直播時把 Twitch、YouTube 和 TikTok 的聊天室與通知顯示在遊戲上方，也能顯示在 OBS 中。',
   'stream.enabled': '直播聊天室和通知',
   'stream.enabledHint': 'ResinCraft 執行時連線下方的帳戶。關閉後不會連線，也不會顯示任何內容。',
   'stream.connect': '連線',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': '直播中',
   'stream.state.waiting': '等待你開台',
   'stream.state.quota': '今天的聊天室檢查次數已用完',
+  'stream.state.check': 'TikTok 要求驗證',
   'stream.quota': '今天已檢查聊天室 {used}/{budget} 次',
   'stream.show.chat': '聊天室',
   'stream.show.follows': '追隨和訂閱',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': '重新開啟登入頁面',
   'stream.youtube.hint': '只在你直播時讀取聊天室。所有實況主共用 YouTube 的每日上限，所以聊天訊息每隔幾秒才會送達。',
   'stream.tiktok.beta': 'Beta 版：可能隨時失效',
-  'stream.tiktok.later': '日後支援',
-  'stream.tiktok.laterHint': 'TikTok 沒有用於 LIVE 聊天室的公開 API。要讀取聊天室，需要由他人營運的簽章服務，所以暫不支援。',
 
   'stream.panel.title': '畫面顯示',
   'stream.panel.enabled': '遊戲上方的面板',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user} 送出了超級留言',
   'stream.alert.supersticker': '{user} 送出了超級貼圖',
   'stream.alert.gift': '{user} 送出了禮物',
+  'stream.alert.share': '{user} 分享了 LIVE',
+  'stream.alert.giftTiktok': { other: '{user} 送出了 {count} 個 {gift}' },
+  'stream.alert.goal': '已達成目標：{name}',
   'stream.alert.raid': { other: '{user} 帶著 {count} 位觀眾來突襲' },
 
   'stream.err.noTwitch': '此版本的 ResinCraft 不包含 Twitch 應用程式。',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'ResinCraft 今天的 YouTube 每日上限已用完。聊天室明天恢復。',
   'stream.err.tooMany': '登入次數太多。請稍後再試。',
   'stream.err.unknownPlatform': '未知的平台。',
+  'stream.err.tiktokName': '這不是 TikTok 使用者名稱。請使用 @ 後面的名稱，例如 @puirkle。',
+  'stream.err.tiktokEvent': '這不是 TikTok 事件。',
+  'stream.err.tiktokClosed': 'TikTok 頁面已關閉。請中斷連線後重新連線，才能讀取你的 LIVE。',
+  'stream.err.tiktokDesktop': 'TikTok LIVE 只能在桌面版啟動器中使用。',
 
   'servers.admin.nav.stream': '直播',
   'servers.admin.stream.lead': '所有實況主的 YouTube 聊天室檢查共用一份 Google API 配額。每個帳戶有每日預算，中繼會告訴啟動器兩次檢查之間要等多久。',

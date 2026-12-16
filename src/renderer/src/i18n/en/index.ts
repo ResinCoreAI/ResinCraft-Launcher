@@ -51,6 +51,7 @@ import resinacc from './resinacc'
 import safety from './safety'
 import gamelib from './gamelib'
 import capes from './capes'
+import tiktok from './tiktok'
 
 const en = {
   ...common,
@@ -103,6 +104,7 @@ const en = {
   ...safety,
   ...gamelib,
   ...capes,
+  ...tiktok,
   ...engine
 }
 export default en

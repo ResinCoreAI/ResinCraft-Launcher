@@ -1,5 +1,5 @@
-// Settings → Streaming: connect Twitch and YouTube (TikTok: coming later), pick which events show, place the panel over
-// the game, and the OBS browser source (src-tauri/src/stream).
+// Settings → Streaming: connect Twitch, YouTube and TikTok LIVE (beta), pick which events show, place the panel over
+// the game, the OBS browser source, and TikTok actions (TikTokActions.tsx) (src-tauri/src/stream).
 import { useEffect, useState, type ReactNode } from 'react'
 import { Copy, ExternalLink, Keyboard, Loader2, RefreshCw, Send, Unplug } from 'lucide-react'
 import type { StreamCorner, StreamPlatform, StreamPlatformStatus, StreamSettings, StreamSettingsPatch, StreamShows, StreamStatus, TwitchDeviceCode } from '@shared/types'
@@ -11,6 +11,7 @@ import { pushStreamStrings, streamError } from '../streamText'
 import { combo, showKey } from './OverlayKey'
 import { Segmented, Switch, useCopy } from './ui'
 import { StreamView, useStreamFeed } from '../pages/StreamPanel'
+import { TikTokActionsSection, TikTokConnect } from './TikTokActions'
 import '../stream.css'
 
 const CORNERS: StreamCorner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
@@ -257,23 +258,9 @@ export function StreamingSection() {
         </div>
       </div>
 
-      <div className="card stream-platform">
-        <div className="setting stream-head">
-          <span className="stream-dot tiktok" />
-          <div className="text">
-            <b>
-              TikTok <span className="chip compact beta">{t('stream.tiktok.beta')}</span> <span className="chip compact">{t('stream.tiktok.later')}</span>
-            </b>
-            <span>{t('stream.tiktok.laterHint')}</span>
-          </div>
-          <button className="btn sm" disabled>
-            {t('stream.connect')}
-          </button>
-        </div>
-        <div className="setting">
-          <Shows value={s.tiktok} platform="tiktok" disabled onChange={() => {}} />
-        </div>
-      </div>
+      <TikTokConnect st={st.tiktok} onStatus={setSt}>
+        <Shows value={s.tiktok} platform="tiktok" onChange={(p) => set({ tiktok: p })} />
+      </TikTokConnect>
 
       <h3>{t('stream.panel.title')}</h3>
       <div className="card">
@@ -316,7 +303,7 @@ export function StreamingSection() {
         </div>
         <div className="setting stack">
           <div className="stream-preview">
-            <StreamView panel={{ ...panel, fontSize: Math.min(panel.fontSize, 18) }} lines={feed.lines.slice(-8)} alerts={feed.alerts} empty />
+            <StreamView panel={{ ...panel, fontSize: Math.min(panel.fontSize, 18) }} lines={feed.lines.slice(-8)} alerts={feed.alerts} goals={feed.goals} empty />
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => void api.stream.test()}>
@@ -359,6 +346,8 @@ export function StreamingSection() {
           </div>
         )}
       </div>
+
+      <TikTokActionsSection streaming={s.enabled} />
     </section>
   )
 }

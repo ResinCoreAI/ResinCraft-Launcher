@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': '配信',
-  'stream.lead': '配信中、TwitchとYouTubeのチャットや通知をゲーム画面の上とOBSに表示します。',
+  'stream.lead': '配信中、Twitch、YouTube、TikTokのチャットや通知をゲーム画面の上とOBSに表示します。',
   'stream.enabled': '配信チャットと通知',
   'stream.enabledHint': 'ResinCraftの起動中、下のアカウントに接続します。オフにすると何も接続せず、何も表示しません。',
   'stream.connect': '接続',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': '配信中',
   'stream.state.waiting': '配信開始を待っています',
   'stream.state.quota': '今日のチャット確認回数を使い切りました',
+  'stream.state.check': 'TikTokが確認を求めています',
   'stream.quota': '今日のチャット確認：{used} / {budget}回',
   'stream.show.chat': 'チャット',
   'stream.show.follows': 'フォローとサブスク',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': 'ログインページをもう一度開く',
   'stream.youtube.hint': 'チャットは配信中に読み込まれます。YouTubeの1日の上限を全配信者で共有しているため、チャットは数秒おきに届きます。',
   'stream.tiktok.beta': 'ベータ版：使えなくなる場合があります',
-  'stream.tiktok.later': '近日対応',
-  'stream.tiktok.laterHint': 'TikTokにはLIVEチャット用の公開APIがありません。読み込むには他者が運営する署名サービスが必要なため、まだ対応していません。',
 
   'stream.panel.title': '画面表示',
   'stream.panel.enabled': 'ゲーム上のパネル',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user}さんがスーパーチャットを送りました',
   'stream.alert.supersticker': '{user}さんがスーパーステッカーを送りました',
   'stream.alert.gift': '{user}さんがギフトを送りました',
+  'stream.alert.share': '{user}さんがLIVEをシェアしました',
+  'stream.alert.giftTiktok': { other: '{user}さんが{gift}を{count}個贈りました' },
+  'stream.alert.goal': '目標達成：{name}',
   'stream.alert.raid': { other: '{user}さんが{count}人の視聴者とレイドに来ました' },
 
   'stream.err.noTwitch': 'このビルドのResinCraftにはTwitchアプリが含まれていません。',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'ResinCraftのYouTube 1日上限に達しました。チャットは明日再開します。',
   'stream.err.tooMany': 'ログインの回数が多すぎます。しばらくしてからお試しください。',
   'stream.err.unknownPlatform': '不明なプラットフォームです。',
+  'stream.err.tiktokName': 'TikTokのユーザー名ではありません。@のあとの名前を使ってください（例：@puirkle）。',
+  'stream.err.tiktokEvent': 'TikTokのイベントではありません。',
+  'stream.err.tiktokClosed': 'TikTokのページが閉じられました。LIVEを読み込むには、いったん切断してもう一度接続してください。',
+  'stream.err.tiktokDesktop': 'TikTok LIVEはデスクトップ版のランチャーでのみ使えます。',
 
   'servers.admin.nav.stream': '配信',
   'servers.admin.stream.lead': '配信者のYouTubeチャット確認は、1つのGoogle APIクォータを共有します。各アカウントに1日の予算があり、リレーが確認の間隔をランチャーに伝えます。',

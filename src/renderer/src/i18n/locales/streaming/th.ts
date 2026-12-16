@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': 'สตรีม',
-  'stream.lead': 'แสดงแชทและการแจ้งเตือนจาก Twitch และ YouTube ทับบนเกมขณะสตรีม และใน OBS ด้วย',
+  'stream.lead': 'แสดงแชทและการแจ้งเตือนจาก Twitch, YouTube และ TikTok ทับบนเกมขณะสตรีม และใน OBS ด้วย',
   'stream.enabled': 'แชทและการแจ้งเตือนสตรีม',
   'stream.enabledHint': 'เชื่อมต่อบัญชีด้านล่างขณะที่ ResinCraft เปิดอยู่ ปิด: ไม่มีอะไรเชื่อมต่อและไม่มีอะไรแสดง',
   'stream.connect': 'เชื่อมต่อ',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': 'ไลฟ์อยู่',
   'stream.state.waiting': 'รอคุณเริ่มไลฟ์',
   'stream.state.quota': 'โควตาเช็กแชทวันนี้หมดแล้ว',
+  'stream.state.check': 'TikTok ขอให้ยืนยันตัวตน',
   'stream.quota': 'เช็กแชทวันนี้ {used} จาก {budget} ครั้ง',
   'stream.show.chat': 'แชท',
   'stream.show.follows': 'ผู้ติดตามและซับ',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': 'เปิดหน้าลงชื่อเข้าใช้อีกครั้ง',
   'stream.youtube.hint': 'แชทจะถูกอ่านขณะคุณไลฟ์ สตรีมเมอร์ทุกคนใช้ขีดจำกัดรายวันของ YouTube ร่วมกัน แชทจึงมาทุก ๆ ไม่กี่วินาที',
   'stream.tiktok.beta': 'เบต้า: อาจใช้งานไม่ได้',
-  'stream.tiktok.later': 'เร็ว ๆ นี้',
-  'stream.tiktok.laterHint': 'TikTok ไม่มี API สาธารณะสำหรับแชท LIVE การอ่านแชทต้องใช้บริการเซ็นคำขอที่คนอื่นดูแล จึงยังใช้ไม่ได้',
 
   'stream.panel.title': 'บนหน้าจอ',
   'stream.panel.enabled': 'แผงทับบนเกม',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user} ส่ง Super Chat',
   'stream.alert.supersticker': '{user} ส่ง Super Sticker',
   'stream.alert.gift': '{user} ส่งของขวัญ',
+  'stream.alert.share': '{user} แชร์ LIVE แล้ว',
+  'stream.alert.giftTiktok': { other: '{user} ส่ง {gift} × {count}' },
+  'stream.alert.goal': 'ถึงเป้าหมายแล้ว: {name}',
   'stream.alert.raid': { other: '{user} เรดมาพร้อมผู้ชม {count} คน' },
 
   'stream.err.noTwitch': 'ResinCraft รุ่นนี้ไม่มีแอป Twitch',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'ขีดจำกัดรายวันของ YouTube สำหรับ ResinCraft หมดแล้ว แชทจะกลับมาพรุ่งนี้',
   'stream.err.tooMany': 'ลงชื่อเข้าใช้บ่อยเกินไป ลองใหม่ภายหลัง',
   'stream.err.unknownPlatform': 'ไม่รู้จักแพลตฟอร์มนี้',
+  'stream.err.tiktokName': 'นี่ไม่ใช่ชื่อผู้ใช้ TikTok ใช้ชื่อที่อยู่หลัง @ เช่น @puirkle',
+  'stream.err.tiktokEvent': 'นี่ไม่ใช่อีเวนต์ TikTok',
+  'stream.err.tiktokClosed': 'หน้า TikTok ถูกปิดไปแล้ว ยกเลิกการเชื่อมต่อแล้วเชื่อมต่อใหม่เพื่ออ่าน LIVE ของคุณ',
+  'stream.err.tiktokDesktop': 'TikTok LIVE ใช้ได้เฉพาะในลันเชอร์บนเดสก์ท็อปเท่านั้น',
 
   'servers.admin.nav.stream': 'สตรีม',
   'servers.admin.stream.lead': 'การเช็กแชท YouTube ของสตรีมเมอร์ใช้โควตา Google API ร่วมกันก้อนเดียว แต่ละบัญชีได้งบรายวัน และรีเลย์จะบอกลันเชอร์ว่าต้องรอนานเท่าไรระหว่างการเช็กแต่ละครั้ง',

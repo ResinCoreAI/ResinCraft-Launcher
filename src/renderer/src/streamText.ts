@@ -5,11 +5,18 @@ import { api, isTauri } from './api'
 import en from './i18n/en/streaming'
 import { currentLanguage, message, t, type Key } from './i18n'
 
-const alertKey = (e: StreamEvent): Key => `stream.alert.${e.kind === 'giftsub' && e.platform === 'youtube' ? 'giftmember' : e.kind}` as Key
+const alertKey = (e: StreamEvent): Key =>
+  `stream.alert.${e.kind === 'giftsub' && e.platform === 'youtube' ? 'giftmember' : e.kind === 'gift' && e.platform === 'tiktok' ? 'giftTiktok' : e.kind}` as Key
 
-/** "Alex gifted 5 subs". */
+/** "Alex gifted 5 subs"; a TikTok action's own alert says its own words, a goal says its name. */
 export function alertText(e: StreamEvent): string {
-  return t(alertKey(e), { user: e.user || t('stream.anonymous'), count: e.count ?? e.months, amount: e.amount })
+  if (e.kind === 'custom') return e.text ?? ''
+  return t(alertKey(e), { user: e.user || t('stream.anonymous'), count: e.count ?? e.months, amount: e.amount, gift: e.amount, name: e.text })
+}
+
+/** The line under an alert: the message that came with it (not for alerts whose text is the alert itself). */
+export function alertDetail(e: StreamEvent): string | undefined {
+  return e.kind === 'custom' || e.kind === 'goal' ? undefined : e.text
 }
 
 /** The chip beside an alert: a Super Chat's amount, a sub's tier, a membership's level. */

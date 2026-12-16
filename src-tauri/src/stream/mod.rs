@@ -7,15 +7,18 @@
 //! - YouTube (youtube.rs): Google OAuth through ResinCraft Relay, which holds the Google client secret
 //!   (`/api/stream/youtube/*`); the launcher reads live chat with the YouTube Live Chat API itself. Every streamer
 //!   shares one API quota, so the relay hands out polls (a budget per account a day).
-//! - TikTok: not built. Reading TikTok LIVE without an official API needs TikTok's request signatures, which only
-//!   third-party signing services produce; ResinCraft doesn't send streamers' traffic through one. Settings shows TikTok
-//!   as "coming later".
+//! - TikTok (tiktok/, beta): TikTok has no public API for LIVE, and its web events need request signatures that only
+//!   TikTok's own page (or a third-party signing service, which ResinCraft doesn't use) makes. So the launcher opens
+//!   TikTok's own LIVE page for the streamer's @username off-screen and reads what it shows (tiktok/page.rs). TikTok's
+//!   events also set off the streamer's TikTok actions (tiktok/rules.rs): commands in their game or hosted server,
+//!   alerts, goals.
 //!
 //! Settings live in `stream.json`; the platforms' tokens in `stream-accounts.json`, sealed like the launcher's own
 //! sign-ins (`accounts::seal`: Windows encrypts them for this user). Errors are `stream.err.<code>` keys the UI shows
 //! in the player's language.
 
 pub mod obs;
+pub mod tiktok;
 pub mod twitch;
 pub mod window;
 pub mod youtube;
@@ -247,7 +250,8 @@ pub struct StreamEvent {
     /// "twitch" | "youtube" | "tiktok"
     pub platform: String,
     /// "chat" | "follow" | "sub" | "resub" | "giftsub" | "member" | "milestone" | "bits" | "superchat" | "supersticker"
-    /// | "gift" | "raid"
+    /// | "gift" | "raid" | "share" (TikTok); "custom" (a TikTok action's alert, its words in `text`) | "goal" (a goal
+    /// reached, its name in `text`)
     pub kind: String,
     /// Who; "" for an anonymous gift or cheer.
     pub user: String,
@@ -282,7 +286,7 @@ pub struct StreamEvent {
 pub fn group(kind: &str) -> &'static str {
     match kind {
         "chat" => "chat",
-        "follow" | "sub" | "resub" | "member" | "milestone" => "follows",
+        "follow" | "sub" | "resub" | "member" | "milestone" | "share" => "follows",
         "raid" => "raids",
         _ => "gifts",
     }
@@ -312,7 +316,8 @@ pub fn publish(e: StreamEvent) {
     send(e);
 }
 
-fn send(e: StreamEvent) {
+/// An event shown whatever the switches say (tests, and TikTok actions' own alerts).
+pub(crate) fn send(e: StreamEvent) {
     {
         let mut r = RECENT_EVENTS.lock().unwrap();
         if r.iter().any(|x| x.id == e.id && x.platform == e.platform) {
@@ -459,14 +464,13 @@ pub fn status() -> StreamStatus {
     let mut s = STATUS.lock().unwrap().clone().unwrap_or_default();
     s.twitch.available = twitch::client_id().is_some();
     s.youtube.available = crate::server::relay::settings().is_some();
-    s.tiktok.available = false;
-    s.tiktok.state = "off".into();
+    s.tiktok.available = cfg!(desktop);
     let (url, error) = obs::state();
     s.obs_url = url;
     s.obs_error = error;
     s.follows_game = cfg!(windows);
     s.capture = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "none" }.into();
-    for p in [&mut s.twitch, &mut s.youtube] {
+    for p in [&mut s.twitch, &mut s.youtube, &mut s.tiktok] {
         if p.state.is_empty() {
             p.state = "off".into();
         }
@@ -479,7 +483,11 @@ pub fn set_status(platform: &str, f: impl FnOnce(&mut PlatformStatus)) {
     {
         let mut guard = STATUS.lock().unwrap();
         let s = guard.get_or_insert_with(StreamStatus::default);
-        f(if platform == "youtube" { &mut s.youtube } else { &mut s.twitch });
+        f(match platform {
+            "youtube" => &mut s.youtube,
+            "tiktok" => &mut s.tiktok,
+            _ => &mut s.twitch,
+        });
     }
     emit("streamStatus", status());
 }
@@ -541,6 +549,7 @@ pub async fn sync() {
             }
         }
     }
+    tiktok::sync(on).await;
 }
 
 fn status_of(platform: &str) -> PlatformStatus {
@@ -574,6 +583,11 @@ async fn disconnect(platform: &str) -> Result<()> {
                 youtube::revoke(a).await;
             }
         }
+        "tiktok" => {
+            tiktok::disconnect().await?;
+            set_status("tiktok", |p| p.error = None);
+            return Ok(());
+        }
         _ => bail!("stream.err.unknownPlatform"),
     }
     save_account(platform, None).await?;
@@ -596,6 +610,7 @@ pub fn init() {
         obs::sync(&s);
         sync().await;
     });
+    tiktok::init();
     window::init();
 }
 
@@ -631,6 +646,7 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             obs::sync(&s);
             json(status())
         }
+        c if c.starts_with("stream:tiktok") => tiktok::handle(c, args).await,
         _ => bail!("Unknown request: {channel}"),
     }
 }

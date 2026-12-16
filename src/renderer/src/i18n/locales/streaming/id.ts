@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': 'Streaming',
-  'stream.lead': 'Tampilkan chat dan notifikasi Twitch dan YouTube di atas game saat kamu streaming, juga di OBS.',
+  'stream.lead': 'Tampilkan chat dan notifikasi Twitch, YouTube, dan TikTok di atas game saat kamu streaming, juga di OBS.',
   'stream.enabled': 'Chat dan notifikasi stream',
   'stream.enabledHint': 'Menghubungkan akun di bawah selama ResinCraft berjalan. Mati: tidak ada yang terhubung dan tidak ada yang tampil.',
   'stream.connect': 'Hubungkan',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': 'Live',
   'stream.state.waiting': 'Menunggu kamu mulai live',
   'stream.state.quota': 'Jatah cek chat hari ini sudah habis',
+  'stream.state.check': 'TikTok minta verifikasi',
   'stream.quota': '{used} dari {budget} cek chat hari ini',
   'stream.show.chat': 'Chat',
   'stream.show.follows': 'Follow dan langganan',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': 'Buka lagi halaman login',
   'stream.youtube.hint': 'Chat dibaca selama kamu live. Semua streamer berbagi batas harian YouTube, jadi chat masuk setiap beberapa detik.',
   'stream.tiktok.beta': 'Beta: bisa berhenti berfungsi',
-  'stream.tiktok.later': 'Segera hadir',
-  'stream.tiktok.laterHint': 'TikTok tidak punya API publik untuk chat LIVE. Membacanya butuh layanan penandatanganan yang dijalankan pihak lain, jadi fitur ini belum tersedia.',
 
   'stream.panel.title': 'Di layar',
   'stream.panel.enabled': 'Panel di atas game',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user} mengirim Super Chat',
   'stream.alert.supersticker': '{user} mengirim Super Sticker',
   'stream.alert.gift': '{user} mengirim gift',
+  'stream.alert.share': '{user} membagikan LIVE',
+  'stream.alert.giftTiktok': { other: '{user} mengirim {count} × {gift}' },
+  'stream.alert.goal': 'Target tercapai: {name}',
   'stream.alert.raid': { other: '{user} raid bersama {count} penonton' },
 
   'stream.err.noTwitch': 'Versi ResinCraft ini tidak punya aplikasi Twitch.',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'Batas harian YouTube untuk ResinCraft sudah habis. Chat kembali besok.',
   'stream.err.tooMany': 'Terlalu banyak login. Coba lagi nanti.',
   'stream.err.unknownPlatform': 'Platform tidak dikenal.',
+  'stream.err.tiktokName': 'Itu bukan username TikTok. Pakai nama setelah @, misalnya @puirkle.',
+  'stream.err.tiktokEvent': 'Itu bukan event TikTok.',
+  'stream.err.tiktokClosed': 'Halaman TikTok ditutup. Putuskan lalu hubungkan lagi untuk membaca LIVE kamu.',
+  'stream.err.tiktokDesktop': 'TikTok LIVE hanya berfungsi di launcher desktop.',
 
   'servers.admin.nav.stream': 'Streaming',
   'servers.admin.stream.lead': 'Cek chat YouTube dari semua streamer memakai satu kuota Google API bersama. Tiap akun punya jatah harian, dan relay memberi tahu launcher berapa lama menunggu di antara cek.',

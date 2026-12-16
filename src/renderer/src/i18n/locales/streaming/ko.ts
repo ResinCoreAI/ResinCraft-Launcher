@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': '방송',
-  'stream.lead': '방송하는 동안 Twitch와 YouTube 채팅, 알림을 게임 위와 OBS에 띄워요.',
+  'stream.lead': '방송하는 동안 Twitch, YouTube, TikTok 채팅과 알림을 게임 위와 OBS에 띄워요.',
   'stream.enabled': '방송 채팅과 알림',
   'stream.enabledHint': 'ResinCraft가 실행 중일 때 아래 계정을 연결해요. 끄면 아무것도 연결하거나 표시하지 않아요.',
   'stream.connect': '연결',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': '방송 중',
   'stream.state.waiting': '방송을 시작하기를 기다리는 중',
   'stream.state.quota': '오늘 채팅 확인 횟수를 다 썼어요',
+  'stream.state.check': 'TikTok에서 확인을 요청해요',
   'stream.quota': '오늘 채팅 확인 {used}/{budget}회',
   'stream.show.chat': '채팅',
   'stream.show.follows': '팔로우와 구독',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': '로그인 페이지 다시 열기',
   'stream.youtube.hint': '방송 중에만 채팅을 읽어요. 모든 스트리머가 YouTube의 일일 한도를 나눠 쓰기 때문에 채팅은 몇 초마다 들어와요.',
   'stream.tiktok.beta': '베타: 작동이 멈출 수 있어요',
-  'stream.tiktok.later': '나중에 지원 예정',
-  'stream.tiktok.laterHint': 'TikTok에는 LIVE 채팅용 공개 API가 없어요. 채팅을 읽으려면 다른 사람이 운영하는 서명 서비스가 필요해서 아직 지원하지 않아요.',
 
   'stream.panel.title': '화면 표시',
   'stream.panel.enabled': '게임 위 패널',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user}님이 슈퍼챗을 보냈어요',
   'stream.alert.supersticker': '{user}님이 슈퍼 스티커를 보냈어요',
   'stream.alert.gift': '{user}님이 선물을 보냈어요',
+  'stream.alert.share': '{user}님이 LIVE를 공유했어요',
+  'stream.alert.giftTiktok': { other: '{user}님이 {gift} {count}개를 보냈어요' },
+  'stream.alert.goal': '목표 달성: {name}',
   'stream.alert.raid': { other: '{user}님이 시청자 {count}명과 레이드했어요' },
 
   'stream.err.noTwitch': '이 ResinCraft 빌드에는 Twitch 앱이 없어요.',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'ResinCraft의 YouTube 일일 한도를 다 썼어요. 채팅은 내일 다시 들어와요.',
   'stream.err.tooMany': '로그인 시도가 너무 많아요. 나중에 다시 시도하세요.',
   'stream.err.unknownPlatform': '알 수 없는 플랫폼이에요.',
+  'stream.err.tiktokName': 'TikTok 사용자 이름이 아니에요. @ 뒤의 이름을 쓰세요(예: @puirkle).',
+  'stream.err.tiktokEvent': 'TikTok 이벤트가 아니에요.',
+  'stream.err.tiktokClosed': 'TikTok 페이지가 닫혔어요. LIVE를 읽으려면 연결을 해제하고 다시 연결하세요.',
+  'stream.err.tiktokDesktop': 'TikTok LIVE는 데스크톱 런처에서만 작동해요.',
 
   'servers.admin.nav.stream': '방송',
   'servers.admin.stream.lead': '스트리머들의 YouTube 채팅 확인은 Google API 할당량 하나를 함께 써요. 계정마다 일일 예산이 있고, 릴레이가 런처에 확인 간격을 알려 줘요.',

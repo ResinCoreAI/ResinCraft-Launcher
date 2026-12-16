@@ -4,7 +4,7 @@ import type { StreamingStrings } from './types'
 
 const dict: StreamingStrings = {
   'stream.nav': 'Phát trực tiếp',
-  'stream.lead': 'Hiện chat và thông báo Twitch, YouTube đè lên game khi bạn stream, và cả trong OBS.',
+  'stream.lead': 'Hiện chat và thông báo Twitch, YouTube, TikTok đè lên game khi bạn stream, và cả trong OBS.',
   'stream.enabled': 'Chat và thông báo stream',
   'stream.enabledHint': 'Kết nối các tài khoản bên dưới khi ResinCraft đang chạy. Tắt: không kết nối gì và không hiện gì.',
   'stream.connect': 'Kết nối',
@@ -17,6 +17,7 @@ const dict: StreamingStrings = {
   'stream.state.live': 'Đang live',
   'stream.state.waiting': 'Đang chờ bạn lên sóng',
   'stream.state.quota': 'Hết lượt kiểm tra chat hôm nay',
+  'stream.state.check': 'TikTok muốn xác minh',
   'stream.quota': '{used}/{budget} lượt kiểm tra chat hôm nay',
   'stream.show.chat': 'Chat',
   'stream.show.follows': 'Theo dõi và đăng ký',
@@ -35,8 +36,6 @@ const dict: StreamingStrings = {
   'stream.youtube.openAgain': 'Mở lại trang đăng nhập',
   'stream.youtube.hint': 'Chat được đọc khi bạn đang live. Mọi streamer dùng chung giới hạn hằng ngày của YouTube, nên chat đến sau mỗi vài giây.',
   'stream.tiktok.beta': 'Beta: có thể ngừng hoạt động',
-  'stream.tiktok.later': 'Sắp có',
-  'stream.tiktok.laterHint': 'TikTok không có API công khai cho chat LIVE. Muốn đọc được cần một dịch vụ ký do bên khác vận hành, nên hiện chưa có.',
 
   'stream.panel.title': 'Trên màn hình',
   'stream.panel.enabled': 'Bảng đè lên game',
@@ -87,6 +86,9 @@ const dict: StreamingStrings = {
   'stream.alert.superchat': '{user} đã gửi Super Chat',
   'stream.alert.supersticker': '{user} đã gửi Super Sticker',
   'stream.alert.gift': '{user} đã gửi quà',
+  'stream.alert.share': '{user} đã chia sẻ LIVE',
+  'stream.alert.giftTiktok': { other: '{user} đã gửi {count} × {gift}' },
+  'stream.alert.goal': 'Đã đạt mục tiêu: {name}',
   'stream.alert.raid': { other: '{user} đột kích cùng {count} người xem' },
 
   'stream.err.noTwitch': 'Bản ResinCraft này không có ứng dụng Twitch.',
@@ -100,6 +102,10 @@ const dict: StreamingStrings = {
   'stream.err.quota': 'Đã hết giới hạn hằng ngày của YouTube cho ResinCraft. Chat sẽ quay lại vào ngày mai.',
   'stream.err.tooMany': 'Quá nhiều lần đăng nhập. Thử lại sau.',
   'stream.err.unknownPlatform': 'Nền tảng không xác định.',
+  'stream.err.tiktokName': 'Đó không phải tên người dùng TikTok. Hãy dùng tên sau dấu @, như @puirkle.',
+  'stream.err.tiktokEvent': 'Đó không phải sự kiện TikTok.',
+  'stream.err.tiktokClosed': 'Trang TikTok đã bị đóng. Ngắt kết nối rồi kết nối lại để đọc LIVE của bạn.',
+  'stream.err.tiktokDesktop': 'TikTok LIVE chỉ hoạt động trên launcher bản máy tính.',
 
   'servers.admin.nav.stream': 'Phát trực tiếp',
   'servers.admin.stream.lead': 'Các lượt kiểm tra chat YouTube của streamer dùng chung một hạn mức Google API. Mỗi tài khoản có ngân sách hằng ngày, và relay cho launcher biết phải chờ bao lâu giữa các lượt kiểm tra.',

@@ -19,6 +19,7 @@ import commfiles from './commfiles/es'
 import devmods from './devmods/es'
 import gamelib from './gamelib/es'
 import capes from './capes/es'
+import tiktok from './tiktok/es'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -59,6 +60,8 @@ const dict: Dict = {
   ...gamelib,
   // Custom capes (./capes).
   ...capes,
+  // TikTok LIVE and TikTok actions (./tiktok).
+  ...tiktok,
   // common
   'common.cancel': 'Cancelar',
   'common.save': 'Guardar',

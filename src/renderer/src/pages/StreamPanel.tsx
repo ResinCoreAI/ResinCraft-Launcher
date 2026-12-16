@@ -3,10 +3,10 @@
 // chat arriving every few seconds.
 import { useEffect, useRef, useState } from 'react'
 import { Crown, Shield } from 'lucide-react'
-import type { StreamEvent, StreamPanelSettings } from '@shared/types'
+import type { StreamEvent, StreamPanelSettings, TikTokGoalView } from '@shared/types'
 import { api } from '../api'
 import { t } from '../i18n'
-import { alertChip, alertText } from '../streamText'
+import { alertChip, alertDetail, alertText } from '../streamText'
 import '../stream.css'
 
 const MAX_LINES = 60
@@ -38,19 +38,43 @@ export function AlertCard({ e, leaving }: { e: StreamEvent; leaving?: boolean })
     <div className={`stream-alert ${e.platform} ${leaving ? 'leaving' : ''}`}>
       {chip && <span className="stream-chip">{chip}</span>}
       <b>{alertText(e)}</b>
-      {e.text && <span className="stream-detail">{e.text}</span>}
+      {alertDetail(e) && <span className="stream-detail">{alertDetail(e)}</span>}
+    </div>
+  )
+}
+
+/** TikTok actions' goals that show: a name, a count and a bar. */
+export function GoalBars({ goals }: { goals: TikTokGoalView[] }) {
+  const shown = goals.filter((g) => g.show)
+  if (shown.length === 0) return null
+  return (
+    <div className="stream-goals">
+      {shown.map((g) => (
+        <div className="stream-goal" key={g.id}>
+          <div className="top">
+            <span>{g.name}</span>
+            <span>
+              {g.value.toLocaleString()} / {g.target.toLocaleString()}
+            </span>
+          </div>
+          <div className="bar">
+            <div style={{ width: `${Math.min(100, (g.value / Math.max(1, g.target)) * 100)}%` }} />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
 
 /** Chat and alerts laid out for a corner: at the bottom, the newest line sits at the bottom edge. */
-export function StreamView({ panel, lines, alerts, empty }: { panel: StreamPanelSettings; lines: StreamEvent[]; alerts: Shown[]; empty?: boolean }) {
+export function StreamView({ panel, lines, alerts, goals = [], empty }: { panel: StreamPanelSettings; lines: StreamEvent[]; alerts: Shown[]; goals?: TikTokGoalView[]; empty?: boolean }) {
   const bottom = panel.corner.startsWith('bottom')
   return (
     <div
       className={`stream-view ${bottom ? 'bottom' : 'top'} ${panel.corner.endsWith('left') ? 'left' : 'right'}`}
       style={{ fontSize: panel.fontSize, ['--stream-o' as string]: String(panel.opacity) }}
     >
+      {panel.alerts && <GoalBars goals={goals} />}
       {panel.alerts && alerts.length > 0 && (
         <div className="stream-alerts">
           {alerts.map((a) => (
@@ -74,7 +98,12 @@ export function StreamView({ panel, lines, alerts, empty }: { panel: StreamPanel
 export function useStreamFeed(alertsOn = true) {
   const [lines, setLines] = useState<StreamEvent[]>([])
   const [alerts, setAlerts] = useState<Shown[]>([])
+  const [goals, setGoals] = useState<TikTokGoalView[]>([])
   const timers = useRef<number[]>([])
+  useEffect(() => {
+    void api.stream.tiktok.goals().then(setGoals, () => {})
+    return api.stream.tiktok.onGoals(setGoals)
+  }, [])
   useEffect(() => {
     let live = true
     const add = (e: StreamEvent) => {
@@ -98,16 +127,16 @@ export function useStreamFeed(alertsOn = true) {
       timers.current.forEach(clearTimeout)
     }
   }, [alertsOn])
-  return { lines, alerts }
+  return { lines, alerts, goals }
 }
 
 export default function StreamPanel() {
   const [panel, setPanel] = useState<StreamPanelSettings>()
-  const { lines, alerts } = useStreamFeed()
+  const { lines, alerts, goals } = useStreamFeed()
   useEffect(() => {
     void api.stream.settings().then((s) => setPanel(s.panel), () => {})
     return api.stream.onSettings((s) => setPanel(s.panel))
   }, [])
   if (!panel) return null
-  return <StreamView panel={panel} lines={lines} alerts={alerts} />
+  return <StreamView panel={panel} lines={lines} alerts={alerts} goals={goals} />
 }
