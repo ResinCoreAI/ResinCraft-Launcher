@@ -15,7 +15,7 @@ async function address() {
   const given = process.argv[2] || process.env.RESIN_FEED || (fs.existsSync(saved) ? fs.readFileSync(saved, 'utf8').trim() : '')
   if (given) return given
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
-  const typed = await new Promise((done) => rl.question('Paste the address from ResinCraft (Settings → Streaming → Extensions → Copy address): ', done))
+  const typed = await new Promise((done) => rl.question('Paste the address from ResinCraft (Settings > Streaming > Extensions > Copy address): ', done))
   rl.close()
   fs.writeFileSync(saved, typed.trim())
   return typed.trim()
@@ -33,13 +33,13 @@ async function main() {
   const url = await address()
   const connect = () => {
     const ws = new WebSocket(url)
-    ws.onopen = () => console.log('Connected to ResinCraft. Waiting for events (Ctrl+C to stop)…')
+    ws.onopen = () => console.log('Connected to ResinCraft. Waiting for events (Ctrl+C to stop)...')
     ws.onmessage = (m) => {
       const msg = JSON.parse(m.data)
       if (msg.type === 'event') onEvent(msg)
     }
     ws.onclose = () => {
-      console.log('Not connected. Is ResinCraft open with Stream chat and the event feed on? Trying again…')
+      console.log('Not connected. Is ResinCraft open with Stream chat and the event feed on? Trying again...')
       setTimeout(connect, 3000)
     }
     ws.onerror = () => {}

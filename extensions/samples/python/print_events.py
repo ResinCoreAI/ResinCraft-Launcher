@@ -23,7 +23,7 @@ def address() -> str:
         given = open(SAVED, encoding="utf-8").read().strip()
     if given:
         return given
-    typed = input("Paste the address from ResinCraft (Settings → Streaming → Extensions → Copy address): ").strip()
+    typed = input("Paste the address from ResinCraft (Settings > Streaming > Extensions > Copy address): ").strip()
     with open(SAVED, "w", encoding="utf-8") as f:
         f.write(typed)
     return typed
@@ -43,13 +43,13 @@ async def main() -> None:
     while True:
         try:
             async with websockets.connect(url) as ws:
-                print("Connected to ResinCraft. Waiting for events (Ctrl+C to stop)…", flush=True)
+                print("Connected to ResinCraft. Waiting for events (Ctrl+C to stop)...", flush=True)
                 async for raw in ws:
                     msg = json.loads(raw)
                     if msg.get("type") == "event":
                         on_event(msg)
         except (OSError, websockets.ConnectionClosed, websockets.InvalidStatus):
-            print("Not connected. Is ResinCraft open with Stream chat and the event feed on? Trying again…", flush=True)
+            print("Not connected. Is ResinCraft open with Stream chat and the event feed on? Trying again...", flush=True)
             await asyncio.sleep(3)
 
 

@@ -20,7 +20,7 @@ async fn address() -> String {
         return a.trim().to_string();
     }
     let mut out = tokio::io::stdout();
-    let _ = out.write_all("Paste the address from ResinCraft (Settings → Streaming → Extensions → Copy address): ".as_bytes()).await;
+    let _ = out.write_all("Paste the address from ResinCraft (Settings > Streaming > Extensions > Copy address): ".as_bytes()).await;
     let _ = out.flush().await;
     let mut line = String::new();
     let _ = BufReader::new(tokio::io::stdin()).read_line(&mut line).await;
@@ -48,7 +48,7 @@ async fn main() {
     loop {
         match tokio_tungstenite::connect_async(url.as_str()).await {
             Ok((ws, _)) => {
-                println!("Connected to ResinCraft. Waiting for events (Ctrl+C to stop)…");
+                println!("Connected to ResinCraft. Waiting for events (Ctrl+C to stop)...");
                 let (_, mut rx) = ws.split();
                 while let Some(Ok(m)) = rx.next().await {
                     if let Message::Text(t) = m {
@@ -62,7 +62,7 @@ async fn main() {
             }
             Err(e) => eprintln!("Not connected ({e}). Is ResinCraft open with Stream chat and the event feed on?"),
         }
-        println!("Trying again…");
+        println!("Trying again...");
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
 }

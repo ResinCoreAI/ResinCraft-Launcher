@@ -12,7 +12,7 @@ var saved = Path.Combine(AppContext.BaseDirectory, "address.txt");
 var address = args.FirstOrDefault() ?? Environment.GetEnvironmentVariable("RESIN_FEED") ?? (File.Exists(saved) ? File.ReadAllText(saved).Trim() : "");
 if (address.Length == 0)
 {
-    Console.Write("Paste the address from ResinCraft (Settings → Streaming → Extensions → Copy address): ");
+    Console.Write("Paste the address from ResinCraft (Settings > Streaming > Extensions > Copy address): ");
     address = (Console.ReadLine() ?? "").Trim();
     File.WriteAllText(saved, address);
 }
@@ -23,7 +23,7 @@ while (true)
     {
         using var ws = new ClientWebSocket();
         await ws.ConnectAsync(new Uri(address), CancellationToken.None);
-        Console.WriteLine("Connected to ResinCraft. Waiting for events (Ctrl+C to stop)…");
+        Console.WriteLine("Connected to ResinCraft. Waiting for events (Ctrl+C to stop)...");
         var buffer = new byte[64 * 1024];
         while (ws.State == WebSocketState.Open)
         {
@@ -52,6 +52,6 @@ while (true)
         }
     }
     catch (WebSocketException) { }
-    Console.WriteLine("Not connected. Is ResinCraft open with Stream chat and the event feed on? Trying again…");
+    Console.WriteLine("Not connected. Is ResinCraft open with Stream chat and the event feed on? Trying again...");
     await Task.Delay(3000);
 }
