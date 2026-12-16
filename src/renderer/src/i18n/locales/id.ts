@@ -6490,6 +6490,7 @@ const dict: Dict = {
   "celebrate.tester.title": "Kamu penguji ResinCraft!",
   "celebrate.tester.body": "{by} mengundangmu menjadi penguji. Kamu mendapat build Test: fitur baru lebih dulu dari siapa pun.",
   "celebrate.tester.go": "Ambil build Test",
+  "celebrate.downloading": "Sedang diunduh. ResinCraft memperbarui dirinya begitu tidak ada game atau server yang berjalan.",
   "celebrate.developer.title": "Selamat datang di tim developer!",
   "celebrate.developer.body": "{by} menjadikanmu developer ResinCraft. Kamu mendapat build Dev, dan bisa mengundang penguji serta mengunggah build.",
   "celebrate.developer.go": "Ambil build Dev",

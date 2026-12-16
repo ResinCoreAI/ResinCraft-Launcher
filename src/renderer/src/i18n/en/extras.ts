@@ -1853,6 +1853,7 @@ export default {
   "celebrate.tester.title": "You're a ResinCraft tester!",
   "celebrate.tester.body": "{by} invited you to be a tester. You get the Test build: new features before anyone else.",
   "celebrate.tester.go": "Get the Test build",
+  "celebrate.downloading": "Downloading it now. ResinCraft updates itself as soon as no game or server is running.",
   "celebrate.developer.title": "Welcome to the developers!",
   "celebrate.developer.body": "{by} made you a ResinCraft developer. You get the Dev build, and you can invite testers and upload builds.",
   "celebrate.developer.go": "Get the Dev build",

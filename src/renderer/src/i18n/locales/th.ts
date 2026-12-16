@@ -6543,6 +6543,7 @@ const dict: Dict = {
   "celebrate.tester.title": "คุณเป็นผู้ทดสอบ ResinCraft แล้ว!",
   "celebrate.tester.body": "{by} เชิญคุณเป็นผู้ทดสอบ คุณจะได้บิลด์ Test ลองฟีเจอร์ใหม่ก่อนใคร",
   "celebrate.tester.go": "รับบิลด์ Test",
+  "celebrate.downloading": "กำลังดาวน์โหลด ResinCraft จะอัปเดตตัวเองทันทีที่ไม่มีเกมหรือเซิร์ฟเวอร์ทำงานอยู่",
   "celebrate.developer.title": "ยินดีต้อนรับสู่ทีมนักพัฒนา!",
   "celebrate.developer.body": "{by} แต่งตั้งคุณเป็นนักพัฒนา ResinCraft คุณจะได้บิลด์ Dev และเชิญผู้ทดสอบหรืออัปโหลดบิลด์ได้",
   "celebrate.developer.go": "รับบิลด์ Dev",

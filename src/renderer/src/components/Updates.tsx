@@ -38,6 +38,18 @@ async function check(): Promise<UpdateStatus | undefined> {
   return s
 }
 
+/**
+ * The invitation pop-up's "Get the Test build" / "Get the Dev build": switches the channel and downloads that build
+ * at once; it installs by itself as soon as no game or hosted server is running. False: no build on that channel yet.
+ */
+export async function getBuild(next: 'test' | 'dev', updateSettings: (patch: { updateChannel: 'test' | 'dev' }) => Promise<unknown>): Promise<boolean> {
+  await updateSettings({ updateChannel: next })
+  const s = await check()
+  if (!s?.available) return false
+  await api.update.install(true)
+  return true
+}
+
 const blocked = (r: UpdateBlockers) => r.games.length > 0 || r.servers.length > 0
 
 /**

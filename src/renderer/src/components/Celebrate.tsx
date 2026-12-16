@@ -7,6 +7,7 @@ import { useStore } from '../store'
 import { t, type Key } from '../i18n'
 import { celebrated, useCelebrations, type Celebration } from '../inboxState'
 import { Modal } from './ui'
+import { getBuild } from './Updates'
 import '../celebrate.css'
 
 const LOOK: Record<Celebration['kind'], { icon: ReactNode; title: Key; body: Key; go?: Key }> = {
@@ -17,7 +18,7 @@ const LOOK: Record<Celebration['kind'], { icon: ReactNode; title: Key; body: Key
 
 export function Celebrate() {
   const list = useCelebrations()
-  const { go } = useStore()
+  const { go, updateSettings, toast } = useStore()
   const c = list[0]
   if (!c) return null
   const look = LOOK[c.kind]
@@ -37,6 +38,11 @@ export function Celebrate() {
               onClick={() => {
                 close()
                 go({ page: 'settings', section: 'updates' })
+                // Straight onto the invited channel, with the build downloading (Settings → Updates shows it).
+                const lane = c.kind === 'developer' ? 'dev' : 'test'
+                getBuild(lane, updateSettings)
+                  .then((ok) => toast(ok ? t('celebrate.downloading') : t('updates.switch.none', { channel: t(`updates.channel.${lane}`) }), ok ? 'success' : 'error'))
+                  .catch((e) => toast((e as Error).message, 'error'))
               }}
             >
               {t(look.go)}

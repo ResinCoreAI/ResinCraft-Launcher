@@ -6486,6 +6486,7 @@ const dict: Dict = {
   "celebrate.tester.title": "ResinCraft のテスターになりました！",
   "celebrate.tester.body": "{by}があなたをテスターに招待しました。Test ビルドで、新機能をいち早く試せます。",
   "celebrate.tester.go": "Test ビルドを入手",
+  "celebrate.downloading": "ダウンロード中です。ゲームやサーバーが動いていなければ、ResinCraft は自動で更新されます。",
   "celebrate.developer.title": "開発者へようこそ！",
   "celebrate.developer.body": "{by}があなたを ResinCraft の開発者にしました。Dev ビルドを利用でき、テスターの招待やビルドのアップロードもできます。",
   "celebrate.developer.go": "Dev ビルドを入手",

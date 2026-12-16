@@ -6549,6 +6549,7 @@ const dict: Dict = {
   "celebrate.tester.title": "Вы тестировщик ResinCraft!",
   "celebrate.tester.body": "{by} пригласил(а) вас стать тестировщиком. Вам доступна сборка Test: новые функции раньше всех.",
   "celebrate.tester.go": "Получить сборку Test",
+  "celebrate.downloading": "Загружается. ResinCraft обновится сам, как только не будет запущенных игр и серверов.",
   "celebrate.developer.title": "Добро пожаловать к разработчикам!",
   "celebrate.developer.body": "{by} сделал(а) вас разработчиком ResinCraft. Вам доступна сборка Dev, а ещё вы можете приглашать тестировщиков и загружать сборки.",
   "celebrate.developer.go": "Получить сборку Dev",

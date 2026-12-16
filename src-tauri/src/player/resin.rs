@@ -101,6 +101,10 @@ async fn call(method: &str, path: &str, body: Option<Value>, bearer: Option<&str
         bail_tr!("resinAcc.notYet", "This ResinCraft Relay doesn't have Resin Accounts yet.");
     }
     let answer: Value = res.json().await.unwrap_or(Value::Null);
+    // Cloudflare's own 502/503/504 page (the server was restarting or out of reach): not the relay's answer.
+    if matches!(status.as_u16(), 502..=504) && answer.get("error").is_none() {
+        bail_tr!("resinAcc.unreachable", "Couldn't reach ResinCraft Relay ({error}).", error = format!("HTTP {}", status.as_u16()));
+    }
     if !status.is_success() {
         let why = answer.get("error").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| format!("HTTP {}", status.as_u16()));
         // The relay's `reason` for answers the player should read in their own language.

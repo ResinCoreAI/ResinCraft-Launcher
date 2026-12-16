@@ -6487,6 +6487,7 @@ const dict: Dict = {
   "celebrate.tester.title": "Bạn là người thử nghiệm ResinCraft!",
   "celebrate.tester.body": "{by} đã mời bạn làm người thử nghiệm. Bạn nhận được bản Test: tính năng mới trước mọi người.",
   "celebrate.tester.go": "Nhận bản Test",
+  "celebrate.downloading": "Đang tải xuống. ResinCraft sẽ tự cập nhật ngay khi không có trò chơi hay máy chủ nào đang chạy.",
   "celebrate.developer.title": "Chào mừng đến với nhóm nhà phát triển!",
   "celebrate.developer.body": "{by} đã đưa bạn vào nhóm nhà phát triển ResinCraft. Bạn nhận được bản Dev, có thể mời người thử nghiệm và tải bản dựng lên.",
   "celebrate.developer.go": "Nhận bản Dev",

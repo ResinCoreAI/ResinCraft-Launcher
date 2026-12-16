@@ -6477,6 +6477,7 @@ const dict: Dict = {
   "celebrate.tester.title": "你成为 ResinCraft 测试员了！",
   "celebrate.tester.body": "{by}邀请你成为测试员。你可以使用 Test 版本，抢先体验新功能。",
   "celebrate.tester.go": "获取 Test 版本",
+  "celebrate.downloading": "正在下载。没有游戏或服务器运行时，ResinCraft 会自动更新。",
   "celebrate.developer.title": "欢迎加入开发者！",
   "celebrate.developer.body": "{by}将你设为 ResinCraft 开发者。你可以使用 Dev 版本，还能邀请测试员、上传构建。",
   "celebrate.developer.go": "获取 Dev 版本",

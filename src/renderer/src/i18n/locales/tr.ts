@@ -6500,6 +6500,7 @@ const dict: Dict = {
   "celebrate.tester.title": "Sen bir ResinCraft test kullanıcısısın!",
   "celebrate.tester.body": "{by} seni test kullanıcısı olmaya davet etti. Test sürümünü alırsın: yeni özellikler herkesten önce.",
   "celebrate.tester.go": "Test sürümünü al",
+  "celebrate.downloading": "Şimdi indiriliyor. Çalışan oyun ya da sunucu kalmadığında ResinCraft kendini günceller.",
   "celebrate.developer.title": "Geliştiricilere hoş geldin!",
   "celebrate.developer.body": "{by} seni ResinCraft geliştiricisi yaptı. Dev sürümünü alırsın, test kullanıcılarını davet edebilir ve sürüm yükleyebilirsin.",
   "celebrate.developer.go": "Dev sürümünü al",
