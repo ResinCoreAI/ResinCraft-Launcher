@@ -212,25 +212,34 @@ async fn known() -> BTreeMap<String, Software> {
     read_json(&paths::root().join(SOFTWARE_FILE)).await.unwrap_or_default()
 }
 
-/// Fills in the software and version of servers FMCH says nothing about, from what was read before or by reading the
-/// server's files (at most every few minutes per server).
+/// Fills in the software and version of servers FMCH says nothing about (or gives the software but not the version:
+/// "paper"), from what was read before or by reading the server's files (at most every few minutes per server).
+/// FMCH's own words win; only what it leaves empty is filled.
 pub async fn fill<C: FmchClient>(c: &C, tok: &str, servers: &mut [FmchServer]) {
     let mut map = known().await;
     let mut changed = false;
     let now = now_ms();
-    for s in servers.iter_mut().filter(|s| s.software.is_empty() && s.status != ServerStatus::Creating) {
-        let stale = map.get(&s.id).is_none_or(|k| !k.picked && now - k.at > REFRESH_KNOWN_MS);
+    for s in servers.iter_mut().filter(|s| (s.software.is_empty() || s.minecraft_version.is_empty()) && s.status != ServerStatus::Creating) {
+        // Kept until it's old, unless the player picked it or it already has what's missing.
+        let stale = map
+            .get(&s.id)
+            .is_none_or(|k| !k.picked && (now - k.at > REFRESH_KNOWN_MS || (k.version.is_empty() && s.minecraft_version.is_empty())));
         let due = tried().lock().unwrap().get(&s.id).is_none_or(|(t, st)| *st != s.status || t.elapsed() > RETRY_UNKNOWN);
         if stale && due {
             tried().lock().unwrap().insert(s.id.clone(), (Instant::now(), s.status));
-            let found = detect(c, tok, &s.id).await;
-            if !found.software.is_empty() {
+            let mut found = detect(c, tok, &s.id).await;
+            if found.software.is_empty() {
+                found.software = s.software.to_ascii_lowercase();
+            }
+            if !found.software.is_empty() || !found.version.is_empty() {
                 map.insert(s.id.clone(), found);
                 changed = true;
             }
         }
         if let Some(k) = map.get(&s.id) {
-            s.software = k.software.clone();
+            if s.software.is_empty() {
+                s.software = k.software.clone();
+            }
             if s.minecraft_version.is_empty() {
                 s.minecraft_version = k.version.clone();
             }
