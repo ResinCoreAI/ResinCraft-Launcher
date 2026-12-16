@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ResinCraft Launcher",
-  "version": "2.2.0-beta.2",
+  "version": "2.2.0-beta.3",
   "identifier": "ai.resincore.resincraft",
   "build": {
     "frontendDist": "../out/web",
@@ -56,7 +56,7 @@
     ],
     "windows": {
       "wix": {
-        "version": "2.2.0.2"
+        "version": "2.2.0.3"
       },
       "nsis": {
         "installMode": "currentUser",

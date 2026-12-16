@@ -4410,7 +4410,7 @@ dependencies = [
 
 [[package]]
 name = "resincraft"
-version = "2.2.0-beta.2"
+version = "2.2.0-beta.3"
 dependencies = [
  "aho-corasick",
  "anyhow",
