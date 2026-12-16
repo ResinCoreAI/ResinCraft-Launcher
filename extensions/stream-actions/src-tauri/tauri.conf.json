@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Resin Stream Actions",
+  "version": "1.0.0",
+  "identifier": "ai.resincore.streamactions",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "label": "main", "title": "Resin Stream Actions", "width": 1000, "height": 780, "minWidth": 760, "minHeight": 520, "backgroundColor": "#111113" }
+    ],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "ResinCore",
+    "shortDescription": "Stream events run Minecraft commands",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+  }
+}

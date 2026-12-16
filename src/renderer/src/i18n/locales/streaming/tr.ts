@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "Eklentiler",
   'stream.ext.enabled': "Eklentiler için olay akışı",
   'stream.ext.enabledHint': "Kendi programların her olayı anında alır: sohbet, takipler, abonelikler, hediye abonelikler, bitler, Super Chat'ler, üyelikler, raid'ler, TikTok hediyeleri, beğenileri ve katılımları. Aksiyonları onlar yapar; ResinCraft yalnızca sohbeti gösterir.",
+  'stream.ext.commands': "Eklentilerin komut çalıştırmasına izin ver",
+  'stream.ext.commandsHint': "Resin Stream Actions gibi eklentiler oynadığın oyuna (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, kendi dünyanda) ya da barındırdığın bir sunucuya Minecraft komutları gönderebilir. Asla op, stop, ban, kick, whitelist veya diğer sunucu komutları değil; dakikada en fazla 120.",
   'stream.ext.copy': "Adresi kopyala",
   'stream.ext.copied': "Anahtarlı adres kopyalandı",
   'stream.ext.reset': "Yeni anahtar",

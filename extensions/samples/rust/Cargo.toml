@@ -1,0 +1,20 @@
+[package]
+name = "print-events"
+version = "1.0.0"
+description = "A sample ResinCraft stream extension: prints every event from the event feed"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+tokio = { version = "1", features = ["rt", "macros", "time", "io-std", "io-util"] }
+futures = "0.3"
+serde_json = "1"
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

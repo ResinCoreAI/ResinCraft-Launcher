@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "Tiện ích mở rộng",
   'stream.ext.enabled': "Luồng sự kiện cho tiện ích mở rộng",
   'stream.ext.enabledHint': "Chương trình của riêng bạn nhận mọi sự kiện ngay khi xảy ra: chat, follow, sub, sub tặng, bits, Super Chat, hội viên, raid, quà, lượt thích và người vào xem TikTok. Chúng thực hiện hành động; ResinCraft chỉ hiện chat.",
+  'stream.ext.commands': "Cho tiện ích chạy lệnh",
+  'stream.ext.commandsHint': "Các tiện ích như Resin Stream Actions có thể gửi lệnh Minecraft tới game bạn đang chơi (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, trong thế giới của bạn) hoặc máy chủ bạn tự host. Không bao giờ op, stop, ban, kick, whitelist hay các lệnh máy chủ khác, và tối đa 120 lệnh mỗi phút.",
   'stream.ext.copy': "Sao chép địa chỉ",
   'stream.ext.copied': "Đã sao chép địa chỉ kèm khóa",
   'stream.ext.reset': "Khóa mới",

@@ -76,6 +76,8 @@ export default {
   'stream.ext.title': "Extensions",
   'stream.ext.enabled': "Event feed for extensions",
   'stream.ext.enabledHint': "Your own programs get every event as it happens: chat, follows, subs, gifted subs, bits, Super Chats, memberships, raids, TikTok gifts, likes and joins. They do the actions; ResinCraft only shows chat.",
+  'stream.ext.commands': "Let extensions run commands",
+  'stream.ext.commandsHint': "Extensions like Resin Stream Actions can send Minecraft commands to the game you play (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, in your own world) or a server you host. Never op, stop, ban, kick, whitelist or other server commands, and at most 120 a minute.",
   'stream.ext.copy': "Copy address",
   'stream.ext.copied': "Address with key copied",
   'stream.ext.reset': "New key",

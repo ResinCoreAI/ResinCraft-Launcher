@@ -62,7 +62,7 @@ export interface StreamSettings {
   panel: StreamPanelSettings
   obs: { enabled: boolean; port: number; token: string }
   /** The event feed for the streamer's own extension programs (stream/extensions.rs). */
-  extensions: { enabled: boolean; port: number; key: string }
+  extensions: { enabled: boolean; port: number; key: string; commands: boolean }
 }
 
 /** Any part of the settings; the engine merges it in. */
@@ -73,7 +73,7 @@ export type StreamSettingsPatch = {
   tiktok?: Partial<StreamShows>
   panel?: Partial<StreamPanelSettings>
   obs?: Partial<Pick<StreamSettings['obs'], 'enabled' | 'port'>>
-  extensions?: Partial<Pick<StreamSettings['extensions'], 'enabled' | 'port'>>
+  extensions?: Partial<Pick<StreamSettings['extensions'], 'enabled' | 'port' | 'commands'>>
 }
 
 /** One chat line or alert, the same for every platform. */

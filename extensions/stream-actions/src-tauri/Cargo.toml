@@ -1,0 +1,37 @@
+[package]
+name = "resin-stream-actions"
+version = "1.0.0"
+description = "Resin Stream Actions: Twitch, YouTube and TikTok events run Minecraft commands, through ResinCraft's event feed"
+edition = "2021"
+publish = false
+
+# Its own build, apart from the launcher's.
+[workspace]
+
+[features]
+# Pages from the built-in ui/ folder (the tauri CLI turns this on; plain `cargo build` needs it too).
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+futures = "0.3"
+# ws:// on 127.0.0.1 only: no TLS.
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 16
+strip = true
+panic = "abort"
+
+[dev-dependencies]
+# A stand-in for ResinCraft's feed in the tests.
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake"] }

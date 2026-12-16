@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Resin Stream Actions</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <b>Resin Stream Actions</b>
+        <span id="conn" class="muted">Starting…</span>
+      </div>
+    </div>
+    <div class="platforms" id="platforms"></div>
+    <button id="pause" class="btn">Pause</button>
+  </header>
+
+  <main>
+    <div id="notice" class="notice" hidden></div>
+
+    <section>
+      <h2>Connection</h2>
+      <div class="card">
+        <div class="row-setting">
+          <div class="text">
+            <b>Address from ResinCraft</b>
+            <span>In ResinCraft: Settings → Streaming → Extensions → turn on <i>Event feed for extensions</i> and <i>Let extensions run commands</i>, then Copy address and paste it here.</span>
+          </div>
+          <div class="inline">
+            <input id="address" class="input wide" type="password" placeholder="ws://127.0.0.1:47621/events?key=…" spellcheck="false" autocomplete="off" />
+            <button id="saveAddress" class="btn primary">Connect</button>
+          </div>
+        </div>
+        <div class="row-setting">
+          <div class="text">
+            <b>Where commands go</b>
+            <span id="targetHint">The game you play from ResinCraft (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, in your own world), or a server ResinCraft hosts.</span>
+          </div>
+          <select id="target" class="input"></select>
+        </div>
+        <div class="row-setting">
+          <div class="text">
+            <b>Your Minecraft name</b>
+            <span>Mobs, items and titles go to this player. Empty: the account the game runs with.</span>
+          </div>
+          <input id="player" class="input" placeholder="The game's account" maxlength="16" spellcheck="false" />
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Rules</h2>
+        <div class="inline">
+          <select id="preset" class="input">
+            <option value="">Add a ready-made rule…</option>
+          </select>
+          <button id="addRule" class="btn primary">Add rule</button>
+        </div>
+      </div>
+      <div class="card" id="rules"></div>
+    </section>
+
+    <section>
+      <h2>Safety</h2>
+      <div class="card">
+        <div class="row-setting">
+          <div class="text"><b>Commands a minute, at most</b><span>More wait their turn in the queue.</span></div>
+          <input id="perMinute" class="input num" type="number" min="1" max="120" />
+        </div>
+        <div class="row-setting">
+          <div class="text"><b>Queue size</b><span>When the queue is full, new ones are dropped (the log says so).</span></div>
+          <div class="inline">
+            <span id="queued" class="muted"></span>
+            <button id="clearQueue" class="btn sm">Empty queue</button>
+            <input id="queue" class="input num" type="number" min="1" max="500" />
+          </div>
+        </div>
+        <div class="row-setting column">
+          <div class="text">
+            <b>Allowed commands</b>
+            <span>Rules can only run these. Commands after <code>execute … run</code> count too. Never allowed, whatever this list says: op, deop, stop, ban, kick, whitelist, reload, datapack and other server commands.</span>
+          </div>
+          <div class="chips" id="allow"></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Log</h2>
+        <button id="clearLog" class="btn sm">Clear</button>
+      </div>
+      <div class="card log" id="log"></div>
+    </section>
+  </main>
+
+  <dialog id="editor">
+    <form method="dialog" id="ruleForm">
+      <h2 id="editorTitle">Rule</h2>
+      <label>Name <input name="name" class="input wide" maxlength="80" required /></label>
+      <div class="grid2">
+        <label>Platform
+          <select name="platform" class="input">
+            <option value="any">Any</option>
+            <option value="twitch">Twitch</option>
+            <option value="youtube">YouTube</option>
+            <option value="tiktok">TikTok</option>
+          </select>
+        </label>
+        <label>When
+          <select name="kind" class="input" id="kindSelect"></select>
+        </label>
+      </div>
+      <div class="grid2">
+        <label><span id="minLabel">At least</span> <input name="min" class="input" type="number" min="0" step="any" /></label>
+        <label><span id="wordLabel">Word</span> <input name="word" class="input" maxlength="60" /></label>
+      </div>
+      <div class="grid2">
+        <label class="check"><input name="repeat" type="checkbox" /> <span id="repeatLabel">Once for each one</span></label>
+        <label>Wait before running again (seconds) <input name="cooldown" class="input" type="number" min="0" max="3600" /></label>
+      </div>
+      <label>Commands, one a line
+        <textarea name="commands" class="input code" rows="6" spellcheck="false" placeholder="summon zombie ~ ~1 ~"></textarea>
+      </label>
+      <p class="muted small">Put in the viewer's values with <code>{user}</code> <code>{count}</code> <code>{amount}</code> <code>{text}</code> <code>{platform}</code>. <code>@s</code> and <code>~</code> mean your player.</p>
+      <p id="ruleError" class="error small" hidden></p>
+      <div class="actions">
+        <button value="cancel" class="btn" formnovalidate>Cancel</button>
+        <button value="save" class="btn primary" id="saveRule">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

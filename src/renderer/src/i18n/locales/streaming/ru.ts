@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "Расширения",
   'stream.ext.enabled': "Поток событий для расширений",
   'stream.ext.enabledHint': "Ваши собственные программы получают каждое событие сразу: чат, фолловы, подписки, подаренные подписки, биты, Super Chat, спонсорства, рейды, подарки, лайки и входы в TikTok. Действия выполняют они; ResinCraft показывает только чат.",
+  'stream.ext.commands': "Разрешить расширениям выполнять команды",
+  'stream.ext.commandsHint': "Расширения вроде Resin Stream Actions могут отправлять команды Minecraft в игру, в которую вы играете (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, в вашем мире), или на сервер, который вы размещаете. Никогда op, stop, ban, kick, whitelist и другие серверные команды, и не больше 120 в минуту.",
   'stream.ext.copy': "Копировать адрес",
   'stream.ext.copied': "Адрес с ключом скопирован",
   'stream.ext.reset': "Новый ключ",

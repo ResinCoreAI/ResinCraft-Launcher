@@ -22,7 +22,7 @@ let settings: StreamSettings = {
   tiktok: { chat: true, follows: true, gifts: true, raids: false },
   panel: { enabled: true, corner: 'top-right', width: 340, height: 420, opacity: 0.85, fontSize: 14, chat: true, alerts: true, key: 'Ctrl+Shift+L', showOnStream: false },
   obs: { enabled: false, port: 0, token: '' },
-  extensions: { enabled: false, port: 0, key: '' }
+  extensions: { enabled: false, port: 0, key: '', commands: false }
 }
 const off = (available: boolean) => ({ available, connected: false, user: null, state: 'off' as const, error: null, quota: null })
 let status: StreamStatus = {

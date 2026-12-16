@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "Estensioni",
   'stream.ext.enabled': "Flusso di eventi per le estensioni",
   'stream.ext.enabledHint': "I tuoi programmi ricevono ogni evento appena succede: chat, follow, sub, sub regalate, bits, Super Chat, abbonamenti, raid, regali, like e ingressi TikTok. Le azioni le fanno loro; ResinCraft mostra solo la chat.",
+  'stream.ext.commands': "Lascia che le estensioni eseguano comandi",
+  'stream.ext.commandsHint': "Estensioni come Resin Stream Actions possono inviare comandi di Minecraft al gioco a cui stai giocando (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, nel tuo mondo) o a un server che ospiti. Mai op, stop, ban, kick, whitelist o altri comandi del server, e al massimo 120 al minuto.",
   'stream.ext.copy': "Copia indirizzo",
   'stream.ext.copied': "Indirizzo con chiave copiato",
   'stream.ext.reset': "Nuova chiave",

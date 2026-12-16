@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "擴充程式",
   'stream.ext.enabled': "擴充程式事件來源",
   'stream.ext.enabledHint': "你自己的程式會即時收到每個事件：聊天、追隨、訂閱、贈送訂閱、小奇點、超級留言、會員、突襲，以及 TikTok 的禮物、按讚和進入直播間。動作由它們執行；ResinCraft 只顯示聊天。",
+  'stream.ext.commands': "允許擴充程式執行指令",
+  'stream.ext.commandsHint': "Resin Stream Actions 等擴充程式可以把 Minecraft 指令傳到你正在玩的遊戲（Fabric 1.20+、Forge 1.19+、NeoForge 1.21+，在你自己的世界裡）或你架設的伺服器。絕不允許 op、stop、ban、kick、whitelist 等伺服器指令，每分鐘最多 120 條。",
   'stream.ext.copy': "複製位址",
   'stream.ext.copied': "已複製含金鑰的位址",
   'stream.ext.reset': "新金鑰",

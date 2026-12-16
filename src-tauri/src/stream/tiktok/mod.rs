@@ -184,7 +184,7 @@ pub async fn disconnect() -> Result<()> {
 /// Whether a game started now should get the live-mods agent for TikTok actions (game/livemods.rs).
 pub fn wants_game_agent() -> bool {
     let s = settings_now();
-    s.actions && s.target == "game"
+    (s.actions && s.target == "game") || super::extensions::commands_on()
 }
 
 // ---------- The connection ----------
@@ -558,8 +558,12 @@ pub struct TargetView {
     pub running: bool,
 }
 
-async fn targets() -> Vec<TargetView> {
+pub async fn targets() -> Vec<TargetView> {
     let mut out = vec![TargetView { id: "game".into(), name: String::new(), running: crate::game::launch::runs().iter().any(|r| r.state == "running") }];
+    // Hosted servers live in the data folder (unit tests have none).
+    if !crate::core::ctx::is_ready() {
+        return out;
+    }
     for m in crate::server::store::list().await.unwrap_or_default() {
         out.push(TargetView { running: crate::server::runtime::is_running(&m.id), id: format!("server:{}", m.id), name: m.name });
     }

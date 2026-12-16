@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "拡張機能",
   'stream.ext.enabled': "拡張機能用のイベントフィード",
   'stream.ext.enabledHint': "自分で作ったプログラムが、すべてのイベントをその場で受け取れます：チャット、フォロー、サブスク、ギフトサブ、ビッツ、スーパーチャット、メンバーシップ、レイド、TikTokのギフト・いいね・入室。アクションはそれらが行い、ResinCraftはチャットだけを表示します。",
+  'stream.ext.commands': "拡張機能にコマンドの実行を許可",
+  'stream.ext.commandsHint': "Resin Stream Actions などの拡張機能が、プレイ中のゲーム（Fabric 1.20+、Forge 1.19+、NeoForge 1.21+、自分のワールド）またはホストしているサーバーに Minecraft のコマンドを送れます。op、stop、ban、kick、whitelist などのサーバーコマンドは送れず、1分あたり最大120回です。",
   'stream.ext.copy': "アドレスをコピー",
   'stream.ext.copied': "キー付きのアドレスをコピーしました",
   'stream.ext.reset': "新しいキー",

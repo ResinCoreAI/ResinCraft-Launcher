@@ -126,6 +126,8 @@ pub struct Extensions {
     pub port: u16,
     /// What an extension connects with, made when the feed is first turned on.
     pub key: String,
+    /// Extensions may send Minecraft commands to the running game or a hosted server (checked: extensions.rs).
+    pub commands: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -272,6 +274,7 @@ async fn applied(s: &StreamSettings) {
     emit("streamSettings", s.clone());
     obs::sync(s);
     extensions::sync(s);
+    extensions::status_changed();
     window::changed();
     sync().await;
 }

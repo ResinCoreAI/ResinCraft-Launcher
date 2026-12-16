@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "Ekstensi",
   'stream.ext.enabled': "Umpan event untuk ekstensi",
   'stream.ext.enabledHint': "Program buatanmu sendiri menerima setiap event saat terjadi: chat, follow, sub, sub hadiah, bits, Super Chat, membership, raid, hadiah, like, dan penonton masuk TikTok. Merekalah yang menjalankan aksi; ResinCraft hanya menampilkan chat.",
+  'stream.ext.commands': "Izinkan ekstensi menjalankan perintah",
+  'stream.ext.commandsHint': "Ekstensi seperti Resin Stream Actions bisa mengirim perintah Minecraft ke game yang kamu mainkan (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, di duniamu sendiri) atau server yang kamu host. Tidak pernah op, stop, ban, kick, whitelist, atau perintah server lain, dan paling banyak 120 per menit.",
   'stream.ext.copy': "Salin alamat",
   'stream.ext.copied': "Alamat dengan kunci disalin",
   'stream.ext.reset': "Kunci baru",

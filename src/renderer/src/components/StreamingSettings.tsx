@@ -318,6 +318,15 @@ export function StreamingSection() {
         </div>
         {s.extensions.enabled && (
           <div className="setting">
+            <div className="text">
+              <b>{t('stream.ext.commands')}</b>
+              <span>{t('stream.ext.commandsHint')}</span>
+            </div>
+            <Switch on={s.extensions.commands} onChange={(v) => set({ extensions: { commands: v } })} label={t('stream.ext.commands')} />
+          </div>
+        )}
+        {s.extensions.enabled && (
+          <div className="setting">
             {!s.enabled ? (
               <span className="hint">{t('stream.ext.off')}</span>
             ) : st.extensionsError ? (

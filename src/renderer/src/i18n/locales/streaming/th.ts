@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "ส่วนขยาย",
   'stream.ext.enabled': "ฟีดอีเวนต์สำหรับส่วนขยาย",
   'stream.ext.enabledHint': "โปรแกรมที่คุณทำเองจะได้รับทุกอีเวนต์ทันที: แชท ฟอลโลว์ ซับ ซับของขวัญ บิตส์ Super Chat การเป็นสมาชิก เรด ของขวัญ ไลก์ และคนเข้าไลฟ์ TikTok โปรแกรมเหล่านั้นเป็นคนทำแอ็กชัน ResinCraft แสดงแค่แชท",
+  'stream.ext.commands': "ให้ส่วนขยายรันคำสั่งได้",
+  'stream.ext.commandsHint': "ส่วนขยายอย่าง Resin Stream Actions ส่งคำสั่ง Minecraft ไปยังเกมที่คุณเล่นอยู่ (Fabric 1.20+, Forge 1.19+, NeoForge 1.21+ ในโลกของคุณเอง) หรือเซิร์ฟเวอร์ที่คุณโฮสต์ได้ ห้าม op, stop, ban, kick, whitelist หรือคำสั่งเซิร์ฟเวอร์อื่นเด็ดขาด และไม่เกิน 120 คำสั่งต่อนาที",
   'stream.ext.copy': "คัดลอกที่อยู่",
   'stream.ext.copied': "คัดลอกที่อยู่พร้อมคีย์แล้ว",
   'stream.ext.reset': "คีย์ใหม่",

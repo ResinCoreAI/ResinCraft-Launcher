@@ -348,7 +348,7 @@ pub fn check(cmd: &str, allow: &[String]) -> Result<String, Block> {
 }
 
 /// Only the shape and the never list (a run's commands, before the streamer's list is applied).
-fn check_shape(cmd: &str) -> Result<String, Block> {
+pub fn check_shape(cmd: &str) -> Result<String, Block> {
     check_with(cmd, |_| true)
 }
 

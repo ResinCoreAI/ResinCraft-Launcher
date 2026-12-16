@@ -13,7 +13,16 @@
 //!   `handle` (TikTok's @name) and `coins` (one TikTok gift's value) when known.
 //! - `status`: `{type, twitch, youtube, tiktok}`, each `{connected, user, state}`, on connecting and when it changes.
 //!
-//! What the extension sends is read and ignored (it may send pings); the feed only talks.
+//! - `targets`: `{type, targets: [{id, name, running, player}]}` where commands can go, on connecting and when asked.
+//! - `result`: `{type, id, ok, error?}` the answer to a command.
+//!
+//! What an extension may send (JSON text frames):
+//! - `{type: "targets"}`: asks for the targets again (a game or server may have started).
+//! - `{type: "command", id, command, target, player?}`: one Minecraft command for `target` ("game": the game this
+//!   launcher runs, through the live-mods agent; "server:<id>": a server it hosts, on its console). With `player`, it
+//!   runs as that player where they stand (`execute as … at @s run`). Only while the streamer has "Let extensions run
+//!   commands" on; never anything on the never list (op, stop, ban, …, rules::NEVER), at most COMMANDS_A_MINUTE a
+//!   minute across all extensions.
 
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -30,6 +39,8 @@ use super::{StreamEvent, StreamSettings};
 pub const DEFAULT_PORT: u16 = 47621;
 /// Bumped when a message changes in a way an extension would notice.
 pub const FEED_VERSION: u32 = 1;
+/// Commands from all extensions together, a minute.
+pub const COMMANDS_A_MINUTE: usize = 120;
 
 /// The running server: its task, port and key.
 static RUNNING: Mutex<Option<(tauri::async_runtime::JoinHandle<()>, u16, String)>> = Mutex::new(None);
@@ -39,6 +50,86 @@ static BUS: OnceLock<broadcast::Sender<Value>> = OnceLock::new();
 
 fn bus() -> &'static broadcast::Sender<Value> {
     BUS.get_or_init(|| broadcast::channel(512).0)
+}
+
+/// Whether extensions may send commands now: the feed is on and the streamer allows it.
+pub fn commands_on() -> bool {
+    let s = super::settings_now();
+    s.enabled && s.extensions.enabled && s.extensions.commands
+}
+
+/// When recent commands ran (the minute's limit).
+static SENT: Mutex<std::collections::VecDeque<i64>> = Mutex::new(std::collections::VecDeque::new());
+
+/// Takes one from the minute's limit; false when it's used up.
+fn take_slot(now: i64) -> bool {
+    let mut sent = SENT.lock().unwrap();
+    while sent.front().is_some_and(|t| now - t >= 60_000) {
+        sent.pop_front();
+    }
+    if sent.len() >= COMMANDS_A_MINUTE {
+        return false;
+    }
+    sent.push_back(now);
+    true
+}
+
+/// A command from an extension, checked: Ok(what to send), or Err(why not).
+pub fn checked_command(command: &str, player: &str) -> Result<String, &'static str> {
+    let cmd = super::tiktok::rules::check_shape(command).map_err(|b| match b {
+        super::tiktok::rules::Block::Never => "never-allowed",
+        _ => "bad-command",
+    })?;
+    if !player.is_empty() && (player.len() > 16 || !player.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+        return Err("bad-player");
+    }
+    Ok(if player.is_empty() { cmd } else { super::tiktok::rules::as_player(&cmd, player) })
+}
+
+/// Runs one command message; the `result` to send back.
+async fn run_command(msg: &Value) -> Value {
+    let id = msg.get("id").cloned().unwrap_or(Value::Null);
+    let answer = |r: Result<(), String>| match r {
+        Ok(()) => json!({ "type": "result", "id": id, "ok": true }),
+        Err(e) => json!({ "type": "result", "id": id, "ok": false, "error": e }),
+    };
+    if !commands_on() {
+        return answer(Err("commands-off".into()));
+    }
+    let text = |k: &str| msg.get(k).and_then(Value::as_str).unwrap_or_default();
+    let cmd = match checked_command(text("command"), text("player")) {
+        Ok(c) => c,
+        Err(e) => return answer(Err(e.into())),
+    };
+    if !take_slot(crate::core::fsutil::now_ms()) {
+        return answer(Err("rate-limit".into()));
+    }
+    let target = text("target");
+    answer(if target == "game" {
+        crate::game::livemods::stream_command(&cmd).await
+    } else if let Some(server) = target.strip_prefix("server:").filter(|s| !s.is_empty()) {
+        if crate::server::runtime::is_running(server) {
+            crate::server::runtime::command(server, &cmd).map_err(|e| e.to_string())
+        } else {
+            Err("server-off".into())
+        }
+    } else {
+        Err("no-target".into())
+    })
+}
+
+/// Where commands can go now, with the running game's player name.
+async fn targets_message() -> Value {
+    let player = crate::game::launch::runs().into_iter().find(|r| r.state == "running").map(|r| r.username).unwrap_or_default();
+    let list: Vec<Value> = super::tiktok::targets()
+        .await
+        .into_iter()
+        .map(|t| {
+            let player = if t.id == "game" && t.running { player.clone() } else { String::new() };
+            json!({ "id": t.id, "name": t.name, "running": t.running, "player": player })
+        })
+        .collect();
+    json!({ "type": "targets", "commands": commands_on(), "targets": list })
 }
 
 /// (the feed's address, the server's error)
@@ -133,7 +224,7 @@ pub fn status_changed() {
 fn status_message() -> Value {
     let s = super::status();
     let one = |p: &super::PlatformStatus| json!({ "connected": p.connected, "user": p.user, "state": p.state });
-    json!({ "type": "status", "twitch": one(&s.twitch), "youtube": one(&s.youtube), "tiktok": one(&s.tiktok) })
+    json!({ "type": "status", "commands": commands_on(), "twitch": one(&s.twitch), "youtube": one(&s.youtube), "tiktok": one(&s.tiktok) })
 }
 
 /// Starts, stops or restarts the server to match the settings.
@@ -224,6 +315,9 @@ async fn connection(stream: TcpStream, key: &str) -> anyhow::Result<()> {
     let hello = json!({ "type": "hello", "app": "ResinCraft", "version": env!("CARGO_PKG_VERSION"), "feed": FEED_VERSION });
     tx.send(Message::Text(hello.to_string().into())).await?;
     tx.send(Message::Text(status_message().to_string().into())).await?;
+    tx.send(Message::Text(targets_message().await.to_string().into())).await?;
+    // Answers to the extension's own messages, as they finish (a command may take a moment).
+    let (answers, mut answered) = tokio::sync::mpsc::unbounded_channel::<Value>();
     let mut ping = tokio::time::interval(Duration::from_secs(20));
     ping.tick().await;
     loop {
@@ -237,8 +331,26 @@ async fn connection(stream: TcpStream, key: &str) -> anyhow::Result<()> {
             msg = rx.next() => match msg {
                 None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return Ok(()),
                 Some(Ok(Message::Ping(p))) => tx.send(Message::Pong(p)).await?,
+                Some(Ok(Message::Text(t))) => {
+                    let Ok(msg) = serde_json::from_str::<Value>(&t) else { continue };
+                    let answers = answers.clone();
+                    match msg.get("type").and_then(Value::as_str) {
+                        Some("command") => {
+                            tokio::spawn(async move {
+                                let _ = answers.send(run_command(&msg).await);
+                            });
+                        }
+                        Some("targets") => {
+                            tokio::spawn(async move {
+                                let _ = answers.send(targets_message().await);
+                            });
+                        }
+                        _ => {}
+                    }
+                }
                 Some(Ok(_)) => {}
             },
+            Some(v) = answered.recv() => tx.send(Message::Text(v.to_string().into())).await?,
             _ = ping.tick() => tx.send(Message::Ping(Vec::new().into())).await?,
         }
     }
@@ -282,6 +394,13 @@ mod tests {
         let (mut ws, _) = tokio_tungstenite::connect_async(format!("{url}?key={key}")).await.expect("connects with the key");
         assert_eq!(next(&mut ws).await["type"], "hello");
         assert_eq!(next(&mut ws).await["type"], "status");
+        let targets = next(&mut ws).await;
+        assert_eq!((targets["type"].as_str(), targets["commands"].as_bool()), (Some("targets"), Some(false)));
+        assert_eq!(targets["targets"][0]["id"], "game");
+        // Commands are off unless the streamer turns them on.
+        ws.send(Message::Text(json!({ "type": "command", "id": "c1", "command": "say hi", "target": "game" }).to_string().into())).await.unwrap();
+        let r = next(&mut ws).await;
+        assert_eq!((r["type"].as_str(), r["id"].as_str(), r["ok"].as_bool(), r["error"].as_str()), (Some("result"), Some("c1"), Some(false), Some("commands-off")));
         let e = StreamEvent { id: "e2e".into(), platform: "twitch".into(), kind: "bits".into(), user: "Alex".into(), count: Some(100), at: 1, ..Default::default() };
         send(&e, &Value::Null);
         send(&e, &Value::Null);
@@ -300,6 +419,29 @@ mod tests {
         req.headers_mut().insert("Authorization", format!("Bearer {key}").parse().unwrap());
         assert!(tokio_tungstenite::connect_async(req).await.is_ok(), "the key as a Bearer header");
         server.abort();
+    }
+
+    #[test]
+    fn commands_are_checked_before_they_go() {
+        assert_eq!(checked_command("/summon zombie ~ ~1 ~", ""), Ok("summon zombie ~ ~1 ~".to_string()));
+        assert_eq!(checked_command("give @s diamond 1", "Steve_1"), Ok("execute as Steve_1 at @s run give @s diamond 1".to_string()));
+        assert_eq!(checked_command("op Steve", ""), Err("never-allowed"));
+        assert_eq!(checked_command("minecraft:stop", ""), Err("never-allowed"));
+        assert_eq!(checked_command("execute as @a run stop", ""), Err("never-allowed"), "inside execute too");
+        assert_eq!(checked_command("say hi\nop me", ""), Err("bad-command"), "one line only");
+        assert_eq!(checked_command("", ""), Err("bad-command"));
+        assert_eq!(checked_command("say hi", "bad name!"), Err("bad-player"));
+        assert_eq!(checked_command("say hi", "a_name_that_is_too_long"), Err("bad-player"));
+    }
+
+    #[test]
+    fn the_minute_limit_holds() {
+        SENT.lock().unwrap().clear();
+        for _ in 0..COMMANDS_A_MINUTE {
+            assert!(take_slot(1_000));
+        }
+        assert!(!take_slot(30_000), "used up");
+        assert!(take_slot(61_000), "a minute later");
     }
 
     #[test]

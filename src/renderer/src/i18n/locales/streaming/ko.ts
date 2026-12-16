@@ -77,6 +77,8 @@ const dict: StreamingStrings = {
   'stream.ext.title': "확장 프로그램",
   'stream.ext.enabled': "확장 프로그램용 이벤트 피드",
   'stream.ext.enabledHint': "직접 만든 프로그램이 모든 이벤트를 바로 받습니다: 채팅, 팔로우, 구독, 선물 구독, 비트, 슈퍼챗, 멤버십, 레이드, TikTok 선물·좋아요·입장. 동작은 그 프로그램이 하고, ResinCraft는 채팅만 보여 줍니다.",
+  'stream.ext.commands': "확장 프로그램이 명령어를 실행하도록 허용",
+  'stream.ext.commandsHint': "Resin Stream Actions 같은 확장 프로그램이 플레이 중인 게임(Fabric 1.20+, Forge 1.19+, NeoForge 1.21+, 내 월드)이나 직접 호스팅하는 서버에 마인크래프트 명령어를 보낼 수 있습니다. op, stop, ban, kick, whitelist 같은 서버 명령어는 절대 안 되며, 1분에 최대 120개까지입니다.",
   'stream.ext.copy': "주소 복사",
   'stream.ext.copied': "키가 포함된 주소를 복사했습니다",
   'stream.ext.reset': "새 키",
