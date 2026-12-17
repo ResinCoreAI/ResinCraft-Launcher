@@ -115,6 +115,16 @@ pub fn packaged() -> bool {
     }
 }
 
+/// Whether this copy runs inside a Flatpak (Flatpak sets `FLATPAK_ID`). `flatpak update` keeps it current, and the
+/// app's own folder (/app) is read-only, so ResinCraft never looks for or installs updates there.
+pub fn flatpak() -> bool {
+    in_flatpak(std::env::var_os("FLATPAK_ID").as_deref())
+}
+
+fn in_flatpak(id: Option<&std::ffi::OsStr>) -> bool {
+    id.is_some_and(|id| !id.is_empty())
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Available {
@@ -268,7 +278,7 @@ pub async fn check() -> Result<UpdateStatus> {
 /// be below the build installed now (2.0.0 after 2.0.1-dev.5).
 async fn check_with(reinstall: bool) -> Result<UpdateStatus> {
     let Some(app) = ctx::app() else { bail_tr!("update.noApp", "Updates only work in the installed app.") };
-    if packaged() {
+    if packaged() || flatpak() {
         return Ok(status().await);
     }
     if !begin() {
@@ -489,6 +499,9 @@ async fn install(mode: Mode) -> Result<()> {
     if packaged() {
         bail_tr!("update.store", "The Microsoft Store updates this copy of ResinCraft.");
     }
+    if flatpak() {
+        bail_tr!("update.flatpak", "Flatpak updates this copy of ResinCraft.");
+    }
     // A dev build would replace the installed copy rather than itself.
     if cfg!(debug_assertions) {
         bail_tr!("update.devBuild", "Development builds don't install updates. Use the installed ResinCraft for that.");
@@ -665,6 +678,13 @@ mod tests {
         assert_eq!(calm(&bad).key, "update.badSignature");
         assert_eq!(calm(&UpdaterError::ReleaseNotFound).key, "update.noInfo");
         assert_eq!(calm(&UpdaterError::EmptyEndpoints).key, "update.failed");
+    }
+
+    #[test]
+    fn flatpak_only_with_an_app_id() {
+        assert!(in_flatpak(Some(std::ffi::OsStr::new("ai.resincore.resincraft"))));
+        assert!(!in_flatpak(Some(std::ffi::OsStr::new(""))));
+        assert!(!in_flatpak(None));
     }
 
     #[test]

@@ -9,10 +9,12 @@
 # Every file is named ResinCraft.Launcher_<version>_<arch>_<os>.<ext> (arch: amd64, arm64, or universal for the
 # one macOS app that runs on both). What each platform ships:
 #   Windows  …_amd64_windows.exe, the NSIS installer, and …_amd64_windows.msi; each is the update file for
-#            copies installed from it
+#            copies installed from it. ARM64 PCs get …_arm64_windows.exe only: WiX v3 (the .msi) has no ARM64
+#            build, so that machine is NSIS-only
 #   macOS    …_universal_macos.dmg, and …_universal_macos.app.tar.gz, the file the updater installs
-#   Linux    …_<arch>_linux.AppImage (also its update file), .deb and .tar.gz (a plain folder, updated by hand),
-#            each for amd64 and arm64
+#   Linux    …_<arch>_linux.AppImage (also its update file), .deb, .rpm (each updates installs made from it) and
+#            .tar.gz (a plain folder, updated by hand), each for amd64 and arm64
+# packaging/ turns these release files into Flatpak, AUR, COPR and winget packages (packaging/README.md).
 #
 # Updates: TAURI_SIGNING_PRIVATE_KEY / TAURI_SIGNING_PRIVATE_KEY_PASSWORD sign every update file. The `release` job
 # puts all the signatures into one latest.json, which waits on the draft; the .sig files aren't uploaded. The
@@ -39,9 +41,17 @@ jobs:
             os: windows-latest
             args: --bundles nsis,msi
             bundle: src-tauri/target/release/bundle
+          # Native ARM64 build on an ARM64 runner. NSIS only (no ARM64 WiX); the installer itself stays x86 and runs
+          # under Windows' emulation, the app it installs is ARM64.
+          - platform: windows-arm
+            os: windows-11-arm
+            args: --target aarch64-pc-windows-msvc --bundles nsis
+            rust_targets: aarch64-pc-windows-msvc
+            bundle: src-tauri/target/aarch64-pc-windows-msvc/release/bundle
           - platform: macos
             os: macos-latest
             args: --target universal-apple-darwin
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             bundle: src-tauri/target/universal-apple-darwin/release/bundle
           - platform: linux
             os: ubuntu-22.04
@@ -66,7 +76,19 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.rust_targets || '' }}
+      # ARM64 Windows: ring and aws-lc-sys compile their C/assembly with clang there (ring's BUILDING.md, aws-lc-rs's
+      # Windows requirements). NASM is for x86 only and CMake only for FIPS builds, so neither is needed. The image
+      # ships LLVM; this makes sure its bin folder is on PATH and installs it if an image ever drops it.
+      - name: Put clang on PATH
+        if: matrix.platform == 'windows-arm'
+        shell: pwsh
+        run: |
+          $llvm = 'C:\Program Files\LLVM\bin'
+          if (-not (Test-Path "$llvm\clang.exe")) { choco install llvm -y --no-progress }
+          if (-not (Test-Path "$llvm\clang.exe")) { Write-Output "::error::No clang at $llvm."; exit 1 }
+          & "$llvm\clang.exe" --version
+          Add-Content -Path $env:GITHUB_PATH -Value $llvm
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
@@ -118,7 +140,7 @@ jobs:
           if-no-files-found: error
 
   # Writes latest.json for all platforms and, for a tag, puts everything on a draft release. One job does the
-  # uploading, so the three builds never race to create the release or to edit latest.json.
+  # uploading, so the builds never race to create the release or to edit latest.json.
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -126,7 +148,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       NOTES: |
-        Downloads: Windows, `_amd64_windows.exe` (or the `_amd64_windows.msi` for managed installs). macOS (Apple Silicon and Intel), `_universal_macos.dmg`. Linux, the `.AppImage` (any distribution), the `.deb` (Debian, Ubuntu, Mint…) or the `.tar.gz` (a plain folder): `amd64` for most PCs, `arm64` for ARM ones such as a Raspberry Pi 5.
+        Downloads: Windows, `_amd64_windows.exe` (or the `_amd64_windows.msi` for managed installs), `_arm64_windows.exe` for ARM PCs such as Snapdragon laptops. macOS (Apple Silicon and Intel), `_universal_macos.dmg`. Linux, the `.AppImage` (any distribution), the `.deb` (Debian, Ubuntu, Mint…), the `.rpm` (Fedora, RHEL, Nobara…) or the `.tar.gz` (a plain folder): `amd64` for most PCs, `arm64` for ARM ones such as a Raspberry Pi 5.
 
         Windows may warn that the publisher is unverified, and macOS that the app is from an unidentified developer, until releases are code-signed: on macOS, right-click the app and choose Open the first time. Already have ResinCraft? It offers this update by itself and installs it in place; your instances and accounts stay.
 
@@ -151,20 +173,26 @@ jobs:
             [ -s "files/$f.sig" ] || { echo "::error::$f has no update signature."; exit 1; }
             jq -n --arg url "$base/$f" --rawfile sig "files/$f.sig" '{signature: ($sig | rtrimstr("\n")), url: $url}'
           }
-          win=$(one _amd64_windows.exe); msi=$(one _amd64_windows.msi); mac=$(one _universal_macos.app.tar.gz)
-          appimage=$(one _amd64_linux.AppImage); deb=$(one _amd64_linux.deb); arm_appimage=$(one _arm64_linux.AppImage); arm_deb=$(one _arm64_linux.deb)
+          win=$(one _amd64_windows.exe); msi=$(one _amd64_windows.msi); arm_win=$(one _arm64_windows.exe)
+          mac=$(one _universal_macos.app.tar.gz)
+          appimage=$(one _amd64_linux.AppImage); deb=$(one _amd64_linux.deb); rpm=$(one _amd64_linux.rpm)
+          arm_appimage=$(one _arm64_linux.AppImage); arm_deb=$(one _arm64_linux.deb); arm_rpm=$(one _arm64_linux.rpm)
+          # Keys are <os>-<arch>[-<bundle>]: tauri-plugin-updater (2.10+) looks for the one naming how this copy was
+          # installed first, so an .rpm install gets the .rpm, then falls back to <os>-<arch>.
           jq -n --arg v "$version" --arg notes "$NOTES" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --argjson win "$win" --argjson msi "$msi" --argjson mac "$mac" --argjson appimage "$appimage" --argjson deb "$deb" \
-            --argjson arm_appimage "$arm_appimage" --argjson arm_deb "$arm_deb" '{
+            --argjson win "$win" --argjson msi "$msi" --argjson arm_win "$arm_win" --argjson mac "$mac" \
+            --argjson appimage "$appimage" --argjson deb "$deb" --argjson rpm "$rpm" \
+            --argjson arm_appimage "$arm_appimage" --argjson arm_deb "$arm_deb" --argjson arm_rpm "$arm_rpm" '{
               version: $v, notes: ($notes | rtrimstr("\n")), pub_date: $date,
               platforms: {
                 "windows-x86_64": $win, "windows-x86_64-nsis": $win, "windows-x86_64-msi": $msi,
+                "windows-aarch64": $arm_win, "windows-aarch64-nsis": $arm_win,
                 "darwin-x86_64": $mac, "darwin-x86_64-app": $mac,
                 "darwin-aarch64": $mac, "darwin-aarch64-app": $mac,
                 "linux-x86_64": $appimage, "linux-x86_64-appimage": $appimage,
-                "linux-x86_64-deb": $deb,
+                "linux-x86_64-deb": $deb, "linux-x86_64-rpm": $rpm,
                 "linux-aarch64": $arm_appimage, "linux-aarch64-appimage": $arm_appimage,
-                "linux-aarch64-deb": $arm_deb
+                "linux-aarch64-deb": $arm_deb, "linux-aarch64-rpm": $arm_rpm
               }
             }' > files/latest.json
           jq '.platforms | map_values(.url)' files/latest.json

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ResinCraft Launcher
+GenericName=Minecraft Launcher
+Comment=A modern Minecraft: Java Edition launcher
+Exec=resincraft %u
+Icon=ai.resincore.resincraft
+Terminal=false
+Categories=Game;
+Keywords=minecraft;mods;modpacks;fabric;forge;neoforge;launcher;
+MimeType=x-scheme-handler/resincraft;
