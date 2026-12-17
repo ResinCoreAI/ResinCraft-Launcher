@@ -6747,7 +6747,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "{name} 추가 중",
   "engine.backup.notShare": "ResinCraft 인스턴스 파일이 아니에요.",
   "community.mine.open": "내 프로젝트",
-  "community.mine.hint": "직접 만든 모드팩, 모드, 리소스 팩, 셰이더를 ResinCraft에 올리기",
+  "community.mine.hint": "직접 만든 모드팩, 모드, 리소스 팩, 셰이더, 서버 플러그인을 ResinCraft에 올리기",
   "community.mine.title": "내 프로젝트",
   "community.mine.subtitle": "올린 것은 팀이 승인하면 발견하기의 ResinCraft에 보여요.",
   "community.mine.how": "프로젝트를 만들고 파일과 그림을 넣은 뒤 검토를 요청하세요. 답은 받은편지함으로 와요.",
@@ -7000,6 +7000,21 @@ const dict: Dict = {
   "inbox.giveaway.lost": "이번에는 아쉽네요",
   "inbox.giveaway.notJoined": "이 이벤트에 참여하지 않았습니다",
   "inbox.giveaway.cancelled": "이 경품 이벤트는 취소되었습니다",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "플러그인",
+  "discover.search.plugin": "서버 플러그인 검색…",
+  "discover.filter.platform": "서버 플랫폼",
+  "discover.filter.anyPlatform": "모든 플랫폼",
+  "discover.pick.subtitlePlugin": "플러그인은 서버에 설치해요. 내 서버 중 하나를 고르세요.",
+  "discover.pick.noPluginServer": "아직 플러그인을 쓸 수 있는 서버가 없어요. 먼저 서버에서 Paper, Spigot 또는 Velocity 서버를 만드세요.",
+  "discover.pick.serverDonePlugin": { other: "{server}에 플러그인 {count}개를 추가했어요. 다음에 서버를 시작할 때 불러와요." },
+  "project.installOnServer": "서버에 설치",
+  "community.kind.plugin": "서버 플러그인",
+  "community.kind.pluginHint": "Paper, Spigot, Velocity 등 서버용 .jar 파일이에요. 플레이어는 인스턴스가 아니라 자기 서버에 설치해요.",
+  "community.files.platforms": "서버 플랫폼",
+  "community.files.mcPluginHint": "\"1.21\"은 모든 1.21.x 릴리스에 해당해요.",
+  "engine.community.pluginOnServer": "플러그인은 인스턴스가 아니라 서버에 설치해요: 내 서버 중 하나를 고르세요",
+  "engine.community.notPlugin": "{name}은(는) 서버 플러그인이 아니에요",
 }
 
 export default dict

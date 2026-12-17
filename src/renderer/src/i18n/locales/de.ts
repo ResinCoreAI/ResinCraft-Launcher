@@ -6784,7 +6784,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "{name} wird hinzugefügt",
   "engine.backup.notShare": "Das ist keine ResinCraft-Instanzdatei.",
   "community.mine.open": "Meine Projekte",
-  "community.mine.hint": "Eigene Modpacks, Mods, Ressourcenpakete und Shader auf ResinCraft veröffentlichen",
+  "community.mine.hint": "Eigene Modpacks, Mods, Ressourcenpakete, Shader und Server-Plugins auf ResinCraft veröffentlichen",
   "community.mine.title": "Meine Projekte",
   "community.mine.subtitle": "Was du veröffentlichst, erscheint unter ResinCraft in Entdecken, sobald das Team es freigibt.",
   "community.mine.how": "Erstelle ein Projekt, füge Datei und Bild hinzu und sende es zur Prüfung. Die Antwort kommt in dein Postfach.",
@@ -7037,6 +7037,21 @@ const dict: Dict = {
   "inbox.giveaway.lost": "Diesmal nicht",
   "inbox.giveaway.notJoined": "Du hast hier nicht mitgemacht",
   "inbox.giveaway.cancelled": "Dieses Gewinnspiel wurde abgesagt",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Plugins",
+  "discover.search.plugin": "Server-Plugins suchen…",
+  "discover.filter.platform": "Serverplattform",
+  "discover.filter.anyPlatform": "Jede Plattform",
+  "discover.pick.subtitlePlugin": "Ein Plugin kommt auf einen Server. Wähle einen deiner Server.",
+  "discover.pick.noPluginServer": "Du hast noch keinen Server, der Plugins nutzt. Erstelle zuerst unter Server einen Paper-, Spigot- oder Velocity-Server.",
+  "discover.pick.serverDonePlugin": { one: "{count} Plugin zu {server} hinzugefügt. Es lädt beim nächsten Serverstart.", other: "{count} Plugins zu {server} hinzugefügt. Sie laden beim nächsten Serverstart." },
+  "project.installOnServer": "Auf einem Server installieren",
+  "community.kind.plugin": "Server-Plugin",
+  "community.kind.pluginHint": "Eine .jar für Paper, Spigot, Velocity und andere Server. Spieler installieren sie auf ihren Servern, nicht in einer Instanz.",
+  "community.files.platforms": "Serverplattformen",
+  "community.files.mcPluginHint": "„1.21“ gilt für jede 1.21.x-Version.",
+  "engine.community.pluginOnServer": "Ein Plugin kommt auf einen Server, nicht in eine Instanz: Wähle einen deiner Server",
+  "engine.community.notPlugin": "{name} ist kein Server-Plugin",
 }
 
 export default dict

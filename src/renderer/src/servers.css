@@ -354,6 +354,11 @@
 .sv-src.spigot {
   color: var(--data);
 }
+/* Players' plugins on ResinCraft Relay: Discover's ResinCraft colour. */
+.sv-src.resincraft {
+  color: #a77bff;
+  border-color: rgba(139, 70, 255, 0.45);
+}
 
 /* ---------- Console ---------- */
 .sv-connect {

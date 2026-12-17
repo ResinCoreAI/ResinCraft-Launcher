@@ -16,7 +16,8 @@ const KIND_KEYS: Record<string, Key> = {
   modpack: 'community.kind.modpack',
   mod: 'community.kind.mod',
   resourcepack: 'community.kind.resourcepack',
-  shader: 'community.kind.shader'
+  shader: 'community.kind.shader',
+  plugin: 'community.kind.plugin'
 }
 const STATES: [string, Key][] = [
   ['', 'servers.admin.community.filter.all'],

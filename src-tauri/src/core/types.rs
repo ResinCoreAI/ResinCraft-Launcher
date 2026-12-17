@@ -70,6 +70,9 @@ pub enum ContentKind {
     Modpack,
     /// A map or world (CurseForge's Worlds), unpacked into saves/.
     World,
+    /// A server plugin (Paper, Spigot, Velocity…): goes into a hosted server's plugins/, never into an instance.
+    /// Only ResinCraft's own community projects use it in Discover.
+    Plugin,
 }
 
 impl ContentKind {
@@ -80,6 +83,7 @@ impl ContentKind {
             Self::Shader => "shader",
             Self::Modpack => "modpack",
             Self::World => "world",
+            Self::Plugin => "plugin",
         }
     }
     /// Folder inside the game directory where this kind of content lives.
@@ -88,6 +92,7 @@ impl ContentKind {
             Self::Resourcepack => "resourcepacks",
             Self::Shader => "shaderpacks",
             Self::World => "saves",
+            Self::Plugin => "plugins",
             _ => "mods",
         }
     }

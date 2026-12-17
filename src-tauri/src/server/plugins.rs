@@ -1,7 +1,8 @@
 //! Plugins (Paper / Purpur / Folia / Spigot / Leaf → `plugins/`) and mods (Fabric / Quilt / Forge / NeoForge →
 //! `mods/`) for hosted servers; the Arclight hybrid has both, managed as two areas. Sources:
 //! Modrinth, Hangar (PaperMC), SpigotMC (through the Spiget API), dev.bukkit.org and CurseForge (both through
-//! CurseForge's API), GitHub releases, and GeyserMC (Geyser and Floodgate, for Bedrock players). Installed files
+//! CurseForge's API), GitHub releases, GeyserMC (Geyser and Floodgate, for Bedrock players), and ResinCraft's own
+//! community plugins (players' uploads on ResinCraft Relay, content/community.rs; ids "rc:<id>"). Installed files
 //! are tracked in the server's own `content-index.json`, the same format instances use.
 
 use std::collections::{HashMap, HashSet};
@@ -12,6 +13,7 @@ use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::content::community;
 use crate::content::curseforge::{cf, cf_raw};
 use crate::content::github;
 use crate::content::links::{self, Link};
@@ -97,7 +99,18 @@ fn sources_for(kind: ServerKind) -> Vec<&'static str> {
 }
 
 pub async fn sources(id: &str, area: Option<&str>) -> Result<Vec<&'static str>> {
-    Ok(sources_for(view(id, area).await?.kind))
+    let meta = view(id, area).await?;
+    let mut list = sources_for(meta.kind);
+    // Players' plugins on ResinCraft Relay, for the platforms they can say they run on; builds without a relay have none.
+    if !community_platforms(&meta).is_empty() && super::relay::settings().is_some() {
+        list.insert(list.len().min(1), "resincraft");
+    }
+    Ok(list)
+}
+
+/// The platforms (Modrinth's names) a server type takes ResinCraft community plugins for.
+fn community_platforms(meta: &ServerMeta) -> Vec<&'static str> {
+    mr_loaders(meta).into_iter().filter(|l| community::PLUGIN_PLATFORMS.contains(l)).collect()
 }
 
 fn folder(meta: &ServerMeta) -> Result<PathBuf> {
@@ -179,6 +192,8 @@ fn source_of(project_id: &str, plugins: bool) -> Option<&'static str> {
         Some("github")
     } else if project_id.starts_with("geysermc:") {
         Some("geysermc")
+    } else if project_id.starts_with(community::PREFIX) {
+        Some("resincraft")
     } else {
         Some("modrinth")
     }
@@ -395,6 +410,7 @@ pub async fn search(id: &str, query: &str, source: &str, offset: usize, area: Op
         "curseforge" | "bukkit" => cf_search(&meta, query, offset).await,
         "github" => gh_search(&meta, query, offset).await,
         "geysermc" => Ok(geyser_search(&meta, query, offset)),
+        "resincraft" => community::server_search(&community_platforms(&meta), query, offset, PAGE).await,
         _ => bail!("Unknown source: {source}"),
     }
 }
@@ -419,7 +435,7 @@ async fn install_into(meta: &ServerMeta, folder: &Path, pid: &str, version_id: O
         spiget_install(folder, rid, idx, task).await
     } else if let Some(cid) = pid.strip_prefix("cf:") {
         cf_install(meta, folder, cid, version_id, idx, task).await
-    } else if pid.starts_with(github::PREFIX) || pid.starts_with("geysermc:") || pid.starts_with(super::builtbybit::PREFIX) {
+    } else if pid.starts_with(github::PREFIX) || pid.starts_with("geysermc:") || pid.starts_with(super::builtbybit::PREFIX) || pid.starts_with(community::PREFIX) {
         // Geyser and Floodgate for Fabric need Fabric API.
         if pid.starts_with("geysermc:") && geyser_platform(meta).ok() == Some("fabric") && !idx.values().any(|e| e.project_id == FABRIC_API) {
             mr_install(meta, folder, FABRIC_API, None, idx, task).await?;
@@ -1788,6 +1804,9 @@ pub async fn versions(id: &str, project_id: &str, area: Option<&str>) -> Result<
             })
             .collect());
     }
+    if project_id.starts_with(community::PREFIX) {
+        return community::server_versions(project_id, &mc, &community_platforms(&meta)).await;
+    }
     if let Some(rid) = project_id.strip_prefix(super::builtbybit::PREFIX) {
         let o = super::builtbybit::resource(rid).await?;
         return Ok(vec![ServerAddonVersion {
@@ -1876,6 +1895,10 @@ async fn resolve(meta: &ServerMeta, project_id: &str, version_id: Option<&str>) 
                 sha1: String::new(),
             },
         });
+    }
+    if project_id.starts_with(community::PREFIX) {
+        let f = community::server_file(project_id, version_id, &meta.mc_version, &community_platforms(&meta), &target).await?;
+        return Ok(Resolved { url: f.url, filename: f.file_name, hash: f.sha1.map(|h| Hash::sha1(&h)), size: f.size, entry: f.entry });
     }
     if let Some(project) = project_id.strip_prefix("geysermc:") {
         let platform = geyser_platform(meta)?;
@@ -2190,7 +2213,7 @@ pub async fn check_updates(id: &str, area: Option<&str>) -> Result<Vec<ServerAdd
     }
 
     // The other sites: one project at a time.
-    let checks = items.iter().enumerate().filter(|(_, a)| matches!(a.source, Some("hangar" | "spigot" | "builtbybit" | "curseforge" | "bukkit" | "github" | "geysermc"))).map(|(i, a)| {
+    let checks = items.iter().enumerate().filter(|(_, a)| matches!(a.source, Some("hangar" | "spigot" | "builtbybit" | "curseforge" | "bukkit" | "github" | "geysermc" | "resincraft"))).map(|(i, a)| {
         let (pid, current, meta) = (a.item.project_id.clone().unwrap_or_default(), a.item.version_id.clone().unwrap_or_default(), &meta);
         async move {
             // (version id, version, release notes, page to download it on when that needs the player's sign-in)
@@ -2212,7 +2235,7 @@ pub async fn check_updates(id: &str, area: Option<&str>) -> Result<Vec<ServerAdd
                     let site = r.premium.then(|| r.page());
                     return Ok((r.installable() || r.premium).then(|| (v.id, v.version_number, format!("https://www.spigotmc.org/resources/{}/updates", r.id), site)));
                 }
-                if pid.starts_with(github::PREFIX) || pid.starts_with("geysermc:") {
+                if pid.starts_with(github::PREFIX) || pid.starts_with("geysermc:") || pid.starts_with(community::PREFIX) {
                     let r = resolve(meta, &pid, None).await?;
                     return Ok(Some((r.entry.version_id, r.entry.version_number, String::new(), None)));
                 }

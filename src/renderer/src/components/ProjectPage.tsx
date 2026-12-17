@@ -41,7 +41,25 @@ import { Send } from 'lucide-react'
 import { sendProject } from './chat/SendToChat'
 import { useStore } from '../store'
 
-const LOADER_NAMES: Record<string, string> = { fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', minecraft: 'Vanilla', horizon: 'Horizon', 'legacy-fabric': 'Legacy Fabric', ornithe: 'Ornithe' }
+const LOADER_NAMES: Record<string, string> = {
+  fabric: 'Fabric',
+  quilt: 'Quilt',
+  forge: 'Forge',
+  neoforge: 'NeoForge',
+  minecraft: 'Vanilla',
+  horizon: 'Horizon',
+  'legacy-fabric': 'Legacy Fabric',
+  ornithe: 'Ornithe',
+  // Server platforms (ResinCraft's plugins).
+  paper: 'Paper',
+  spigot: 'Spigot',
+  bukkit: 'Bukkit',
+  purpur: 'Purpur',
+  folia: 'Folia',
+  velocity: 'Velocity',
+  bungeecord: 'BungeeCord',
+  waterfall: 'Waterfall'
+}
 const LINK_KEYS: Record<ProjectLink['kind'], Key> = {
   website: 'project.link.website',
   source: 'project.link.source',
@@ -248,11 +266,15 @@ export function ProjectPage({ hit, site, target, installed, blocked, state, back
                 onClick={(e) => onInstall(p, undefined, e.currentTarget)}
                 title={t('discover.result.installLatestHint')}
               >
-                {busy ? <Loader2 className="spin" /> : <Download />} {p.kind === 'modpack' ? t('discover.result.installPack') : t('common.install')}
+                {busy ? <Loader2 className="spin" /> : <Download />}{' '}
+                {p.kind === 'modpack' ? t('discover.result.installPack') : p.kind === 'plugin' ? t('project.installOnServer') : t('common.install')}
               </button>
-              <button className="btn sm" disabled={busy} onClick={() => onChooseVersion(p)}>
-                {t('discover.result.chooseVersion')} <ChevronDown />
-              </button>
+              {/* A plugin's versions are below, each with its own install. */}
+              {p.kind !== 'plugin' && (
+                <button className="btn sm" disabled={busy} onClick={() => onChooseVersion(p)}>
+                  {t('discover.result.chooseVersion')} <ChevronDown />
+                </button>
+              )}
             </>
           )}
           {p.url && (

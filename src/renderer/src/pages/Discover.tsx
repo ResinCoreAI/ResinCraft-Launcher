@@ -18,6 +18,7 @@ import {
   ListChecks,
   Loader2,
   Package,
+  Puzzle,
   Repeat,
   Search,
   Server,
@@ -62,13 +63,14 @@ import {
 } from '../components/DuplicatesDialog'
 import { useStore } from '../store'
 import { compact, describe, LOADER_LABEL, timeAgo } from '../util'
+import { SERVER_LABEL } from '../components/NewServerModal'
 import { currentLanguage, engineError, rich, t, type Key } from '../i18n'
 import { PackBuilderBanner } from '../components/OwnPack'
 import { ProjectPage } from '../components/ProjectPage'
 import { NativeInstallNotice } from '../components/HorizonNative'
 import { Pin, Send } from 'lucide-react'
 import { sendProject } from '../components/chat/SendToChat'
-import { CommunityProjects } from '../components/CommunityProjects'
+import { CommunityProjects, PLUGIN_PLATFORMS } from '../components/CommunityProjects'
 import { playSound } from '../sounds'
 import { ESTIMATE, chooseLibrary } from '../components/GameLibraries'
 
@@ -79,7 +81,8 @@ const KINDS: { value: ContentKind; labelKey: Key; searchKey: Key; icon: React.Re
   { value: 'mod', labelKey: 'discover.kind.mod', searchKey: 'discover.search.mod', icon: <Blocks size={15} /> },
   { value: 'resourcepack', labelKey: 'discover.kind.resourcepack', searchKey: 'discover.search.resourcepack', icon: <Image size={15} /> },
   { value: 'shader', labelKey: 'discover.kind.shader', searchKey: 'discover.search.shader', icon: <Sparkles size={15} /> },
-  { value: 'world', labelKey: 'discover.kind.world', searchKey: 'discover.search.world', icon: <Earth size={15} /> }
+  { value: 'world', labelKey: 'discover.kind.world', searchKey: 'discover.search.world', icon: <Earth size={15} /> },
+  { value: 'plugin', labelKey: 'discover.kind.plugin', searchKey: 'discover.search.plugin', icon: <Puzzle size={15} /> }
 ]
 
 const SORTS: { value: SortMode; labelKey: Key }[] = [
@@ -95,6 +98,7 @@ const CATEGORY_FILTERS: Partial<Record<ContentKind, string[]>> = {
   mod: ['adventure', 'decoration', 'economy', 'equipment', 'food', 'game-mechanics', 'library', 'magic', 'management', 'minigame', 'mobs', 'optimization', 'social', 'storage', 'technology', 'transportation', 'utility', 'worldgen'],
   modpack: ['adventure', 'challenging', 'combat', 'kitchen-sink', 'lightweight', 'magic', 'multiplayer', 'optimization', 'quests', 'technology'],
   resourcepack: ['audio', 'blocks', 'combat', 'core-shaders', 'decoration', 'entities', 'environment', 'equipment', 'fonts', 'gui', 'items', 'locale', 'modded', 'models', 'realistic', 'simplistic', 'themed', 'tweaks', 'utility', 'vanilla-like'],
+  plugin: ['adventure', 'economy', 'game-mechanics', 'library', 'management', 'minigame', 'optimization', 'social', 'technology', 'transportation', 'utility', 'worldgen'],
   shader: ['atmosphere', 'bloom', 'cartoon', 'colored-lighting', 'fantasy', 'foliage', 'path-tracing', 'realistic', 'reflections', 'semi-realistic', 'shadows', 'vanilla-like', 'potato', 'low', 'medium', 'high', 'screenshot']
 }
 /** Resource packs' resolutions and shaders' loaders: one more filter each, also categories on Modrinth. */
@@ -182,7 +186,8 @@ export const SOURCES: { value: ContentSource; label: string; color: string; kind
   { value: 'technic', label: 'Technic', color: '#facc15', kinds: ['modpack'] },
   { value: 'github', label: 'GitHub', color: '#a8b3c2', kinds: ['mod'] },
   // What players post on ResinCraft Relay, approved by its admins (Discover → My projects).
-  { value: 'resin', label: 'ResinCraft', color: '#8b46ff', kinds: ['mod', 'modpack', 'resourcepack', 'shader'] },
+  // Its plugins go onto one of this PC's servers (their Plugins tab), never into an instance.
+  { value: 'resin', label: 'ResinCraft', color: '#8b46ff', kinds: ['mod', 'modpack', 'resourcepack', 'shader', 'plugin'] },
   { value: 'horizon', label: 'Horizon', color: '#ff9b52', kinds: ['mod', 'modpack', 'resourcepack', 'shader'] }
 ]
 
@@ -200,7 +205,7 @@ const HORIZON_SITES: Partial<Record<ContentSource, ContentKind[]>> = {
 
 /** "All": every site that has the chosen kind at once. */
 type Site = ContentSource | 'all'
-const ALL_KINDS: ContentKind[] = ['mod', 'modpack', 'resourcepack', 'shader', 'world']
+const ALL_KINDS: ContentKind[] = ['mod', 'modpack', 'resourcepack', 'shader', 'world', 'plugin']
 
 /** Whether a map's file was made for this Minecraft version; a file that names no version can't be checked. */
 export const worldFits = (v: ProjectVersion, mc: string) => v.gameVersions.length === 0 || v.gameVersions.includes(mc)
@@ -228,12 +233,16 @@ type Hit = ProjectHit & { also?: ProjectHit[] }
 
 /** A server that takes mods: a mod loader's, or a hybrid's Mods side (not plugin-only, Bedrock or vanilla ones). */
 const takesMods = (s: ServerInfo) => !PLUGIN_SERVERS.includes(s.type) && !BEDROCK_SERVERS.includes(s.type) && !!s.loader
+/** A server that takes ResinCraft's plugins: Bukkit-style ones, Java proxies, and hybrids' Plugins side (not Sponge). */
+const takesPlugins = (s: ServerInfo) => (PLUGIN_SERVERS.includes(s.type) && s.type !== 'sponge') || HYBRID_SERVERS.includes(s.type)
 /**
  * How a server's Mods tab installs a Discover mod: Modrinth's id, or CurseForge's as "cf:<id>" (the result's own site
  * first, then the same mod on the other); `own` says the id is the result's own, so a version picked on it fits.
  */
 function serverProject(h: Hit): { id: string; own: boolean } | undefined {
-  const idOf = (x: ProjectHit) => (x.source === 'modrinth' ? x.id : x.source === 'curseforge' ? `cf:${x.id}` : undefined)
+  // ResinCraft's plugins keep their own id ("rc:<id>"): the server's Plugins tab installs them from the relay.
+  const idOf = (x: ProjectHit) =>
+    x.source === 'modrinth' ? x.id : x.source === 'curseforge' ? `cf:${x.id}` : x.source === 'resin' && x.kind === 'plugin' ? x.id : undefined
   const own = idOf(h)
   if (own) return { id: own, own: true }
   const other = (h.also ?? []).map(idOf).find(Boolean)
@@ -296,8 +305,11 @@ export default function Discover({
   const target = instances.find((i) => i.id === instanceId)
   // A Horizon instance gets Horizon's registry (the default) and Modrinth's resource packs and shaders.
   const horizon = target?.loader === 'horizon'
+  // Plugins go onto servers, so Discover opened for an instance doesn't offer them.
   const kindsOf = (s: Site): ContentKind[] =>
-    horizon ? (s === 'all' ? [] : (HORIZON_SITES[s] ?? [])) : s === 'all' ? ALL_KINDS : (SOURCES.find((x) => x.value === s)?.kinds ?? [])
+    (horizon ? (s === 'all' ? [] : (HORIZON_SITES[s] ?? [])) : s === 'all' ? ALL_KINDS : (SOURCES.find((x) => x.value === s)?.kinds ?? [])).filter(
+      (k) => !(target && k === 'plugin')
+    )
   const [source, setSourceState] = useState<Site>(() => {
     if (horizon) return 'horizon'
     const s = savedSource()
@@ -377,8 +389,8 @@ export default function Discover({
   const pageRef = useRef<HTMLDivElement>(null)
   const resultsScroll = useRef(0)
   const selectBar = useRef<HTMLDivElement>(null)
-  // Maps install one at a time (each becomes a world of its own).
-  const canSelect = kind !== 'modpack' && kind !== 'world'
+  // Maps install one at a time (each becomes a world of its own), and plugins one server at a time.
+  const canSelect = kind !== 'modpack' && kind !== 'world' && kind !== 'plugin'
 
   /** Why a Horizon registry project can't be installed here (greyed out), if it can't. */
   const blockedWhy = (h: ProjectHit): string | undefined => {
@@ -601,6 +613,12 @@ export default function Discover({
    * that started it).
    */
   const install = async (hit: ProjectHit, inst?: Instance, versionId?: string, from?: Element, versionNumber?: string): Promise<boolean> => {
+    // A plugin goes onto one of this PC's servers: always asked which.
+    if (hit.kind === 'plugin') {
+      setPicking([hit])
+      setPickedVersion(versionId ? { id: versionId, number: versionNumber ?? versionId } : undefined)
+      return false
+    }
     const into = inst ?? target
     // A Horizon modpack goes into the Horizon instance it's browsed for, like a mod.
     const intoInstance = hit.kind !== 'modpack' || hit.source === 'horizon'
@@ -757,9 +775,12 @@ export default function Discover({
     }
   }
 
-  /** Mods onto one of this PC's servers, through its Mods tab's own install (it picks the build for the server). */
+  /**
+   * Mods (or ResinCraft's plugins) onto one of this PC's servers, through its Mods (Plugins) tab's own install (it
+   * picks the build for the server).
+   */
   const installOnServer = async (list: Hit[], server: ServerInfo, versionId?: string) => {
-    const area = HYBRID_SERVERS.includes(server.type) ? 'mods' : undefined
+    const area = HYBRID_SERVERS.includes(server.type) ? (list.every((h) => h.kind === 'plugin') ? 'plugins' : 'mods') : undefined
     let ok = 0
     for (const h of list) {
       const p = serverProject(h)
@@ -775,7 +796,7 @@ export default function Discover({
       }
     }
     if (ok) {
-      toast(t('discover.pick.serverDone', { count: ok, server: server.name }))
+      toast(t(list.every((h) => h.kind === 'plugin') ? 'discover.pick.serverDonePlugin' : 'discover.pick.serverDone', { count: ok, server: server.name }))
       setSelected(new Map())
     }
   }
@@ -845,6 +866,8 @@ export default function Discover({
   /** Opens the version picker, asking for an instance first when we don't have one. */
   const chooseVersion = (hit: ProjectHit) => {
     if (hit.kind === 'modpack') return setChoosing({ hit })
+    // A plugin's versions are on its page; the server's Plugins tab changes an installed one.
+    if (hit.kind === 'plugin') return openDetails(hit)
     if (!target) return setPicking([hit])
     setChoosing({ hit, inst: target, current: installed.get(hit.id) })
   }
@@ -1032,6 +1055,16 @@ export default function Discover({
               <select className="select" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label={t('discover.filter.shaderLoader')}>
                 <option value="">{t('discover.filter.anyLoader')}</option>
                 {SHADER_LOADERS.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            )}
+            {categorized && kind === 'plugin' && (
+              <select className="select" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label={t('discover.filter.platform')}>
+                <option value="">{t('discover.filter.anyPlatform')}</option>
+                {PLUGIN_PLATFORMS.map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
                   </option>
@@ -1287,11 +1320,13 @@ export default function Discover({
                             title={t('discover.result.installLatestHint')}
                           >
                             {state === 'busy' ? <Loader2 className="spin" /> : <Download />}{' '}
-                            {h.kind === 'modpack' ? t('discover.result.installPack') : t('common.install')}
+                            {h.kind === 'modpack' ? t('discover.result.installPack') : h.kind === 'plugin' ? t('project.installOnServer') : t('common.install')}
                           </button>
-                          <button className="btn sm" onClick={() => chooseVersion(h)} disabled={state === 'busy'}>
-                            {t('discover.result.chooseVersion')} <ChevronDown />
-                          </button>
+                          {h.kind !== 'plugin' && (
+                            <button className="btn sm" onClick={() => chooseVersion(h)} disabled={state === 'busy'}>
+                              {t('discover.result.chooseVersion')} <ChevronDown />
+                            </button>
+                          )}
                         </>
                       )}
                       <button className="btn ghost sm" onClick={() => openDetails(h)}>
@@ -1483,22 +1518,28 @@ function PickInstance({
   const [selected, setSelected] = useState<Instance>()
   const [server, setServer] = useState<ServerInfo>()
   const needsLoader = hits.some((h) => h.kind === 'mod')
+  // ResinCraft's plugins only go onto servers.
+  const plugins = hits.every((h) => h.kind === 'plugin')
   const pins = usePinnedInstances()
-  const usable = pinnedFirst(
-    instances.filter((i) => i.loader !== 'horizon' && (!needsLoader || i.loader !== 'vanilla')),
-    pins
-  )
+  const usable = plugins
+    ? []
+    : pinnedFirst(
+        instances.filter((i) => i.loader !== 'horizon' && (!needsLoader || i.loader !== 'vanilla')),
+        pins
+      )
   const single = hits.length === 1
-  // Servers take mods from Modrinth and CurseForge (what their Mods tab installs from).
-  const forServers = hits.every((h) => h.kind === 'mod' && !!serverProject(h))
+  // Servers take mods from Modrinth and CurseForge (what their Mods tab installs from), and ResinCraft's plugins.
+  const forServers = plugins || hits.every((h) => h.kind === 'mod' && !!serverProject(h))
+  const [loaded, setLoaded] = useState(false)
   const [servers, setServers] = useState<ServerInfo[]>([])
   useEffect(() => {
     if (!forServers) return
     let live = true
     api.server
       .list()
-      .then((list) => live && setServers(list.filter(takesMods)))
+      .then((list) => live && setServers(list.filter(plugins ? takesPlugins : takesMods)))
       .catch(() => {})
+      .finally(() => live && setLoaded(true))
     return () => {
       live = false
     }
@@ -1520,7 +1561,9 @@ function PickInstance({
     <Modal
       title={single ? t('discover.pick.titleOne', { title: hits[0].title }) : t('discover.pick.titleMany', { count: hits.length })}
       subtitle={
-        single
+        plugins
+          ? t('discover.pick.subtitlePlugin')
+          : single
           ? t(servers.length ? 'discover.pick.subtitleServer' : 'discover.pick.subtitleOne')
           : t('discover.pick.subtitleMany', {
               titles: new Intl.ListFormat(currentLanguage(), { style: 'short', type: 'unit' }).format(hits.map((h) => h.title))
@@ -1532,7 +1575,7 @@ function PickInstance({
           <button className="btn ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          {single && !version && (
+          {single && !version && !plugins && (
             <button className="btn" disabled={!selected} onClick={done(onChooseVersion)}>
               {t('discover.result.chooseVersion')} <ChevronDown />
             </button>
@@ -1556,7 +1599,16 @@ function PickInstance({
         </>
       }
     >
-      {usable.length === 0 && servers.length === 0 ? (
+      {plugins && servers.length === 0 ? (
+        loaded ? (
+          <div className="callout">
+            <Server />
+            <div>{t('discover.pick.noPluginServer')}</div>
+          </div>
+        ) : (
+          <div className="skeleton" style={{ height: 80 }} />
+        )
+      ) : usable.length === 0 && servers.length === 0 ? (
         <div className="callout">
           <Blocks />
           <div>
@@ -1594,7 +1646,7 @@ function PickInstance({
               </span>
               {s.name}
               <span className="date">
-                {s.mcVersion} · {LOADER_LABEL[s.loader!]}
+                {s.mcVersion} · {plugins || !s.loader ? SERVER_LABEL[s.type] : LOADER_LABEL[s.loader]}
               </span>
             </button>
           ))}

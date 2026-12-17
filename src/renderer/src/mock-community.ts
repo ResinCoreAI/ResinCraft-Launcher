@@ -184,15 +184,18 @@ export function mockCommunity(): ResinApi['community'] {
       p.icon = icon('#1e3a8a', '#93c5fd')
       return wait({ icon: p.icon })
     },
-    pickFile: async (kind) => wait(`C:\\Users\\you\\Downloads\\${kind === 'mod' ? 'my-mod-1.0.jar' : kind === 'modpack' ? 'My Pack.mrpack' : 'My Pack.zip'}`),
+    pickFile: async (kind) => wait(`C:\\Users\\you\\Downloads\\${kind === 'mod' ? 'my-mod-1.0.jar' : kind === 'plugin' ? 'MyPlugin-1.0.jar' : kind === 'modpack' ? 'My Pack.mrpack' : 'My Pack.zip'}`),
     pickFiles: async (kind) =>
       wait(
-        kind === 'mod'
+        kind === 'plugin'
+          ? ['C:\\Users\\you\\Downloads\\MyPlugin-1.0.jar']
+          : kind === 'mod'
           ? ['C:\\Users\\you\\Downloads\\MyMod-1.2.0-fabric-1.21.6-1.21.7-1.21.8.jar', 'C:\\Users\\you\\Downloads\\MyMod-1.2.0-neoforge-26.4.jar', 'C:\\Users\\you\\Downloads\\CMI-9.8.10.4.jar']
           : [`C:\\Users\\you\\Downloads\\${kind === 'modpack' ? 'My Pack.mrpack' : 'My Pack.zip'}`]
       ),
-    inspect: async (path) => {
+    inspect: async (path, kind) => {
       await new Promise((r) => setTimeout(r, 600))
+      if (kind === 'plugin') return { name: 'MyPlugin', version: '1.0', mc: ['1.21'], loaders: ['paper', 'spigot', 'bukkit', 'purpur'], note: null }
       if (path.includes('CMI')) return { name: null, version: '9.8.10.4', mc: [], loaders: [], note: 'plugin' as const }
       if (path.includes('neoforge')) return { name: 'My Mod', version: '1.2.0', mc: ['26.4'], loaders: ['neoforge'], note: null }
       if (path.includes('fabric')) return { name: 'My Mod', version: '1.2.0', mc: ['1.21.8', '1.21.7', '1.21.6'], loaders: ['fabric', 'quilt'], note: null }

@@ -293,7 +293,7 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
 
 // ---------- Content ----------
 
-type Kind = Exclude<ContentKind, 'modpack' | 'world'>
+type Kind = Exclude<ContentKind, 'modpack' | 'world' | 'plugin'>
 const KINDS: Kind[] = ['mod', 'resourcepack', 'shader']
 const KIND_FOLDER: Record<Kind, string> = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' }
 /** The send category of a kind (content/send.rs). */

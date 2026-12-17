@@ -6803,7 +6803,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "Aggiunta di {name}",
   "engine.backup.notShare": "Questo non è un file di istanza ResinCraft.",
   "community.mine.open": "I miei progetti",
-  "community.mine.hint": "Pubblica i tuoi modpack, mod, pacchetti di risorse e shader su ResinCraft",
+  "community.mine.hint": "Pubblica i tuoi modpack, mod, pacchetti di risorse, shader e plugin per server su ResinCraft",
   "community.mine.title": "I miei progetti",
   "community.mine.subtitle": "Ciò che pubblichi appare in Scopri, sotto ResinCraft, quando il team lo approva.",
   "community.mine.how": "Crea un progetto, aggiungi il file e un'immagine, poi invialo per la revisione. La risposta arriva nella tua Posta.",
@@ -7056,6 +7056,21 @@ const dict: Dict = {
   "inbox.giveaway.lost": "Non questa volta",
   "inbox.giveaway.notJoined": "Non hai partecipato a questo",
   "inbox.giveaway.cancelled": "Questo giveaway è stato annullato",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Plugin",
+  "discover.search.plugin": "Cerca plugin per server…",
+  "discover.filter.platform": "Piattaforma server",
+  "discover.filter.anyPlatform": "Qualsiasi piattaforma",
+  "discover.pick.subtitlePlugin": "Un plugin va su un server. Scegline uno dei tuoi.",
+  "discover.pick.noPluginServer": "Non hai ancora un server che usa plugin. Crea prima un server Paper, Spigot o Velocity in Server.",
+  "discover.pick.serverDonePlugin": { one: "{count} plugin aggiunto a {server}. Si carica al prossimo avvio del server.", other: "{count} plugin aggiunti a {server}. Si caricano al prossimo avvio del server." },
+  "project.installOnServer": "Installa su un server",
+  "community.kind.plugin": "Plugin per server",
+  "community.kind.pluginHint": "Un .jar per Paper, Spigot, Velocity e altri server. I giocatori lo installano sui loro server, non in un’istanza.",
+  "community.files.platforms": "Piattaforme server",
+  "community.files.mcPluginHint": "\"1.21\" vale per ogni versione 1.21.x.",
+  "engine.community.pluginOnServer": "Un plugin va su un server, non in un’istanza: scegli uno dei tuoi server",
+  "engine.community.notPlugin": "{name} non è un plugin per server",
 }
 
 export default dict

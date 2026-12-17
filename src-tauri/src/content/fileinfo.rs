@@ -310,6 +310,44 @@ pub fn info_from(kind: &str, file_name: &str, mut text: impl FnMut(&str) -> Opti
                 }
             }
         }
+    } else if kind == "plugin" {
+        // A server plugin says what it is in plugin.yml (Bukkit, Spigot, Paper and their forks), paper-plugin.yml
+        // (Paper only), bungee.yml (BungeeCord, Waterfall) or velocity-plugin.json. Its api-version ("1.21") is the
+        // oldest Minecraft it runs on, which the relay matches as every 1.21.x.
+        let bukkit = text("plugin.yml");
+        let paper = text("paper-plugin.yml");
+        for t in [&paper, &bukkit].into_iter().flatten() {
+            found = true;
+            info.name = info.name.or_else(|| yaml_top(t, "name"));
+            info.version = info.version.or_else(|| yaml_top(t, "version"));
+            if let Some(api) = yaml_top(t, "api-version").filter(|a| nums(a).is_some()) {
+                push(&mut info.mc, &api);
+            }
+        }
+        if bukkit.is_some() {
+            for l in ["paper", "spigot", "bukkit", "purpur"] {
+                push(&mut info.loaders, l);
+            }
+        } else if paper.is_some() {
+            push(&mut info.loaders, "paper");
+            push(&mut info.loaders, "purpur");
+        }
+        if [&paper, &bukkit].into_iter().flatten().any(|t| yaml_top(t, "folia-supported").is_some_and(|v| v == "true")) {
+            push(&mut info.loaders, "folia");
+        }
+        if let Some(t) = text("bungee.yml") {
+            found = true;
+            info.name = info.name.or_else(|| yaml_top(&t, "name"));
+            info.version = info.version.or_else(|| yaml_top(&t, "version"));
+            push(&mut info.loaders, "bungeecord");
+            push(&mut info.loaders, "waterfall");
+        }
+        if let Some(v) = text("velocity-plugin.json").and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok()) {
+            found = true;
+            info.name = info.name.or_else(|| v.get("name").or_else(|| v.get("id")).and_then(Value::as_str).map(str::to_string));
+            info.version = info.version.or_else(|| v.get("version").and_then(Value::as_str).map(str::to_string));
+            push(&mut info.loaders, "velocity");
+        }
     } else if kind == "shader" {
         if has_dir("shaders/") {
             found = true;
@@ -392,11 +430,15 @@ pub fn info_from(kind: &str, file_name: &str, mut text: impl FnMut(&str) -> Opti
             push(&mut mc, &v);
         }
     }
+    // A plugin's api-version is kept as it says ("1.21": every 1.21.x), not spread over releases.
+    if kind == "plugin" {
+        mc = std::mem::take(&mut info.mc);
+    }
     let (name_loaders, name_mc, name_version) = from_name(file_name, releases);
-    if mc.is_empty() && !said_any {
+    if mc.is_empty() && !said_any && kind != "plugin" {
         mc = name_mc;
     }
-    if info.loaders.is_empty() {
+    if info.loaders.is_empty() && kind != "plugin" {
         info.loaders = name_loaders;
     }
     if info.version.as_deref().is_none_or(placeholder) {
@@ -425,6 +467,15 @@ pub fn info_from(kind: &str, file_name: &str, mut text: impl FnMut(&str) -> Opti
         }
     }
     info
+}
+
+/// A top-level `key: value` from a plugin's YAML, without quotes.
+fn yaml_top(text: &str, key: &str) -> Option<String> {
+    text.lines().find_map(|l| {
+        let rest = l.strip_prefix(key)?.trim_start().strip_prefix(':')?;
+        let v = rest.split(" #").next()?.trim().trim_matches(['"', '\'']).trim();
+        (!v.is_empty()).then(|| v.to_string())
+    })
 }
 
 /// Reads a file on this PC (blocking: call from spawn_blocking).
@@ -518,6 +569,19 @@ mod tests {
         let i = info("mod", "sodium-fabric-0.6.0+mc1.21.1.jar", &[]);
         assert_eq!(i.mc, ["1.21.1"]);
         assert_eq!(i.version.as_deref(), Some("0.6.0"));
+    }
+
+    #[test]
+    fn plugin_files_say_their_platforms() {
+        let i = info("plugin", "CMI-9.8.10.4.jar", &[("plugin.yml", "name: CMI\nversion: '9.8.10.4'\napi-version: \"1.21\"\nfolia-supported: true\ncommands:\n  name: x\n")]);
+        assert_eq!((i.name.as_deref(), i.version.as_deref(), i.note), (Some("CMI"), Some("9.8.10.4"), None));
+        assert_eq!(i.mc, ["1.21"]);
+        assert_eq!(i.loaders, ["paper", "spigot", "bukkit", "purpur", "folia"]);
+        let i = info("plugin", "Proxy-2.0.jar", &[("velocity-plugin.json", r#"{"id":"proxy","name":"Proxy","version":"2.0"}"#), ("bungee.yml", "name: Proxy\nversion: 2.0\n")]);
+        assert_eq!(i.loaders, ["bungeecord", "waterfall", "velocity"]);
+        assert!(i.mc.is_empty() && i.note.is_none());
+        let i = info("plugin", "Nothing-fabric-1.21.jar", &[]);
+        assert!(i.loaders.is_empty(), "a plugin never takes mod loaders from its name");
     }
 
     #[test]

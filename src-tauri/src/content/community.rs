@@ -1,6 +1,7 @@
-//! Discover's "ResinCraft" source: modpacks, mods, resource packs and shaders that players post, kept on ResinCraft
-//! Relay (its community.rs; the files on its Telegram storage) and shown only once an admin approved them. Project ids
-//! are "rc:<id>".
+//! Discover's "ResinCraft" source: modpacks, mods, resource packs, shaders and server plugins that players post, kept
+//! on ResinCraft Relay (its community.rs; the files on its Telegram storage) and shown only once an admin approved
+//! them. Project ids are "rc:<id>". Plugins never go into an instance: a hosted server's Plugins tab installs them
+//! (server/plugins.rs, its "resincraft" source, through the `server_*` functions here).
 //!
 //! Reading is public (no sign-in). Posting (Discover → My projects) goes with the relay session of the active Microsoft
 //! account: a draft, its files (a file from this PC, or one of the player's instances packed as a `.resinpack`), a
@@ -18,7 +19,10 @@ use crate::core::events::Task;
 use crate::core::fsutil::safe_join;
 use crate::core::instances;
 use crate::core::net::{download_file, hash_file, DownloadItem, Hash, HashAlgo};
-use crate::core::types::{ContentKind, ContentSource, Instance, LoaderType, ProjectDetails, ProjectHit, ProjectVersion, SearchQuery, SearchResult, VersionInfo};
+use crate::core::types::{
+    ContentKind, ContentSource, Instance, LoaderType, ProjectDetails, ProjectHit, ProjectVersion, SearchQuery, SearchResult, ServerAddonHit, ServerAddonResult,
+    ServerAddonVersion, VersionInfo,
+};
 use crate::player::accounts;
 use crate::server::relay;
 use crate::{bail_tr, err_tr, tr};
@@ -65,6 +69,7 @@ fn kind_of(k: &str) -> ContentKind {
         "modpack" => ContentKind::Modpack,
         "resourcepack" => ContentKind::Resourcepack,
         "shader" => ContentKind::Shader,
+        "plugin" => ContentKind::Plugin,
         _ => ContentKind::Mod,
     }
 }
@@ -145,20 +150,26 @@ async fn posted(q: &SearchQuery) -> Result<SearchResult> {
     if let Some(l) = q.loader.filter(|l| *l != LoaderType::Vanilla) {
         path.push_str(&format!("&loader={}", l.as_str()));
     }
-    // Shader loaders are categories in Discover (Modrinth's way), and loaders here.
+    // Shader loaders and plugin platforms are categories in Discover (Modrinth's way), and loaders here: one comma
+    // list, any of them.
+    let mut loaders = Vec::new();
     for c in &q.categories {
-        if matches!(c.as_str(), "iris" | "optifine" | "canvas") {
-            path.push_str(&format!("&loader={c}"));
+        if matches!(c.as_str(), "iris" | "optifine" | "canvas") || PLUGIN_PLATFORMS.contains(&c.as_str()) {
+            loaders.push(c.as_str());
         } else if super::modrinth::is_category(c) {
             path.push_str(&format!("&cat={}", urlencoding::encode(c)));
         }
     }
+    if !loaders.is_empty() && q.loader.is_none_or(|l| l == LoaderType::Vanilla) {
+        path.push_str(&format!("&loader={}", loaders.join(",")));
+    }
     let r = get(&path).await?;
-    Ok(SearchResult {
-        hits: r["hits"].as_array().map(|a| a.iter().map(|p| to_hit(p, &base)).collect()).unwrap_or_default(),
-        total: r["total"].as_u64().unwrap_or(0),
-        offset: r["offset"].as_u64().unwrap_or(0),
-    })
+    let raw = r["hits"].as_array().map(Vec::len).unwrap_or(0);
+    // A relay older than plugins ignores kind=plugin and answers with every kind: those are dropped, and the list ends.
+    let hits: Vec<ProjectHit> = r["hits"].as_array().map(|a| a.iter().filter(|p| p["kind"].as_str().is_none_or(|k| k == kind)).map(|p| to_hit(p, &base)).collect()).unwrap_or_default();
+    let offset = r["offset"].as_u64().unwrap_or(0);
+    let total = if hits.len() < raw { offset + hits.len() as u64 } else { r["total"].as_u64().unwrap_or(0) };
+    Ok(SearchResult { hits, total, offset })
 }
 
 async fn project(project_id: &str) -> Result<Value> {
@@ -246,6 +257,9 @@ async fn fetch(v: &Value, dest: &Path) -> Result<()> {
 }
 
 pub async fn install(instance_id: &str, project_id: &str, kind: ContentKind, version_id: Option<String>) -> Result<()> {
+    if kind == ContentKind::Plugin {
+        bail_tr!("community.pluginOnServer", "A plugin goes onto a server, not into an instance: pick one of your servers");
+    }
     let inst = instances::get(instance_id).await?;
     if kind == ContentKind::Modpack {
         bail_tr!("community.packIsInstance", "A modpack goes in as its own instance: use Install on its page");
@@ -312,6 +326,118 @@ pub async fn install_modpack(project_id: &str, version_id: Option<String>) -> Re
     };
     let _ = tokio::fs::remove_file(&dest).await;
     made
+}
+
+// ---------- Plugins on hosted servers (server/plugins.rs) ----------
+
+/// The server platforms a plugin's file can say it runs on, as the relay keeps them (Modrinth's names).
+pub const PLUGIN_PLATFORMS: &[&str] = &["paper", "spigot", "bukkit", "purpur", "folia", "velocity", "bungeecord", "waterfall"];
+
+/// Plugin sites often tag "1.21" for every 1.21.x release.
+fn mc_fits(tags: &[String], mc: &str) -> bool {
+    tags.is_empty() || tags.iter().any(|t| t == mc || mc.starts_with(&format!("{t}.")))
+}
+
+/// Whether a plugin version runs on a server: its Minecraft version, and one of the platforms the server runs.
+fn plugin_fits(v: &Value, mc: &str, platforms: &[&str]) -> bool {
+    let loaders = str_list(&v["loaders"]);
+    mc_fits(&str_list(&v["mc"]), mc) && (loaders.is_empty() || loaders.iter().any(|l| platforms.contains(&l.as_str())))
+}
+
+/// The project's page on the relay's website (it opens the project in ResinCraft, or offers the file).
+fn page_url(base: &str, id: &str) -> String {
+    format!("{base}/mod/{PREFIX}{id}")
+}
+
+/// A server's Plugins tab, its "ResinCraft" source: approved plugins for one of `platforms` (the server's).
+/// The Minecraft version isn't a search filter, as plugins often say "1.21" for every 1.21.x; installing picks the
+/// newest version that fits.
+pub async fn server_search(platforms: &[&str], query: &str, offset: usize, limit: usize) -> Result<ServerAddonResult> {
+    let base = base()?;
+    let loaders: Vec<&str> = platforms.iter().copied().filter(|p| PLUGIN_PLATFORMS.contains(p)).collect();
+    let mut path = format!("/api/community/search?kind=plugin&sort=downloads&offset={offset}&limit={}&q={}", limit.clamp(1, 50), urlencoding::encode(query.trim()));
+    if !loaders.is_empty() {
+        path.push_str(&format!("&loader={}", loaders.join(",")));
+    }
+    let r = get(&path).await?;
+    let hits: Vec<ServerAddonHit> = r["hits"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                // A relay older than plugins ignores kind=plugin and answers with every kind (the list ends there).
+                .filter(|p| p["kind"].as_str() == Some("plugin"))
+                .map(|p| {
+                    let s = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+                    ServerAddonHit {
+                        id: format!("{PREFIX}{}", s("id")),
+                        url: page_url(&base, &s("id")),
+                        title: s("title"),
+                        description: s("summary"),
+                        icon_url: p.get("icon").and_then(Value::as_str).map(|i| format!("{base}{i}")),
+                        author: s("author"),
+                        downloads: p["downloads"].as_u64().unwrap_or(0),
+                        stars: None,
+                        source: "resincraft",
+                        external: false,
+                        paid: false,
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let raw = r["hits"].as_array().map(Vec::len).unwrap_or(0);
+    let total = if hits.len() < raw { (offset + hits.len()) as u64 } else { r["total"].as_u64().unwrap_or(0) };
+    Ok(ServerAddonResult { hits, total })
+}
+
+/// Every approved version of a plugin, newest first, marked whether it runs on the server.
+pub async fn server_versions(project_id: &str, mc: &str, platforms: &[&str]) -> Result<Vec<ServerAddonVersion>> {
+    let p = project(project_id).await?;
+    let base = base()?;
+    let id = p["id"].as_str().unwrap_or_default().to_string();
+    Ok(p["versions"]
+        .as_array()
+        .map(|a| a.iter().map(|v| ServerAddonVersion { compatible: plugin_fits(v, mc, platforms), changelog_url: Some(page_url(&base, &id)), version: to_version(v) }).collect())
+        .unwrap_or_default())
+}
+
+/// A plugin file to put on a server: `version_id`, else the newest that fits.
+pub struct ServerFile {
+    pub url: String,
+    pub file_name: String,
+    pub sha1: Option<String>,
+    pub size: Option<u64>,
+    pub entry: IndexEntry,
+}
+
+pub async fn server_file(project_id: &str, version_id: Option<&str>, mc: &str, platforms: &[&str], target: &str) -> Result<ServerFile> {
+    let p = project(project_id).await?;
+    if p["kind"].as_str() != Some("plugin") {
+        bail_tr!("community.notPlugin", "{name} isn't a server plugin", name = p["title"].as_str().unwrap_or_default());
+    }
+    let title = p["title"].as_str().unwrap_or_default().to_string();
+    let list = p["versions"].as_array().cloned().unwrap_or_default();
+    let v = match version_id {
+        Some(id) => list.into_iter().find(|v| v["id"] == id),
+        None => list.into_iter().find(|v| plugin_fits(v, mc, platforms)),
+    }
+    .ok_or_else(|| err_tr!("hostAddon.noVersion", "{name} has no version for {target}", name = title.clone(), target = target))?;
+    let base = base()?;
+    let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    Ok(ServerFile {
+        url: format!("{base}/api/community/file/{}", s("id")),
+        file_name: safe_name(&s("fileName"))?.to_string(),
+        sha1: Some(s("sha1")).filter(|h| h.len() == 40),
+        size: v["size"].as_u64().filter(|s| *s > 0),
+        entry: IndexEntry {
+            project_id: format!("{PREFIX}{}", p["id"].as_str().unwrap_or_default()),
+            version_id: s("id"),
+            version_number: s("name"),
+            title,
+            icon_url: p.get("icon").and_then(Value::as_str).map(|i| format!("{base}{i}")),
+            sha1: String::new(),
+        },
+    })
 }
 
 // ---------- Posting (Discover → My projects) ----------
@@ -453,6 +579,7 @@ async fn pick_file(kind: &str) -> Result<Option<String>> {
     let title = tr!("community.pickFile", "Choose the file to post").to_string();
     let filter: crate::core::shell::Filter = match kind {
         "mod" => ("Mod", &["jar"]),
+        "plugin" => ("Plugin", &["jar"]),
         "modpack" => ("Modpack", &["mrpack", "resinpack"]),
         _ => ("Zip", &["zip"]),
     };
@@ -539,6 +666,17 @@ mod tests {
         assert_eq!(choose(&p, None, None, ContentKind::Modpack).unwrap()["id"], "new");
         assert_eq!(choose(&p, Some("old"), None, ContentKind::Mod).unwrap()["id"], "old");
         assert!(choose(&p, None, Some(&inst("1.20.1", "fabric")), ContentKind::Mod).is_err());
+    }
+
+    #[test]
+    fn plugins_fit_their_server() {
+        let v = json!({ "mc": ["1.21"], "loaders": ["paper", "folia"] });
+        assert!(plugin_fits(&v, "1.21.4", &["paper", "spigot", "bukkit"]), "1.21 covers 1.21.x");
+        assert!(plugin_fits(&v, "1.21", &["folia"]));
+        assert!(!plugin_fits(&v, "1.20.6", &["paper"]));
+        assert!(!plugin_fits(&v, "1.21.1", &["velocity"]));
+        assert!(plugin_fits(&json!({ "mc": [], "loaders": [] }), "1.8.8", &["bungeecord"]), "no tags fit anything");
+        assert!(!plugin_fits(&json!({ "mc": ["1.2"] }), "1.21.1", &["paper"]));
     }
 
     #[test]

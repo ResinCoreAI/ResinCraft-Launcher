@@ -6798,7 +6798,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "Añadiendo {name}",
   "engine.backup.notShare": "Eso no es un archivo de instancia de ResinCraft.",
   "community.mine.open": "Mis proyectos",
-  "community.mine.hint": "Publica tus propios modpacks, mods, paquetes de recursos y shaders en ResinCraft",
+  "community.mine.hint": "Publica tus propios modpacks, mods, paquetes de recursos, shaders y plugins de servidor en ResinCraft",
   "community.mine.title": "Mis proyectos",
   "community.mine.subtitle": "Lo que publiques aparece en Descubrir, en ResinCraft, cuando el equipo lo apruebe.",
   "community.mine.how": "Crea un proyecto, añade su archivo y una imagen y envíalo a revisión. La respuesta llega a tu bandeja de entrada.",
@@ -7051,6 +7051,21 @@ const dict: Dict = {
   "inbox.giveaway.lost": "Esta vez no",
   "inbox.giveaway.notJoined": "No te uniste a este",
   "inbox.giveaway.cancelled": "Este sorteo se canceló",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Plugins",
+  "discover.search.plugin": "Buscar plugins de servidor…",
+  "discover.filter.platform": "Plataforma del servidor",
+  "discover.filter.anyPlatform": "Cualquier plataforma",
+  "discover.pick.subtitlePlugin": "Un plugin va en un servidor. Elige uno de los tuyos.",
+  "discover.pick.noPluginServer": "Aún no tienes un servidor que use plugins. Crea primero un servidor Paper, Spigot o Velocity en Servidores.",
+  "discover.pick.serverDonePlugin": { one: "{count} plugin añadido a {server}. Se carga la próxima vez que arranque el servidor.", other: "{count} plugins añadidos a {server}. Se cargan la próxima vez que arranque el servidor." },
+  "project.installOnServer": "Instalar en un servidor",
+  "community.kind.plugin": "Plugin de servidor",
+  "community.kind.pluginHint": "Un .jar para Paper, Spigot, Velocity y otros servidores. Los jugadores lo instalan en sus servidores, no en una instancia.",
+  "community.files.platforms": "Plataformas del servidor",
+  "community.files.mcPluginHint": "\"1.21\" cubre todas las versiones 1.21.x.",
+  "engine.community.pluginOnServer": "Un plugin va en un servidor, no en una instancia: elige uno de tus servidores",
+  "engine.community.notPlugin": "{name} no es un plugin de servidor",
 }
 
 export default dict

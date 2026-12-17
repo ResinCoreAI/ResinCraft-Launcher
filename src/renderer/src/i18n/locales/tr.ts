@@ -6765,7 +6765,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "{name} ekleniyor",
   "engine.backup.notShare": "Bu bir ResinCraft kurulum dosyası değil.",
   "community.mine.open": "Projelerim",
-  "community.mine.hint": "Kendi mod paketlerini, modlarını, kaynak paketlerini ve gölgelendiricilerini ResinCraft'ta paylaş",
+  "community.mine.hint": "Kendi mod paketlerini, modlarını, kaynak paketlerini, gölgelendiricilerini ve sunucu eklentilerini ResinCraft'ta paylaş",
   "community.mine.title": "Projelerim",
   "community.mine.subtitle": "Paylaştıkların ekip onayladığında Keşfet'te ResinCraft altında görünür.",
   "community.mine.how": "Bir proje oluştur, dosyasını ve görselini ekle, sonra incelemeye gönder. Cevap Gelen Kutusu'na gelir.",
@@ -7018,6 +7018,21 @@ const dict: Dict = {
   "inbox.giveaway.lost": "Bu sefer olmadı",
   "inbox.giveaway.notJoined": "Bu çekilişe katılmadın",
   "inbox.giveaway.cancelled": "Bu çekiliş iptal edildi",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "Eklentiler",
+  "discover.search.plugin": "Sunucu eklentisi ara…",
+  "discover.filter.platform": "Sunucu platformu",
+  "discover.filter.anyPlatform": "Her platform",
+  "discover.pick.subtitlePlugin": "Eklenti bir sunucuya kurulur. Sunucularından birini seç.",
+  "discover.pick.noPluginServer": "Henüz eklenti kullanan bir sunucun yok. Önce Sunucular bölümünde bir Paper, Spigot veya Velocity sunucusu oluştur.",
+  "discover.pick.serverDonePlugin": { one: "{server} sunucusuna {count} eklenti eklendi. Sunucu bir sonraki açılışta yükler.", other: "{server} sunucusuna {count} eklenti eklendi. Sunucu bir sonraki açılışta yükler." },
+  "project.installOnServer": "Sunucuya kur",
+  "community.kind.plugin": "Sunucu eklentisi",
+  "community.kind.pluginHint": "Paper, Spigot, Velocity ve diğer sunucular için bir .jar. Oyuncular onu bir örneğe değil, kendi sunucularına kurar.",
+  "community.files.platforms": "Sunucu platformları",
+  "community.files.mcPluginHint": "\"1.21\" tüm 1.21.x sürümlerini kapsar.",
+  "engine.community.pluginOnServer": "Eklenti bir örneğe değil, sunucuya kurulur: sunucularından birini seç",
+  "engine.community.notPlugin": "{name} bir sunucu eklentisi değil",
 }
 
 export default dict

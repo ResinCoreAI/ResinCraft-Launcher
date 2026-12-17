@@ -19,7 +19,8 @@ export const ADDON_SOURCE_LABEL: Record<AddonSource, string> = {
   curseforge: 'CurseForge',
   github: 'GitHub',
   geysermc: 'GeyserMC',
-  site: 'Website'
+  site: 'Website',
+  resincraft: 'ResinCraft'
 }
 
 type Choice = AddonSource | 'all'

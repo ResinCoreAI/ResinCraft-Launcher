@@ -6742,7 +6742,7 @@ const dict: Dict = {
   "engine.backup.addingShare": "正在新增 {name}",
   "engine.backup.notShare": "這不是 ResinCraft 實例檔案。",
   "community.mine.open": "我的專案",
-  "community.mine.hint": "把你自己的模組包、模組、資源包和光影發佈到 ResinCraft",
+  "community.mine.hint": "把你自己的模組包、模組、資源包、光影和伺服器插件發佈到 ResinCraft",
   "community.mine.title": "我的專案",
   "community.mine.subtitle": "你發佈的內容在團隊核准後會出現在「探索」的 ResinCraft 中。",
   "community.mine.how": "建立專案，加入檔案和圖片，然後送出審核。回覆會寄到你的收件匣。",
@@ -6995,6 +6995,21 @@ const dict: Dict = {
   "inbox.giveaway.lost": "這次沒中",
   "inbox.giveaway.notJoined": "你沒有參加這次抽獎",
   "inbox.giveaway.cancelled": "此抽獎活動已取消",
+  // Server plugins on ResinCraft (Discover → My projects, a server's Plugins tab)
+  "discover.kind.plugin": "插件",
+  "discover.search.plugin": "搜尋伺服器插件…",
+  "discover.filter.platform": "伺服器平台",
+  "discover.filter.anyPlatform": "任何平台",
+  "discover.pick.subtitlePlugin": "插件要裝在伺服器上。選擇你的一台伺服器。",
+  "discover.pick.noPluginServer": "你還沒有能用插件的伺服器。請先在「伺服器」中建立一台 Paper、Spigot 或 Velocity 伺服器。",
+  "discover.pick.serverDonePlugin": { other: "已在 {server} 加入 {count} 個插件，伺服器下次啟動時載入。" },
+  "project.installOnServer": "安裝到伺服器",
+  "community.kind.plugin": "伺服器插件",
+  "community.kind.pluginHint": "給 Paper、Spigot、Velocity 等伺服器用的 .jar 檔。玩家把它裝在自己的伺服器上，而不是實例裡。",
+  "community.files.platforms": "伺服器平台",
+  "community.files.mcPluginHint": "「1.21」涵蓋所有 1.21.x 版本。",
+  "engine.community.pluginOnServer": "插件要裝在伺服器上，而不是實例裡：請選擇你的一台伺服器",
+  "engine.community.notPlugin": "{name} 不是伺服器插件",
 }
 
 export default dict
