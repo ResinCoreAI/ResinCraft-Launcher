@@ -17,6 +17,7 @@ import { ADDON_SOURCE_LABEL } from './AddonBrowser'
 import { relayNameOk } from './ServerRelay'
 import { FmchEulaBanner, FmchIcon, FmchPower, FmchSoftwareFields, FmchStatePill, fmchPool, fmchResources, fmchSoftwareLabel, fmchSwitchable, useFmchEarn } from './FmchHosting'
 import FmchFiles from './FmchFiles'
+import { FmchListing } from './FmchListing'
 import { FmchAddonFolder, FmchConsole, FmchPlayers, FmchProperties } from './FmchServerTabs'
 
 type Tab = 'console' | 'players' | 'addons' | 'properties' | 'files' | 'settings'
@@ -313,6 +314,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
             t('servers.place.addressHint')
           )}
           <RelayNamePick s={s} />
+          <FmchListing s={s} />
         </div>
       </div>
 

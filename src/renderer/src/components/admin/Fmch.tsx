@@ -7,6 +7,7 @@ import { Unlink } from 'lucide-react'
 import { t, type Key } from '../../i18n'
 import { ConfirmModal, useCopy } from '../ui'
 import { ago, Loading, shortId, Stat, useAct, useAdmin, when } from './common'
+import { FmchPartner } from './FmchPartner'
 
 interface FmchLinkRow {
   uuid: string
@@ -102,6 +103,7 @@ export function FmchAdmin() {
         </p>
       )}
 
+      <FmchPartner />
       {data.features && (
         <div className="settings-section">
           <h3>{t('servers.admin.fmch.features')}</h3>

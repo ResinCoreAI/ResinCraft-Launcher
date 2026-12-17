@@ -5601,6 +5601,13 @@ export interface FmchApi {
   clearRelayName(serverId: string): Promise<FmchRelayName>
   /** Who may wake the server by joining it through its relay name (relay 2.1.5): `{wake}` as the relay saved it. */
   setWake(serverId: string, who: FmchWake): Promise<{ wake: FmchWake }>
+  /** The server's listing in Find servers, ResinCraft's server list (relay 2.1.9; older relays refuse): the same
+   * listing FreeMcHosting's own "List in Find servers" writes. */
+  listing(serverId: string): Promise<FmchListing>
+  /** Lists the server in Find servers, or updates its listing. The relay takes the address from FMCH (or the server's
+   * relay name), never from the launcher. */
+  setListing(serverId: string, listing: FmchListingInput): Promise<FmchListing>
+  clearListing(serverId: string): Promise<FmchListing>
   /** Builds an instance's server files (vanilla or Fabric) and uploads them to a new FMCH server. Waits until done. */
   host(serverId: string, instanceId: string): Promise<FmchHosted>
   /** Switches the server's software the way FMCH's dashboard does (FMCH puts Paper on every new server): the jar is
@@ -5630,6 +5637,42 @@ export interface FmchRelayName {
   baseDomain?: string | null
   /** Who may start the server by joining it through the name while it's asleep (relay 2.1.5 and newer; null before). */
   wake?: FmchWake | null
+}
+
+/** A FreeMcHosting server's listing in Find servers (relay fmch.rs `…/listing`, listings.rs `fmch_listing_json`).
+ * `off`: not listed; `removed`: the relay's admin removed it (it can be listed again). */
+export interface FmchListing {
+  id: string
+  state: 'listed' | 'pending' | 'rejected' | 'hidden' | 'off' | 'removed' | 'unknown'
+  /** Why it's pending, hidden or not approved. */
+  message?: string | null
+  /** Its public entry, while it's listed. */
+  url?: string | null
+  /** Where players join: FMCH's address, or the relay name pointed at it (`relayName`). */
+  address?: string
+  relayName?: string | null
+  title?: string
+  description?: string
+  tags?: string[]
+  language?: string
+  region?: string
+  minecraftVersion?: string
+  website?: string | null
+  discord?: string | null
+  online?: boolean
+  players?: number
+  likes?: number
+}
+
+/** What the player writes for a listing (the relay checks it like any listing: title 1–48, description up to 1000,
+ * at most 5 tags of their own besides the categories). */
+export interface FmchListingInput {
+  title: string
+  description?: string
+  tags?: string[]
+  language?: string
+  website?: string
+  discord?: string
 }
 
 /** Wake on join: nobody, the owner's friends and the server's whitelist, or anyone. Each start uses the owner's credits. */

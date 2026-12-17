@@ -207,6 +207,25 @@ impl RelayClient {
         call("PUT", &format!("servers/{id}/wake"), Some(json!({ "who": who }))).await
     }
 
+    /// The server's listing in Find servers (relay 2.1.9): `{id, state, message?, url?, address, title, description,
+    /// tags, …}`; state "off" without one.
+    pub async fn listing(&self, id: &str) -> FmchResult<Value> {
+        id_ok(id)?;
+        call("GET", &format!("servers/{id}/listing"), None).await
+    }
+
+    /// Lists the server in Find servers (or updates its listing): `{title, description?, tags?, …}`. The relay uses
+    /// FMCH's address for the player's own server, or its relay name.
+    pub async fn set_listing(&self, id: &str, body: Value) -> FmchResult<Value> {
+        id_ok(id)?;
+        call("PUT", &format!("servers/{id}/listing"), Some(body)).await
+    }
+
+    pub async fn clear_listing(&self, id: &str) -> FmchResult<Value> {
+        id_ok(id)?;
+        call("DELETE", &format!("servers/{id}/listing"), None).await
+    }
+
     /// `{state}` of the FMCH server behind a relay name: "asleep", "starting", "online" or "unknown" (relay 2.1.5).
     pub async fn wake_status(&self, address: &str) -> FmchResult<Value> {
         call("GET", &format!("wake-status?address={}", urlencoding::encode(address)), None).await

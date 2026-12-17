@@ -540,6 +540,32 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
             }
         }
         "fmch:relayName" | "fmch:setRelayName" | "fmch:clearRelayName" => json(jv!({ "name": Value::Null })),
+        // Find servers (relay 2.1.9): the server's listing in ResinCraft's server list (`fm-<id>`), the same one
+        // FreeMcHosting's own "List in Find servers" writes. The relay takes the address from FMCH (or the server's
+        // relay name), so only the listing's own fields are sent.
+        "fmch:listing" | "fmch:setListing" | "fmch:clearListing" if mode == Mode::Relay => {
+            let (owner, _) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let r = match channel {
+                "fmch:listing" => RelayClient.listing(&id).await,
+                "fmch:setListing" => {
+                    let given: Value = args.get(1)?;
+                    let mut body = serde_json::Map::new();
+                    for k in ["title", "description", "tags", "language", "region", "website", "discord"] {
+                        if let Some(v) = given.get(k).filter(|v| !v.is_null()) {
+                            body.insert(k.to_string(), v.clone());
+                        }
+                    }
+                    RelayClient.set_listing(&id, Value::Object(body)).await
+                }
+                _ => RelayClient.clear_listing(&id).await,
+            };
+            match r {
+                Ok(v) => json(v),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
+        "fmch:listing" | "fmch:setListing" | "fmch:clearListing" => json(jv!({ "id": format!("fm-{}", args.get::<String>(0)?), "state": "off" })),
         // Who may start the server by joining it through its relay name while it's asleep (wake.rs): off, friends
         // (and the whitelist) or anyone. Each start uses the owner's FMCH credits.
         "fmch:setWake" => {

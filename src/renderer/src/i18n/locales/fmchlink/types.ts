@@ -3,4 +3,6 @@
 import type { Msg } from '../..'
 import type ui from '../../en/fmchlink'
 
-export type FmchLinkStrings = Record<keyof typeof ui, Msg>
+/** Find servers (relay 2.1.9): English until translated (t() falls back to ../../en/fmchlink.ts). */
+type Untranslated = Extract<keyof typeof ui, `servers.fmch.listing.${string}`>
+export type FmchLinkStrings = Record<Exclude<keyof typeof ui, Untranslated>, Msg> & Partial<Record<Untranslated, Msg>>

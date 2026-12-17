@@ -11,7 +11,7 @@
 // file tree to browse, edit, upload to and download from; deleting files, the earn link and accounts made for players
 // are off, and each account has a server made on FMCH's dashboard that can't be deleted here. Pretend data only;
 // nothing is sent anywhere.
-import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchCreateOptions, FmchFeatures, FmchFileEntry, FmchJob, FmchPlan, FmchPlanFile, FmchRelayName, FmchServer, FmchServerStats, ResinApi } from '@shared/types'
+import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchCreateOptions, FmchFeatures, FmchFileEntry, FmchJob, FmchListing, FmchPlan, FmchPlanFile, FmchRelayName, FmchServer, FmchServerStats, ResinApi } from '@shared/types'
 
 interface Item {
   id: string
@@ -210,6 +210,8 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   n = servers.length
   const jobs = new Map<string, { job: FmchJob; plan: FmchPlan; since: number; restart: boolean }>()
   const relayNames = new Map<string, FmchRelayName>()
+  // Find servers (relay 2.1.9): each server's listing, waiting for approval for 8 seconds after it's sent.
+  const listings = new Map<string, { l: FmchListing; at: number; hidden?: boolean }>()
   // Host this instance: which instance each preview server was hosted from (its Sync button).
   const hostedFrom = new Map<string, string>()
   const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))
@@ -615,6 +617,47 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         if (r) relayNames.set(id, { ...r, wake: who })
         return gate() ?? wait({ wake: who })
       },
+      listing: (id) => {
+        const kept = listings.get(id)
+        if (kept && kept.l.state === 'pending' && Date.now() - kept.at > 8000) kept.l = { ...kept.l, state: 'listed', message: null, url: `https://rscraft.invalid/api/servers/fm-${id}` }
+        return gate() ?? wait<FmchListing>(kept?.l ?? { id: `fm-${id}`, state: 'off' })
+      },
+      setListing: (id, input) => {
+        const x = find(id)
+        if (!x) return fail('api:notFound')
+        const title = input.title.trim()
+        if (!title || title.length > 48) return fail('api:invalid: title: give the server a name (1–48 characters)')
+        const tags = (input.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean)
+        if (tags.length > 5) return fail('api:invalid: tags: at most 5 of your own tags besides the categories')
+        const name = relayNames.get(id)
+        const before = listings.get(id)?.l
+        // ?fmch=hiddenlisting: the relay's admin hid it, and it stays hidden when it's saved again.
+        const hidden = kase('hiddenlisting') || before?.state === 'hidden' || !!listings.get(id)?.hidden
+        const listed = before?.state === 'listed' && before.title === title && before.description === (input.description ?? '')
+        const l: FmchListing = {
+          id: `fm-${id}`,
+          state: hidden ? 'hidden' : listed ? 'listed' : 'pending',
+          message: hidden ? 'Hidden by the relay’s admin.' : listed ? null : 'Waiting for the relay admin’s approval.',
+          url: listed ? `https://rscraft.invalid/api/servers/fm-${id}` : null,
+          address: name?.address ?? x.s.joinAddress ?? undefined,
+          relayName: name?.name ?? null,
+          title,
+          description: input.description ?? '',
+          tags,
+          online: x.s.status === 'online',
+          players: x.s.playersOnline,
+          likes: 0
+        }
+        listings.set(id, { l, at: Date.now() })
+        return gate() ?? wait(l, 500)
+      },
+      clearListing: (id) => {
+        const before = listings.get(id)?.l
+        // A hidden one stays on file, off (listing it again keeps it hidden).
+        if (before?.state === 'hidden') listings.set(id, { l: { ...before, state: 'off', message: null, url: null }, at: Date.now(), hidden: true })
+        else listings.delete(id)
+        return gate() ?? wait<FmchListing>({ id: `fm-${id}`, state: 'off' })
+      },
       // The preview's Host this instance: a few seconds of "uploading", and a Fabric pack's usual client-only mods left out.
       host: (id, instanceId) => {
         if (!find(id)) return fail('api:notFound')
@@ -709,15 +752,37 @@ let fmchAdmin = {
   ],
   forwards: [{ name: 'puirklesmp', address: 'puirklesmp.rscraft.resincore.tech', uuid: '8667ba71b85a4004af54457a9734eed7', playerName: 'Puirkle', server: '101', target: '45.13.237.208:5025', at: nowSecs() - 7200, wake: 'friends' as const, wakes: [{ who: 'Sprout', uuid: '4566e69f-c907-48ee-8d71-d7ba5aa00d20', at: nowSecs() - 1800, result: 'started' as const }, { who: 'randomguy', at: nowSecs() - 5400, result: 'notAllowed' as const }] }]
 }
+// Find servers: FreeMcHosting's partner key (relay fmch_partner.rs). The relay keeps only its hash, so the key is in
+// the create and rotate answers alone.
+let fmchPartner: { clientId: string; created: number; createdBy: string; rotated: number | null; lastUsed: number | null; callsToday: number; callsTotal: number; perHour: number } | null = null
+const mockKey = (prefix: string, n: number) => prefix + Array.from({ length: n }, () => '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 62)]).join('')
 export function mockFmchAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
   if (method === 'POST' && path === '/api/fmch-admin/unlink') {
     const uuid = String(b.uuid ?? '').replace(/-/g, '')
     if (!fmchAdmin.accounts.some((a) => a.uuid === uuid)) throw new Error('The relay refused: that account has no FreeMcHosting link')
     fmchAdmin = { ...fmchAdmin, accounts: fmchAdmin.accounts.filter((a) => a.uuid !== uuid) }
   }
+  if (method === 'POST' && path.startsWith('/api/fmch-admin/partner/')) {
+    const what = path.slice('/api/fmch-admin/partner/'.length)
+    if (what === 'create') {
+      if (fmchPartner) throw new Error('The relay refused: FreeMcHosting has a key already: rotate it or revoke it first')
+      fmchPartner = { clientId: mockKey('rscl_fmch_', 24), created: nowSecs(), createdBy: 'Admin Puirkle_Gamer', rotated: null, lastUsed: null, callsToday: 0, callsTotal: 0, perHour: 600 }
+      return { clientId: fmchPartner.clientId, key: mockKey('rscl_fmch_pk_', 40), partner: fmchPartner }
+    }
+    if (!fmchPartner) throw new Error('The relay refused: FreeMcHosting has no key: make one first')
+    if (what === 'rotate') {
+      fmchPartner = { ...fmchPartner, rotated: nowSecs() }
+      return { clientId: fmchPartner.clientId, key: mockKey('rscl_fmch_pk_', 40), partner: fmchPartner }
+    }
+    if (what === 'revoke') {
+      fmchPartner = null
+      return { ok: true, partner: null }
+    }
+    throw new Error('The relay refused: not found')
+  }
   if (method === 'POST' && path === '/api/fmch-admin/forward/remove') {
     if (!fmchAdmin.forwards.some((f) => f.name === b.name)) throw new Error("The relay refused: that name isn't pointed at a FreeMcHosting server")
     fmchAdmin = { ...fmchAdmin, forwards: fmchAdmin.forwards.filter((f) => f.name !== b.name) }
   }
-  return { ...fmchAdmin, linked: fmchAdmin.accounts.length, day: new Date().toISOString().slice(0, 10) }
+  return { ...fmchAdmin, partner: fmchPartner, linked: fmchAdmin.accounts.length, day: new Date().toISOString().slice(0, 10) }
 }
