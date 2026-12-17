@@ -4,6 +4,10 @@ import type { FmchLinkStrings } from './types'
 const dict: FmchLinkStrings = {
   "servers.fmch.unavailable": "FreeMcHosting ist auf ResinCraft Relay noch nicht verfügbar.",
   "servers.fmch.signInRelay": "Melde dich unter Konten mit einem Microsoft-Konto oder einem Resin-Konto an, um FreeMcHosting zu nutzen.",
+  "servers.fmch.resinTitle": "FreeMcHosting mit einem Resin-Konto nutzen",
+  "servers.fmch.resinBody": "Offline-Konten können FreeMcHosting nicht verknüpfen. Ein kostenloses Resin-Konto schon: Es spielt genauso offline und behält deine FreeMcHosting-Verknüpfung.",
+  "servers.fmch.resinCreate": "Resin-Konto erstellen",
+  "servers.fmch.resinSignIn": "Anmelden",
   "servers.fmch.linkWaiting": "Bestätige die Verknüpfung auf der Seite von FreeMcHosting in deinem Browser. Dieses Fenster aktualisiert sich von selbst, sobald du fertig bist.",
   "servers.fmch.error.pending": "Warte darauf, dass du die Verknüpfung auf FreeMcHosting bestätigst.",
   "servers.fmch.error.linkExpired": "Die Verknüpfung hat zu lange gedauert oder ist abgelaufen. Schließe dies und versuch es erneut.",

@@ -4,6 +4,10 @@ import type { FmchLinkStrings } from './types'
 const dict: FmchLinkStrings = {
   "servers.fmch.unavailable": "FreeMcHosting은 아직 ResinCraft Relay에서 쓸 수 없어요.",
   "servers.fmch.signInRelay": "FreeMcHosting을 쓰려면 계정에서 Microsoft 계정이나 Resin 계정으로 로그인하세요.",
+  "servers.fmch.resinTitle": "Resin 계정으로 FreeMcHosting 사용하기",
+  "servers.fmch.resinBody": "오프라인 계정은 FreeMcHosting을 연결할 수 없어요. 무료 Resin 계정은 가능해요. 똑같이 오프라인으로 플레이하고 FreeMcHosting 연결도 유지돼요.",
+  "servers.fmch.resinCreate": "Resin 계정 만들기",
+  "servers.fmch.resinSignIn": "로그인",
   "servers.fmch.linkWaiting": "브라우저의 FreeMcHosting 페이지에서 연결을 승인하세요. 끝나면 이 창이 저절로 바뀌어요.",
   "servers.fmch.error.pending": "FreeMcHosting에서 연결을 승인하기를 기다리는 중이에요.",
   "servers.fmch.error.linkExpired": "연결이 너무 오래 걸렸거나 만료됐어요. 닫고 다시 시도하세요.",

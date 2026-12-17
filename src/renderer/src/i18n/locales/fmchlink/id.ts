@@ -4,6 +4,10 @@ import type { FmchLinkStrings } from './types'
 const dict: FmchLinkStrings = {
   "servers.fmch.unavailable": "FreeMcHosting belum tersedia di ResinCraft Relay.",
   "servers.fmch.signInRelay": "Masuk dengan akun Microsoft atau Akun Resin di Akun untuk memakai FreeMcHosting.",
+  "servers.fmch.resinTitle": "Pakai FreeMcHosting dengan Akun Resin",
+  "servers.fmch.resinBody": "Akun offline tidak bisa menautkan FreeMcHosting. Akun Resin gratis bisa: main offline dengan cara yang sama, dan menyimpan tautan FreeMcHosting-mu.",
+  "servers.fmch.resinCreate": "Buat Akun Resin",
+  "servers.fmch.resinSignIn": "Masuk",
   "servers.fmch.linkWaiting": "Setujui penautan di halaman FreeMcHosting di browsermu. Jendela ini akan diperbarui sendiri setelah selesai.",
   "servers.fmch.error.pending": "Menunggu kamu menyetujui penautan di FreeMcHosting.",
   "servers.fmch.error.linkExpired": "Penautan terlalu lama atau sudah kedaluwarsa. Tutup ini lalu coba lagi.",

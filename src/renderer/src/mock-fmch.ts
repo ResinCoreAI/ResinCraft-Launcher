@@ -1,7 +1,7 @@
 // FreeMcHosting in the browser preview, like the engine's own stand-in (fmch/mock.rs): open the Servers page with
 // ?fmch (or ?fmch=banned, ?fmch=token, ?fmch=down, ?fmch=offline for an account that isn't a Microsoft one,
 // ?fmch=sendfail for a mod install that fails while sending, ?fmch=relay for linking as through ResinCraft Relay,
-// ?fmch=unavailable for a relay without FMCH, ?fmch=nooptions for FMCH's create options that can't be read,
+// ?fmch=signin for an offline account with the relay (offered a Resin Account), ?fmch=unavailable for a relay without FMCH, ?fmch=nooptions for FMCH's create options that can't be read,
 // ?fmch=allfeatures for a relay where FMCH also offers the earn link, accounts for players and deleting files,
 // ?fmch=oldrelay for a relay from before files, properties and players (those tabs grey out), ?fmch=linked for an
 // account linked from the start with a few servers, ?fmch=price for create options that say what a server costs,
@@ -385,7 +385,7 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
           on
             ? kase('unavailable')
               ? { enabled: true, mock: false, available: false }
-              : { enabled: true, mock: !kase('relay'), available: true, addons: !kase('relay'), signedIn: true, canCreate: false, linked, features }
+              : { enabled: true, mock: !kase('relay') && !kase('signin'), available: true, addons: !kase('relay'), signedIn: !kase('signin'), canCreate: false, linked, features }
             : { enabled: false },
           50
         ),

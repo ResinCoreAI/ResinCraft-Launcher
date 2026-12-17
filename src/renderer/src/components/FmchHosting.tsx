@@ -8,7 +8,7 @@
 // Everything goes through ResinCraft Relay (it holds FMCH's keys and tokens); in dev builds without a relay the engine
 // answers from a stand-in, marked "Test data". A banned IP (fmch:bannedIp) stops everything: a clear message, no
 // buttons, no polling, no retries.
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, CircleAlert, Cloud, Coins, Copy, ExternalLink, Link2, Loader2, Monitor, Play, Plus, RefreshCw, Power, RotateCw, ShieldAlert, Square, Unlink, UserPlus } from 'lucide-react'
 import type { FmchCreateOptions, FmchCreateRequest, FmchLinkStart, FmchOptionRange, FmchPowerAction, FmchServer } from '@shared/types'
 import { api, isConsole } from '../api'
@@ -19,6 +19,44 @@ import { BlockArt, ConfirmModal, Modal, openMenuBelow, useCopy, type ContextEntr
 import { useRemotePc } from './RemotePcs'
 import { jobActive, jobLine } from './FmchAddons'
 import EulaModal, { eulaAccepted, eulaSaysYes } from './EulaModal'
+
+const ResinAccountModal = lazy(() => import('./ResinAccounts').then((m) => ({ default: m.ResinAccountModal })))
+
+/** No account the relay knows (an offline account): FreeMcHosting links through a Microsoft account or a Resin
+ *  Account, so a free Resin Account is offered here. It plays offline the same way, and becomes the active account. */
+function FmchSignIn() {
+  const f = useFmch()
+  const [resin, setResin] = useState<'create' | 'signin'>()
+  if (f.status?.mock) return <div className="sv-none">{t('servers.fmch.signIn')}</div>
+  return (
+    <div className="card pad fmch-acct">
+      <span className="fmch-logo">
+        <Cloud />
+      </span>
+      <div className="grow fmch-acct-text">
+        <b>{t('servers.fmch.resinTitle')}</b>
+        <p className="hint">{t('servers.fmch.resinBody')}</p>
+      </div>
+      <button className="btn primary" onClick={() => setResin('create')}>
+        <UserPlus /> {t('servers.fmch.resinCreate')}
+      </button>
+      <button className="btn" onClick={() => setResin('signin')}>
+        {t('servers.fmch.resinSignIn')}
+      </button>
+      {resin && (
+        <Suspense fallback={null}>
+          <ResinAccountModal
+            initial={resin}
+            onClose={() => {
+              setResin(undefined)
+              void f.load()
+            }}
+          />
+        </Suspense>
+      )}
+    </div>
+  )
+}
 
 export { fmchMessage, FMCH_DASHBOARD }
 
@@ -432,7 +470,7 @@ function FmchAccountCard() {
       </div>
     )
   if (f.ready === 'unavailable') return <div className="sv-none">{t('servers.fmch.unavailable')}</div>
-  if (f.ready === 'signIn') return <div className="sv-none">{t(s?.mock ? 'servers.fmch.signIn' : 'servers.fmch.signInRelay')}</div>
+  if (f.ready === 'signIn') return <FmchSignIn />
   if (f.ready === 'notLinked')
     return (
       <>
@@ -736,7 +774,7 @@ export function FmchCreatePanel({ onDraft, defaultName = '', hosting = false }: 
         </button>
       </div>
     )
-  if (f.ready === 'signIn') return <div className="callout">{t(f.status?.mock ? 'servers.fmch.signIn' : 'servers.fmch.signInRelay')}</div>
+  if (f.ready === 'signIn') return <FmchSignIn />
   if (f.ready === 'notLinked')
     return (
       <div className="card pad fmch-acct">

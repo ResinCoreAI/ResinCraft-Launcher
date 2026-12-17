@@ -4,6 +4,10 @@
 export default {
   "servers.fmch.unavailable": "FreeMcHosting isn't available on ResinCraft Relay yet.",
   "servers.fmch.signInRelay": "Sign in with a Microsoft account or a Resin Account in Accounts to use FreeMcHosting.",
+  "servers.fmch.resinTitle": "Use FreeMcHosting with a Resin Account",
+  "servers.fmch.resinBody": "Offline accounts can't link FreeMcHosting. A free Resin Account can: it plays offline the same way, and keeps your FreeMcHosting link.",
+  "servers.fmch.resinCreate": "Make a Resin Account",
+  "servers.fmch.resinSignIn": "Sign in",
   "servers.fmch.linkWaiting": "Approve the link on FreeMcHosting's page in your browser. This window updates by itself when you're done.",
   "servers.fmch.error.pending": "Waiting for you to approve the link on FreeMcHosting.",
   "servers.fmch.error.linkExpired": "The link took too long or has expired. Close this and try again.",
