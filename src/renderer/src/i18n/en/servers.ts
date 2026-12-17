@@ -1114,6 +1114,8 @@ export default {
   "servers.fmch.console": "Console",
   "servers.fmch.consoleEmpty": "Nothing in the console yet.",
   "servers.fmch.tier.free": "Free",
+  "servers.fmch.tier.premium": "VIP",
+  "servers.fmch.tier.partner": "Partner",
   "servers.fmch.players": "{online}/{max} players",
   "servers.fmch.noAddress": "No address yet",
   "servers.fmch.state.creating": "Creating",

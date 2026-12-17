@@ -164,9 +164,13 @@ export function FmchStatePill({ s }: { s: FmchServer }) {
   )
 }
 
-/** "Free" for FMCH's pools it names, else the pool's own id. */
+/** FMCH's pools, always offered: VIP is "premium" and Partner is "partner" in FMCH's API. FMCH refuses one the
+ *  account can't use. */
+const FMCH_POOLS = ['free', 'premium', 'partner']
+
+/** "Free", "VIP", "Partner" for FMCH's pools, else the pool's own id. */
 export function fmchPool(tier: string): string {
-  const key = `servers.fmch.tier.${tier}` as Key
+  const key = `servers.fmch.tier.${tier === 'vip' ? 'premium' : tier}` as Key
   return t(key) === key ? tier : t(key)
 }
 
@@ -784,7 +788,10 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
   }, [pool, fail])
 
   const nameMax = options?.nameMax || 32
-  const pools = options?.pools?.length ? options.pools : [{ id: 'free', name: t('servers.fmch.tier.free') }]
+  const pools = [
+    ...FMCH_POOLS.map((id) => ({ id, name: fmchPool(id) })),
+    ...(options?.pools ?? []).filter((p) => !FMCH_POOLS.includes(p.id) && p.id !== 'vip')
+  ]
   const price = fmchPrice(options, values)
   const balance = f.credits?.balance
   const low = !!price && balance != null && price.now > balance

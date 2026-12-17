@@ -104,6 +104,8 @@ const dict: FmchMoreStrings = {
   "servers.fmch.state.stopping": "Wird gestoppt",
   "servers.fmch.state.unknown": "Unbekannt",
   "servers.fmch.tier.free": "Kostenlos",
+  "servers.fmch.tier.premium": "VIP",
+  "servers.fmch.tier.partner": "Partner",
   "servers.fmch.title": "FreeMcHosting",
   "servers.fmch.unlink": "Trennen",
   "servers.fmch.unlinkBody": "Deine FreeMcHosting-Server bleiben auf FreeMcHosting. Du kannst jederzeit wieder verknüpfen.",
