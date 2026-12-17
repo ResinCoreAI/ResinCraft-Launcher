@@ -15,6 +15,8 @@
 //!      change is held, the list shows it off, and the game turns it off live. On again cancels it; off again holds it.
 //!   9. The game closes: the held change is done on disk.
 //! livetest-1.0.2.jar, livetest2-1.0.0.jar and livetest3-1.0.0.jar are read from beside livetest-1.0.0.jar.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -125,7 +127,7 @@ async fn run(seen: &Shared, api: &PathBuf, v100: &PathBuf, v101: &PathBuf) -> an
     settings::set(json!({ "liveMods": true, "onLaunch": "keep" })).await?;
     let account = accounts::add_offline_account("ResinTester").await?;
     let inst = instances::create(
-        NewInstance { name: "Live mods check".into(), mc_version: "1.21.1".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None },
+        NewInstance { name: "Live mods check".into(), mc_version: "1.21.1".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await?;

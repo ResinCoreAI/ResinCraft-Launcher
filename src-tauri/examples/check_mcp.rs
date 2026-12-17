@@ -1,5 +1,8 @@
 //! Runs the MCP server on a scratch data folder and talks to it over HTTP the way an AI assistant does:
 //!   cargo run --example check_mcp
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
+
 use resincraft_lib::core::ctx;
 use resincraft_lib::mcp;
 use serde_json::{json, Value};

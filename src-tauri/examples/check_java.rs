@@ -1,5 +1,8 @@
 //! Prints which Java each Minecraft Java version would get on this PC, without downloading anything:
 //!   cargo run --example check_java
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
+
 use resincraft_lib::core::ctx;
 use resincraft_lib::core::types::JavaInstall;
 use resincraft_lib::game::java::{detect_java, find_java_for, host_cpu, resolve_java};

@@ -1,6 +1,8 @@
 //! Whitelist requests on a throwaway server in a fresh data folder, as the Players tab and the bot use them:
 //!   cargo run --example check_requests
 //! Turns requests on (web only), sends some, accepts one and rejects one, and checks whitelist.json.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use resincraft_lib::core::types::ServerMeta;
 use resincraft_lib::core::{ctx, paths};

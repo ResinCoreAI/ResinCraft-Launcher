@@ -6,6 +6,8 @@
 //!   fabric  Fabric 1.20.1 with Zoomify alone (needs Fabric API, YACL and Fabric Language Kotlin).
 //!   forge   Forge 1.20.1 with Mowzie's Mobs alone (needs GeckoLib).
 //!   neo     NeoForge 1.21.1 with Create alone (bundles Ponder and Flywheel; must start without a download).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -125,7 +127,7 @@ async fn run(seen: &Shared, account: &str, case: &str) -> anyhow::Result<bool> {
         "neo" => ("1.21.1", LoaderType::Neoforge, "create", "neoforge"),
         other => anyhow::bail!("unknown case {other}"),
     };
-    let inst = instances::create(NewInstance { name: format!("Required mods {case}"), mc_version: mc.into(), loader, loader_version: None, color: None, group: None }, |_| {}).await?;
+    let inst = instances::create(NewInstance { name: format!("Required mods {case}"), mc_version: mc.into(), loader, loader_version: None, color: None, group: None, library: None }, |_| {}).await?;
     let id = inst.id.clone();
     let game = paths::game_dir(&id);
     muted(&game);

@@ -5,6 +5,8 @@
 //!
 //!   cargo run --example check_packswitch                 (Modrinth; CurseForge too when a key is configured)
 //!   cargo run --example check_packswitch -- <project id> <old version id> <new version id>
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::collections::BTreeMap;
 use std::path::Path;

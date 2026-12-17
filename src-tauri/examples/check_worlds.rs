@@ -2,6 +2,8 @@
 //! it shows in the instance's Worlds list; installing it again must give a second world, not overwrite the first:
 //!   RESINCRAFT_CURSEFORGE_KEY=… cargo run --example check_worlds -- [mcVersion] [search]
 //! The data folder is left in the temp folder to look at (its path is printed).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use resincraft_lib::content::{curseforge, sources};
 use resincraft_lib::core::types::{ContentKind, ContentSource, LoaderType, NewInstance, SearchQuery};
@@ -17,7 +19,7 @@ async fn main() {
     ctx::init(data.clone(), None);
     println!("data folder: {}", data.display());
 
-    let new = NewInstance { name: "Maps".into(), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None };
+    let new = NewInstance { name: "Maps".into(), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None };
     let id = instances::create(new, |_| {}).await.unwrap().id;
 
     let q = SearchQuery {
@@ -28,7 +30,7 @@ async fn main() {
         loader: None,
         sort: Some("downloads".into()),
         offset: None,
-        limit: Some(10),
+        limit: Some(10), categories: Vec::new(), environment: None, open_source: false,
     };
     let found = sources::search(&q).await.expect("search");
     println!("{} worlds for Minecraft {mc}; first ten:", found.total);

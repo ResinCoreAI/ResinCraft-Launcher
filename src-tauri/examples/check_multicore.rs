@@ -4,6 +4,8 @@
 //!   cargo run --example check_multicore -- modserver [mc] [type] plan, install and undo on a new mod server, then runs its jar with the setup
 //! `server` never accepts the Minecraft EULA: the server must already have it. `modserver` doesn't either, so that
 //! server stops at the EULA message, after the loader has loaded and checked its mods.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -77,7 +79,7 @@ async fn boot(id: &str, booted: &Arc<AtomicBool>, stop: &mut mpsc::UnboundedRece
 
 async fn game(mc: &str, loader: &str) -> Result<()> {
     let loader: LoaderType = serde_json::from_value(serde_json::Value::String(loader.into()))?;
-    let inst = instances::create(NewInstance { name: format!("Multicore {mc}"), mc_version: mc.into(), loader, loader_version: None, color: None, group: None }, |_| {}).await?;
+    let inst = instances::create(NewInstance { name: format!("Multicore {mc}"), mc_version: mc.into(), loader, loader_version: None, color: None, group: None, library: None }, |_| {}).await?;
     let booted = Arc::new(AtomicBool::new(false));
     let (tx, mut stop) = mpsc::unbounded_channel::<()>();
     {

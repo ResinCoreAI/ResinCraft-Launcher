@@ -2,6 +2,8 @@
 //!   cargo run --example check_crashfix_versions
 //! Fabric's own words from a real crash (Sodium 0.9.4-beta.2 refusing Iris 1.11.7 on Minecraft 26.3); the fix should
 //! put Sodium's version before it back (0.9.3), not turn Sodium off (Iris needs it).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use resincraft_lib::core::{ctx, types::Instance};
 use resincraft_lib::game::crashfix;

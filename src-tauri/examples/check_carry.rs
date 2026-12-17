@@ -1,6 +1,8 @@
 //! Copies worlds, mods, configs, packs and settings between two throwaway instances in a fresh data folder, as the instance page's
 //! "Copy from another instance" does, and checks what landed:
 //!   cargo run --example check_carry
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::Path;
 
@@ -15,7 +17,7 @@ fn write(path: &Path, text: &str) {
 }
 
 async fn vanilla(name: &str) -> String {
-    let new = NewInstance { name: name.into(), mc_version: "1.21.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None };
+    let new = NewInstance { name: name.into(), mc_version: "1.21.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None };
     instances::create(new, |_| {}).await.unwrap().id
 }
 

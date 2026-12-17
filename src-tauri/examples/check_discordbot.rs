@@ -1,6 +1,8 @@
 //! Starts a server's Discord bot in a fresh data folder and prints its state as it changes:
 //!   cargo run --example check_discordbot -- [bot token]
 //! Without a token it uses a made-up one, which Discord must refuse (the bot ends up in "error").
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::time::Duration;
 

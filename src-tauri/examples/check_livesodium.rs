@@ -8,6 +8,8 @@
 //!   2. Sodium is dropped into the mods folder while the world is open: the agent refuses it (needs-start) before
 //!      touching anything, and the restart card comes up.
 //!   3. The game keeps running for 30 seconds without errors.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -114,7 +116,7 @@ async fn run(seen: &Shared, api: &Path, sodium: &Path, world: &Path) -> anyhow::
     settings::set(json!({ "liveMods": true, "liveMixins": true, "autoJava": true, "onLaunch": "keep" })).await?;
     let account = accounts::add_offline_account("ResinTester").await?;
     let inst = instances::create(
-        NewInstance { name: "Live Sodium check".into(), mc_version: "1.21.1".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None },
+        NewInstance { name: "Live Sodium check".into(), mc_version: "1.21.1".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await?;

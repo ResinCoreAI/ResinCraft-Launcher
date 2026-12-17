@@ -1,5 +1,7 @@
 //! Changes a throwaway instance's Minecraft version and loader, as the instance's Version settings do:
 //!   cargo run --example check_setversion
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use resincraft_lib::core::types::{LoaderType, NewInstance};
 use resincraft_lib::core::{ctx, instances};
@@ -8,7 +10,7 @@ use resincraft_lib::core::{ctx, instances};
 async fn main() {
     let data = std::env::temp_dir().join(format!("resin-setversion-{}", std::process::id()));
     ctx::init(data.clone(), None);
-    let new = NewInstance { name: "Switchy".into(), mc_version: "1.20.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None };
+    let new = NewInstance { name: "Switchy".into(), mc_version: "1.20.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None };
     let inst = instances::create(new, |_| {}).await.unwrap();
 
     // Vanilla → Fabric without a version: the newest Fabric for 1.21.1.

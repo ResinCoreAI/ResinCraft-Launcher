@@ -2,6 +2,8 @@
 //!   cargo run --example check_clash
 //! A Fabric 26.3 instance has Sodium 0.9.4-beta.2, which refuses Iris 1.12.0 or older. Installing Iris (the newest for
 //! 26.3 is 1.11.7) must fail with "Iris … doesn't work with Sodium …" and leave no Iris jar behind.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use resincraft_lib::content::sources;
 use resincraft_lib::core::types::{ContentKind, LoaderType, NewInstance};
@@ -13,7 +15,7 @@ async fn main() {
     let _ = std::fs::remove_dir_all(&dir);
     ctx::init(dir.clone(), None);
     let inst = instances::create(
-        NewInstance { name: "Clash check".into(), mc_version: "26.3".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None },
+        NewInstance { name: "Clash check".into(), mc_version: "26.3".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await

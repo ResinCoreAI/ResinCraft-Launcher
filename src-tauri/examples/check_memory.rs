@@ -2,6 +2,8 @@
 //! Task Manager shows, for a real running game:
 //!   cargo run --example check_memory -- [mcVersion]
 //! Boots a throwaway vanilla instance, waits until the game is up, then prints both readings for its process.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -31,7 +33,7 @@ async fn main() {
         });
     }
     let inst = instances::create(
-        NewInstance { name: format!("RAM check {mc}"), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None },
+        NewInstance { name: format!("RAM check {mc}"), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await

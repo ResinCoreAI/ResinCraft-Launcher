@@ -1,5 +1,8 @@
 //! Read-only engine requests for one instance, sent through the real IPC router and printed as JSON
 //! (handy for comparing two builds).   cargo run --example parity -- <instanceId> > rust.json
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
+
 use resincraft_lib::core::{ctx, paths, router, Args};
 use serde_json::{json, Map, Value};
 

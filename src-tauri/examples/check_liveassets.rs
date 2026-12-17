@@ -16,6 +16,8 @@
 //! and the game keeps running. The mod's own exception is then expected in the log.
 //! RESIN_TEST_PACK=1: a small resource pack goes into the resourcepacks folder with the mods: it's switched on live,
 //! and the mods and the pack reload the game's resources once, together.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -156,7 +158,7 @@ async fn run(seen: &Shared, version: &str, api: &str, jar: &str, id: &str) -> an
         _ => LoaderType::Fabric,
     };
     let inst = instances::create(
-        NewInstance { name: "Live assets check".into(), mc_version: version.into(), loader, loader_version: None, color: None, group: None },
+        NewInstance { name: "Live assets check".into(), mc_version: version.into(), loader, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await?;

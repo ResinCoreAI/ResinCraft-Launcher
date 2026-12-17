@@ -2,6 +2,8 @@
 //! saving (once per image), listing and removing. Uses a throwaway data folder, removed again at the end.
 //!
 //! cargo run --example check_skins
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 

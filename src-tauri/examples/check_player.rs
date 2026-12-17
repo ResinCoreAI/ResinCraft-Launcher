@@ -2,6 +2,8 @@
 //! accounts and token sealing. Everything it creates is removed again; the real accounts.json is never touched.
 //!
 //! cargo run --example check_player
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -378,7 +380,7 @@ async fn main() {
     let level_dat = test_nbt(&data_dir).await;
 
     let inst = instances::create(
-        NewInstance { name: "check-player temp".into(), mc_version: "1.21.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None },
+        NewInstance { name: "check-player temp".into(), mc_version: "1.21.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await

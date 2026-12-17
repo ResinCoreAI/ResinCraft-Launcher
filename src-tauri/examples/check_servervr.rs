@@ -2,6 +2,8 @@
 //!   RESIN_DATA_DIR=<folder outside AppData> cargo run --example check_servervr -- [--mc 1.21.1] [fabric paper …]
 //! Each server is created, VR players are switched on (a mod server must get Resin VR or Vivecraft in mods/, a plugin
 //! server Vivecraft Spigot Extension in plugins/), then off again (the jar must be gone).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use anyhow::{anyhow, Result};
 use resincraft_lib::core::types::{NewServer, ServerKind};

@@ -5,6 +5,8 @@
 //! never plays (that needs a signed-in Microsoft account).
 //!
 //!   cargo run --example check_native <scratch folder> <build id> [mod ids…]     (default mods: zoom fps_overlay)
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -66,7 +68,7 @@ async fn main() {
         }
     });
 
-    let new = NewInstance { name: "check-native".into(), mc_version: String::new(), loader: LoaderType::Horizon, loader_version: Some(build.clone()), color: None, group: None };
+    let new = NewInstance { name: "check-native".into(), mc_version: String::new(), loader: LoaderType::Horizon, loader_version: Some(build.clone()), color: None, group: None, library: None };
     let Some(inst) = report("make a Horizon instance", instances::create(new, |_| {}).await) else { return finish() };
     println!("     {} plays Minecraft {} on {:?}", inst.id, inst.mc_version, inst.loader_version);
 

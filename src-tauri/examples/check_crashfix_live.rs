@@ -7,6 +7,8 @@
 //!   missing  Fabric 1.20.1 with a mod that needs Fabric API: the fix installs Fabric API from Modrinth.
 //!   memory   Minecraft 1.20.1 with 96 MB of memory and plain GC flags (RESIN_TEST_MB; it runs out while loading): the fix gives it more.
 //!   tinyheap Minecraft 1.20.1 with 64 MB, too little for Java to start with its GC flags: the fix gives it more.
+// The main future (every case awaited in turn) is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -131,7 +133,7 @@ fn muted(game: &Path) {
 
 async fn run(seen: &Shared, account: &str, case: &str) -> anyhow::Result<bool> {
     let loader = if case == "missing" { LoaderType::Fabric } else { LoaderType::Vanilla };
-    let inst = instances::create(NewInstance { name: format!("Crash fixer {case}"), mc_version: "1.20.1".into(), loader, loader_version: None, color: None, group: None }, |_| {}).await?;
+    let inst = instances::create(NewInstance { name: format!("Crash fixer {case}"), mc_version: "1.20.1".into(), loader, loader_version: None, color: None, group: None, library: None }, |_| {}).await?;
     let id = inst.id.clone();
     let game = paths::game_dir(&id);
     muted(&game);

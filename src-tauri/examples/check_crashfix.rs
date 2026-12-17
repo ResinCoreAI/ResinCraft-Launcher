@@ -1,6 +1,8 @@
 //! Runs the crash fixer on a throwaway instance whose logs say a mod is missing, a mod failed to load, the Java is
 //! too old and memory ran out, then applies the fixes:
 //!   cargo run --example check_crashfix
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::io::Write;
 use std::time::{Duration, SystemTime};
@@ -20,7 +22,7 @@ fn jar(path: &std::path::Path, toml_id: &str) {
 async fn main() {
     let data = std::env::temp_dir().join(format!("resin-crashfix-{}", std::process::id()));
     ctx::init(data.clone(), None);
-    let new = NewInstance { name: "Crashy".into(), mc_version: "1.20.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None };
+    let new = NewInstance { name: "Crashy".into(), mc_version: "1.20.1".into(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None };
     let inst = instances::create(new, |i| i.java_path = Some("C:/old/java8/bin/javaw.exe".into())).await.unwrap();
     let game = paths::game_dir(&inst.id);
     std::fs::create_dir_all(game.join("mods")).unwrap();

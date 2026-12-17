@@ -2,6 +2,8 @@
 //!   cargo run --example check_world -- <mcVersion> <path to a world folder made by that version>
 //! Copies the world into a throwaway instance, launches it with quick play and passes once Minecraft starts its
 //! integrated server for that world. The throwaway instance is deleted afterwards; the original world isn't touched.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -29,7 +31,7 @@ async fn main() {
     let in_world = Arc::new(AtomicBool::new(false));
     let (stop_tx, mut stop_rx) = mpsc::unbounded_channel::<()>();
     let inst = instances::create(
-        NewInstance { name: format!("World check {mc}"), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None },
+        NewInstance { name: format!("World check {mc}"), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await

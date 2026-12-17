@@ -4,6 +4,8 @@
 //! Without a backup file it makes one of each kind first (into the temp folder) and imports the PRAR one. Every
 //! instance then comes in again next to itself (as `<id>-2`, since the id is taken), is compared file by file with
 //! the original and removed. A second import is cancelled halfway and must leave nothing behind.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

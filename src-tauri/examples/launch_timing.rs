@@ -10,6 +10,8 @@
 //! per-instance mod cache is already built) instead of a new one. RESIN_TIMING_WAIT_EXIT=1 waits for the game to
 //! close itself (a test mod that quits when done) instead of stopping it at the title screen. New instances start
 //! muted.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -100,7 +102,7 @@ async fn run() -> anyhow::Result<()> {
         Some(id) => instances::get(id).await?,
         None => {
             instances::create(
-                NewInstance { name: format!("Timing {mc} {}", loader.as_str()), mc_version: mc.clone(), loader, loader_version: loader_version.clone(), color: None, group: None },
+                NewInstance { name: format!("Timing {mc} {}", loader.as_str()), mc_version: mc.clone(), loader, loader_version: loader_version.clone(), color: None, group: None, library: None },
                 |_| {},
             )
             .await?

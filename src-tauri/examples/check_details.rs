@@ -2,6 +2,8 @@
 //! version's changelog and dependencies.
 //!
 //!   cargo run --example check_details
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::PathBuf;
 

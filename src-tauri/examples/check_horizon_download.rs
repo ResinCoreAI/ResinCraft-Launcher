@@ -3,6 +3,8 @@
 //! Horizon's GitHub account is gone, so builds come from dl.playhorizon.dev. This reads the newest build and the
 //! Minecraft version it plays, downloads and unpacks this computer's archive (checked against SHA256SUMS), and asks
 //! for the newest Horizon launcher the way the Horizon page does. It doesn't prepare the build (Mojang's part).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use resincraft_lib::core::ctx;
 use resincraft_lib::core::events::Task;

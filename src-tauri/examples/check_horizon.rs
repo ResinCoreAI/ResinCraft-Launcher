@@ -5,6 +5,8 @@
 //! disk.
 //!
 //!   cargo run --example check_horizon [scratch folder]     (default: C:\zgc-target\horizon-live, or the temp folder)
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -82,7 +84,7 @@ async fn main() {
     let Some(index) = report("read the live index", horizon::load().await) else { return finish() };
     println!("     schema {}, generated {}, {} projects, {} revoked", index.schema, index.generated, index.projects.len(), index.revoked.len());
 
-    let new = NewInstance { name: "check-horizon".into(), mc_version: String::new(), loader: LoaderType::Horizon, loader_version: None, color: None, group: None };
+    let new = NewInstance { name: "check-horizon".into(), mc_version: String::new(), loader: LoaderType::Horizon, loader_version: None, color: None, group: None, library: None };
     let Some(inst) = report("make a Horizon instance", instances::create(new, |_| {}).await) else { return finish() };
     let mc = inst.mc_version.clone();
     println!("     {} plays Minecraft {mc}", inst.id);

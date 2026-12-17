@@ -5,6 +5,8 @@
 //! RESIN_SMOKE_OPTIFINE=<path to an OptiFine jar you downloaded> also adds OptiFine and checks it loads.
 //! RESIN_SMOKE_LITELOADER=<version> adds LiteLoader next to Forge; RESIN_SMOKE_JARMOD=<zip>[;<zip>…] adds jar mods;
 //! RESIN_SMOKE_MARKER=<text> waits for that log line instead. RESIN_KEEP=1 keeps the instance afterwards.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -56,7 +58,7 @@ async fn run() -> anyhow::Result<bool> {
         None => mojang::list_versions().await?.into_iter().find(|v| v.kind == "release").map(|v| v.id).unwrap_or_default(),
     };
     let inst = instances::create(
-        NewInstance { name: format!("Smoke {mc} {}", loader.as_str()), mc_version: mc.clone(), loader, loader_version: argv.get(2).cloned(), color: None, group: None },
+        NewInstance { name: format!("Smoke {mc} {}", loader.as_str()), mc_version: mc.clone(), loader, loader_version: argv.get(2).cloned(), color: None, group: None, library: None },
         |_| {},
     )
     .await?;

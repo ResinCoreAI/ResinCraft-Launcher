@@ -1,6 +1,8 @@
 //! Reads the mod list of a modpack's newest version from each site, as the Discover details page does:
 //!   cargo run --example check_packmods -- [projectId ...]
 //! Prints how many mods were found and a few of them, and how long it took.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::time::Instant;
 

@@ -11,6 +11,8 @@
 //!
 //! `check_commands --wrap [--exit N] <program> <args…>` is the wrapper: it prints what it sees, then runs the
 //! program (or exits with N).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -69,7 +71,7 @@ async fn run(mc: String) -> anyhow::Result<bool> {
     std::fs::create_dir_all(&data_dir)?;
     ctx::init(data_dir, None);
 
-    let inst = instances::create(NewInstance { name: "Check commands".into(), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None }, |_| {}).await?;
+    let inst = instances::create(NewInstance { name: "Check commands".into(), mc_version: mc.clone(), loader: LoaderType::Vanilla, loader_version: None, color: None, group: None, library: None }, |_| {}).await?;
     println!("instance {} ({mc})", inst.id);
     let result = checks(&inst.id).await;
     tokio::time::sleep(Duration::from_millis(300)).await;

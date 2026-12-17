@@ -6,6 +6,8 @@
 //!   fabric   Fabric 1.20.1 with Fabric API, Sodium and Mod Menu from Modrinth.
 //!   forge    Forge 1.20.1 with Jade from Modrinth.
 //! Each game is closed by this run (its own instance only) and the instance removed afterwards.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -161,7 +163,7 @@ async fn run(seen: &Shared, account: &str, case: &str) -> anyhow::Result<bool> {
         other => anyhow::bail!("unknown case {other}"),
     };
     let mc = "1.20.1";
-    let inst = instances::create(NewInstance { name: format!("Sandbox {case}"), mc_version: mc.into(), loader, loader_version: None, color: None, group: None }, |_| {}).await?;
+    let inst = instances::create(NewInstance { name: format!("Sandbox {case}"), mc_version: mc.into(), loader, loader_version: None, color: None, group: None, library: None }, |_| {}).await?;
     let id = inst.id.clone();
     let game = paths::game_dir(&id);
     muted(&game);

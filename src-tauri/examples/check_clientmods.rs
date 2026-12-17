@@ -1,6 +1,8 @@
 //! Copies a server's jars into a scratch folder and runs the client-only checks on them, as a server start does:
 //!   cargo run --example check_clientmods -- <folder of jars> [crash report]
 //! Prints which jars the check turns off (and why), then which ones the crash report names.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};

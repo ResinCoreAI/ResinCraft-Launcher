@@ -8,6 +8,8 @@
 //! (plugin servers and hybrids: LuckPerms from Modrinth) or a server-side mod (Fabric/Quilt: Lithium), started
 //! until it's ready, asked `list`, backed up and stopped with `stop`. --geyser also lets Bedrock players join
 //! (Geyser + Floodgate) and checks Geyser starts. Servers are deleted afterwards unless --keep is given.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

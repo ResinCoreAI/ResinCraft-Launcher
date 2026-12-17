@@ -44,6 +44,8 @@
 //!       downloads that go wrong (cut-off connections, wrong hashes, missing files) against a server on this computer
 //!
 //! RESIN_DATA_DIR picks the data folder (use an empty one for a first-ever download).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -789,7 +791,7 @@ async fn picks(id: &str, out: &Path) -> Result<()> {
                 loader: Some(inst.loader),
                 sort: None,
                 offset: None,
-                limit: Some(5),
+                limit: Some(5), categories: Vec::new(), environment: None, open_source: false,
             };
             let hits = sources::search(&q).await?.hits;
             let Some(h) = hits.iter().find(|h| h.title.to_lowercase().starts_with(&name.to_lowercase())).or(hits.first()) else {
@@ -873,7 +875,7 @@ async fn steps(id: &str) -> Result<()> {
 
 async fn make(mc: &str, loader: &str, name: Option<String>) -> Result<()> {
     let loader: LoaderType = serde_json::from_value(Value::String(loader.to_string())).map_err(|_| anyhow!("loader must be vanilla, fabric or quilt"))?;
-    let new = NewInstance { name: name.unwrap_or_else(|| format!("Speed {mc} {}", loader.as_str())), mc_version: mc.to_string(), loader, loader_version: None, color: None, group: None };
+    let new = NewInstance { name: name.unwrap_or_else(|| format!("Speed {mc} {}", loader.as_str())), mc_version: mc.to_string(), loader, loader_version: None, color: None, group: None, library: None };
     let inst = instances::create(new, |_| {}).await?;
     println!("INSTANCE {}", inst.id);
     Ok(())
@@ -1037,6 +1039,7 @@ async fn close_times(id: &str, times: usize) -> Result<()> {
             on_started: Some(Box::new(|| mark("hook started"))),
             on_closing: Some(Box::new(|| mark("hook closing"))),
             on_exit: Some(Box::new(|_| mark("hook exit"))),
+            ..Default::default()
         };
         let play = Instant::now();
         launch::launch_instance(id, &s, auth, hooks).await?;

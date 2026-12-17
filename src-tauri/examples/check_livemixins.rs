@@ -8,6 +8,8 @@
 //!   2. livemixin is dropped into the mods folder: its mixin is applied to the already loaded MinecraftClient, and runs.
 //!   3. The game keeps running (its own tick events still fire).
 //!   4. It's turned off: that can't happen live, so the restart card's state comes.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -107,7 +109,7 @@ async fn run(seen: &Shared, api: &PathBuf, mixin_jar: &PathBuf) -> anyhow::Resul
     settings::set(json!({ "liveMods": true, "liveMixins": true, "autoJava": true, "onLaunch": "keep" })).await?;
     let account = accounts::add_offline_account("ResinTester").await?;
     let inst = instances::create(
-        NewInstance { name: "Live mixins check".into(), mc_version: "1.21.1".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None },
+        NewInstance { name: "Live mixins check".into(), mc_version: "1.21.1".into(), loader: LoaderType::Fabric, loader_version: None, color: None, group: None, library: None },
         |_| {},
     )
     .await?;

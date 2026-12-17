@@ -2,6 +2,8 @@
 //! instance of another version, as an instance's Settings → RTX look does, then switches it off and on, and checks
 //! what landed. Uses a fresh temporary data folder.
 //!   cargo run --example check_rtxlook [minecraft-version] [pack] [fabric|forge|neoforge|quilt]
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use resincraft_lib::content::index::load_index;
 use resincraft_lib::content::rtxlook::{self, LookOptions};
@@ -23,7 +25,7 @@ async fn main() {
     println!("data folder: {}", data.display());
     ctx::init(data, None);
 
-    let new = NewInstance { name: format!("{} {mc}", loader.as_str()), mc_version: mc.clone(), loader, loader_version: None, color: None, group: None };
+    let new = NewInstance { name: format!("{} {mc}", loader.as_str()), mc_version: mc.clone(), loader, loader_version: None, color: None, group: None, library: None };
     let inst = instances::create(new, |_| {}).await.expect("create");
     let st = rtxlook::state(&inst.id).await.expect("state");
     println!("supported {} loader {:?} spec {:?} → shader {} {:?}", st.supported, st.loader, st.spec, st.recommended_shader, st.recommended);

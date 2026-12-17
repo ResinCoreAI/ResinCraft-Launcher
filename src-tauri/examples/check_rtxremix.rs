@@ -4,6 +4,8 @@
 //! fresh temporary one:
 //!   cargo run --example check_rtxremix [data-folder] [instance-id]
 //! With an instance id, that instance is set up again (the RTX Pack's texture pack and tuning) instead of a new one.
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::path::PathBuf;
 use std::time::Instant;

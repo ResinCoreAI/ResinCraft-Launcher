@@ -3,6 +3,8 @@
 //!   cargo run --example check_packs -- <packId>[@versionId] ...      e.g. cf:285109  technic:tekkitmain  ftb:23
 //! A pack passes when Minecraft gets as far as starting its sound engine, which happens after every mod has
 //! loaded (old Forge: when it reports every mod loaded). Passing instances are deleted again; failing ones are kept (RESIN_KEEP=1 keeps all of them).
+// The main future is deeper than the compiler's default query limit.
+#![recursion_limit = "256"]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -132,7 +134,7 @@ async fn search(source: &str, query: &str) -> anyhow::Result<()> {
         loader: None,
         sort: Some("downloads".into()),
         offset: None,
-        limit: Some(15),
+        limit: Some(15), categories: Vec::new(), environment: None, open_source: false,
     };
     for h in sources::search(&q).await?.hits {
         println!("{:<28} {:>12} {}", h.id, h.downloads, h.title);
