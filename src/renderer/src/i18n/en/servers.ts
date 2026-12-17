@@ -1076,7 +1076,7 @@ export default {
   "servers.relayPlan.credited": "Moved into a new purchase",
   "servers.relayPlan.angpaoOffAdmin": "TrueMoney is off on this relay, so players don't see it. To offer it, set enabled = true and your wallet number (phone) under [payments.truemoney] in relay.toml, then restart the relay. Only the relay's admin sees this.",
   "servers.fmch.title": "FreeMcHosting",
-  "servers.fmch.preview": "Preview",
+  "servers.fmch.preview": "Beta",
   "servers.fmch.mock": "Test data",
   "servers.fmch.mockHint": "FreeMcHosting's API isn't ready yet, so these servers are pretend ones kept only until ResinCraft closes. Nothing is created on FreeMcHosting.",
   "servers.fmch.hint": "Free Minecraft hosting by FreeMcHosting, linked to your ResinCraft account.",
@@ -1180,6 +1180,6 @@ export default {
   "servers.fmch.addons.doneTitle": "Done",
   "servers.fmch.addons.doneBody": "Your server has the changes. ResinCraft Relay deleted its copy of the files.",
   "servers.fmch.addons.doneToast": "Your FreeMcHosting server is updated",
-  "servers.fmch.settingTitle": "FreeMcHosting preview",
-  "servers.fmch.settingHint": "Shows FreeMcHosting on the Servers page with test data, until its API is ready. Dev builds only."
+  "servers.fmch.settingTitle": "FreeMcHosting",
+  "servers.fmch.settingHint": "Free Minecraft servers that stay online while your PC is off: make, run and manage them on the Servers page. Beta: how it works may still change."
 }

@@ -21,6 +21,7 @@ import devmods from './devmods/ru'
 import gamelib from './gamelib/ru'
 import capes from './capes/ru'
 import tiktok from './tiktok/ru'
+import fmchmore from './fmchmore/ru'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -65,6 +66,7 @@ const dict: Dict = {
   ...capes,
   // TikTok LIVE and TikTok actions (./tiktok).
   ...tiktok,
+  ...fmchmore,
   // common
   'common.cancel': 'Отмена',
   'common.save': 'Сохранить',
