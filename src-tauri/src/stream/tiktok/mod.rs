@@ -276,8 +276,8 @@ pub fn incoming(e: TtEvent) {
             }
         }
     }
-    // Chat only: goals and actions are for extensions now.
-    if super::CHAT_ONLY {
+    // Goals and actions are for extensions now.
+    if super::NO_ACTIONS {
         return;
     }
     let s = settings_now();

@@ -13,7 +13,7 @@
 //!   events also set off the streamer's TikTok actions (tiktok/rules.rs): commands in their game or hosted server,
 //!   alerts, goals.
 //!
-//! Only chat shows in the launcher (CHAT_ONLY). Every event, chat and alerts, also goes to the streamer's own
+//! Chat and alerts show in the launcher; actions don't (NO_ACTIONS). Every event, chat and alerts, also goes to the streamer's own
 //! extensions over a local feed (extensions.rs) when they turn it on.
 //!
 //! Settings live in `stream.json`; the platforms' tokens in `stream-accounts.json`, sealed like the launcher's own
@@ -185,14 +185,10 @@ impl StreamSettings {
         }
     }
 
-    /// Whether this event shows, by its platform's switches.
-    /// Whether an event shows. Chat only (CHAT_ONLY): all chat, nothing else (Settings has no switches then, so an
-    /// old "chat off" mustn't hide it); otherwise the streamer's switches.
+    /// Whether an event shows: chat always (Settings has no chat switch, so an old "chat off" mustn't hide it);
+    /// alerts by their platform's switches.
     pub fn wants(&self, e: &StreamEvent) -> bool {
-        if CHAT_ONLY {
-            return group(&e.kind) == "chat";
-        }
-        self.switch_on(e)
+        group(&e.kind) == "chat" || self.switch_on(e)
     }
 
     /// The streamer's switch for the event's kind on its platform.
@@ -207,9 +203,9 @@ impl StreamSettings {
     }
 }
 
-/// Only chat shows: follows, subs, gifts, raids and TikTok actions stay out of the launcher (the streamer adds them with
-/// extensions). Their code stays, for those extensions.
-pub const CHAT_ONLY: bool = true;
+/// Chat and alerts (follows, subs, gifts, bits, raids) show; TikTok actions and goals stay out of the launcher (the
+/// streamer adds actions with extensions). Their code stays, for those extensions.
+pub const NO_ACTIONS: bool = true;
 
 static SETTINGS: Mutex<Option<StreamSettings>> = Mutex::new(None);
 
@@ -347,7 +343,7 @@ pub fn recent() -> Vec<StreamEvent> {
     RECENT_EVENTS.lock().unwrap().iter().cloned().collect()
 }
 
-/// An event from a platform: to the extensions, and shown if it's chat (CHAT_ONLY) or its switch is on.
+/// An event from a platform: to the extensions, and shown if it's chat or its switch is on.
 pub fn publish(e: StreamEvent) {
     publish_with(e, &Value::Null);
 }
@@ -377,7 +373,7 @@ pub(crate) fn send(e: StreamEvent) {
     emit("stream", e);
 }
 
-/// Settings' "Test": a chat line (and an alert, unless chat only), so the streamer sees where the panel sits.
+/// Settings' "Test": a chat line and alerts, so the streamer sees where the panel sits.
 fn test() {
     let at = now_ms();
     let id = |n: &str| format!("test-{at}-{n}");
@@ -392,9 +388,7 @@ fn test() {
         at,
         ..Default::default()
     });
-    if CHAT_ONLY {
-        return;
-    }
+    send(StreamEvent { id: id("raid"), platform: "twitch".into(), kind: "raid".into(), user: "ResinCraft".into(), count: Some(42), at, ..Default::default() });
     send(StreamEvent { id: id("follow"), platform: "twitch".into(), kind: "follow".into(), user: "ResinCraft".into(), at, ..Default::default() });
     send(StreamEvent {
         id: id("superchat"),
@@ -773,11 +767,11 @@ mod tests {
         assert!(s.switch_on(&ev("youtube", "superchat")), "another platform's switch");
         assert!(s.switch_on(&ev("twitch", "resub")));
         assert!(!s.switch_on(&ev("youtube", "raid")));
-        // Chat only: nothing but chat shows, whatever the switches say.
-        assert!(CHAT_ONLY && s.wants(&ev("tiktok", "chat")));
-        for kind in ["follow", "resub", "superchat", "gift", "raid", "custom", "goal"] {
-            assert!(!s.wants(&ev("youtube", kind)), "{kind}");
-        }
+        // Alerts follow their switches; chat always shows.
+        assert!(s.wants(&ev("tiktok", "chat")) && s.wants(&ev("tiktok", "gift")) && s.wants(&ev("twitch", "raid")));
+        assert!(!s.wants(&ev("twitch", "bits")) && !s.wants(&ev("youtube", "raid")));
+        s.tiktok.follows = false;
+        assert!(!s.wants(&ev("tiktok", "share")));
         s.twitch.chat = false;
         assert!(s.wants(&ev("twitch", "chat")), "an old chat switch left off doesn't hide chat");
         assert_eq!(group("milestone"), "follows");

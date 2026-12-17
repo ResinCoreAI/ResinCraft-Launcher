@@ -1,9 +1,9 @@
-// Settings → Streaming: chat only (src-tauri/src/stream CHAT_ONLY; alerts and actions are left to extensions). Twitch by
-// channel name (read anonymously), YouTube by sign-in, TikTok LIVE (beta) by username; the panel over the game and the
-// OBS browser source.
+// Settings → Streaming: chat and alerts (src-tauri/src/stream; actions are left to extensions, NO_ACTIONS). Twitch by
+// channel name (read anonymously), YouTube by sign-in, TikTok LIVE (beta) by username; which alerts show per platform;
+// the panel over the game and the OBS browser source.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Copy, ExternalLink, Keyboard, Loader2, RefreshCw, Send, Unplug } from 'lucide-react'
-import type { StreamCorner, StreamPlatform, StreamPlatformStatus, StreamSettings, StreamSettingsPatch, StreamStatus } from '@shared/types'
+import type { StreamCorner, StreamPlatform, StreamPlatformStatus, StreamSettings, StreamSettingsPatch, StreamShows, StreamStatus } from '@shared/types'
 import { api } from '../api'
 import { t, type Key } from '../i18n'
 import { useStore } from '../store'
@@ -42,6 +42,41 @@ function Range({ label, value, min, max, step, show, onChange }: { label: Key; v
       <div className="stream-range">
         <input type="range" min={min} max={max} step={step} value={v} aria-label={t(label)} onChange={(e) => setV(Number(e.target.value))} onMouseUp={() => onChange(v)} onKeyUp={() => onChange(v)} onTouchEnd={() => onChange(v)} />
         <output>{show(v)}</output>
+      </div>
+    </div>
+  )
+}
+
+/** Which alerts show for one platform (chat always shows). Twitch's follows need a sign-in, so its first group is subs. */
+function Alerts({ value, platform, onChange }: { value: StreamShows; platform: StreamPlatform; onChange: (p: Partial<StreamShows>) => void }) {
+  const items: { key: keyof StreamShows; label: Key }[] =
+    platform === 'twitch'
+      ? [
+          { key: 'follows', label: 'stream.show.subs' },
+          { key: 'gifts', label: 'stream.show.gifts' },
+          { key: 'raids', label: 'stream.show.raids' }
+        ]
+      : platform === 'youtube'
+        ? [
+            { key: 'follows', label: 'stream.show.followsYoutube' },
+            { key: 'gifts', label: 'stream.show.giftsYoutube' }
+          ]
+        : [
+            { key: 'follows', label: 'stream.show.followsShares' },
+            { key: 'gifts', label: 'stream.show.giftsTiktok' }
+          ]
+  return (
+    <div className="setting">
+      <div className="text">
+        <b>{t('stream.show.alerts')}</b>
+      </div>
+      <div className="stream-shows">
+        {items.map((i) => (
+          <label key={i.key}>
+            <Switch on={value[i.key]} onChange={(v) => onChange({ [i.key]: v })} label={t(i.label)} />
+            {t(i.label)}
+          </label>
+        ))}
       </div>
     </div>
   )
@@ -201,6 +236,7 @@ export function StreamingSection() {
             </div>
           </div>
         )}
+        <Alerts value={s.twitch} platform="twitch" onChange={(p) => set({ twitch: p })} />
       </div>
 
       <div className="card stream-platform">
@@ -227,12 +263,15 @@ export function StreamingSection() {
             </div>
           </div>
         )}
+        <Alerts value={s.youtube} platform="youtube" onChange={(p) => set({ youtube: p })} />
         <div className="setting stack">
           <span className="hint">{t('stream.youtube.hint')}</span>
         </div>
       </div>
 
-      <TikTokConnect st={st.tiktok} onStatus={setSt} />
+      <TikTokConnect st={st.tiktok} onStatus={setSt}>
+        <Alerts value={s.tiktok} platform="tiktok" onChange={(p) => set({ tiktok: p })} />
+      </TikTokConnect>
 
       <h3>{t('stream.panel.title')}</h3>
       <div className="card">
@@ -261,9 +300,21 @@ export function StreamingSection() {
           </div>
           <Switch on={st.capture === 'none' || panel.showOnStream} disabled={st.capture === 'none'} onChange={(v) => set({ panel: { showOnStream: v } })} label={t('stream.panel.onStream')} />
         </div>
+        <div className="setting">
+          <div className="stream-shows">
+            <label>
+              <Switch on={panel.chat} onChange={(v) => set({ panel: { chat: v } })} label={t('stream.panel.showChat')} />
+              {t('stream.panel.showChat')}
+            </label>
+            <label>
+              <Switch on={panel.alerts} onChange={(v) => set({ panel: { alerts: v } })} label={t('stream.panel.showAlerts')} />
+              {t('stream.panel.showAlerts')}
+            </label>
+          </div>
+        </div>
         <div className="setting stack">
           <div className="stream-preview">
-            <StreamView panel={{ ...panel, fontSize: Math.min(panel.fontSize, 18) }} lines={feed.lines.slice(-8)} alerts={[]} empty />
+            <StreamView panel={{ ...panel, fontSize: Math.min(panel.fontSize, 18) }} lines={feed.lines.slice(-8)} alerts={feed.alerts} empty />
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => void api.stream.test()}>

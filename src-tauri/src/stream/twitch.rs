@@ -1,6 +1,7 @@
 //! Twitch chat by channel name: read anonymously over Twitch's IRC WebSocket (a `justinfan` nick needs no sign-in and no
-//! app id), so the streamer only types their channel. That's what Settings offers now (chat only, see mod.rs
-//! CHAT_ONLY). The signed-in way below stays for alerts:
+//! app id), so the streamer only types their channel. That's what Settings offers now. Its USERNOTICE lines bring subs,
+//! gifted subs and raids, and cheers carry bits, all with no sign-in. Follows, channel points and hype trains need the
+//! signed-in way below:
 //!
 //! Twitch: the streamer signs in with the OAuth Device Code flow (a code to type at twitch.tv/activate), with the
 //! public client id the app is built with (`RESINCRAFT_TWITCH_CLIENT_ID` in keys.local.env, no client secret: a public
@@ -393,7 +394,7 @@ fn unescape_tag(v: &str) -> String {
 }
 
 /// One IRC line as a stream event; None for anything else. PRIVMSG is chat (a cheer when it carries bits);
-/// USERNOTICE is a sub, resub, gifted subs or a raid. Chat shows in the launcher; the rest goes to extensions.
+/// USERNOTICE is a sub, resub, gifted subs, a gifted or Prime sub turned paid, or a raid.
 pub fn irc_event(line: &str) -> Option<StreamEvent> {
     let (tags, rest) = match line.strip_prefix('@') {
         Some(r) => r.split_once(' ')?,
@@ -448,6 +449,8 @@ pub fn irc_event(line: &str) -> Option<StreamEvent> {
                 // One gift; part of a bigger gift (it has a community gift id) is counted by that one's line.
                 "subgift" if tag("msg-param-community-gift-id").is_none() => Some(gifter(StreamEvent { kind: "giftsub".into(), tier, count: Some(1), ..base })),
                 "submysterygift" => Some(gifter(StreamEvent { kind: "giftsub".into(), tier, count: num("msg-param-mass-gift-count").or(Some(1)), ..base })),
+                // A gifted (or Prime) sub the viewer now pays for themself: a sub.
+                "giftpaidupgrade" | "anongiftpaidupgrade" | "primepaidupgrade" => Some(StreamEvent { kind: "sub".into(), tier, text: message, ..base }),
                 "raid" => Some(StreamEvent {
                     kind: "raid".into(),
                     user: tag("msg-param-displayName").filter(|n| !n.is_empty()).unwrap_or(base.user.clone()),
@@ -717,6 +720,9 @@ mod tests {
         let mystery = irc_event(r"@display-name=AnAnonymousGifter;id=m1;login=ananonymousgifter;msg-id=submysterygift;msg-param-mass-gift-count=5;msg-param-sub-plan=1000 :tmi.twitch.tv USERNOTICE #puirkle").unwrap();
         assert_eq!((mystery.kind.as_str(), mystery.user.as_str(), mystery.count), ("giftsub", "", Some(5)));
         assert!(irc_event(r"@display-name=Dan;id=g2;login=dan;msg-id=subgift;msg-param-community-gift-id=99 :tmi.twitch.tv USERNOTICE #puirkle").is_none(), "counted by its mystery gift");
+        let upgrade = irc_event(r"@display-name=Eve;id=u1;login=eve;msg-id=giftpaidupgrade;msg-param-sender-login=dan :tmi.twitch.tv USERNOTICE #puirkle").unwrap();
+        assert_eq!((upgrade.kind.as_str(), upgrade.user.as_str()), ("sub", "Eve"));
+        assert_eq!(irc_event(r"@display-name=Eve;id=p1;login=eve;msg-id=primepaidupgrade;msg-param-sub-plan=1000 :tmi.twitch.tv USERNOTICE #puirkle").unwrap().tier.as_deref(), Some("1"));
         let raid = irc_event(r"@display-name=eve;id=x1;login=eve;msg-id=raid;msg-param-displayName=Eve;msg-param-viewerCount=42 :tmi.twitch.tv USERNOTICE #puirkle").unwrap();
         assert_eq!((raid.kind.as_str(), raid.user.as_str(), raid.count), ("raid", "Eve", Some(42)));
         assert!(irc_event(r"@msg-id=announcement;login=a :tmi.twitch.tv USERNOTICE #puirkle :hi").is_none());

@@ -1,6 +1,6 @@
 //! The event feed for extensions: programs the streamer runs themself (their own .exe, a script) that do things when
-//! something happens on their stream. ResinCraft only shows chat (mod.rs CHAT_ONLY); everything else (follows, subs,
-//! gifts and bits, Super Chats, raids, TikTok likes and viewer joins) is theirs to act on, and so is chat.
+//! something happens on their stream. ResinCraft shows chat and alerts but runs no actions (mod.rs NO_ACTIONS); every
+//! event (chat, follows, subs, gifts and bits, Super Chats, raids, TikTok likes and viewer joins) is theirs to act on.
 //!
 //! `ws://127.0.0.1:<port>/events` (port 47621 unless set), a WebSocket on this PC only, behind a random key: given as
 //! `?key=<key>` or an `Authorization: Bearer <key>` header. A connection from a web page (it has an Origin) is turned

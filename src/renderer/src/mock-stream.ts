@@ -99,6 +99,8 @@ hookTikTok({
 function testEvents() {
   const at = Date.now()
   emit({ id: `test-${at}-c`, platform: 'twitch', kind: 'chat', user: 'ResinCraft', color: '#9ec5ff', text: 'Hello from ResinCraft! 👋', at, badges: ['moderator'] }, false)
+  emit({ id: `test-${at}-r`, platform: 'twitch', kind: 'raid', user: 'ResinCraft', count: 42, at }, false)
+  emit({ id: `test-${at}-f`, platform: 'twitch', kind: 'follow', user: 'ResinCraft', at }, false)
 }
 
 const wait = <T>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms))
