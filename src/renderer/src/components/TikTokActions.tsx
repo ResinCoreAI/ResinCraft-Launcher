@@ -502,7 +502,7 @@ export function TikTokConnect({ st, onStatus, children }: { st: StreamPlatformSt
         <span className="stream-dot tiktok" />
         <div className="text">
           <b>
-            TikTok LIVE <span className="chip compact beta">{t('stream.tiktok.beta')}</span>
+            TikTok LIVE
           </b>
           {state}
         </div>

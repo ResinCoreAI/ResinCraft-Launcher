@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Les onglets et boutons grisés sont ceux que FreeMcHosting ne propose pas encore à ResinCraft. Ils s'activeront dès que ce sera le cas.",
   "servers.place.addonsHint": "ResinCraft les télécharge et les place dans le dossier du serveur via ResinCraft Relay, puis supprime sa propre copie.",
   "servers.place.software": "Logiciel",
-  "servers.place.softwareHint": "Le logiciel ou la version se changent sur FreeMcHosting.",
+  "servers.place.softwareHint": "Changer installe un autre logiciel ou une autre version de Minecraft sur le serveur.",
   "servers.place.change": "Changer",
   "servers.place.unknown": "FreeMcHosting ne le précise pas",
   "servers.place.address": "Adresse de connexion",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name} a été retiré",
   "servers.fmch.addons.noVersion": "FreeMcHosting n'indique pas encore la version de Minecraft de ce serveur. Démarre-le une fois (ou choisis la version dans Paramètres) pour que ResinCraft trouve des plugins compatibles.",
   "servers.fmch.addons.failed": "L'installation n'a pas abouti. Réessaie.",
-  "servers.place.relayNameYours": "Tes noms libres :"
+  "servers.place.relayNameYours": "Tes noms libres :",
+  "servers.place.fmchDefault": "Par défaut de FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting lance les nouveaux serveurs sous Paper. Pour un autre logiciel, le launcher l’installe une fois le serveur créé.",
+  "servers.place.versionsFailed": "Impossible de charger les versions.",
+  "servers.place.switchTitle": "Changer ce que fait tourner {name}",
+  "servers.place.switchNow": "Il fait tourner {software} {version} actuellement.",
+  "servers.place.switchNote": "Le launcher le télécharge et le met à la place de server.jar. Le monde, les configs, les mods et les plugins restent, mais ceux faits pour un autre logiciel ne se chargeront pas. Un serveur en marche redémarre. Tu passes à une version plus ancienne de Minecraft ? Fais d’abord une sauvegarde.",
+  "servers.place.switchOlder": "{version} est plus ancienne que {current}, que le serveur fait tourner actuellement. Sauvegarde d’abord le monde : un Minecraft plus ancien risque de ne pas pouvoir l’ouvrir.",
+  "servers.place.switch": "Changer",
+  "servers.place.switching": "Changement…",
+  "servers.place.switchBusy": "Installation de {software} {version}… Tu peux fermer cette fenêtre, ça continue.",
+  "servers.fmch.switched": "{name} tourne maintenant sous {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} tourne maintenant sous {software} {version} et a redémarré",
+  "servers.fmch.switchFailed": "Impossible d’installer {software} sur {name} : {error}"
 }
 
 export default dict

@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': '正在修剪…',
   'clips.trim.done': '修剪後的剪輯已儲存',
 
-  'clips.set.lead': '在你遊玩時錄製遊戲，用快速鍵儲存剛才的時刻，就像即時重播。Beta 版：運作方式可能還會改變。',
+  'clips.set.lead': '在你遊玩時錄製遊戲，用快速鍵儲存剛才的時刻，就像即時重播。',
   'clips.set.enabled': '為剪輯錄製遊戲',
   'clips.set.enabledHint': '從 ResinCraft 啟動的遊戲執行時，它的視窗和聲音會暫存在這台電腦的短暫緩衝區裡，遊戲結束後捨棄。關閉後不會錄製任何內容。',
   'clips.set.key': '儲存剪輯快速鍵',

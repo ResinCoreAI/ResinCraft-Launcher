@@ -46,6 +46,11 @@ const dict: TogetherStrings = {
   'engine.fmch.wake.said': 'Serwer się nie uruchomił: {reason}',
   'engine.fmch.host.title': 'Stawianie serwera {name} na FreeMcHosting',
   'engine.fmch.host.building': 'Tworzenie plików serwera…',
+  'engine.fmch.software.title': 'Przełączanie {name} na {software} {version}',
+  'engine.fmch.software.getting': 'Pobieranie {software} {version}…',
+  'engine.fmch.software.stopping': 'Zatrzymywanie serwera…',
+  'engine.fmch.software.starting': 'Uruchamianie serwera…',
+  'engine.fmch.software.unsupported': 'Launcher nie może wgrać {software} na serwer FreeMcHosting.',
   'engine.fmch.host.uploading': 'Wysyłanie {file}',
   'engine.fmch.host.tooBig': '{file} jest za duży, by wysłać go na FreeMcHosting.',
   'engine.fmch.host.unsupported':

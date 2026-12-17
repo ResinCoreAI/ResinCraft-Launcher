@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Tab dan tombol yang abu-abu belum disediakan FreeMcHosting untuk ResinCraft. Semuanya aktif begitu tersedia.",
   "servers.place.addonsHint": "ResinCraft mengunduhnya lalu menaruhnya di folder server lewat ResinCraft Relay, kemudian menghapus salinannya sendiri.",
   "servers.place.software": "Perangkat lunak",
-  "servers.place.softwareHint": "Perangkat lunak atau versi diubah di FreeMcHosting.",
+  "servers.place.softwareHint": "Ubah memasang perangkat lunak lain atau versi Minecraft lain di server.",
   "servers.place.change": "Ubah",
   "servers.place.unknown": "FreeMcHosting tidak memberi tahu",
   "servers.place.address": "Alamat bergabung",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name} dihapus",
   "servers.fmch.addons.noVersion": "FreeMcHosting belum memberi tahu versi Minecraft server ini. Jalankan sekali (atau pilih versinya di Pengaturan) agar ResinCraft bisa menemukan plugin yang cocok.",
   "servers.fmch.addons.failed": "Pemasangan tidak selesai. Coba lagi.",
-  "servers.place.relayNameYours": "Nama bebasmu:"
+  "servers.place.relayNameYours": "Nama bebasmu:",
+  "servers.place.fmchDefault": "Bawaan FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting memulai server baru dengan Paper. Untuk perangkat lunak lain, launcher memasangnya setelah server dibuat.",
+  "servers.place.versionsFailed": "Gagal memuat versi.",
+  "servers.place.switchTitle": "Ubah yang dijalankan {name}",
+  "servers.place.switchNow": "Sekarang menjalankan {software} {version}.",
+  "servers.place.switchNote": "Launcher mengunduhnya dan memasangnya menggantikan server.jar. Dunia, konfigurasi, mod, dan plugin tetap ada, tetapi yang dibuat untuk perangkat lunak lain tidak akan dimuat. Server yang sedang berjalan akan dinyalakan ulang. Pindah ke versi Minecraft yang lebih lama? Cadangkan dulu.",
+  "servers.place.switchOlder": "{version} lebih lama dari {current} yang dijalankan server sekarang. Cadangkan dunia dulu: Minecraft yang lebih lama mungkin tidak bisa membukanya.",
+  "servers.place.switch": "Ganti",
+  "servers.place.switching": "Mengganti…",
+  "servers.place.switchBusy": "Memasang {software} {version}… Kamu bisa menutup jendela ini, prosesnya tetap berjalan.",
+  "servers.fmch.switched": "{name} sekarang menjalankan {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} sekarang menjalankan {software} {version} dan sudah dinyalakan ulang",
+  "servers.fmch.switchFailed": "Gagal memasang {software} di {name}: {error}"
 }
 
 export default dict

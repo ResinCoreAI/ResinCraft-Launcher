@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "FreeMcHostingを開く",
   "servers.fmch.players": "{online}/{max}人",
   "servers.fmch.preview": "ベータ",
-  "servers.fmch.settingHint": "PCがオフでもオンラインのままの無料Minecraftサーバー。サーバーページで作成、起動、管理できます。ベータ版のため、仕組みは今後変わる可能性があります。",
+  "servers.fmch.settingHint": "PCがオフでもオンラインのままの無料Minecraftサーバー。サーバーページで作成、起動、管理できます。",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "FreeMcHostingを使うには、「アカウント」でアカウントを追加してください。",
   "servers.fmch.software": "サーバーの種類",

@@ -325,7 +325,7 @@ export default function ClipsPage({ open }: { open?: string }) {
       <div className="page-head">
         <div>
           <h1>
-            {t('clips.nav')} <span className="chip warn clips-beta">{t('clips.beta')}</span>
+            {t('clips.nav')}
           </h1>
           <p>{t('clips.lead')}</p>
         </div>

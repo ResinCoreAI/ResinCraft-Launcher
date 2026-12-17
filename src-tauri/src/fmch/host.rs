@@ -16,11 +16,11 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use serde::Serialize;
 
-use super::client::{FmchClient, FmchError, UPLOAD_MAX};
+use super::client::{FmchClient, FmchError, PowerAction, ServerStatus, UPLOAD_MAX};
 use crate::core::events::Task;
 use crate::core::fsutil::{read_json, write_json};
 use crate::core::net::{hash_file, HashAlgo};
-use crate::core::types::LoaderType;
+use crate::core::types::{LoaderType, ServerKind};
 use crate::core::{instances, paths};
 
 /// Where Fabric's launcher finds Minecraft's own jar once the launcher itself is `server.jar`.
@@ -125,24 +125,139 @@ async fn drop_client_only(mods: &Path) -> Vec<String> {
 
 /// Puts the jar FMCH starts in place as `server.jar`. What the server runs ("vanilla" or "fabric").
 async fn server_jar(work: &Path, inst: &crate::core::types::Instance, task: &std::sync::Arc<Task>) -> Result<String> {
-    let mc = &inst.mc_version;
-    match inst.loader {
-        LoaderType::Fabric => {
-            let loader = match inst.loader_version.clone().filter(|v| !v.is_empty()) {
-                Some(v) => v,
-                None => crate::game::loaders::latest_loader(LoaderType::Fabric, mc).await?,
-            };
-            crate::server::installers::fabric(mc, &loader, work, task).await?;
-            tokio::fs::rename(work.join("server.jar"), work.join(VANILLA_JAR)).await?;
-            tokio::fs::rename(work.join("fabric-server-launch.jar"), work.join("server.jar")).await?;
-            tokio::fs::write(work.join("fabric-server-launcher.properties"), fabric_properties()).await?;
-            Ok("fabric".into())
+    let software = if inst.loader == LoaderType::Fabric { "fabric" } else { "vanilla" };
+    software_jar(work, software, &inst.mc_version, inst.loader_version.clone(), task).await?;
+    Ok(software.into())
+}
+
+/// Puts `software` for Minecraft `mc` in `work` the way FMCH starts it: its jar as `server.jar` (Fabric's launcher, with
+/// Minecraft's own jar beside it). The build, when the software has builds.
+async fn software_jar(work: &Path, software: &str, mc: &str, loader: Option<String>, task: &std::sync::Arc<Task>) -> Result<Option<String>> {
+    if software == "fabric" {
+        let loader = match loader.filter(|v| !v.is_empty()) {
+            Some(v) => v,
+            None => crate::game::loaders::latest_loader(LoaderType::Fabric, mc).await?,
+        };
+        crate::server::installers::fabric(mc, &loader, work, task).await?;
+        tokio::fs::rename(work.join("server.jar"), work.join(VANILLA_JAR)).await?;
+        tokio::fs::rename(work.join("fabric-server-launch.jar"), work.join("server.jar")).await?;
+        tokio::fs::write(work.join("fabric-server-launcher.properties"), fabric_properties()).await?;
+        return Ok(Some(loader));
+    }
+    let kind = kind_of(software).ok_or_else(|| unsupported(software))?;
+    let (jar, build) = crate::server::installers::one_jar(kind, mc, work, task).await?;
+    if jar != "server.jar" {
+        tokio::fs::rename(work.join(&jar), work.join("server.jar")).await?;
+    }
+    Ok(build)
+}
+
+/// The software an FMCH server can be switched to with `change_software`: each starts from one jar (the module
+/// comment). Paper first: FMCH puts it on every new server.
+pub const SWITCHABLE: [&str; 14] = [
+    "paper", "purpur", "fabric", "vanilla", "folia", "leaf", "pufferfish", "canvas", "divinemc", "leaves", "aspaper", "pluto", "youer", "legacyfabric",
+];
+
+fn kind_of(software: &str) -> Option<ServerKind> {
+    let kind: ServerKind = serde_json::from_value(serde_json::Value::String(software.to_string())).ok()?;
+    crate::server::installers::ONE_JAR.contains(&kind).then_some(kind)
+}
+
+fn unsupported(software: &str) -> anyhow::Error {
+    crate::err_tr!("fmch.software.unsupported", "The launcher can't put {software} on a FreeMcHosting server.", software = software.to_string())
+}
+
+/// What a software switch did.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Switched {
+    pub software: String,
+    pub version: String,
+    pub build: Option<String>,
+    /// The server was running, and was started again.
+    pub restarted: bool,
+}
+
+/// Puts `software` for Minecraft `mc` on FMCH server `id` the way FMCH's own dashboard does (FMCH puts Paper on every
+/// new server): the jar is built here and uploaded over `server.jar` through the files API. The world, configs, mods
+/// and plugins stay. A running server is stopped first and started again after. The server is no longer synced from
+/// an instance (Sync would put the instance's software back).
+pub async fn change_software<C: FmchClient>(c: &C, tok: &str, id: &str, software: &str, mc: &str) -> Result<Switched> {
+    let software = software.trim().to_ascii_lowercase();
+    let mc = mc.trim().to_string();
+    if !SWITCHABLE.contains(&software.as_str()) {
+        return Err(unsupported(&software));
+    }
+    if mc.is_empty() {
+        anyhow::bail!("No Minecraft version was picked");
+    }
+    let mut server = c.server(tok, id).await.map_err(anyhow::Error::from)?;
+    // A new server: FMCH is still putting Paper on it, which would overwrite ours (up to 5 minutes).
+    for _ in 0..60 {
+        if server.status != ServerStatus::Creating {
+            break;
         }
-        _ => {
-            crate::server::installers::vanilla_jar(mc, &work.join("server.jar"), task).await?;
-            Ok("vanilla".into())
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        server = c.server(tok, id).await.map_err(anyhow::Error::from)?;
+    }
+    let work = paths::cache().join("fmch-software").join(id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>());
+    let _ = tokio::fs::remove_dir_all(&work).await;
+    tokio::fs::create_dir_all(&work).await?;
+    let label = software_label(&software);
+    let title = crate::tr!("fmch.software.title", "Switching {name} to {software} {version}", name = server.name.clone(), software = label.clone(), version = mc.clone());
+    let result = Task::run(title, None, |task| {
+        let work = work.clone();
+        let software = software.clone();
+        let mc = mc.clone();
+        async move {
+            task.update(crate::tr!("fmch.software.getting", "Getting {software} {version}…", software = label.clone(), version = mc.clone()), None);
+            let build = software_jar(&work, &software, &mc, None, &task).await?;
+            let running = !matches!(server.status, ServerStatus::Offline | ServerStatus::Creating);
+            if running {
+                task.update(crate::tr!("fmch.software.stopping", "Stopping the server…"), None);
+                c.power(tok, id, PowerAction::Stop).await.map_err(anyhow::Error::from)?;
+                wait_offline(c, tok, id).await;
+            }
+            upload_all(c, tok, id, &work, &task).await?;
+            if software != "fabric" {
+                // Fabric's leftovers do nothing for other software; best effort (FMCH may not offer deleting yet).
+                let _ = c.delete_files(tok, id, "/", &[VANILLA_JAR.to_string(), "fabric-server-launcher.properties".to_string()]).await;
+            }
+            let _ = super::remote::pick(id, &software, &mc).await;
+            forget(id).await;
+            if running {
+                task.update(crate::tr!("fmch.software.starting", "Starting the server…"), None);
+                c.power(tok, id, PowerAction::Start).await.map_err(anyhow::Error::from)?;
+            }
+            Ok(Switched { software, version: mc, build, restarted: running })
+        }
+    })
+    .await;
+    let _ = tokio::fs::remove_dir_all(&work).await;
+    result
+}
+
+/// Waits (up to a minute) for a stopping server to be offline, so its jar isn't replaced while it runs.
+async fn wait_offline<C: FmchClient>(c: &C, tok: &str, id: &str) {
+    for _ in 0..30 {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        if c.server(tok, id).await.is_ok_and(|s| s.status == ServerStatus::Offline) {
+            return;
         }
     }
+}
+
+/// The server isn't synced from an instance any more.
+async fn forget(id: &str) {
+    let mut map = hosted().await;
+    if map.remove(id).is_some() {
+        let _ = write_json(&paths::root().join(HOSTED_FILE), &map).await;
+    }
+}
+
+fn software_label(software: &str) -> String {
+    let mut c = software.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
 
 fn fabric_properties() -> String {
@@ -253,5 +368,16 @@ mod tests {
         assert!(fabric_properties().contains("serverJar=minecraft-server.jar"));
         assert!(can_host(LoaderType::Fabric) && can_host(LoaderType::Vanilla));
         assert!(!can_host(LoaderType::Forge) && !can_host(LoaderType::Quilt));
+    }
+
+    #[test]
+    fn switches_only_to_software_that_starts_from_one_jar() {
+        for s in SWITCHABLE.iter().filter(|s| **s != "fabric") {
+            assert!(kind_of(s).is_some(), "{s}");
+        }
+        for s in ["forge", "neoforge", "quilt", "spigot", "velocity", "bedrock", "nope"] {
+            assert!(kind_of(s).is_none(), "{s}");
+        }
+        assert_eq!(software_label("purpur"), "Purpur");
     }
 }

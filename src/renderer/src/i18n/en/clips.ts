@@ -60,7 +60,7 @@ export default {
   'clips.trim.working': 'Trimming…',
   'clips.trim.done': 'Trimmed clip saved',
 
-  'clips.set.lead': 'Record your games while you play and save the last moments with a hotkey, like an instant replay. Beta: how it works may still change.',
+  'clips.set.lead': 'Record your games while you play and save the last moments with a hotkey, like an instant replay.',
   'clips.set.enabled': 'Record games for clips',
   'clips.set.enabledHint': 'While a game started from ResinCraft runs, its window and sound are kept in a short buffer on this PC, and thrown away when the game ends. Off: nothing is recorded.',
   'clips.set.key': 'Save clip hotkey',

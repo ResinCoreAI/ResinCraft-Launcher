@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "Mở FreeMcHosting",
   "servers.fmch.players": "{online}/{max} người chơi",
   "servers.fmch.preview": "Beta",
-  "servers.fmch.settingHint": "Máy chủ Minecraft miễn phí vẫn trực tuyến khi PC của bạn tắt: tạo, chạy và quản lý chúng trong trang Máy chủ. Beta: cách hoạt động vẫn có thể thay đổi.",
+  "servers.fmch.settingHint": "Máy chủ Minecraft miễn phí vẫn trực tuyến khi PC của bạn tắt: tạo, chạy và quản lý chúng trong trang Máy chủ.",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "Thêm tài khoản trong Tài khoản để dùng FreeMcHosting.",
   "servers.fmch.software": "Loại máy chủ",

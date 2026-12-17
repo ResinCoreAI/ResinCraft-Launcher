@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "เปิด FreeMcHosting",
   "servers.fmch.players": "ผู้เล่น {online}/{max}",
   "servers.fmch.preview": "Beta",
-  "servers.fmch.settingHint": "เซิร์ฟเวอร์ Minecraft ฟรีที่ออนไลน์อยู่แม้พีซีของคุณจะปิด: สร้าง เปิด และจัดการได้ในหน้าเซิร์ฟเวอร์ Beta: วิธีการทำงานอาจยังเปลี่ยนแปลงได้",
+  "servers.fmch.settingHint": "เซิร์ฟเวอร์ Minecraft ฟรีที่ออนไลน์อยู่แม้พีซีของคุณจะปิด: สร้าง เปิด และจัดการได้ในหน้าเซิร์ฟเวอร์",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "เพิ่มบัญชีในหน้าบัญชีเพื่อใช้ FreeMcHosting",
   "servers.fmch.software": "ประเภทเซิร์ฟเวอร์",

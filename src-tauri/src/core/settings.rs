@@ -105,9 +105,9 @@ pub struct Settings {
     pub silent_update: bool,
     /// "stable", "beta" (pre-releases too) or "dev" (the relay's Dev builds, for invited accounts; Settings → Updates).
     pub update_channel: String,
-    /// FreeMcHosting on the Servers page (fmch/), a preview until FMCH's API exists: off by default, switched on in
-    /// Settings → About on Dev builds.
-    pub fmch_preview: bool,
+    /// FreeMcHosting on the Servers page (fmch/): on by default since 2.2.1 (Settings → About turns it off). Saved as
+    /// `fmch`: the beta's `fmchPreview`, off unless the player turned it on, isn't read, so everyone starts with it on.
+    pub fmch: bool,
     /// Closing the window keeps ResinCraft running in the system tray (hosted servers, the Discord bot and
     /// downloads go on); Quit is in the tray icon's menu (Settings → Appearance).
     pub tray: bool,
@@ -219,7 +219,7 @@ impl Default for Settings {
             auto_update: false,
             silent_update: false,
             update_channel: "stable".into(),
-            fmch_preview: false,
+            fmch: true,
             tray: true,
             free_memory_hidden: true,
             preferred_mod_source: "ask".into(),
@@ -410,6 +410,15 @@ mod defaults_tests {
         assert!(!again.discord_in_launcher);
         // New installs start on.
         assert!(Settings::default().discord_in_launcher);
+    }
+
+    #[test]
+    fn freemchosting_is_on_even_where_the_beta_saved_it_off() {
+        let old: Settings = serde_json::from_str(r#"{"fmchPreview": false, "theme": "dark"}"#).unwrap();
+        assert!(old.fmch, "the beta's switch isn't read");
+        let off: Settings = serde_json::from_str(r#"{"fmch": false}"#).unwrap();
+        assert!(!off.fmch, "turned off since 2.2.1: stays off");
+        assert!(Settings::default().fmch);
     }
 
     #[test]

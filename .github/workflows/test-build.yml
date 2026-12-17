@@ -1,0 +1,78 @@
+# Builds ResinCraft Launcher for macOS as a Dev or Test build, run by hand (Actions → Test build → Run workflow),
+# with a pre-release version such as 2.2.1-test.20261218. Nothing is released: the signed app (.app.tar.gz and its
+# .sig, the file the updater installs) and the .dmg are kept as the run's artifact, and release-dev.ps1 uploads them
+# to the relay's Dev or Test channel from there. Windows Dev and Test builds are made on a PC (release-dev.ps1).
+name: Test build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pre-release version, e.g. 2.2.1-test.20261218 (never one that looks like a Stable release)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
+            echo "::error::$VERSION isn't a pre-release version like 2.2.1-test.1."; exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: macos-test
+      - name: PuirkleRAR access
+        shell: bash
+        env:
+          KEY: ${{ secrets.PUIRKLERAR_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::PUIRKLERAR_DEPLOY_KEY is not set (a read-only deploy key of Puirkle/PuirkleRAR)."; exit 1; fi
+          bash tools/puirklerar-access.sh
+      - run: npm ci
+      - name: Build
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          RESINCRAFT_MS_CLIENT_ID: ${{ secrets.RESINCRAFT_MS_CLIENT_ID }}
+          RESINCRAFT_RELAY_URL: ${{ secrets.RESINCRAFT_RELAY_URL }}
+          RESINCRAFT_RELAY_DOMAIN: ${{ secrets.RESINCRAFT_RELAY_DOMAIN }}
+          RESINCRAFT_MINESKIN_KEY: ${{ secrets.RESINCRAFT_MINESKIN_KEY }}
+          RESINCRAFT_DISCORD_APP_ID: ${{ secrets.RESINCRAFT_DISCORD_APP_ID }}
+          RESINCRAFT_BBB_CLIENT_ID: ${{ secrets.RESINCRAFT_BBB_CLIENT_ID }}
+          RESINCRAFT_BBB_REDIRECT: ${{ secrets.RESINCRAFT_BBB_REDIRECT }}
+          RESINCRAFT_BBB_SCOPES: ${{ secrets.RESINCRAFT_BBB_SCOPES }}
+          RESINCRAFT_TWITCH_CLIENT_ID: ${{ secrets.RESINCRAFT_TWITCH_CLIENT_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          echo "{\"version\":\"$VERSION\"}" > "$RUNNER_TEMP/version.json"
+          npx tauri build --target universal-apple-darwin --config "$RUNNER_TEMP/version.json"
+      - name: Collect the files
+        shell: bash
+        run: |
+          mkdir -p out
+          b=src-tauri/target/universal-apple-darwin/release/bundle
+          cp "$b"/macos/*.app.tar.gz "$b"/macos/*.app.tar.gz.sig out/
+          cp "$b"/dmg/*.dmg out/
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-test-${{ inputs.version }}
+          path: out/*
+          if-no-files-found: error

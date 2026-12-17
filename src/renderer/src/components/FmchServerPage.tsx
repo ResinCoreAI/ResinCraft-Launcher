@@ -4,7 +4,7 @@
 // relay's `features` (fmchState's fmchHas), so they light up when it adds them. Settings shows what FMCH says about
 // the server and the Danger zone's Delete (only servers made in ResinCraft).
 import { useEffect, useState, type ReactNode } from 'react'
-import { CircleCheck, CircleX, Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Plus, Puzzle, RefreshCw, Search, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleX, Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Plus, Puzzle, RefreshCw, Search, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
 import type { FmchAddon, FmchRelayName, FmchServer, FmchWake } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -15,7 +15,7 @@ import { fmchAddonKind, jobActive, jobLine } from './FmchAddons'
 import FmchAddonBrowser, { followFmchJob } from './FmchAddonBrowser'
 import { ADDON_SOURCE_LABEL } from './AddonBrowser'
 import { relayNameOk } from './ServerRelay'
-import { FmchEulaBanner, FmchIcon, FmchPower, FmchStatePill, fmchPool, fmchResources, useFmchEarn } from './FmchHosting'
+import { FmchEulaBanner, FmchIcon, FmchPower, FmchSoftwareFields, FmchStatePill, fmchPool, fmchResources, fmchSoftwareLabel, fmchSwitchable, useFmchEarn } from './FmchHosting'
 import FmchFiles from './FmchFiles'
 import { FmchAddonFolder, FmchConsole, FmchPlayers, FmchProperties } from './FmchServerTabs'
 
@@ -262,6 +262,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
   const copy = useCopy()
   const earn = useFmchEarn()
   const [deleting, setDeleting] = useState(false)
+  const [switching, setSwitching] = useState(false)
   const canDelete = f.has('deleteServer')
   const row = (label: string, value: ReactNode, hint?: string) => (
     <div className="setting">
@@ -289,8 +290,8 @@ function SettingsTab({ s }: { s: FmchServer }) {
               ) : (
                 <SoftwarePick s={s} onSaved={() => void f.load()} />
               )}
-              <button className="btn sm" onClick={() => void api.app.openExternal(FMCH_DASHBOARD)}>
-                <ExternalLink /> {t('servers.place.change')}
+              <button className="btn sm" onClick={() => setSwitching(true)}>
+                <RefreshCw /> {t('servers.place.change')}
               </button>
             </>,
             s.software && s.minecraftVersion ? t('servers.place.softwareHint') : t('servers.place.softwarePickHint')
@@ -350,6 +351,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
           </div>
         </div>
       </div>
+      {switching && <SwitchSoftwareModal s={s} onClose={() => setSwitching(false)} onDone={() => void f.load()} />}
       {deleting && (
         <DeleteModal
           s={s}
@@ -467,7 +469,7 @@ function RelayNamePick({ s }: { s: FmchServer }) {
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     api.fmch.relayName(s.id).then(setCur, () => setCur({ name: null }))
-    api.server.relayNames().then((r) => setMine(r.names.filter((n) => !n.online && n.servers.length === 0).map((n) => n.name)), () => {})
+    api.server.relayNames().then((r) => setMine(r.names.filter((n) => !n.online && !n.fmch && n.servers.length === 0).map((n) => n.name)), () => {})
   }, [s.id])
   const act = async (fn: () => Promise<FmchRelayName>, done: (r: FmchRelayName) => string) => {
     setBusy(true)
@@ -603,6 +605,88 @@ function WakePick({ s, address, wake, onChange }: { s: FmchServer; address: stri
         ))}
       </div>
     </div>
+  )
+}
+
+/** "1.20.4" before "1.21": dotted numbers compared part by part. */
+function versionCmp(a: string, b: string): number {
+  const x = a.split(/[.-]/).map((p) => parseInt(p, 10) || 0)
+  const y = b.split(/[.-]/).map((p) => parseInt(p, 10) || 0)
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0)
+  return 0
+}
+
+/** Other software or Minecraft version (api.fmch.changeSoftware): the launcher gets its jar on this PC and uploads it
+ * in place of server.jar; a running server restarts. The call waits until it's done (it also shows as a task, so the
+ * window can be closed meanwhile). */
+function SwitchSoftwareModal({ s, onClose, onDone }: { s: FmchServer; onClose: () => void; onDone: () => void }) {
+  const { toast } = useStore()
+  // What it ran when the window opened (the list reloads while switching).
+  const [cur] = useState(() => (s.software ?? '').toLowerCase())
+  const [curVersion] = useState(s.minecraftVersion)
+  const runs = fmchSwitchable(cur)
+  const [soft, setSoft] = useState<{ software: string; version: string }>({ software: runs ? cur : 'paper', version: runs ? (curVersion ?? '') : '' })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const same = runs && soft.software === cur && soft.version === curVersion
+  const older = !!soft.version && !!curVersion && versionCmp(soft.version, curVersion) < 0
+  const label = fmchSoftwareLabel(soft.software)
+  const run = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const r = await api.fmch.changeSoftware(s.id, soft.software, soft.version)
+      toast(t(r.restarted ? 'servers.fmch.switchedRestarted' : 'servers.fmch.switched', { name: s.name, software: label, version: r.version }), 'success')
+      onDone()
+      onClose()
+    } catch (e) {
+      setBusy(false)
+      if (isBanned(e)) {
+        onClose()
+        setFmch({ banned: true })
+      } else setError(fmchMessage(e))
+    }
+  }
+  return (
+    <Modal
+      title={t('servers.place.switchTitle', { name: s.name })}
+      subtitle={cur && curVersion ? t('servers.place.switchNow', { software: fmchSoftwareLabel(cur), version: curVersion }) : undefined}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            {t(busy ? 'common.close' : 'common.cancel')}
+          </button>
+          <button className="btn primary" disabled={busy || !soft.version || same} onClick={() => void run()}>
+            {busy ? <Loader2 className="spin" /> : <RefreshCw />} {t(busy ? 'servers.place.switching' : 'servers.place.switch')}
+          </button>
+        </>
+      }
+    >
+      <div className="fmch-res-grid fmch-soft-grid">
+        <FmchSoftwareFields software={soft.software} version={soft.version} disabled={busy} onChange={(software, version) => setSoft({ software, version })} />
+      </div>
+      <div className="callout">
+        <Server />
+        <span>{t('servers.place.switchNote')}</span>
+      </div>
+      {older && (
+        <div className="callout danger">
+          <CircleAlert />
+          <span>{t('servers.place.switchOlder', { version: soft.version, current: curVersion })}</span>
+        </div>
+      )}
+      {busy && (
+        <p className="hint row">
+          <Loader2 className="spin" /> {t('servers.place.switchBusy', { software: label, version: soft.version })}
+        </p>
+      )}
+      {error && (
+        <div className="callout danger" role="alert">
+          {error}
+        </div>
+      )}
+    </Modal>
   )
 }
 

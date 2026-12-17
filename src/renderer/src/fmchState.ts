@@ -1,6 +1,6 @@
 // FreeMcHosting's state for the Servers page: one copy shared by the server list, the Create window and an FMCH
 // server's page (components/FmchHosting.tsx, FmchServerPage.tsx). Loaded when the Servers page opens with Settings'
-// fmchPreview on; a banned IP (fmch:bannedIp) stops every further call.
+// fmch on; a banned IP (fmch:bannedIp) stops every further call.
 import { useCallback, useSyncExternalStore } from 'react'
 import type { FmchCreateOptions, FmchCreateRequest, FmchCredits, FmchFeatures, FmchJob, FmchServer, FmchStatus } from '@shared/types'
 import { api } from './api'

@@ -13,6 +13,8 @@ interface NameRow {
   lastUsed?: number | null
   online: boolean
   assigned: boolean
+  /** Pointed at a FreeMcHosting server: doesn't count toward the account's names (relay 2.1.8). */
+  fmch?: boolean
   domain: null | {
     domain: string
     state: 'verified' | 'pending' | 'misconfigured'
@@ -74,6 +76,11 @@ export function NamesAdmin() {
                     {n.name}
                     {n.online && <span className="chip compact success">{t('servers.admin.relay.online')}</span>}
                     {n.assigned && <span className="chip compact">{t('servers.admin.relay.given')}</span>}
+                    {n.fmch && (
+                      <span className="chip compact" title={t('servers.admin.relay.fmchName')}>
+                        FreeMcHosting
+                      </span>
+                    )}
                   </b>
                   <span>
                     {n.ownerName ?? shortId(n.owner)} · {t('servers.admin.relay.reserved', { when: ago(n.created) })} · {t('servers.admin.relay.lastOnline', { when: ago(n.lastUsed) })}

@@ -24,6 +24,7 @@ import tiktok from './tiktok/ko'
 import together from './together/ko'
 import client from './client/ko'
 import fmchmore from './fmchmore/ko'
+import sounds from './sounds/ko'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': '취소',
   'common.save': '저장',
@@ -3390,6 +3393,16 @@ const dict: Dict = {
   "servers.type.crucible": "Minecraft 1.7.10에서 Forge 모드와 Bukkit 플러그인을 써요.",
   "servers.type.spongeforge": "Forge 모드와 Sponge 플러그인.",
   "servers.type.cardboard": "Fabric 모드 하나를 통해 Fabric 모드와 Bukkit 플러그인을 함께 써요.",
+  "servers.type.canvas": "성능에 맞춰 조정한 Folia 포크예요. 지원하는 플러그인이 적어요.",
+  "servers.type.divinemc": "성능 조정을 더한 Purpur 포크예요.",
+  "servers.type.leaves": "기술 플레이어를 위해 바닐라 메커니즘을 그대로 둔 Paper 포크예요.",
+  "servers.type.aspaper": "월드를 작은 Slime 형식으로 저장하는 Paper 포크예요. 미니게임용이에요.",
+  "servers.type.pluto": "성능을 손본 Pufferfish 포크예요.",
+  "servers.type.youer": "한 서버에서 NeoForge 모드와 Bukkit 플러그인을 함께 써요.",
+  "servers.type.legacyfabric": "옛 Minecraft(1.3~1.13.2)용 Fabric이에요.",
+  "servers.type.velocityctd": "추가 기능이 있는 Velocity 포크예요.",
+  "servers.type.loohplimbo": "월드 없는 가벼운 대기실이에요. 다른 서버가 재시작하는 동안 등에 써요.",
+  "servers.type.nanolimbo": "월드 없는 아주 작은 대기실이에요. 메모리를 거의 쓰지 않아요.",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "Minecraft: Java Edition 클라이언트를 Rust로 다시 만든 것으로, 전용 런처가 있어요.",
@@ -3397,6 +3410,7 @@ const dict: Dict = {
   "servers.horizon.installed": "Horizon 런처 {version}이(가) 설치되어 있어요.",
   "servers.horizon.needs": "Minecraft: Java Edition 26.3을 한 번 플레이해 둬야 하고, 그 파일로 스스로 준비해요. 아직 Microsoft 로그인이 안 되므로 싱글플레이와 오프라인 서버만 쓸 수 있어요.",
   "servers.horizon.instanceHint": "Horizon 자체 클라이언트와 그 Minecraft 버전이에요. Java Edition을 소유한 Microsoft 계정이 필요해요.",
+  "servers.horizon.unreachable": "이 PC에 Horizon 빌드가 없고 playhorizon.dev의 Horizon 다운로드에도 연결할 수 없어 Horizon 인스턴스를 만들 수 없어요. 다른 로더를 선택하세요.",
   "servers.horizon.install": "Horizon 설치",
   "servers.horizon.open": "Horizon 열기",
   "servers.horizon.update": "{version}(으)로 업데이트",
@@ -3413,6 +3427,7 @@ const dict: Dict = {
   "servers.type.cuberite": "C++로 만들어 빨라요. Minecraft 1.12.2, Linux 전용이에요.",
   "servers.create.groupProxy": "프록시",
   "servers.create.groupOther": "기타",
+  "servers.create.groupLimbo": "림보",
   "servers.type.arclight": "한 서버에서 모드와 Bukkit 플러그인을 함께 써요.",
   "servers.type.bedrock": "Mojang의 공식 Bedrock Dedicated Server예요.",
   "servers.type.snapshot": "다음 업데이트의 테스트 버전으로 돌리는 바닐라예요.",
@@ -3668,6 +3683,7 @@ const dict: Dict = {
   "servers.relayNames.given": "릴레이 관리자가 부여함",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "이 PC의 서버가 쓰고 있지 않음 · {account}",
+  "servers.relayNames.onFmch": "FreeMcHosting 서버에서 사용 중: 이름 개수에 포함되지 않아요 · {account}",
   "servers.relayNames.goTo": "이동",
   "servers.relayNames.goToHint": "이 PC에는 이 이름을 쓰는 서버가 없어요",
   "servers.relayNames.update": "변경",
@@ -4408,7 +4424,7 @@ const dict: Dict = {
   "rtxRemix.pick": "인스턴스",
   "rtxRemix.noneFit": "Fabric {mc} 인스턴스가 없습니다.",
   "rtxRemix.existingHint": "중단된 설정을 마치거나 인스턴스를 최신 RTX Remix로 업데이트할 때도 씁니다.",
-  "rtxRemix.beta": "베타: 렌더링을 바꾸는 모드(Sodium, Iris, OptiFine 등)와는 함께 작동하지 않을 수 있습니다. 게임에서 /rtx status로 실행 여부를 확인하고 F8로 패스 트레이싱을 켜고 끕니다.",
+  "rtxRemix.beta": "렌더링을 바꾸는 모드(Sodium, Iris, OptiFine 등)와는 함께 작동하지 않을 수 있습니다. 게임에서 /rtx status로 실행 여부를 확인하고 F8로 패스 트레이싱을 켜고 끕니다.",
   "rtxRemix.working": "용량이 큰 다운로드입니다. 이 창을 닫아도 됩니다. 설정은 작업 목록에서 계속됩니다.",
   "rtxRemix.create": "RTX Remix로 만들기",
   "rtxRemix.add": "RTX Remix 추가",
@@ -5894,6 +5910,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "{time} 안에 결제하지 않으면 이 충전은 취소됩니다.",
   "servers.wallet.topupExpired": "이 충전은 시간이 지나 취소되었습니다. 결제된 금액은 없습니다. 새로 시작하세요.",
   "servers.wallet.kind.gift": "선물 코드",
+  "servers.wallet.kind.transfer": "친구의 선물",
   "servers.admin.pay.giftCredit": "Resin Credit {amount}",
   "servers.admin.pay.giftCreditOption": "Resin Credit(금액)",
   "servers.admin.pay.f.creditAmount": "코드당 크레딧(฿)",

@@ -12,7 +12,7 @@ import { ADDON_SOURCE_LABEL } from './AddonBrowser'
 import { Modal, Segmented, TaskBar } from './ui'
 import { fmchMessage } from '../fmchState'
 
-const PLUGIN_SERVERS = ['paper', 'purpur', 'folia', 'spigot', 'bukkit', 'pufferfish', 'leaf']
+const PLUGIN_SERVERS = ['paper', 'purpur', 'folia', 'spigot', 'bukkit', 'pufferfish', 'leaf', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto']
 
 /** "mods", "plugins", or null for a server that takes neither (vanilla). */
 export const fmchAddonKind = (s: FmchServer): 'mods' | 'plugins' | null =>

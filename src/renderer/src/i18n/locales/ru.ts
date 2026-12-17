@@ -24,6 +24,7 @@ import tiktok from './tiktok/ru'
 import together from './together/ru'
 import client from './client/ru'
 import fmchmore from './fmchmore/ru'
+import sounds from './sounds/ru'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': 'Отмена',
   'common.save': 'Сохранить',
@@ -3457,6 +3460,16 @@ const dict: Dict = {
   "servers.type.crucible": "Моды Forge и плагины Bukkit на Minecraft 1.7.10.",
   "servers.type.spongeforge": "Моды Forge и плагины Sponge.",
   "servers.type.cardboard": "Моды Fabric и плагины Bukkit через мод для Fabric.",
+  "servers.type.canvas": "Форк Folia, настроенный на производительность. Его поддерживают немногие плагины.",
+  "servers.type.divinemc": "Форк Purpur с дополнительными улучшениями производительности.",
+  "servers.type.leaves": "Форк Paper, сохраняющий механики vanilla для технических игроков.",
+  "servers.type.aspaper": "Форк Paper, хранящий миры в компактном формате Slime, для мини-игр.",
+  "servers.type.pluto": "Форк Pufferfish с изменениями для производительности.",
+  "servers.type.youer": "Моды NeoForge и плагины Bukkit на одном сервере.",
+  "servers.type.legacyfabric": "Fabric для старого Minecraft, от 1.3 до 1.13.2.",
+  "servers.type.velocityctd": "Форк Velocity с дополнительными функциями.",
+  "servers.type.loohplimbo": "Лёгкая комната ожидания без мира, например пока другой сервер перезапускается.",
+  "servers.type.nanolimbo": "Крошечная комната ожидания без мира. Почти не использует память.",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "Клиент Minecraft: Java Edition, переписанный на Rust, со своим лаунчером.",
@@ -3464,6 +3477,7 @@ const dict: Dict = {
   "servers.horizon.installed": "Установлен лаунчер Horizon {version}.",
   "servers.horizon.needs": "Ему нужна Minecraft: Java Edition 26.3, запущенная хотя бы раз: он готовит себя из её файлов. Вход через Microsoft в нём пока не работает, так что доступны одиночная игра и офлайн-серверы.",
   "servers.horizon.instanceHint": "Собственный клиент Horizon со своей версией Minecraft. Нужен аккаунт Microsoft, на котором куплена Java Edition.",
+  "servers.horizon.unreachable": "На этом ПК нет сборки Horizon, а загрузки Horizon на playhorizon.dev недоступны, поэтому сборку Horizon создать нельзя. Выбери другой загрузчик.",
   "servers.horizon.install": "Установить Horizon",
   "servers.horizon.open": "Открыть Horizon",
   "servers.horizon.update": "Обновить до {version}",
@@ -3480,6 +3494,7 @@ const dict: Dict = {
   "servers.type.cuberite": "Быстрый, написан на C++. Minecraft 1.12.2, только Linux.",
   "servers.create.groupProxy": "Прокси",
   "servers.create.groupOther": "Другое",
+  "servers.create.groupLimbo": "Лимбо",
   "servers.type.arclight": "Моды и плагины Bukkit на одном сервере.",
   "servers.type.bedrock": "Официальный Bedrock Dedicated Server от Mojang.",
   "servers.type.snapshot": "Ванилла на тестовой версии следующего обновления.",
@@ -3735,6 +3750,7 @@ const dict: Dict = {
   "servers.relayNames.given": "Выдано админом ретранслятора",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "Не используется серверами на этом ПК · {account}",
+  "servers.relayNames.onFmch": "На сервере FreeMcHosting: не учитывается в лимите ваших имён · {account}",
   "servers.relayNames.goTo": "Перейти",
   "servers.relayNames.goToHint": "Ни один сервер на этом ПК не использует это имя",
   "servers.relayNames.update": "Изменить",
@@ -4475,7 +4491,7 @@ const dict: Dict = {
   "rtxRemix.pick": "Сборка",
   "rtxRemix.noneFit": "У вас нет сборок Fabric {mc}.",
   "rtxRemix.existingHint": "Также завершает прерванную настройку или обновляет сборку до новейшего RTX Remix.",
-  "rtxRemix.beta": "Бета: моды, меняющие рендеринг (Sodium, Iris, OptiFine и подобные), могут с ним не работать. В игре /rtx status проверяет, что он работает, а F8 включает и выключает трассировку пути.",
+  "rtxRemix.beta": "Моды, меняющие рендеринг (Sodium, Iris, OptiFine и подобные), могут с ним не работать. В игре /rtx status проверяет, что он работает, а F8 включает и выключает трассировку пути.",
   "rtxRemix.working": "Это большая загрузка. Окно можно закрыть: настройка продолжится в списке задач.",
   "rtxRemix.create": "Создать с RTX Remix",
   "rtxRemix.add": "Добавить RTX Remix",
@@ -5961,6 +5977,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "Оплатите в течение {time}, иначе это пополнение будет отменено.",
   "servers.wallet.topupExpired": "Время на это пополнение истекло, и оно отменено. Ничего не списано; начните новое.",
   "servers.wallet.kind.gift": "Подарочный код",
+  "servers.wallet.kind.transfer": "Подарок от друга",
   "servers.admin.pay.giftCredit": "{amount} Resin Credit",
   "servers.admin.pay.giftCreditOption": "Resin Credit (сумма)",
   "servers.admin.pay.f.creditAmount": "Сумма на код (฿)",

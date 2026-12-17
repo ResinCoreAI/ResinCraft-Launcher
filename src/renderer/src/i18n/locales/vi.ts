@@ -24,6 +24,7 @@ import tiktok from './tiktok/vi'
 import together from './together/vi'
 import client from './client/vi'
 import fmchmore from './fmchmore/vi'
+import sounds from './sounds/vi'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': 'Hủy',
   'common.save': 'Lưu',
@@ -3395,6 +3398,16 @@ const dict: Dict = {
   "servers.type.crucible": "Mod Forge và plugin Bukkit trên Minecraft 1.7.10.",
   "servers.type.spongeforge": "Mod Forge và plugin Sponge.",
   "servers.type.cardboard": "Mod Fabric và plugin Bukkit, thông qua một mod Fabric.",
+  "servers.type.canvas": "Một bản fork của Folia được tinh chỉnh cho hiệu năng. Ít plugin hỗ trợ.",
+  "servers.type.divinemc": "Một bản fork của Purpur với thêm các tinh chỉnh hiệu năng.",
+  "servers.type.leaves": "Một bản fork của Paper giữ nguyên cơ chế vanilla cho người chơi kỹ thuật.",
+  "servers.type.aspaper": "Một bản fork của Paper lưu thế giới ở định dạng Slime gọn nhẹ, dành cho minigame.",
+  "servers.type.pluto": "Một bản fork của Pufferfish với các thay đổi về hiệu năng.",
+  "servers.type.youer": "Mod NeoForge và plugin Bukkit trên cùng một máy chủ.",
+  "servers.type.legacyfabric": "Fabric cho Minecraft cũ, từ 1.3 đến 1.13.2.",
+  "servers.type.velocityctd": "Một bản fork của Velocity với thêm tính năng.",
+  "servers.type.loohplimbo": "Phòng chờ nhẹ không có thế giới, ví dụ khi một máy chủ khác đang khởi động lại.",
+  "servers.type.nanolimbo": "Phòng chờ siêu nhỏ không có thế giới. Dùng rất ít bộ nhớ.",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "Bản viết lại bằng Rust của client Minecraft: Java Edition, có launcher riêng.",
@@ -3402,6 +3415,7 @@ const dict: Dict = {
   "servers.horizon.installed": "Đã cài launcher của Horizon {version}.",
   "servers.horizon.needs": "Nó cần Minecraft: Java Edition 26.3, đã chơi ít nhất một lần, và tự chuẩn bị từ các tệp đó. Đăng nhập Microsoft chưa dùng được trong đó, nên chỉ chơi được một mình và vào máy chủ ngoại tuyến.",
   "servers.horizon.instanceHint": "Client riêng của Horizon, với phiên bản Minecraft của nó. Cần tài khoản Microsoft sở hữu Java Edition.",
+  "servers.horizon.unreachable": "Máy này không có bản dựng Horizon nào và không truy cập được các bản tải Horizon trên playhorizon.dev, nên không thể tạo bản cài Horizon. Hãy chọn trình tải khác.",
   "servers.horizon.install": "Cài Horizon",
   "servers.horizon.open": "Mở Horizon",
   "servers.horizon.update": "Cập nhật lên {version}",
@@ -3418,6 +3432,7 @@ const dict: Dict = {
   "servers.type.cuberite": "Nhanh và viết bằng C++. Minecraft 1.12.2, chỉ trên Linux.",
   "servers.create.groupProxy": "Proxy",
   "servers.create.groupOther": "Khác",
+  "servers.create.groupLimbo": "Limbo",
   "servers.type.arclight": "Mod và plugin Bukkit trên cùng một máy chủ.",
   "servers.type.bedrock": "Bedrock Dedicated Server chính thức của Mojang.",
   "servers.type.snapshot": "Vanilla trên phiên bản thử nghiệm của bản cập nhật tới.",
@@ -3673,6 +3688,7 @@ const dict: Dict = {
   "servers.relayNames.given": "Do quản trị viên relay cấp",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "Không có máy chủ nào trên máy này dùng · {account}",
+  "servers.relayNames.onFmch": "Trên máy chủ FreeMcHosting: không tính vào số tên của bạn · {account}",
   "servers.relayNames.goTo": "Đi tới",
   "servers.relayNames.goToHint": "Không có máy chủ nào trên máy này dùng tên này",
   "servers.relayNames.update": "Đổi",
@@ -4413,7 +4429,7 @@ const dict: Dict = {
   "rtxRemix.pick": "Phiên bản",
   "rtxRemix.noneFit": "Bạn chưa có phiên bản Fabric {mc} nào.",
   "rtxRemix.existingHint": "Cũng dùng để hoàn tất lần cài bị dừng, hoặc nâng phiên bản lên RTX Remix mới nhất.",
-  "rtxRemix.beta": "Beta: các mod thay đổi kết xuất (Sodium, Iris, OptiFine và tương tự) có thể không chạy cùng. Trong game, /rtx status kiểm tra xem nó có chạy không và F8 bật tắt path tracing.",
+  "rtxRemix.beta": "Các mod thay đổi kết xuất (Sodium, Iris, OptiFine và tương tự) có thể không chạy cùng. Trong game, /rtx status kiểm tra xem nó có chạy không và F8 bật tắt path tracing.",
   "rtxRemix.working": "Đây là bản tải lớn. Bạn có thể đóng cửa sổ này: quá trình cài vẫn tiếp tục trong danh sách tác vụ.",
   "rtxRemix.create": "Tạo với RTX Remix",
   "rtxRemix.add": "Thêm RTX Remix",
@@ -5899,6 +5915,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "Thanh toán trong {time}, nếu không lần nạp này sẽ bị hủy.",
   "servers.wallet.topupExpired": "Lần nạp này đã hết hạn và bị hủy. Không có khoản nào bị trừ; hãy tạo lần nạp mới.",
   "servers.wallet.kind.gift": "Mã quà tặng",
+  "servers.wallet.kind.transfer": "Quà từ bạn bè",
   "servers.admin.pay.giftCredit": "{amount} Resin Credit",
   "servers.admin.pay.giftCreditOption": "Resin Credit (một số tiền)",
   "servers.admin.pay.f.creditAmount": "Tín dụng mỗi mã (฿)",

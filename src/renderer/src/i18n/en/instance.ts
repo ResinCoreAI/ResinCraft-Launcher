@@ -256,7 +256,7 @@ export default {
   'rtxRemix.pick': 'Instance',
   'rtxRemix.noneFit': 'You have no Fabric {mc} instances.',
   'rtxRemix.existingHint': 'This also finishes a setup that stopped, or moves an instance to the newest RTX Remix.',
-  'rtxRemix.beta': 'Beta: mods that change rendering (Sodium, Iris, OptiFine and similar) may not work with it. In the game, /rtx status checks that it runs and F8 turns path tracing on and off.',
+  'rtxRemix.beta': 'Mods that change rendering (Sodium, Iris, OptiFine and similar) may not work with it. In the game, /rtx status checks that it runs and F8 turns path tracing on and off.',
   'rtxRemix.working': 'This is a big download. You can close this window: the setup keeps going in the task list.',
   'rtxRemix.create': 'Create with RTX Remix',
   'rtxRemix.add': 'Add RTX Remix',

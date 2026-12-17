@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "灰色的分頁和按鈕是 FreeMcHosting 尚未向 ResinCraft 提供的功能。提供後會自動啟用。",
   "servers.place.addonsHint": "ResinCraft 會下載它們，並透過 ResinCraft Relay 放進伺服器的資料夾，之後刪除自己的副本。",
   "servers.place.software": "軟體",
-  "servers.place.softwareHint": "變更軟體或版本需要在 FreeMcHosting 上進行。",
+  "servers.place.softwareHint": "按下變更可為伺服器換上其他軟體或其他 Minecraft 版本。",
   "servers.place.change": "變更",
   "servers.place.unknown": "FreeMcHosting 未提供",
   "servers.place.address": "加入位址",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "已移除 {name}",
   "servers.fmch.addons.noVersion": "FreeMcHosting 尚未告知此伺服器的 Minecraft 版本。啟動一次(或在設定中選擇版本),ResinCraft 才能找到合適的外掛。",
   "servers.fmch.addons.failed": "安裝未完成。請再試一次。",
-  "servers.place.relayNameYours": "你閒置的名稱:"
+  "servers.place.relayNameYours": "你閒置的名稱:",
+  "servers.place.fmchDefault": "FreeMcHosting 預設",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting 會用 Paper 啟動新伺服器。如需其他軟體，啟動器會在伺服器建立後替它裝上。",
+  "servers.place.versionsFailed": "無法載入版本清單。",
+  "servers.place.switchTitle": "變更 {name} 執行的軟體",
+  "servers.place.switchNow": "目前執行的是 {software} {version}。",
+  "servers.place.switchNote": "啟動器會下載它並取代 server.jar。世界、設定檔、模組和外掛都會保留，但為其他軟體製作的不會載入。正在執行的伺服器會重新啟動。要換到較舊的 Minecraft 版本？請先備份。",
+  "servers.place.switchOlder": "{version} 比伺服器目前執行的 {current} 更舊。請先備份世界：較舊的 Minecraft 可能無法開啟它。",
+  "servers.place.switch": "切換",
+  "servers.place.switching": "正在切換…",
+  "servers.place.switchBusy": "正在裝上 {software} {version}… 你可以關閉這個視窗，它會繼續進行。",
+  "servers.fmch.switched": "{name} 現在執行 {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} 現在執行 {software} {version}，並已重新啟動",
+  "servers.fmch.switchFailed": "無法為 {name} 裝上 {software}：{error}"
 }
 
 export default dict

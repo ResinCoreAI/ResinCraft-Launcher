@@ -84,11 +84,21 @@ fn areas(kind: ServerKind) -> Vec<Option<&'static str>> {
 /// The sources that make sense for a server type, in the order the UI offers them.
 fn sources_for(kind: ServerKind) -> Vec<&'static str> {
     match kind {
-        ServerKind::Paper | ServerKind::Purpur | ServerKind::Folia | ServerKind::Leaf | ServerKind::Pufferfish => {
+        ServerKind::Paper
+        | ServerKind::Purpur
+        | ServerKind::Folia
+        | ServerKind::Leaf
+        | ServerKind::Pufferfish
+        | ServerKind::Canvas
+        | ServerKind::Divinemc
+        | ServerKind::Leaves
+        | ServerKind::Aspaper
+        | ServerKind::Pluto => {
             vec!["modrinth", "hangar", "spigot", "bukkit", "builtbybit", "github", "geysermc"]
         }
         ServerKind::Spigot | ServerKind::Craftbukkit => vec!["modrinth", "spigot", "bukkit", "builtbybit", "github", "geysermc"],
-        ServerKind::Velocity | ServerKind::Bungeecord | ServerKind::Waterfall | ServerKind::Travertine => vec!["modrinth", "builtbybit", "github"],
+        ServerKind::Velocity | ServerKind::Velocityctd | ServerKind::Bungeecord | ServerKind::Waterfall | ServerKind::Travertine => vec!["modrinth", "builtbybit", "github"],
+        ServerKind::Loohplimbo | ServerKind::Nanolimbo => Vec::new(),
         ServerKind::Sponge => vec!["modrinth", "github"],
         ServerKind::Vanilla | ServerKind::Glowstone | ServerKind::Cuberite | ServerKind::Pumpkin | ServerKind::Horizon => Vec::new(),
         k if k.bedrock() => Vec::new(),

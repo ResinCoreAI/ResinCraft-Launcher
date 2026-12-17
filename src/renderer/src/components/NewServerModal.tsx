@@ -20,7 +20,7 @@ import { BlockArt, Modal, Segmented } from './ui'
 import { canHostBedrock } from '../platform'
 import { useRemotePc } from './RemotePcs'
 import { remoteInstances } from '../remotePc'
-import { FmchCreatePanel, FmchWhere, type FmchDraft, type Place } from './FmchHosting'
+import { FmchCreatePanel, FmchWhere, fmchSoftwareLabel, serverVersions, type FmchDraft, type Place } from './FmchHosting'
 import { fmchMessage, fmtCredits, isBanned, setFmch, useFmch } from '../fmchState'
 import type { HostInviteInfo } from './HostInvite'
 
@@ -61,7 +61,17 @@ export const SERVER_LABEL: Record<ServerKind, string> = {
   pocketmine: 'PocketMine-MP',
   nukkit: 'Nukkit',
   powernukkitx: 'PowerNukkitX',
-  nukkitpm1: 'Nukkit PetteriM1'
+  nukkitpm1: 'Nukkit PetteriM1',
+  canvas: 'Canvas',
+  divinemc: 'DivineMC',
+  leaves: 'Leaves',
+  aspaper: 'ASPaper',
+  pluto: 'Pluto',
+  youer: 'Youer',
+  legacyfabric: 'Legacy Fabric',
+  velocityctd: 'Velocity-CTD',
+  loohplimbo: 'LooHP Limbo',
+  nanolimbo: 'NanoLimbo'
 }
 
 /** A tile in the picker: a server type, or "snapshot" (a vanilla server on a snapshot). */
@@ -106,7 +116,17 @@ const OWN_ICON: Partial<Record<Pick, ReactNode>> = {
   pocketmine: <Smartphone />,
   nukkit: <Smartphone />,
   powernukkitx: <Smartphone />,
-  nukkitpm1: <Smartphone />
+  nukkitpm1: <Smartphone />,
+  canvas: <Layers />,
+  divinemc: <Sparkles />,
+  leaves: <Leaf />,
+  aspaper: <Layers />,
+  pluto: <Plug />,
+  youer: <Combine />,
+  legacyfabric: <Blocks />,
+  velocityctd: <Network />,
+  loohplimbo: <Cpu />,
+  nanolimbo: <Cpu />
 }
 let iconCache: Promise<Record<string, string>> | undefined
 
@@ -146,10 +166,11 @@ const pickLabel = (k: Pick) => (k === 'snapshot' ? 'Snapshot' : SERVER_LABEL[k])
 
 const GROUPS: { title: Key; types: Pick[] }[] = [
   { title: 'servers.create.groupVanilla', types: ['vanilla', 'snapshot'] },
-  { title: 'servers.create.groupPlugins', types: ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge'] },
-  { title: 'servers.create.groupMods', types: ['fabric', 'quilt', 'forge', 'neoforge'] },
-  { title: 'servers.create.groupHybrid', types: ['arclight', 'mohist', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard'] },
-  { title: 'servers.create.groupProxy', types: ['velocity', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser'] },
+  { title: 'servers.create.groupPlugins', types: ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto'] },
+  { title: 'servers.create.groupMods', types: ['fabric', 'quilt', 'forge', 'neoforge', 'legacyfabric'] },
+  { title: 'servers.create.groupHybrid', types: ['arclight', 'mohist', 'youer', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard'] },
+  { title: 'servers.create.groupProxy', types: ['velocity', 'velocityctd', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser'] },
+  { title: 'servers.create.groupLimbo', types: ['loohplimbo', 'nanolimbo'] },
   { title: 'servers.create.groupOther', types: ['glowstone', 'cuberite', 'pumpkin', 'horizon'] },
   { title: 'servers.create.groupBedrock', types: ['bedrock', 'pocketmine', 'nukkit', 'powernukkitx', 'nukkitpm1'] }
 ]
@@ -174,7 +195,7 @@ const INTENTS: { id: string; title: Key; body: Key; pick: Pick; icon: ReactNode 
 ]
 
 /** Server types whose version list comes from their own download site. */
-const OWN_VERSIONS: ServerKind[] = ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge', 'arclight', 'mohist', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard', 'velocity', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser', 'glowstone', 'cuberite', 'pumpkin', 'horizon', 'bedrock', 'pocketmine', 'nukkit', 'powernukkitx', 'nukkitpm1']
+const OWN_VERSIONS: ServerKind[] = ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge', 'arclight', 'mohist', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard', 'velocity', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser', 'glowstone', 'cuberite', 'pumpkin', 'horizon', 'bedrock', 'pocketmine', 'nukkit', 'powernukkitx', 'nukkitpm1', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto', 'youer', 'legacyfabric', 'velocityctd', 'loohplimbo', 'nanolimbo']
 /** Types that come in builds to choose from (Arclight: one per mod loader). */
 const WITH_BUILDS: ServerKind[] = ['arclight']
 const LOADER_OF: Partial<Record<ServerKind, LoaderType>> = { fabric: 'fabric', quilt: 'quilt', forge: 'forge', neoforge: 'neoforge' }
@@ -193,7 +214,7 @@ export default function NewServerModal({
   onInvite
 }: {
   fromInstance?: string
-  /** FreeMcHosting is on (Settings → fmchPreview, on this PC): the window asks where the server runs first. */
+  /** FreeMcHosting is on (Settings → fmch, on this PC): the window asks where the server runs first. */
   fmch?: boolean
   /** Where it runs, when that's picked already (New here in a group of the server list). */
   place?: Place
@@ -267,7 +288,7 @@ export default function NewServerModal({
     const want = kind === 'snapshot' ? 'snapshot' : 'release'
     const load =
       kind !== 'snapshot' && OWN_VERSIONS.includes(kind)
-        ? api.server.versions(kind)
+        ? serverVersions(kind)
         : api.versions.list().then((list) => list.filter((v) => v.type === want).map((v) => v.id))
     load
       .then((list) => {
@@ -386,7 +407,8 @@ export default function NewServerModal({
 
   // VR's server side fits mod servers (Fabric, Quilt, Forge, NeoForge) and plugin servers (Paper and its family); a
   // modpack or instance becomes a mod server, mostly. The engine says so plainly when the server can't have it.
-  const vrPossible = mode !== 'software' || ['fabric', 'quilt', 'forge', 'neoforge', 'paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit'].includes(serverKind)
+  const vrPossible =
+    mode !== 'software' || ['fabric', 'quilt', 'forge', 'neoforge', 'paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto'].includes(serverKind)
 
   // On FreeMcHosting the window waits for FMCH's answer (not enough credits, a name it refuses, …) and says it here.
   const createFmch = async () => {
@@ -397,6 +419,18 @@ export default function NewServerModal({
       const s = await api.fmch.create(draft.req)
       toast(t('servers.fmch.created', { name: s.name }))
       onClose()
+      // FMCH puts Paper on every new server: other software goes on once it's made (waits for FMCH to finish).
+      const soft = !hosting ? draft.software : undefined
+      if (soft) {
+        const label = fmchSoftwareLabel(soft.software)
+        api.fmch.changeSoftware(s.id, soft.software, soft.version).then(
+          (r) => {
+            toast(t('servers.fmch.switched', { name: s.name, software: label, version: r.version }), 'success')
+            void fmchState.load()
+          },
+          (e) => toast(t('servers.fmch.switchFailed', { name: s.name, software: label, error: fmchMessage(e) }), 'error')
+        )
+      }
       // The instance's files go up in the background, shown as a task on the instance; then the invite step.
       if (hosting && instance) {
         const inst = instance

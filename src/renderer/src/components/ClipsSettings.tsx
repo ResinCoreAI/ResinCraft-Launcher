@@ -68,7 +68,7 @@ export function ClipsSection() {
   return (
     <section className="settings-section" id="clips">
       <h3>
-        {t('clips.nav')} <span className="chip warn clips-beta">{t('clips.beta')}</span>
+        {t('clips.nav')}
       </h3>
       <p>{t('clips.set.lead')}</p>
       <div className="card">

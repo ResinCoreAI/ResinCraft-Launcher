@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': 'Recortando…',
   'clips.trim.done': 'Clip recortado guardado',
 
-  'clips.set.lead': 'Graba tus partidas mientras juegas y guarda los últimos momentos con una tecla, como una repetición instantánea. Beta: su funcionamiento aún puede cambiar.',
+  'clips.set.lead': 'Graba tus partidas mientras juegas y guarda los últimos momentos con una tecla, como una repetición instantánea.',
   'clips.set.enabled': 'Grabar partidas para clips',
   'clips.set.enabledHint': 'Mientras un juego iniciado desde ResinCraft está abierto, su ventana y su sonido se guardan en un búfer corto en este PC y se descartan cuando el juego termina. Desactivado: no se graba nada.',
   'clips.set.key': 'Tecla para guardar clip',

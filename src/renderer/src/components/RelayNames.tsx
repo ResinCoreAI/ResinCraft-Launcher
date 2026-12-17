@@ -245,9 +245,12 @@ export default function RelayNames({ reload }: { reload: () => Promise<void> }) 
                     {n.address}
                     {n.online && <span className="chip compact success">{t('servers.relayNames.online')}</span>}
                     {n.assigned && <span className="chip compact">{t('servers.relayNames.given')}</span>}
+                    {n.fmch && <span className="chip compact">FreeMcHosting</span>}
                   </div>
                   <div className="hint ellipsis">
-                    {n.servers.length > 0
+                    {n.fmch
+                      ? t('servers.relayNames.onFmch', { account: n.accountName })
+                      : n.servers.length > 0
                       ? t('servers.relayNames.usedBy', { servers: n.servers.map((s) => s.name).join(', '), account: n.accountName })
                       : t('servers.relayNames.unused', { account: n.accountName })}
                   </div>

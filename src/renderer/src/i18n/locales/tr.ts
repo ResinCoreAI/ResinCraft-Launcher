@@ -24,6 +24,7 @@ import tiktok from './tiktok/tr'
 import together from './together/tr'
 import client from './client/tr'
 import fmchmore from './fmchmore/tr'
+import sounds from './sounds/tr'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': 'İptal',
   'common.save': 'Kaydet',
@@ -3408,6 +3411,16 @@ const dict: Dict = {
   "servers.type.crucible": "Minecraft 1.7.10 üzerinde Forge modları ve Bukkit eklentileri.",
   "servers.type.spongeforge": "Forge modları ve Sponge eklentileri.",
   "servers.type.cardboard": "Bir Fabric modu aracılığıyla Fabric modları ve Bukkit eklentileri.",
+  "servers.type.canvas": "Performans için ayarlanmış bir Folia çatalı. Az sayıda eklenti destekler.",
+  "servers.type.divinemc": "Ek performans ayarları olan bir Purpur çatalı.",
+  "servers.type.leaves": "Teknik oyuncular için vanilya mekaniklerini koruyan bir Paper çatalı.",
+  "servers.type.aspaper": "Dünyaları küçük Slime biçiminde tutan, mini oyunlar için bir Paper çatalı.",
+  "servers.type.pluto": "Performans değişiklikleri olan bir Pufferfish çatalı.",
+  "servers.type.youer": "Tek sunucuda NeoForge modları ve Bukkit eklentileri.",
+  "servers.type.legacyfabric": "Eski Minecraft için Fabric, 1.3 ile 1.13.2 arası.",
+  "servers.type.velocityctd": "Ek özelliklere sahip bir Velocity çatalı.",
+  "servers.type.loohplimbo": "Dünyası olmayan hafif bir bekleme odası, örneğin başka bir sunucu yeniden başlarken.",
+  "servers.type.nanolimbo": "Dünyası olmayan minik bir bekleme odası. Çok az bellek kullanır.",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "Minecraft: Java Edition istemcisinin Rust ile yeniden yazılmış hali, kendi başlatıcısıyla.",
@@ -3415,6 +3428,7 @@ const dict: Dict = {
   "servers.horizon.installed": "Horizon başlatıcısı yüklü (sürüm {version}).",
   "servers.horizon.needs": "Bir kez oynanmış Minecraft: Java Edition 26.3 gerekir ve kendini bu dosyalardan hazırlar. Microsoft ile giriş henüz çalışmadığı için yalnızca tek oyunculu ve çevrimdışı sunucularda oynanır.",
   "servers.horizon.instanceHint": "Horizon'un kendi istemcisi, kendi Minecraft sürümüyle. Java Edition'a sahip bir Microsoft hesabı gerekir.",
+  "servers.horizon.unreachable": "Bu bilgisayarda Horizon derlemesi yok ve Horizon'un playhorizon.dev'deki indirmelerine ulaşılamıyor, bu yüzden Horizon kurulumu oluşturulamıyor. Başka bir yükleyici seç.",
   "servers.horizon.install": "Horizon'u yükle",
   "servers.horizon.open": "Horizon'u aç",
   "servers.horizon.update": "Güncelle: {version}",
@@ -3431,6 +3445,7 @@ const dict: Dict = {
   "servers.type.cuberite": "Hızlı, C++ ile yazıldı. Minecraft 1.12.2, yalnızca Linux.",
   "servers.create.groupProxy": "Proxy'ler",
   "servers.create.groupOther": "Diğer",
+  "servers.create.groupLimbo": "Limbo",
   "servers.type.arclight": "Tek sunucuda modlar ve Bukkit eklentileri.",
   "servers.type.bedrock": "Mojang'ın resmi Bedrock Dedicated Server'ı.",
   "servers.type.snapshot": "Bir sonraki güncellemenin test sürümünde vanilya.",
@@ -3686,6 +3701,7 @@ const dict: Dict = {
   "servers.relayNames.given": "Aktarıcı yöneticisi verdi",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "Bu bilgisayardaki hiçbir sunucu kullanmıyor · {account}",
+  "servers.relayNames.onFmch": "Bir FreeMcHosting sunucusunda: adlarına sayılmaz · {account}",
   "servers.relayNames.goTo": "Git",
   "servers.relayNames.goToHint": "Bu bilgisayardaki hiçbir sunucu bu adı kullanmıyor",
   "servers.relayNames.update": "Değiştir",
@@ -4426,7 +4442,7 @@ const dict: Dict = {
   "rtxRemix.pick": "Kurulum",
   "rtxRemix.noneFit": "Hiç Fabric {mc} kurulumunuz yok.",
   "rtxRemix.existingHint": "Yarıda kalan bir kurulumu bitirmek ya da bir kurulumu en yeni RTX Remix'e taşımak için de kullanılır.",
-  "rtxRemix.beta": "Beta: görüntülemeyi değiştiren modlar (Sodium, Iris, OptiFine ve benzerleri) onunla çalışmayabilir. Oyunda /rtx status çalıştığını denetler, F8 yol izlemeyi açıp kapatır.",
+  "rtxRemix.beta": "Görüntülemeyi değiştiren modlar (Sodium, Iris, OptiFine ve benzerleri) onunla çalışmayabilir. Oyunda /rtx status çalıştığını denetler, F8 yol izlemeyi açıp kapatır.",
   "rtxRemix.working": "Bu büyük bir indirme. Bu pencereyi kapatabilirsiniz: kurulum görev listesinde sürer.",
   "rtxRemix.create": "RTX Remix ile oluştur",
   "rtxRemix.add": "RTX Remix ekle",
@@ -5912,6 +5928,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "{time} içinde ödeyin, yoksa bu yükleme iptal edilir.",
   "servers.wallet.topupExpired": "Bu yüklemenin süresi doldu ve iptal edildi. Ücret alınmadı; yeni bir yükleme başlatın.",
   "servers.wallet.kind.gift": "Hediye kodu",
+  "servers.wallet.kind.transfer": "Arkadaş hediyesi",
   "servers.admin.pay.giftCredit": "{amount} Resin Credit",
   "servers.admin.pay.giftCreditOption": "Resin Credit (bir tutar)",
   "servers.admin.pay.f.creditAmount": "Kod başına kredi (฿)",

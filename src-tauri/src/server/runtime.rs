@@ -325,9 +325,21 @@ async fn write_own_port(meta: &ServerMeta, dir: &Path) -> Result<()> {
         ServerKind::Waterdogpe => ("config.yml", port_in_waterdog_config(&tokio::fs::read_to_string(dir.join("config.yml")).await.unwrap_or_default(), meta.port)),
         ServerKind::Pumpkin => ("pumpkin.toml", port_in_pumpkin_config(&tokio::fs::read_to_string(dir.join("pumpkin.toml")).await.unwrap_or_default(), meta.port)),
         ServerKind::Cuberite => ("settings.ini", port_in_cuberite_settings(&tokio::fs::read_to_string(dir.join("settings.ini")).await.unwrap_or_default(), meta.port)),
+        ServerKind::Nanolimbo => match tokio::fs::read_to_string(dir.join("settings.yml")).await {
+            Ok(text) => ("settings.yml", port_in_nanolimbo_settings(&text, meta.port)),
+            Err(_) => return Ok(()),
+        },
         _ => return Ok(()),
     };
     Ok(tokio::fs::write(dir.join(file), text).await?)
+}
+
+/// NanoLimbo's settings.yml listening on every address, on `port` (its own default is localhost:65535).
+fn port_in_nanolimbo_settings(text: &str, port: u16) -> String {
+    let ip = regex::Regex::new(r#"(?m)^([ \t]+ip:[ \t]*)"[^"]*""#).expect("valid pattern");
+    let text = ip.replacen(text, 1, r#"${1}"0.0.0.0""#);
+    let p = regex::Regex::new(r"(?m)^([ \t]+port:[ \t]*)\d+").expect("valid pattern");
+    p.replacen(&text, 1, |c: &regex::Captures| format!("{}{port}", &c[1])).into_owned()
 }
 
 /// BungeeCord's config.yml with the listener on `port`; a new one holds only that (it fills in the rest itself).
@@ -1760,7 +1772,16 @@ mod heap_tests {
 
 #[cfg(test)]
 mod restore_tests {
-    use super::{port_in_bungee_config, port_in_cuberite_settings, port_in_pumpkin_config, port_in_waterdog_config, restore_target};
+    use super::{port_in_bungee_config, port_in_cuberite_settings, port_in_nanolimbo_settings, port_in_pumpkin_config, port_in_waterdog_config, restore_target};
+
+    #[test]
+    fn nanolimbo_listens_everywhere_on_the_server_port() {
+        let text = "# Server's host address and port\nbind:\n  ip: \"localhost\"\n  port: 65535\n\nmaxPlayers: 100\nother:\n  port: 7\n";
+        assert_eq!(
+            port_in_nanolimbo_settings(text, 25570),
+            "# Server's host address and port\nbind:\n  ip: \"0.0.0.0\"\n  port: 25570\n\nmaxPlayers: 100\nother:\n  port: 7\n"
+        );
+    }
 
     #[test]
     fn waterdog_port_goes_in_its_listener() {

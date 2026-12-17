@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Серые вкладки и кнопки — это функции, которые FreeMcHosting пока не предлагает ResinCraft. Они включатся, когда он их добавит.",
   "servers.place.addonsHint": "ResinCraft скачивает их и кладёт в папку сервера через ResinCraft Relay, а затем удаляет свою копию.",
   "servers.place.software": "ПО",
-  "servers.place.softwareHint": "ПО и версия меняются на FreeMcHosting.",
+  "servers.place.softwareHint": "«Изменить» ставит на сервер другое ПО или другую версию Minecraft.",
   "servers.place.change": "Изменить",
   "servers.place.unknown": "FreeMcHosting не сообщает",
   "servers.place.address": "Адрес для входа",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name} удалён",
   "servers.fmch.addons.noVersion": "FreeMcHosting пока не сообщает версию Minecraft этого сервера. Запустите его один раз (или выберите версию в настройках), чтобы ResinCraft нашёл подходящие плагины.",
   "servers.fmch.addons.failed": "Установка не завершилась. Попробуйте ещё раз.",
-  "servers.place.relayNameYours": "Ваши свободные имена:"
+  "servers.place.relayNameYours": "Ваши свободные имена:",
+  "servers.place.fmchDefault": "По умолчанию FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting запускает новые серверы на Paper. Другое ПО лаунчер поставит, как только сервер будет создан.",
+  "servers.place.versionsFailed": "Не удалось загрузить версии.",
+  "servers.place.switchTitle": "Изменить ПО сервера {name}",
+  "servers.place.switchNow": "Сейчас работает {software} {version}.",
+  "servers.place.switchNote": "Лаунчер скачает его и поставит вместо server.jar. Мир, конфиги, моды и плагины останутся, но те, что сделаны для другого ПО, не загрузятся. Запущенный сервер перезапустится. Переходите на более старую версию Minecraft? Сначала сделайте резервную копию.",
+  "servers.place.switchOlder": "{version} — более старая версия, чем {current}, на которой сейчас работает сервер. Сначала сделайте резервную копию мира: более старый Minecraft может не открыть его.",
+  "servers.place.switch": "Переключить",
+  "servers.place.switching": "Переключение…",
+  "servers.place.switchBusy": "Ставим {software} {version}… Окно можно закрыть, процесс продолжится.",
+  "servers.fmch.switched": "{name} теперь работает на {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} теперь работает на {software} {version} и был перезапущен",
+  "servers.fmch.switchFailed": "Не удалось поставить {software} на {name}: {error}"
 }
 
 export default dict

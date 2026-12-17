@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "회색 탭과 버튼은 FreeMcHosting이 아직 ResinCraft에 제공하지 않는 기능이에요. 제공되면 켜져요.",
   "servers.place.addonsHint": "ResinCraft가 내려받아 ResinCraft Relay를 통해 서버 폴더에 넣고, 그 뒤 자신의 사본은 삭제합니다.",
   "servers.place.software": "소프트웨어",
-  "servers.place.softwareHint": "소프트웨어나 버전은 FreeMcHosting에서 바꿔요.",
+  "servers.place.softwareHint": "변경을 누르면 다른 소프트웨어나 다른 Minecraft 버전을 서버에 설치해요.",
   "servers.place.change": "변경",
   "servers.place.unknown": "FreeMcHosting이 알려 주지 않음",
   "servers.place.address": "접속 주소",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name}을(를) 제거했습니다",
   "servers.fmch.addons.noVersion": "FreeMcHosting이 아직 이 서버의 Minecraft 버전을 알려 주지 않습니다. 한 번 시작하거나 설정에서 버전을 고르면 ResinCraft가 맞는 플러그인을 찾을 수 있습니다.",
   "servers.fmch.addons.failed": "설치가 끝나지 않았습니다. 다시 시도하세요.",
-  "servers.place.relayNameYours": "사용 가능한 내 이름:"
+  "servers.place.relayNameYours": "사용 가능한 내 이름:",
+  "servers.place.fmchDefault": "FreeMcHosting 기본값",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting은 새 서버를 Paper로 시작해요. 다른 소프트웨어는 서버가 만들어진 뒤 런처가 설치해요.",
+  "servers.place.versionsFailed": "버전을 불러오지 못했어요.",
+  "servers.place.switchTitle": "{name}에서 실행할 것 변경",
+  "servers.place.switchNow": "지금은 {software} {version}을(를) 실행하고 있어요.",
+  "servers.place.switchNote": "런처가 내려받아 server.jar 대신 넣어요. 월드, 설정 파일, 모드와 플러그인은 그대로 남지만, 다른 소프트웨어용은 불러오지 않아요. 실행 중인 서버는 재시작돼요. 더 오래된 Minecraft 버전으로 바꾸나요? 먼저 백업하세요.",
+  "servers.place.switchOlder": "{version}은(는) 서버가 지금 실행하는 {current}보다 오래된 버전이에요. 먼저 월드를 백업하세요. 오래된 Minecraft에서는 열리지 않을 수 있어요.",
+  "servers.place.switch": "전환",
+  "servers.place.switching": "전환 중…",
+  "servers.place.switchBusy": "{software} {version} 설치 중… 이 창을 닫아도 계속 진행돼요.",
+  "servers.fmch.switched": "{name}이(가) 이제 {software} {version}을(를) 실행해요",
+  "servers.fmch.switchedRestarted": "{name}이(가) 이제 {software} {version}을(를) 실행하고, 재시작됐어요",
+  "servers.fmch.switchFailed": "{name}에 {software}을(를) 설치하지 못했어요: {error}"
 }
 
 export default dict

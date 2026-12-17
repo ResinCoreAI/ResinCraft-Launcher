@@ -1307,7 +1307,7 @@ function LiveModsSettings({ inst, save }: { inst: Instance; save: (patch: Parame
       <div className="setting">
         <div className="text">
           <b>
-            {t('settings.liveMods')} <span className="chip">{t('updates.channel.beta')}</span>
+            {t('settings.liveMods')}
           </b>
           <span>{t('settings.liveMods.hint')}</span>
         </div>
@@ -1316,7 +1316,7 @@ function LiveModsSettings({ inst, save }: { inst: Instance; save: (patch: Parame
       <div className="setting">
         <div className="text">
           <b>
-            {t('settings.liveMixins')} <span className="chip">{t('updates.channel.beta')}</span>
+            {t('settings.liveMixins')}
           </b>
           <span>{t('settings.liveMixins.hint')}</span>
         </div>

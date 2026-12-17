@@ -46,6 +46,11 @@ const dict: TogetherStrings = {
   'engine.fmch.wake.said': 'Máy chủ không khởi động: {reason}',
   'engine.fmch.host.title': 'Đang mở {name} trên FreeMcHosting',
   'engine.fmch.host.building': 'Đang tạo tệp máy chủ…',
+  'engine.fmch.software.title': 'Đang chuyển {name} sang {software} {version}',
+  'engine.fmch.software.getting': 'Đang lấy {software} {version}…',
+  'engine.fmch.software.stopping': 'Đang dừng máy chủ…',
+  'engine.fmch.software.starting': 'Đang khởi động máy chủ…',
+  'engine.fmch.software.unsupported': 'Launcher không thể cài {software} lên máy chủ FreeMcHosting.',
   'engine.fmch.host.uploading': 'Đang tải lên {file}',
   'engine.fmch.host.tooBig': '{file} quá lớn để tải lên FreeMcHosting.',
   'engine.fmch.host.unsupported':

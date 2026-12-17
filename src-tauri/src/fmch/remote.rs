@@ -48,7 +48,7 @@ pub struct Software {
 
 /// Plugin servers (`plugins/`); every other known software but vanilla takes mods (`mods/`).
 pub fn takes_plugins(software: &str) -> bool {
-    matches!(software, "paper" | "purpur" | "folia" | "spigot" | "bukkit" | "pufferfish" | "leaf")
+    matches!(software, "paper" | "purpur" | "folia" | "spigot" | "bukkit" | "pufferfish" | "leaf" | "canvas" | "divinemc" | "leaves" | "aspaper" | "pluto")
 }
 
 /// Modrinth's loader names for a server's software.
@@ -60,7 +60,9 @@ fn loaders(software: &str) -> &'static [&'static str] {
         "neoforge" => &["neoforge"],
         "folia" => &["folia"],
         "purpur" => &["purpur", "paper", "spigot", "bukkit"],
-        "paper" | "pufferfish" | "leaf" => &["paper", "spigot", "bukkit"],
+        "paper" | "pufferfish" | "leaf" | "canvas" | "divinemc" | "leaves" | "aspaper" | "pluto" => &["paper", "spigot", "bukkit"],
+        "youer" => &["neoforge"],
+        "legacyfabric" => &["legacy-fabric"],
         "spigot" => &["spigot", "bukkit"],
         "bukkit" => &["bukkit"],
         _ => &[],
@@ -425,12 +427,19 @@ async fn resolve(server: &FmchServer, installed: &[Addon], add: &[String]) -> Re
         if !seen.insert(pid.clone()) || (needed_by.is_some() && have.contains(pid.as_str())) {
             continue;
         }
-        let p: MrProject = fetch_json(&format!("{API}/project/{}", enc(&pid))).await?;
+        // One project Modrinth can't answer for is skipped; the others still go.
+        let p: MrProject = match fetch_json(&format!("{API}/project/{}", enc(&pid))).await {
+            Ok(p) => p,
+            Err(_) => {
+                skipped.push(Skipped { title: pid.clone(), reason: "noVersion".into() });
+                continue;
+            }
+        };
         if !plugins && p.server_side == "unsupported" {
             skipped.push(Skipped { title: p.title, reason: "clientOnly".into() });
             continue;
         }
-        let Some(v) = newest(versions(server, &p.id).await?) else {
+        let Some(v) = newest(versions(server, &p.id).await.unwrap_or_default()) else {
             skipped.push(Skipped { title: p.title, reason: "noVersion".into() });
             continue;
         };
@@ -566,6 +575,24 @@ async fn take_out<C: FmchClient>(c: &C, tok: &str, id: &str, dir: &str, file: &s
     }
 }
 
+/// Uploads one file, trying again (up to 4 times) when FMCH says too many requests at once, when the relay had to
+/// sign in to FMCH again, or when FMCH couldn't be reached: several files go up back to back.
+async fn upload_retrying<C: FmchClient>(c: &C, tok: &str, id: &str, dir: &str, file: &str, local: &std::path::Path) -> FmchResultAny<()> {
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        let wait = match c.upload(tok, id, dir, file, local).await {
+            Ok(_) => return Ok(()),
+            Err(e) if tries >= 4 => return Err(e),
+            Err(FmchError::RateLimited(s)) => s.clamp(2, 60),
+            Err(FmchError::Api { code, .. }) if code == "tryAgain" => 1,
+            Err(FmchError::Unreachable) => 3 * tries,
+            Err(e) => return Err(e),
+        };
+        tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+    }
+}
+
 /// Starts sending the files: the job is followed with [`job`].
 pub async fn install<C: FmchClient + Clone + Send + Sync + 'static>(c: C, tok: String, server: FmchServer, add: Vec<String>, remove: Vec<String>) -> Result<Job> {
     if jobs().lock().unwrap().values().any(|j| j.server_id == server.id && !j.stage.finished()) {
@@ -619,7 +646,7 @@ async fn send<C: FmchClient>(c: &C, tok: &str, server: &FmchServer, picks: Vec<P
             set(job);
             let local = work.join(&p.addon.file);
             download_file(&DownloadItem::new(&p.url, &local).hash(Some(Hash::sha1(&p.sha1))).size(Some(p.size))).await?;
-            let sent = c.upload(tok, id, dir, &p.addon.file, &local).await;
+            let sent = upload_retrying(c, tok, id, dir, &p.addon.file, &local).await;
             let _ = tokio::fs::remove_file(&local).await;
             sent?;
             // An older version ResinCraft installed is taken out once the new one is there.

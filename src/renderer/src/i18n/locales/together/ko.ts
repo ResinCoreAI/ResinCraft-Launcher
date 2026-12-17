@@ -46,6 +46,11 @@ const dict: TogetherStrings = {
   'engine.fmch.wake.said': '서버가 시작되지 않았어요: {reason}',
   'engine.fmch.host.title': 'FreeMcHosting에서 {name} 서버 여는 중',
   'engine.fmch.host.building': '서버 파일 만드는 중…',
+  'engine.fmch.software.title': '{name}을(를) {software} {version}(으)로 전환하는 중',
+  'engine.fmch.software.getting': '{software} {version} 받는 중…',
+  'engine.fmch.software.stopping': '서버 중지 중…',
+  'engine.fmch.software.starting': '서버 시작 중…',
+  'engine.fmch.software.unsupported': '런처는 FreeMcHosting 서버에 {software}을(를) 설치할 수 없어요.',
   'engine.fmch.host.uploading': '{file} 업로드 중',
   'engine.fmch.host.tooBig': '{file}은(는) 너무 커서 FreeMcHosting에 업로드할 수 없어요.',
   'engine.fmch.host.unsupported':

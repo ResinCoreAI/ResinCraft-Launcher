@@ -196,7 +196,7 @@ export function mockApi(): ResinApi {
   )
   let settings: Settings = {
     // ?fmch (mock-fmch.ts) turns on FreeMcHosting's preview, as Settings → About does.
-    fmchPreview: new URLSearchParams(location.search).has('fmch'),
+    fmch: new URLSearchParams(location.search).has('fmch'),
     theme: 'dark',
     seasonalThemes: true,
     seasonOff: '',

@@ -24,6 +24,7 @@ import tiktok from './tiktok/th'
 import together from './together/th'
 import client from './client/th'
 import fmchmore from './fmchmore/th'
+import sounds from './sounds/th'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': 'ยกเลิก',
   'common.save': 'บันทึก',
@@ -3390,6 +3393,16 @@ const dict: Dict = {
   "servers.type.crucible": "ม็อด Forge และปลั๊กอิน Bukkit บน Minecraft 1.7.10",
   "servers.type.spongeforge": "ม็อด Forge และปลั๊กอิน Sponge",
   "servers.type.cardboard": "ม็อด Fabric และปลั๊กอิน Bukkit ผ่านม็อด Fabric",
+  "servers.type.canvas": "Folia ฟอร์กที่ปรับแต่งเพื่อประสิทธิภาพ มีปลั๊กอินรองรับไม่มาก",
+  "servers.type.divinemc": "Purpur ฟอร์กที่ปรับแต่งประสิทธิภาพเพิ่มเติม",
+  "servers.type.leaves": "Paper ฟอร์กที่คงกลไกแบบวานิลลาไว้สำหรับผู้เล่นสายเทคนิค",
+  "servers.type.aspaper": "Paper ฟอร์กที่เก็บโลกในรูปแบบ Slime ขนาดเล็ก สำหรับมินิเกม",
+  "servers.type.pluto": "Pufferfish ฟอร์กที่ปรับเปลี่ยนด้านประสิทธิภาพ",
+  "servers.type.youer": "ม็อด NeoForge และปลั๊กอิน Bukkit บนเซิร์ฟเวอร์เดียว",
+  "servers.type.legacyfabric": "Fabric สำหรับ Minecraft รุ่นเก่า 1.3 ถึง 1.13.2",
+  "servers.type.velocityctd": "Velocity ฟอร์กที่มีฟีเจอร์เพิ่มเติม",
+  "servers.type.loohplimbo": "ห้องรอแบบเบาที่ไม่มีโลก เช่น ระหว่างที่เซิร์ฟเวอร์อื่นกำลังรีสตาร์ท",
+  "servers.type.nanolimbo": "ห้องรอขนาดจิ๋วที่ไม่มีโลก ใช้หน่วยความจำน้อยมาก",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "ไคลเอนต์ Minecraft: Java Edition ที่เขียนใหม่ด้วย Rust พร้อมตัวเรียกใช้งานของตัวเอง",
@@ -3397,6 +3410,7 @@ const dict: Dict = {
   "servers.horizon.installed": "ติดตั้งตัวเรียกใช้งานของ Horizon {version} แล้ว",
   "servers.horizon.needs": "ต้องมี Minecraft: Java Edition 26.3 ที่เคยเล่นมาแล้วหนึ่งครั้ง และจะเตรียมตัวเองจากไฟล์เหล่านั้น ตอนนี้ยังลงชื่อเข้าใช้ Microsoft ในนั้นไม่ได้ จึงเล่นได้แค่โหมดผู้เล่นคนเดียวและเซิร์ฟเวอร์ออฟไลน์",
   "servers.horizon.instanceHint": "ไคลเอนต์ของ Horizon เอง พร้อม Minecraft เวอร์ชันของมัน ต้องใช้บัญชี Microsoft ที่เป็นเจ้าของ Java Edition",
+  "servers.horizon.unreachable": "ไม่มีบิลด์ Horizon ในพีซีเครื่องนี้ และเข้าถึงไฟล์ดาวน์โหลดของ Horizon บน playhorizon.dev ไม่ได้ จึงสร้างอินสแตนซ์ Horizon ไม่ได้ เลือกตัวโหลดอื่น",
   "servers.horizon.install": "ติดตั้ง Horizon",
   "servers.horizon.open": "เปิด Horizon",
   "servers.horizon.update": "อัปเดตเป็น {version}",
@@ -3413,6 +3427,7 @@ const dict: Dict = {
   "servers.type.cuberite": "เร็วและเขียนด้วย C++ รองรับ Minecraft 1.12.2 บน Linux เท่านั้น",
   "servers.create.groupProxy": "พร็อกซี",
   "servers.create.groupOther": "อื่นๆ",
+  "servers.create.groupLimbo": "Limbo",
   "servers.type.arclight": "ม็อดและปลั๊กอิน Bukkit บนเซิร์ฟเวอร์เดียว",
   "servers.type.bedrock": "Bedrock Dedicated Server ทางการของ Mojang",
   "servers.type.snapshot": "วานิลลาบนเวอร์ชันทดสอบของอัปเดตถัดไป",
@@ -3668,6 +3683,7 @@ const dict: Dict = {
   "servers.relayNames.given": "ได้รับจากผู้ดูแลรีเลย์",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "ไม่มีเซิร์ฟเวอร์บนพีซีเครื่องนี้ใช้อยู่ · {account}",
+  "servers.relayNames.onFmch": "อยู่บนเซิร์ฟเวอร์ FreeMcHosting: ไม่นับรวมในจำนวนชื่อของคุณ · {account}",
   "servers.relayNames.goTo": "ไปที่",
   "servers.relayNames.goToHint": "ไม่มีเซิร์ฟเวอร์บนพีซีเครื่องนี้ใช้ชื่อนี้",
   "servers.relayNames.update": "เปลี่ยน",
@@ -4405,7 +4421,7 @@ const dict: Dict = {
   "rtxRemix.pick": "อินสแตนซ์",
   "rtxRemix.noneFit": "คุณยังไม่มีอินสแตนซ์ Fabric {mc}",
   "rtxRemix.existingHint": "ใช้ทำการตั้งค่าที่ค้างไว้ให้เสร็จ หรืออัปเดตอินสแตนซ์เป็น RTX Remix ล่าสุดได้ด้วย",
-  "rtxRemix.beta": "เบต้า: ม็อดที่เปลี่ยนการเรนเดอร์ (Sodium, Iris, OptiFine และอื่น ๆ) อาจใช้ร่วมกันไม่ได้ ในเกม /rtx status ใช้เช็กว่าทำงานอยู่ และ F8 เปิดปิด path tracing",
+  "rtxRemix.beta": "ม็อดที่เปลี่ยนการเรนเดอร์ (Sodium, Iris, OptiFine และอื่น ๆ) อาจใช้ร่วมกันไม่ได้ ในเกม /rtx status ใช้เช็กว่าทำงานอยู่ และ F8 เปิดปิด path tracing",
   "rtxRemix.working": "ไฟล์ใหญ่มาก ปิดหน้าต่างนี้ได้ การตั้งค่ายังทำต่อในรายการงาน",
   "rtxRemix.create": "สร้างพร้อม RTX Remix",
   "rtxRemix.add": "เพิ่ม RTX Remix",

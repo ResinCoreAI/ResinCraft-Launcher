@@ -57,7 +57,7 @@ export default {
   "servers.place.notYetTabs": "Greyed-out tabs and buttons are ones FreeMcHosting doesn't offer to ResinCraft yet. They turn on when it does.",
   "servers.place.addonsHint": "ResinCraft downloads them and puts them in the server's folder through ResinCraft Relay, then deletes its own copy.",
   "servers.place.software": "Software",
-  "servers.place.softwareHint": "Changing the software or version is done on FreeMcHosting.",
+  "servers.place.softwareHint": "Change puts other software or another Minecraft version on the server.",
   "servers.place.change": "Change",
   "servers.place.unknown": "FreeMcHosting doesn't say",
   "servers.place.address": "Join address",
@@ -89,5 +89,18 @@ export default {
   "servers.fmch.addons.removed": "{name} was removed",
   "servers.fmch.addons.noVersion": "FreeMcHosting doesn't say which Minecraft version this server runs yet. Start it once (or pick the version in Settings) so ResinCraft can find plugins that fit.",
   "servers.fmch.addons.failed": "Installing didn't finish. Try again.",
-  "servers.place.relayNameYours": "Your free names:"
+  "servers.place.relayNameYours": "Your free names:",
+  "servers.place.fmchDefault": "FreeMcHosting's default",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting starts new servers on Paper. For other software, the launcher puts it on once the server is made.",
+  "servers.place.versionsFailed": "Couldn't load the versions.",
+  "servers.place.switchTitle": "Change what {name} runs",
+  "servers.place.switchNow": "It runs {software} {version} now.",
+  "servers.place.switchNote": "The launcher downloads it and puts it on in place of server.jar. The world, configs, mods and plugins stay, but ones made for other software won't load. A running server restarts. Going to an older Minecraft version? Back up first.",
+  "servers.place.switchOlder": "{version} is older than {current}, which the server runs now. Back up the world first: an older Minecraft may not open it.",
+  "servers.place.switch": "Switch",
+  "servers.place.switching": "Switching…",
+  "servers.place.switchBusy": "Putting {software} {version} on… You can close this window, it carries on.",
+  "servers.fmch.switched": "{name} now runs {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} now runs {software} {version} and was restarted",
+  "servers.fmch.switchFailed": "Couldn't put {software} on {name}: {error}"
 }

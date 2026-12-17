@@ -24,6 +24,7 @@ import tiktok from './tiktok/id'
 import together from './together/id'
 import client from './client/id'
 import fmchmore from './fmchmore/id'
+import sounds from './sounds/id'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': 'Batal',
   'common.save': 'Simpan',
@@ -3398,6 +3401,16 @@ const dict: Dict = {
   "servers.type.crucible": "Mod Forge dan plugin Bukkit di Minecraft 1.7.10.",
   "servers.type.spongeforge": "Mod Forge dan plugin Sponge.",
   "servers.type.cardboard": "Mod Fabric dan plugin Bukkit, lewat sebuah mod Fabric.",
+  "servers.type.canvas": "Fork Folia yang dioptimalkan untuk performa. Sedikit plugin yang mendukungnya.",
+  "servers.type.divinemc": "Fork Purpur dengan penyesuaian performa tambahan.",
+  "servers.type.leaves": "Fork Paper yang mempertahankan mekanik vanilla untuk pemain teknis.",
+  "servers.type.aspaper": "Fork Paper yang menyimpan dunia dalam format Slime yang kecil, untuk minigame.",
+  "servers.type.pluto": "Fork Pufferfish dengan perubahan performa.",
+  "servers.type.youer": "Mod NeoForge dan plugin Bukkit dalam satu server.",
+  "servers.type.legacyfabric": "Fabric untuk Minecraft lama, 1.3 sampai 1.13.2.",
+  "servers.type.velocityctd": "Fork Velocity dengan fitur tambahan.",
+  "servers.type.loohplimbo": "Ruang tunggu ringan tanpa dunia, misalnya saat server lain sedang dinyalakan ulang.",
+  "servers.type.nanolimbo": "Ruang tunggu mungil tanpa dunia. Memakai sangat sedikit memori.",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "Klien Minecraft: Java Edition yang ditulis ulang dengan Rust, dengan launcher sendiri.",
@@ -3405,6 +3418,7 @@ const dict: Dict = {
   "servers.horizon.installed": "Launcher Horizon {version} sudah terpasang.",
   "servers.horizon.needs": "Horizon memerlukan Minecraft: Java Edition 26.3 yang sudah dimainkan sekali, lalu menyiapkan dirinya dari file-file itu. Masuk dengan Microsoft belum berfungsi di sana, jadi hanya untuk pemain tunggal dan server offline.",
   "servers.horizon.instanceHint": "Klien milik Horizon sendiri, dengan versi Minecraft-nya. Perlu akun Microsoft yang memiliki Java Edition.",
+  "servers.horizon.unreachable": "Tidak ada build Horizon di PC ini, dan unduhan Horizon di playhorizon.dev tidak bisa dijangkau, jadi instalasi Horizon tidak bisa dibuat. Pilih loader lain.",
   "servers.horizon.install": "Pasang Horizon",
   "servers.horizon.open": "Buka Horizon",
   "servers.horizon.update": "Perbarui ke {version}",
@@ -3421,6 +3435,7 @@ const dict: Dict = {
   "servers.type.cuberite": "Cepat dan ditulis dengan C++. Minecraft 1.12.2, hanya Linux.",
   "servers.create.groupProxy": "Proxy",
   "servers.create.groupOther": "Lainnya",
+  "servers.create.groupLimbo": "Limbo",
   "servers.type.arclight": "Mod dan plugin Bukkit dalam satu server.",
   "servers.type.bedrock": "Bedrock Dedicated Server resmi dari Mojang.",
   "servers.type.snapshot": "Vanilla di versi uji pembaruan berikutnya.",
@@ -3676,6 +3691,7 @@ const dict: Dict = {
   "servers.relayNames.given": "Diberikan oleh admin relay",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "Tidak dipakai server di PC ini · {account}",
+  "servers.relayNames.onFmch": "Di server FreeMcHosting: tidak dihitung dalam namamu · {account}",
   "servers.relayNames.goTo": "Buka",
   "servers.relayNames.goToHint": "Tidak ada server di PC ini yang memakai nama ini",
   "servers.relayNames.update": "Ubah",
@@ -4416,7 +4432,7 @@ const dict: Dict = {
   "rtxRemix.pick": "Instance",
   "rtxRemix.noneFit": "Kamu belum punya instance Fabric {mc}.",
   "rtxRemix.existingHint": "Ini juga menyelesaikan pemasangan yang terhenti, atau memperbarui instance ke RTX Remix terbaru.",
-  "rtxRemix.beta": "Beta: mod yang mengubah rendering (Sodium, Iris, OptiFine, dan sejenisnya) mungkin tidak cocok. Di dalam game, /rtx status mengecek apakah berjalan dan F8 menyalakan atau mematikan path tracing.",
+  "rtxRemix.beta": "Mod yang mengubah rendering (Sodium, Iris, OptiFine, dan sejenisnya) mungkin tidak cocok. Di dalam game, /rtx status mengecek apakah berjalan dan F8 menyalakan atau mematikan path tracing.",
   "rtxRemix.working": "Unduhannya besar. Kamu bisa menutup jendela ini: pemasangan tetap berjalan di daftar tugas.",
   "rtxRemix.create": "Buat dengan RTX Remix",
   "rtxRemix.add": "Tambahkan RTX Remix",
@@ -5902,6 +5918,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "Bayar dalam {time}, atau isi saldo ini dibatalkan.",
   "servers.wallet.topupExpired": "Waktu isi saldo ini habis dan isi saldo dibatalkan. Tidak ada yang ditagih; mulai yang baru.",
   "servers.wallet.kind.gift": "Kode hadiah",
+  "servers.wallet.kind.transfer": "Hadiah dari teman",
   "servers.admin.pay.giftCredit": "{amount} Resin Credit",
   "servers.admin.pay.giftCreditOption": "Resin Credit (sejumlah nominal)",
   "servers.admin.pay.f.creditAmount": "Kredit per kode (฿)",

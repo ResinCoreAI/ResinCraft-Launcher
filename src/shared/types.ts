@@ -706,8 +706,8 @@ export interface Settings {
   /** 'stable', 'beta' (pre-releases too), 'dev' (the relay's Dev build, for developers) or 'test' (the relay's Test
    *  build, for invited testers). */
   updateChannel?: 'stable' | 'beta' | 'dev' | 'test'
-  /** FreeMcHosting on the Servers page, a preview until FMCH's API exists (Settings → About, Dev builds only). */
-  fmchPreview?: boolean
+  /** FreeMcHosting on the Servers page: on unless turned off (Settings → About). */
+  fmch?: boolean
   /** Closing the window keeps ResinCraft running in the system tray. */
   tray?: boolean
   /** Hidden for 30 s (in the tray, or while a game runs), the window closes completely to free WebView2's memory and
@@ -1761,6 +1761,22 @@ export type ServerKind =
   | 'nukkit'
   | 'powernukkitx'
   | 'nukkitpm1'
+  // From MCJars, each one jar.
+  /** Paper forks: Bukkit plugins. */
+  | 'canvas'
+  | 'divinemc'
+  | 'leaves'
+  | 'aspaper'
+  | 'pluto'
+  /** NeoForge mods and Bukkit plugins together (`loader` is neoforge). */
+  | 'youer'
+  /** Fabric for Minecraft 1.3 to 1.13.2. */
+  | 'legacyfabric'
+  /** A Velocity fork; `mcVersion` is its own version (3.4.0-SNAPSHOT). */
+  | 'velocityctd'
+  /** Limbo servers: a waiting room with no world and no Mojang EULA. NanoLimbo has no server.properties (settings.yml). */
+  | 'loohplimbo'
+  | 'nanolimbo'
 
 /** Whether Horizon's launcher is here, and the newest one (unknown when GitHub can't be reached). */
 /** A Horizon nightly build an instance can be set to. */
@@ -1832,13 +1848,15 @@ export interface HorizonStatus {
 }
 
 /** Bukkit-style plugin servers. */
-export const PLUGIN_SERVERS: ServerKind[] = ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge', 'velocity', 'bungeecord', 'waterfall', 'travertine']
+export const PLUGIN_SERVERS: ServerKind[] = ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto', 'velocity', 'velocityctd', 'bungeecord', 'waterfall', 'travertine']
 /** Proxies: no world, players or server.properties of their own. */
-export const PROXY_SERVERS: ServerKind[] = ['velocity', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser']
+export const PROXY_SERVERS: ServerKind[] = ['velocity', 'velocityctd', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser']
 /** Servers with plugins and mods (managed as two areas). */
-export const HYBRID_SERVERS: ServerKind[] = ['arclight', 'mohist', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard']
+export const HYBRID_SERVERS: ServerKind[] = ['arclight', 'mohist', 'youer', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard']
 /** Servers for Bedrock players: a UDP port, no add-ons from the launcher. */
 export const BEDROCK_SERVERS: ServerKind[] = ['bedrock', 'pocketmine', 'nukkit', 'powernukkitx', 'nukkitpm1', 'waterdogpe', 'geyser']
+/** Limbo servers: a waiting room with no world, players' data or add-ons. */
+export const LIMBO_SERVERS: ServerKind[] = ['loohplimbo', 'nanolimbo']
 /** Which of a hybrid server's folders an add-on call is about. */
 export type AddonArea = 'plugins' | 'mods'
 
@@ -1952,6 +1970,8 @@ export interface RelayNameEntry {
   online: boolean
   /** Given by the relay's admin. */
   assigned: boolean
+  /** Pointed at one of the account's FreeMcHosting servers: doesn't count toward the account's names. */
+  fmch?: boolean
   /** The servers on this PC that use it. */
   servers: { id: string; name: string }[]
 }
@@ -4793,7 +4813,7 @@ export interface ResinApi {
   tray: TrayApi
   /** A shared instance's server page, news, the public instances list and owner tools (sharing/page.rs). */
   sharePage: SharePageApi
-  /** FreeMcHosting servers (fmch/), behind Settings' fmchPreview. Errors are `fmch:<code>` (see FmchErrorCode). */
+  /** FreeMcHosting servers (fmch/), behind Settings' fmch switch. Errors are `fmch:<code>` (see FmchErrorCode). */
   fmch: FmchApi
   /** ResinCraft Client: Resin HUD and Resin Tweaks for every game, and their settings (src-tauri/src/client). */
   client: ClientApi
@@ -5350,7 +5370,7 @@ export interface FmchAccount {
 }
 
 export interface FmchStatus {
-  /** The fmchPreview setting. Nothing else is filled while it's off. */
+  /** The fmch setting. Nothing else is filled while it's off. */
   enabled: boolean
   /** Calls go to the stand-in (dev builds without ResinCraft Relay), not FMCH through the relay. */
   mock?: boolean
@@ -5583,6 +5603,10 @@ export interface FmchApi {
   setWake(serverId: string, who: FmchWake): Promise<{ wake: FmchWake }>
   /** Builds an instance's server files (vanilla or Fabric) and uploads them to a new FMCH server. Waits until done. */
   host(serverId: string, instanceId: string): Promise<FmchHosted>
+  /** Switches the server's software the way FMCH's dashboard does (FMCH puts Paper on every new server): the jar is
+   * built on this PC and uploaded over server.jar; the world, mods and plugins stay. A running server is restarted.
+   * Only software that starts from one jar (`FMCH_SWITCHABLE`). Waits until done. */
+  changeSoftware(serverId: string, software: string, version: string): Promise<FmchSwitched>
   /** The instance a server was hosted from, so its page offers Sync (`host` again). */
   hostedFrom(serverId: string): Promise<{ instanceId: string | null }>
 
@@ -5628,6 +5652,17 @@ export interface ClientApi {
 }
 
 /** What Host this instance uploaded to FreeMcHosting (src-tauri/src/fmch/host.rs). */
+/** The software `fmch.changeSoftware` can put on an FMCH server: each starts from one jar. Paper first (FMCH's own). */
+export const FMCH_SWITCHABLE = ['paper', 'purpur', 'fabric', 'vanilla', 'folia', 'leaf', 'pufferfish', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto', 'youer', 'legacyfabric'] as const
+
+export interface FmchSwitched {
+  software: string
+  version: string
+  build?: string | null
+  /** It was running, and was started again. */
+  restarted: boolean
+}
+
 export interface FmchHosted {
   files: number
   bytes: number

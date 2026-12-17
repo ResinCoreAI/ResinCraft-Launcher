@@ -599,6 +599,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       setWake: fn('fmch:setWake'),
       host: fn('fmch:host'),
       hostedFrom: fn('fmch:hostedFrom'),
+      changeSoftware: fn('fmch:changeSoftware'),
       addons: fn('fmch:addons'),
       addonSearch: fn('fmch:addonSearch'),
       plan: fn('fmch:plan'),

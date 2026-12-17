@@ -855,15 +855,15 @@ export default function SettingsPage() {
                 </button>
               </div>
             </div>
-            {/* FreeMcHosting (beta), for everyone: off until the player turns it on (fmch/). */}
+            {/* FreeMcHosting, for everyone: on unless the player turns it off (fmch/). */}
             <div className="setting" style={{ marginTop: 12 }}>
               <div className="text">
                 <b>
-                  {t('servers.fmch.settingTitle')} <span className="chip warn clips-beta">{t('servers.fmch.preview')}</span>
+                  {t('servers.fmch.settingTitle')}
                 </b>
                 <span>{t('servers.fmch.settingHint')}</span>
               </div>
-              <Switch on={!!s.fmchPreview} onChange={(v) => set({ fmchPreview: v })} label={t('servers.fmch.settingTitle')} />
+              <Switch on={s.fmch !== false} onChange={(v) => set({ fmch: v })} label={t('servers.fmch.settingTitle')} />
             </div>
           </section>
         </div>

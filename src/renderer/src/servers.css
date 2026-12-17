@@ -1463,6 +1463,15 @@ a svg.inline {
 .fmch-res-grid.fmch-place {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
+/* Software and Minecraft version (FmchSoftwareFields): side by side, a hint under them. */
+.fmch-soft {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fmch-res-grid.fmch-soft-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
 .fmch-res-grid .field {
   margin: 0;
   display: flex;

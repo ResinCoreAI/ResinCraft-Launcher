@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': '자르는 중…',
   'clips.trim.done': '자른 클립을 저장했어요',
 
-  'clips.set.lead': '플레이하는 동안 게임을 녹화하고, 단축키로 마지막 순간을 저장해요. 인스턴트 리플레이처럼요. 베타: 작동 방식은 아직 바뀔 수 있어요.',
+  'clips.set.lead': '플레이하는 동안 게임을 녹화하고, 단축키로 마지막 순간을 저장해요. 인스턴트 리플레이처럼요.',
   'clips.set.enabled': '클립용으로 게임 녹화',
   'clips.set.enabledHint': 'ResinCraft에서 시작한 게임이 실행되는 동안 게임 창과 소리를 이 PC의 짧은 버퍼에 담아 두고, 게임이 끝나면 버려요. 끄면 아무것도 녹화하지 않아요.',
   'clips.set.key': '클립 저장 단축키',

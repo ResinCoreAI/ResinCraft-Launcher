@@ -46,6 +46,11 @@ const dict: TogetherStrings = {
   'engine.fmch.wake.said': 'サーバーが起動しませんでした: {reason}',
   'engine.fmch.host.title': '{name} を FreeMcHosting でサーバーにしています',
   'engine.fmch.host.building': 'サーバーのファイルを作成中…',
+  'engine.fmch.software.title': '{name} を {software} {version} に切り替えています',
+  'engine.fmch.software.getting': '{software} {version} を取得中…',
+  'engine.fmch.software.stopping': 'サーバーを停止中…',
+  'engine.fmch.software.starting': 'サーバーを起動中…',
+  'engine.fmch.software.unsupported': 'ランチャーは FreeMcHosting のサーバーに {software} を入れられません。',
   'engine.fmch.host.uploading': '{file} をアップロード中',
   'engine.fmch.host.tooBig': '{file} は大きすぎて FreeMcHosting にアップロードできません。',
   'engine.fmch.host.unsupported':

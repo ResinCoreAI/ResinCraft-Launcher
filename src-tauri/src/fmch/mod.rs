@@ -1,7 +1,7 @@
 //! FreeMcHosting (FMCH) in the launcher: link an FMCH account to the ResinCraft account, list, create and delete FMCH
 //! servers, start, stop, restart and kill them, their console and commands, their files (browse, read and write text,
 //! upload and download through a file on this PC, new folders, renames) and the credit balance. Behind the
-//! `fmchPreview` setting (off by default). What FMCH doesn't offer yet (deleting files, a signed-in earn-credits link,
+//! `fmch` setting (on by default). What FMCH doesn't offer yet (deleting files, a signed-in earn-credits link,
 //! accounts made for Microsoft players) stays off (the relay's `features`; the UI greys them out).
 //!
 //! Every call goes through ResinCraft Relay (`RelayClient`, relay.rs): the relay is FMCH's OAuth client and holds the
@@ -60,7 +60,7 @@ fn mock_tokens() -> &'static Mutex<HashMap<String, String>> {
 }
 
 async fn enabled() -> bool {
-    crate::core::settings::get().await.fmch_preview
+    crate::core::settings::get().await.fmch
 }
 
 /// Who answers: the relay, the stand-in, or nobody.
@@ -501,6 +501,21 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
             let instance: String = args.get(1)?;
             match host::host(c, &tok, &id, &instance).await {
                 Ok(h) => json(h),
+                Err(e) => match host::fmch_error(e) {
+                    Ok(fe) => Err(fail(&owner, fe).await),
+                    Err(e) => Err(e),
+                },
+            }
+        }
+        // Switches the server's software (host.rs): the jar built here and uploaded over server.jar, as FMCH's own
+        // dashboard does. Waits until done.
+        "fmch:changeSoftware" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let software: String = args.get(1)?;
+            let version: String = args.get(2)?;
+            match host::change_software(c, &tok, &id, &software, &version).await {
+                Ok(s) => json(s),
                 Err(e) => match host::fmch_error(e) {
                     Ok(fe) => Err(fail(&owner, fe).await),
                     Err(e) => Err(e),

@@ -46,6 +46,11 @@ const dict: TogetherStrings = {
   'engine.fmch.wake.said': 'Sunucu başlamadı: {reason}',
   'engine.fmch.host.title': '{name} FreeMcHosting’de sunucu olarak açılıyor',
   'engine.fmch.host.building': 'Sunucu dosyaları hazırlanıyor…',
+  'engine.fmch.software.title': '{name}, {software} {version} sürümüne geçiriliyor',
+  'engine.fmch.software.getting': '{software} {version} alınıyor…',
+  'engine.fmch.software.stopping': 'Sunucu durduruluyor…',
+  'engine.fmch.software.starting': 'Sunucu başlatılıyor…',
+  'engine.fmch.software.unsupported': 'Başlatıcı {software} yazılımını bir FreeMcHosting sunucusuna kuramaz.',
   'engine.fmch.host.uploading': '{file} yükleniyor',
   'engine.fmch.host.tooBig': '{file}, FreeMcHosting’e yüklemek için çok büyük.',
   'engine.fmch.host.unsupported':

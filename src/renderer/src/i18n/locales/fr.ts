@@ -25,6 +25,7 @@ import tiktok from './tiktok/fr'
 import together from './together/fr'
 import client from './client/fr'
 import fmchmore from './fmchmore/fr'
+import sounds from './sounds/fr'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -74,6 +75,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': 'Annuler',
   'common.save': 'Enregistrer',
@@ -3457,6 +3460,16 @@ const dict: Dict = {
   "servers.type.crucible": "Des mods Forge et des plugins Bukkit sur Minecraft 1.7.10.",
   "servers.type.spongeforge": "Des mods Forge et des plugins Sponge.",
   "servers.type.cardboard": "Des mods Fabric et des plugins Bukkit, via un mod Fabric.",
+  "servers.type.canvas": "Un fork de Folia optimisé pour les performances. Peu de plugins le prennent en charge.",
+  "servers.type.divinemc": "Un fork de Purpur avec des optimisations de performances en plus.",
+  "servers.type.leaves": "Un fork de Paper qui garde les mécaniques vanilla pour les joueurs techniques.",
+  "servers.type.aspaper": "Un fork de Paper qui stocke les mondes au format compact Slime, pour les mini-jeux.",
+  "servers.type.pluto": "Un fork de Pufferfish avec des changements de performances.",
+  "servers.type.youer": "Des mods NeoForge et des plugins Bukkit sur un même serveur.",
+  "servers.type.legacyfabric": "Fabric pour les anciennes versions de Minecraft, de 1.3 à 1.13.2.",
+  "servers.type.velocityctd": "Un fork de Velocity avec des fonctionnalités en plus.",
+  "servers.type.loohplimbo": "Une salle d’attente légère sans monde, par ex. pendant qu’un autre serveur redémarre.",
+  "servers.type.nanolimbo": "Une toute petite salle d’attente sans monde. Utilise très peu de mémoire.",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "Une réécriture en Rust du client Minecraft: Java Edition, avec son propre launcher.",
@@ -3464,6 +3477,7 @@ const dict: Dict = {
   "servers.horizon.installed": "Le launcher de Horizon {version} est installé.",
   "servers.horizon.needs": "Il a besoin de Minecraft: Java Edition 26.3, lancé au moins une fois, et se prépare à partir de ces fichiers. La connexion Microsoft n’y fonctionne pas encore : uniquement le solo et les serveurs hors ligne.",
   "servers.horizon.instanceHint": "Le client propre à Horizon, avec sa version de Minecraft. Il nécessite un compte Microsoft possédant Java Edition.",
+  "servers.horizon.unreachable": "Aucun build de Horizon n’est sur ce PC et les téléchargements de Horizon sur playhorizon.dev sont injoignables : impossible de créer une instance Horizon. Choisissez un autre chargeur.",
   "servers.horizon.install": "Installer Horizon",
   "servers.horizon.open": "Ouvrir Horizon",
   "servers.horizon.update": "Mettre à jour vers {version}",
@@ -3480,6 +3494,7 @@ const dict: Dict = {
   "servers.type.cuberite": "Rapide et écrit en C++. Minecraft 1.12.2, Linux uniquement.",
   "servers.create.groupProxy": "Proxys",
   "servers.create.groupOther": "Autres",
+  "servers.create.groupLimbo": "Limbo",
   "servers.type.arclight": "Des mods et des plugins Bukkit sur un même serveur.",
   "servers.type.bedrock": "Le Bedrock Dedicated Server officiel de Mojang.",
   "servers.type.snapshot": "Vanilla sur une version de test de la prochaine mise à jour.",
@@ -3735,6 +3750,7 @@ const dict: Dict = {
   "servers.relayNames.given": "Attribué par l’administrateur du relais",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "Utilisé par aucun serveur de ce PC · {account}",
+  "servers.relayNames.onFmch": "Sur un serveur FreeMcHosting : ne compte pas dans tes noms · {account}",
   "servers.relayNames.goTo": "Aller à",
   "servers.relayNames.goToHint": "Aucun serveur de ce PC n’utilise ce nom",
   "servers.relayNames.update": "Modifier",
@@ -4475,7 +4491,7 @@ const dict: Dict = {
   "rtxRemix.pick": "Instance",
   "rtxRemix.noneFit": "Vous n'avez aucune instance Fabric {mc}.",
   "rtxRemix.existingHint": "Permet aussi de terminer une installation interrompue, ou de passer une instance au RTX Remix le plus récent.",
-  "rtxRemix.beta": "Bêta : les mods qui modifient le rendu (Sodium, Iris, OptiFine et similaires) peuvent ne pas fonctionner avec. En jeu, /rtx status vérifie qu'il tourne et F8 active ou désactive le path tracing.",
+  "rtxRemix.beta": "Les mods qui modifient le rendu (Sodium, Iris, OptiFine et similaires) peuvent ne pas fonctionner avec. En jeu, /rtx status vérifie qu'il tourne et F8 active ou désactive le path tracing.",
   "rtxRemix.working": "C'est un gros téléchargement. Vous pouvez fermer cette fenêtre : l'installation continue dans la liste des tâches.",
   "rtxRemix.create": "Créer avec RTX Remix",
   "rtxRemix.add": "Ajouter RTX Remix",
@@ -5961,6 +5977,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "Payez sous {time}, sinon cette recharge est annulée.",
   "servers.wallet.topupExpired": "Cette recharge a expiré et a été annulée. Rien n'a été débité ; lancez-en une nouvelle.",
   "servers.wallet.kind.gift": "Code cadeau",
+  "servers.wallet.kind.transfer": "Cadeau d’un ami",
   "servers.admin.pay.giftCredit": "{amount} de Resin Credit",
   "servers.admin.pay.giftCreditOption": "Resin Credit (un montant)",
   "servers.admin.pay.f.creditAmount": "Crédit par code (฿)",

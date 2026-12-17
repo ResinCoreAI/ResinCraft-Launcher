@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': 'Đang cắt…',
   'clips.trim.done': 'Đã lưu clip đã cắt',
 
-  'clips.set.lead': 'Ghi game trong lúc chơi và lưu những khoảnh khắc vừa qua bằng phím tắt, giống phát lại tức thì. Beta: cách hoạt động vẫn có thể thay đổi.',
+  'clips.set.lead': 'Ghi game trong lúc chơi và lưu những khoảnh khắc vừa qua bằng phím tắt, giống phát lại tức thì.',
   'clips.set.enabled': 'Ghi game để làm clip',
   'clips.set.enabledHint': 'Khi một game mở từ ResinCraft đang chạy, cửa sổ và âm thanh của nó được giữ trong bộ đệm ngắn trên PC này và bị bỏ đi khi game kết thúc. Tắt: không ghi gì cả.',
   'clips.set.key': 'Phím tắt lưu clip',

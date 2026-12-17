@@ -24,6 +24,7 @@ import tiktok from './tiktok/ja'
 import together from './together/ja'
 import client from './client/ja'
 import fmchmore from './fmchmore/ja'
+import sounds from './sounds/ja'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': 'キャンセル',
   'common.save': '保存',
@@ -3394,6 +3397,16 @@ const dict: Dict = {
   "servers.type.crucible": "Minecraft 1.7.10 で Forge Mod と Bukkit プラグイン。",
   "servers.type.spongeforge": "Forge Mod と Sponge プラグイン。",
   "servers.type.cardboard": "Fabric の Mod を通じて、Fabric Mod と Bukkit プラグインを使えます。",
+  "servers.type.canvas": "パフォーマンス向けに調整された Folia のフォーク。対応プラグインは少なめです。",
+  "servers.type.divinemc": "パフォーマンス調整を加えた Purpur のフォーク。",
+  "servers.type.leaves": "テクニカル勢向けにバニラの仕様を残した Paper のフォーク。",
+  "servers.type.aspaper": "ワールドを小さな Slime 形式で保存する Paper のフォーク。ミニゲーム向けです。",
+  "servers.type.pluto": "パフォーマンスを改良した Pufferfish のフォーク。",
+  "servers.type.youer": "一つのサーバーで NeoForge の Mod と Bukkit プラグインを使えます。",
+  "servers.type.legacyfabric": "古い Minecraft（1.3〜1.13.2）向けの Fabric。",
+  "servers.type.velocityctd": "機能を追加した Velocity のフォーク。",
+  "servers.type.loohplimbo": "ワールドのない軽量な待機所。別のサーバーの再起動中などに使います。",
+  "servers.type.nanolimbo": "ワールドのない極小の待機所。メモリをほとんど使いません。",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "Minecraft: Java Edition クライアントを Rust で書き直したもので、専用のランチャーがあります。",
@@ -3401,6 +3414,7 @@ const dict: Dict = {
   "servers.horizon.installed": "Horizon のランチャー {version} がインストールされています。",
   "servers.horizon.needs": "Minecraft: Java Edition 26.3 を一度プレイしておく必要があり、そのファイルから自動で準備します。まだ Microsoft のサインインには対応していないため、シングルプレイとオフラインサーバーのみです。",
   "servers.horizon.instanceHint": "Horizon 独自のクライアントと、その Minecraft バージョンです。Java Edition を持っている Microsoft アカウントが必要です。",
+  "servers.horizon.unreachable": "このPCにはHorizonのビルドがなく、playhorizon.devにあるHorizonのダウンロードにも接続できないため、Horizonのインスタンスを作成できません。別のローダーを選んでください。",
   "servers.horizon.install": "Horizon をインストール",
   "servers.horizon.open": "Horizon を開く",
   "servers.horizon.update": "{version} に更新",
@@ -3417,6 +3431,7 @@ const dict: Dict = {
   "servers.type.cuberite": "C++ で書かれた高速なサーバー。Minecraft 1.12.2、Linux のみ。",
   "servers.create.groupProxy": "プロキシ",
   "servers.create.groupOther": "その他",
+  "servers.create.groupLimbo": "Limbo",
   "servers.type.arclight": "一つのサーバーで Mod と Bukkit プラグインを使えます。",
   "servers.type.bedrock": "Mojang 公式の Bedrock Dedicated Server。",
   "servers.type.snapshot": "次のアップデートのテスト版で動くバニラサーバー。",
@@ -3672,6 +3687,7 @@ const dict: Dict = {
   "servers.relayNames.given": "リレーの管理者から付与",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "この PC のサーバーでは未使用 · {account}",
+  "servers.relayNames.onFmch": "FreeMcHosting のサーバーで使用中：名前の数には含まれません · {account}",
   "servers.relayNames.goTo": "移動",
   "servers.relayNames.goToHint": "この PC にはこの名前を使うサーバーがありません",
   "servers.relayNames.update": "変更",
@@ -4412,7 +4428,7 @@ const dict: Dict = {
   "rtxRemix.pick": "インスタンス",
   "rtxRemix.noneFit": "Fabric {mc} のインスタンスがありません。",
   "rtxRemix.existingHint": "途中で止まったセットアップの完了や、インスタンスを最新の RTX Remix に更新するのにも使えます。",
-  "rtxRemix.beta": "ベータ版: 描画を変える MOD (Sodium、Iris、OptiFine など) とは併用できない場合があります。ゲーム内で /rtx status で動作を確認でき、F8 でパストレーシングを切り替えます。",
+  "rtxRemix.beta": "描画を変える MOD (Sodium、Iris、OptiFine など) とは併用できない場合があります。ゲーム内で /rtx status で動作を確認でき、F8 でパストレーシングを切り替えます。",
   "rtxRemix.working": "ダウンロードが大きいです。このウィンドウは閉じても大丈夫です。セットアップはタスク一覧で続きます。",
   "rtxRemix.create": "RTX Remix 付きで作成",
   "rtxRemix.add": "RTX Remix を追加",
@@ -5898,6 +5914,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "{time} 以内に支払ってください。過ぎるとこのチャージはキャンセルされます。",
   "servers.wallet.topupExpired": "このチャージは期限切れでキャンセルされました。請求はされていません。新しくやり直してください。",
   "servers.wallet.kind.gift": "ギフトコード",
+  "servers.wallet.kind.transfer": "フレンドからのギフト",
   "servers.admin.pay.giftCredit": "{amount} の Resin Credit",
   "servers.admin.pay.giftCreditOption": "Resin Credit（金額）",
   "servers.admin.pay.f.creditAmount": "コードごとのクレジット（฿）",

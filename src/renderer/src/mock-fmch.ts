@@ -622,6 +622,17 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
         return gate() ?? wait({ files: 214, bytes: 187_000_000, dropped: ['Sodium', 'Iris Shaders'], software: 'fabric', version: '1.21.4' }, 2500)
       },
       hostedFrom: (id) => gate() ?? wait({ instanceId: hostedFrom.get(id) ?? null }),
+      // The preview's software switch: a few seconds of "uploading", then the server runs it.
+      changeSoftware: (id, software, version) => {
+        const x = find(id)
+        if (!x) return fail('api:notFound')
+        const g = gate()
+        if (g) return g
+        const restarted = x.s.status === 'online'
+        Object.assign(x.s, { software, minecraftVersion: version })
+        hostedFrom.delete(id)
+        return wait({ software, version, build: software === 'paper' ? '130' : null, restarted }, 2500)
+      },
       addons: (id) => gate() ?? wait(find(id)?.addons ?? []),
       addonSearch: (id, query) => {
         const g = gate()

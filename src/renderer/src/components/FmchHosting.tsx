@@ -1,4 +1,4 @@
-// FreeMcHosting on the Servers page (engine: fmch/), behind Settings' fmchPreview: FMCH servers sit in the one server
+// FreeMcHosting on the Servers page (engine: fmch/), behind Settings' fmch switch: FMCH servers sit in the one server
 // list next to this PC's (with All / This PC / FreeMcHosting filters), the Create window asks where a server runs,
 // and an FMCH server opens a page like a PC server's (FmchServerPage.tsx). Players make an FMCH account on FMCH's
 // dashboard and link it; then they list their FMCH servers, create one (pool, memory, disk, CPU, databases, backups
@@ -8,9 +8,10 @@
 // Everything goes through ResinCraft Relay (it holds FMCH's keys and tokens); in dev builds without a relay the engine
 // answers from a stand-in, marked "Test data". A banned IP (fmch:bannedIp) stops everything: a clear message, no
 // buttons, no polling, no retries.
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, CircleAlert, Cloud, Coins, Copy, ExternalLink, Link2, Loader2, Monitor, Play, Plus, RefreshCw, Power, RotateCw, ShieldAlert, Square, Unlink, UserPlus } from 'lucide-react'
-import type { FmchCreateOptions, FmchCreateRequest, FmchLinkStart, FmchOptionRange, FmchPowerAction, FmchServer } from '@shared/types'
+import { FMCH_SWITCHABLE } from '@shared/types'
+import type { FmchCreateOptions, FmchCreateRequest, FmchLinkStart, FmchOptionRange, FmchPowerAction, FmchServer, ServerKind } from '@shared/types'
 import { api, isConsole } from '../api'
 import { useStore } from '../store'
 import { t, type Key } from '../i18n'
@@ -64,7 +65,7 @@ export { fmchMessage, FMCH_DASHBOARD }
 export function useFmchOn(): boolean {
   const { settings } = useStore()
   const pc = useRemotePc()
-  return !!settings?.fmchPreview && !pc && !isConsole
+  return settings?.fmch !== false && !pc && !isConsole
 }
 
 export const FMCH_STATE: Record<FmchServer['status'], string> = { creating: 'starting', offline: 'stopped', starting: 'starting', online: 'running', stopping: 'stopping', unknown: '' }
@@ -144,7 +145,7 @@ export function FmchGroup({ onCreate }: { onCreate: () => void }) {
         icon={<Cloud />}
         title={
           <>
-            {t('servers.fmch.title')} <span className="fmch-badge">{t('servers.fmch.preview')}</span>
+            {t('servers.fmch.title')}
             {f.status?.mock && <span className="fmch-badge test">{t('servers.fmch.mock')}</span>}
           </>
         }
@@ -748,6 +749,151 @@ export interface FmchDraft {
   req?: FmchCreateRequest
   /** Credits charged when it's made, when FMCH says. */
   now?: number
+  /** Software to put on once it's made (`api.fmch.changeSoftware`); undefined: FMCH's Paper stays. */
+  software?: { software: string; version: string }
+}
+
+// ---------- Software an FMCH server runs (api.fmch.changeSoftware) ----------
+
+type FmchSwitchable = (typeof FMCH_SWITCHABLE)[number]
+const FMCH_SOFTWARE_LABEL: Record<FmchSwitchable, string> = {
+  paper: 'Paper',
+  purpur: 'Purpur',
+  fabric: 'Fabric',
+  vanilla: 'Vanilla',
+  folia: 'Folia',
+  leaf: 'Leaf',
+  pufferfish: 'Pufferfish',
+  canvas: 'Canvas',
+  divinemc: 'DivineMC',
+  leaves: 'Leaves',
+  aspaper: 'ASPaper',
+  pluto: 'Pluto',
+  youer: 'Youer',
+  legacyfabric: 'Legacy Fabric'
+}
+export const fmchSoftwareLabel = (v: string) => FMCH_SOFTWARE_LABEL[v as FmchSwitchable] ?? (v ? v[0].toUpperCase() + v.slice(1) : v)
+/** The launcher can put it on an FMCH server (one jar). */
+export const fmchSwitchable = (v: string | null | undefined): v is FmchSwitchable => !!v && (FMCH_SWITCHABLE as readonly string[]).includes(v)
+
+const minorOf = (v: string) => {
+  const m = /^1\.(\d+)/.exec(v)
+  return m ? Number(m[1]) : null
+}
+/** Legacy Fabric runs Minecraft 1.3 to 1.13.2. */
+export const legacyFabricFits = (v: string) => {
+  const m = minorOf(v)
+  return m != null && m >= 3 && m <= 13
+}
+/** Fabric runs 1.14 and newer. */
+const fabricFits = (v: string) => {
+  const m = minorOf(v)
+  return m == null || m >= 14
+}
+/** Mojang's releases, newest first. */
+export const mojangReleases = (fits: (v: string) => boolean = () => true) =>
+  api.versions.list().then((l) => l.filter((v) => v.type === 'release' && fits(v.id)).map((v) => v.id))
+
+/** A server type's Minecraft versions from the engine, newest first. Legacy Fabric: only 1.3 to 1.13.2, Mojang's old
+ * releases when the list has none. */
+export const serverVersions = (kind: ServerKind): Promise<string[]> =>
+  api.server.versions(kind).then((l) => {
+    if (kind !== 'legacyfabric') return l
+    const old = l.filter(legacyFabricFits)
+    return old.length ? old : mojangReleases(legacyFabricFits)
+  })
+
+const softwareVersions = new Map<string, Promise<string[]>>()
+/** The Minecraft versions `software` comes for, newest first: its own list, or Mojang's for Vanilla and Fabric. */
+export function fmchSoftwareVersions(software: string): Promise<string[]> {
+  let p = softwareVersions.get(software)
+  if (!p) {
+    p =
+      software === 'vanilla'
+        ? mojangReleases()
+        : software === 'fabric'
+          ? mojangReleases(fabricFits)
+          : serverVersions(software as ServerKind)
+    p.catch(() => softwareVersions.delete(software))
+    softwareVersions.set(software, p)
+  }
+  return p
+}
+
+/** Software and Minecraft version selects for an FMCH server: two `.field`s. `keepPaper`: Paper can stay on
+ * FreeMcHosting's default version (''), which is what a new server gets. A version the list lacks becomes the newest. */
+export function FmchSoftwareFields({
+  software,
+  version,
+  onChange,
+  keepPaper = false,
+  disabled = false
+}: {
+  software: string
+  version: string
+  onChange: (software: string, version: string) => void
+  keepPaper?: boolean
+  disabled?: boolean
+}) {
+  const [versions, setVersions] = useState<string[]>()
+  const [failed, setFailed] = useState(false)
+  const current = useRef(version)
+  current.current = version
+  const keep = keepPaper && software === 'paper'
+  useEffect(() => {
+    let live = true
+    setVersions(undefined)
+    setFailed(false)
+    fmchSoftwareVersions(software).then(
+      (list) => {
+        if (!live) return
+        setVersions(list)
+        if (!(keep && current.current === '') && !list.includes(current.current)) onChange(software, list[0] ?? '')
+      },
+      () => {
+        if (!live) return
+        setVersions([])
+        setFailed(true)
+      }
+    )
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [software])
+  return (
+    <>
+      <div className="field">
+        <label htmlFor="fmch-software">{t('servers.place.software')}</label>
+        <select id="fmch-software" className="select" value={software} disabled={disabled} onChange={(e) => onChange(e.target.value, '')}>
+          {FMCH_SWITCHABLE.map((v) => (
+            <option key={v} value={v}>
+              {fmchSoftwareLabel(v)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="fmch-mc">{t('servers.place.softwareVersion')}</label>
+        <select
+          id="fmch-mc"
+          className="select"
+          value={version}
+          disabled={disabled || !versions || (!versions.length && !keep)}
+          onChange={(e) => onChange(software, e.target.value)}
+        >
+          {keep && <option value="">{t('servers.place.fmchDefault')}</option>}
+          {!keep && !versions && <option value="">{t('common.loading')}</option>}
+          {!keep && versions?.length === 0 && <option value="">{t(failed ? 'servers.place.versionsFailed' : 'servers.create.noVersions')}</option>}
+          {versions?.map((v, i) => (
+            <option key={v} value={v}>
+              {i === 0 ? t('servers.create.latestOption', { version: v }) : v}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  )
 }
 
 /** The Create window's FreeMcHosting part: linking first if needed, then FMCH's options, the balance and the price. */
@@ -801,6 +947,9 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
   /** FMCH's choices; null: they couldn't be read (FMCH's example values then); undefined: still loading. */
   const [options, setOptions] = useState<FmchCreateOptions | null>()
   const [values, setValues] = useState<Record<Field, number>>(FALLBACK)
+  // Paper on FMCH's default version: nothing to put on. Anything else goes on once the server is made.
+  const [soft, setSoft] = useState({ software: 'paper', version: '' })
+  const keepPaper = hosting || (soft.software === 'paper' && !soft.version)
   const { fail } = f
 
   useEffect(() => {
@@ -833,12 +982,18 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
   const price = fmchPrice(options, values)
   const balance = f.credits?.balance
   const low = !!price && balance != null && price.now > balance
-  const valid = name.trim().length > 0 && name.trim().length <= nameMax && options !== undefined && FIELDS.every((x) => fits(options?.[x.key], values[x.key])) && !low
+  const valid =
+    name.trim().length > 0 &&
+    name.trim().length <= nameMax &&
+    options !== undefined &&
+    FIELDS.every((x) => fits(options?.[x.key], values[x.key])) &&
+    !low &&
+    (keepPaper || !!soft.version)
 
   useEffect(() => {
-    onDraft({ req: valid ? { name: name.trim(), poolType: pool, ...values } : undefined, now: price?.now })
+    onDraft({ req: valid ? { name: name.trim(), poolType: pool, ...values } : undefined, now: price?.now, software: keepPaper ? undefined : soft })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [valid, name, pool, values, price?.now])
+  }, [valid, name, pool, values, price?.now, keepPaper, soft])
 
   const field = (x: (typeof FIELDS)[number]) => {
     const r = options?.[x.key]
@@ -889,12 +1044,6 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
           <span className="hint">{t('servers.place.resHint')}</span>
         </div>
       </div>
-      {!hosting && (
-        <div className="callout fmch-soft-note">
-          <Cloud />
-          <span>{t('servers.place.fmchSoftware')}</span>
-        </div>
-      )}
       <div className="fmch-res-grid fmch-place">
         <div className="field">
           <label htmlFor="fmch-name">{t('servers.fmch.name')}</label>
@@ -911,6 +1060,14 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
           </select>
         </div>
       </div>
+      {!hosting && (
+        <div className="fmch-soft">
+          <div className="fmch-res-grid fmch-soft-grid">
+            <FmchSoftwareFields software={soft.software} version={soft.version} keepPaper onChange={(software, version) => setSoft({ software, version })} />
+          </div>
+          <span className="hint">{t('servers.place.fmchSoftwareHint')}</span>
+        </div>
+      )}
       {options === undefined ? (
         <p className="hint row">
           <Loader2 className="spin" /> {t('servers.fmch.optionsLoading')}

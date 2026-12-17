@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "グレーのタブやボタンは、FreeMcHostingがまだResinCraftに提供していない機能です。提供されると使えるようになります。",
   "servers.place.addonsHint": "ResinCraft がダウンロードし、ResinCraft Relay 経由でサーバーのフォルダーに入れます。その後、自分のコピーは削除します。",
   "servers.place.software": "ソフトウェア",
-  "servers.place.softwareHint": "ソフトウェアやバージョンの変更はFreeMcHostingで行います。",
+  "servers.place.softwareHint": "「変更」で別のソフトウェアや別の Minecraft バージョンをサーバーに入れられます。",
   "servers.place.change": "変更",
   "servers.place.unknown": "FreeMcHostingからの情報なし",
   "servers.place.address": "参加アドレス",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name} を削除しました",
   "servers.fmch.addons.noVersion": "FreeMcHosting はまだこのサーバーの Minecraft バージョンを示していません。一度起動する(または設定でバージョンを選ぶ)と、ResinCraft が合うプラグインを探せます。",
   "servers.fmch.addons.failed": "インストールが完了しませんでした。もう一度お試しください。",
-  "servers.place.relayNameYours": "空いている自分の名前:"
+  "servers.place.relayNameYours": "空いている自分の名前:",
+  "servers.place.fmchDefault": "FreeMcHosting の既定",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting は新しいサーバーを Paper で開始します。ほかのソフトウェアは、サーバーができた後にランチャーが入れます。",
+  "servers.place.versionsFailed": "バージョンを読み込めませんでした。",
+  "servers.place.switchTitle": "{name} で動かすものを変更",
+  "servers.place.switchNow": "現在は {software} {version} で動いています。",
+  "servers.place.switchNote": "ランチャーがダウンロードし、server.jar の代わりに入れます。ワールド、設定ファイル、Mod、プラグインはそのまま残りますが、別のソフトウェア向けのものは読み込まれません。起動中のサーバーは再起動します。古い Minecraft バージョンにする場合は、先にバックアップしてください。",
+  "servers.place.switchOlder": "{version} は、サーバーが現在動かしている {current} より古いバージョンです。先にワールドをバックアップしてください。古い Minecraft では開けない場合があります。",
+  "servers.place.switch": "切り替え",
+  "servers.place.switching": "切り替え中…",
+  "servers.place.switchBusy": "{software} {version} を入れています… このウィンドウを閉じても処理は続きます。",
+  "servers.fmch.switched": "{name} は {software} {version} で動くようになりました",
+  "servers.fmch.switchedRestarted": "{name} は {software} {version} で動くようになり、再起動しました",
+  "servers.fmch.switchFailed": "{name} に {software} を入れられませんでした: {error}"
 }
 
 export default dict

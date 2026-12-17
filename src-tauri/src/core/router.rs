@@ -99,7 +99,7 @@ pub async fn dispatch(channel: &str, args: Args) -> Result<Value> {
         ("clips", _) => crate::clips::handle(channel, args).await,
         // ResinCraft Client: Resin HUD and Resin Tweaks for every game, and their settings (client/).
         ("client", _) => crate::client::handle(channel, args).await,
-        // FreeMcHosting servers, behind the fmchPreview setting (fmch/).
+        // FreeMcHosting servers, behind the fmch setting (fmch/).
         ("fmch", _) => crate::fmch::handle(channel, args).await,
         _ => bail!("Unknown request: {channel}"),
     }

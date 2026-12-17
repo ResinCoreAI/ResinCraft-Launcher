@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Các tab và nút bị làm mờ là những thứ FreeMcHosting chưa cung cấp cho ResinCraft. Chúng sẽ bật khi được hỗ trợ.",
   "servers.place.addonsHint": "ResinCraft tải chúng về rồi đặt vào thư mục của máy chủ qua ResinCraft Relay, sau đó xóa bản sao của mình.",
   "servers.place.software": "Phần mềm",
-  "servers.place.softwareHint": "Việc đổi phần mềm hoặc phiên bản được thực hiện trên FreeMcHosting.",
+  "servers.place.softwareHint": "Đổi sẽ cài phần mềm khác hoặc phiên bản Minecraft khác lên máy chủ.",
   "servers.place.change": "Đổi",
   "servers.place.unknown": "FreeMcHosting không cho biết",
   "servers.place.address": "Địa chỉ tham gia",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "Đã gỡ {name}",
   "servers.fmch.addons.noVersion": "FreeMcHosting chưa cho biết máy chủ này chạy Minecraft phiên bản nào. Hãy khởi động nó một lần (hoặc chọn phiên bản trong Cài đặt) để ResinCraft tìm plugin phù hợp.",
   "servers.fmch.addons.failed": "Cài đặt chưa xong. Hãy thử lại.",
-  "servers.place.relayNameYours": "Tên trống của bạn:"
+  "servers.place.relayNameYours": "Tên trống của bạn:",
+  "servers.place.fmchDefault": "Mặc định của FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting khởi tạo máy chủ mới bằng Paper. Với phần mềm khác, launcher sẽ cài nó sau khi máy chủ được tạo.",
+  "servers.place.versionsFailed": "Không tải được danh sách phiên bản.",
+  "servers.place.switchTitle": "Đổi phần mềm {name} chạy",
+  "servers.place.switchNow": "Hiện đang chạy {software} {version}.",
+  "servers.place.switchNote": "Launcher sẽ tải về và đặt nó thay cho server.jar. Thế giới, cấu hình, mod và plugin vẫn giữ nguyên, nhưng những thứ làm cho phần mềm khác sẽ không tải được. Máy chủ đang chạy sẽ khởi động lại. Chuyển sang phiên bản Minecraft cũ hơn? Hãy sao lưu trước.",
+  "servers.place.switchOlder": "{version} cũ hơn {current} mà máy chủ đang chạy. Hãy sao lưu thế giới trước: Minecraft cũ hơn có thể không mở được nó.",
+  "servers.place.switch": "Chuyển",
+  "servers.place.switching": "Đang chuyển…",
+  "servers.place.switchBusy": "Đang cài {software} {version}… Bạn có thể đóng cửa sổ này, quá trình vẫn tiếp tục.",
+  "servers.fmch.switched": "{name} giờ chạy {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} giờ chạy {software} {version} và đã được khởi động lại",
+  "servers.fmch.switchFailed": "Không cài được {software} lên {name}: {error}"
 }
 
 export default dict

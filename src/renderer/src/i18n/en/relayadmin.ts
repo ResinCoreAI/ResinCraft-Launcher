@@ -111,6 +111,7 @@ export default {
   'servers.admin.relay.namesCount': '{shown} of {total} names',
   'servers.admin.relay.online': 'Online',
   'servers.admin.relay.given': 'Given',
+  'servers.admin.relay.fmchName': "Pointed at a FreeMcHosting server: doesn't count toward the account's names",
   'servers.admin.relay.reserved': 'reserved {when}',
   'servers.admin.relay.lastOnline': 'last online {when}',
   'servers.admin.relay.domain.verified': 'Verified',

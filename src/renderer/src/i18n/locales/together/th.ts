@@ -46,6 +46,11 @@ const dict: TogetherStrings = {
   'engine.fmch.wake.said': 'เซิร์ฟเวอร์ไม่เปิด: {reason}',
   'engine.fmch.host.title': 'กำลังเปิด {name} บน FreeMcHosting',
   'engine.fmch.host.building': 'กำลังสร้างไฟล์เซิร์ฟเวอร์…',
+  'engine.fmch.software.title': 'กำลังเปลี่ยน {name} เป็น {software} {version}',
+  'engine.fmch.software.getting': 'กำลังดึง {software} {version}…',
+  'engine.fmch.software.stopping': 'กำลังหยุดเซิร์ฟเวอร์…',
+  'engine.fmch.software.starting': 'กำลังเปิดเซิร์ฟเวอร์…',
+  'engine.fmch.software.unsupported': 'ลันเชอร์ติดตั้ง {software} บนเซิร์ฟเวอร์ FreeMcHosting ไม่ได้',
   'engine.fmch.host.uploading': 'กำลังอัปโหลด {file}',
   'engine.fmch.host.tooBig': '{file} ใหญ่เกินกว่าจะอัปโหลดไปยัง FreeMcHosting',
   'engine.fmch.host.unsupported':

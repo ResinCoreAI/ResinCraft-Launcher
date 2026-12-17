@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "แท็บและปุ่มสีเทาคือสิ่งที่ FreeMcHosting ยังไม่มีให้ ResinCraft ใช้ จะเปิดใช้ได้เมื่อมีแล้ว",
   "servers.place.addonsHint": "ResinCraft จะดาวน์โหลดแล้วนำไปใส่ในโฟลเดอร์ของเซิร์ฟเวอร์ผ่าน ResinCraft Relay จากนั้นจะลบสำเนาของตัวเองทิ้ง",
   "servers.place.software": "ซอฟต์แวร์",
-  "servers.place.softwareHint": "การเปลี่ยนซอฟต์แวร์หรือเวอร์ชันทำได้บน FreeMcHosting",
+  "servers.place.softwareHint": "ปุ่มเปลี่ยนจะติดตั้งซอฟต์แวร์อื่นหรือ Minecraft เวอร์ชันอื่นลงบนเซิร์ฟเวอร์",
   "servers.place.change": "เปลี่ยน",
   "servers.place.unknown": "FreeMcHosting ไม่ได้ระบุ",
   "servers.place.address": "ที่อยู่สำหรับเข้าร่วม",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "ลบ {name} แล้ว",
   "servers.fmch.addons.noVersion": "FreeMcHosting ยังไม่บอกว่าเซิร์ฟเวอร์นี้ใช้ Minecraft เวอร์ชันไหน เปิดเซิร์ฟเวอร์สักครั้ง (หรือเลือกเวอร์ชันในการตั้งค่า) เพื่อให้ ResinCraft หาปลั๊กอินที่เข้ากันได้",
   "servers.fmch.addons.failed": "ติดตั้งไม่สำเร็จ ลองอีกครั้ง",
-  "servers.place.relayNameYours": "ชื่อว่างของคุณ:"
+  "servers.place.relayNameYours": "ชื่อว่างของคุณ:",
+  "servers.place.fmchDefault": "ค่าเริ่มต้นของ FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting เริ่มเซิร์ฟเวอร์ใหม่ด้วย Paper ถ้าต้องการซอฟต์แวร์อื่น ลันเชอร์จะติดตั้งให้เมื่อสร้างเซิร์ฟเวอร์เสร็จ",
+  "servers.place.versionsFailed": "โหลดรายการเวอร์ชันไม่ได้",
+  "servers.place.switchTitle": "เปลี่ยนสิ่งที่ {name} รัน",
+  "servers.place.switchNow": "ตอนนี้รัน {software} {version} อยู่",
+  "servers.place.switchNote": "ลันเชอร์จะดาวน์โหลดและติดตั้งแทน server.jar โลก ไฟล์ตั้งค่า ม็อด และปลั๊กอินยังอยู่ แต่อันที่ทำมาสำหรับซอฟต์แวร์อื่นจะโหลดไม่ได้ เซิร์ฟเวอร์ที่กำลังรันอยู่จะรีสตาร์ท จะเปลี่ยนไปใช้ Minecraft เวอร์ชันที่เก่ากว่าหรือเปล่า? สำรองข้อมูลก่อน",
+  "servers.place.switchOlder": "{version} เก่ากว่า {current} ที่เซิร์ฟเวอร์รันอยู่ตอนนี้ สำรองข้อมูลโลกก่อน: Minecraft ที่เก่ากว่าอาจเปิดโลกนี้ไม่ได้",
+  "servers.place.switch": "สลับ",
+  "servers.place.switching": "กำลังสลับ…",
+  "servers.place.switchBusy": "กำลังติดตั้ง {software} {version}… ปิดหน้าต่างนี้ได้ งานจะทำต่อไปเอง",
+  "servers.fmch.switched": "ตอนนี้ {name} รัน {software} {version} แล้ว",
+  "servers.fmch.switchedRestarted": "ตอนนี้ {name} รัน {software} {version} แล้ว และรีสตาร์ทเรียบร้อย",
+  "servers.fmch.switchFailed": "ติดตั้ง {software} บน {name} ไม่ได้: {error}"
 }
 
 export default dict

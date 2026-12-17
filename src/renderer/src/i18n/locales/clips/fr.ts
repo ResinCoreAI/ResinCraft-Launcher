@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': 'Découpage…',
   'clips.trim.done': 'Clip découpé enregistré',
 
-  'clips.set.lead': 'Enregistrez vos parties pendant que vous jouez et gardez les derniers moments avec un raccourci, comme un replay instantané. Bêta : son fonctionnement peut encore changer.',
+  'clips.set.lead': 'Enregistrez vos parties pendant que vous jouez et gardez les derniers moments avec un raccourci, comme un replay instantané.',
   'clips.set.enabled': 'Enregistrer les parties pour les clips',
   'clips.set.enabledHint': 'Tant qu’un jeu lancé depuis ResinCraft tourne, sa fenêtre et son son sont gardés dans une courte mémoire tampon sur ce PC, puis effacés à la fin du jeu. Désactivé : rien n’est enregistré.',
   'clips.set.key': 'Touche pour enregistrer un clip',

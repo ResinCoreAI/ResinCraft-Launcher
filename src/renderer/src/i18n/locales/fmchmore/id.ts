@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "Buka FreeMcHosting",
   "servers.fmch.players": "{online}/{max} pemain",
   "servers.fmch.preview": "Beta",
-  "servers.fmch.settingHint": "Server Minecraft gratis yang tetap online saat PC-mu mati: buat, jalankan, dan kelola di halaman Server. Beta: cara kerjanya masih bisa berubah.",
+  "servers.fmch.settingHint": "Server Minecraft gratis yang tetap online saat PC-mu mati: buat, jalankan, dan kelola di halaman Server.",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "Tambahkan akun di Akun untuk memakai FreeMcHosting.",
   "servers.fmch.software": "Jenis server",

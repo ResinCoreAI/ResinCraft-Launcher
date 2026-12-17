@@ -944,13 +944,14 @@ pub async fn names() -> Result<RelayNames> {
             error.get_or_insert_with(|| as_text(&e));
             None
         });
-        let entry = |name: String, address: String, online, assigned| {
+        let entry = |name: String, address: String, online, assigned, fmch| {
             let servers = servers_with(&metas, &account.uuid, &name).map(|m| RelayNameServer { id: m.id.clone(), name: m.name.clone() }).collect();
-            RelayNameEntry { name, address, account: account.uuid.clone(), account_name: account.username.clone(), online, assigned, servers }
+            RelayNameEntry { name, address, account: account.uuid.clone(), account_name: account.username.clone(), online, assigned, fmch, servers }
         };
         match listed {
             Some(mine) => {
-                let used = mine.names.iter().filter(|n| !n.assigned).count() as u32;
+                // Names given by the admin, and names on FreeMcHosting servers, don't count.
+                let used = mine.names.iter().filter(|n| !n.assigned && !n.fmch).count() as u32;
                 accounts_out.push(RelayNameAccount {
                     account: account.uuid.clone(),
                     account_name: account.username.clone(),
@@ -967,7 +968,7 @@ pub async fn names() -> Result<RelayNames> {
                         note: r.note,
                     }),
                 });
-                names.extend(mine.names.into_iter().map(|n| entry(n.name, n.address, n.online, n.assigned)));
+                names.extend(mine.names.into_iter().map(|n| entry(n.name, n.address, n.online, n.assigned, n.fmch)));
             }
             None => {
                 let mut local: Vec<String> = metas.iter().filter(|m| m.relay_account.as_deref().is_some_and(|a| same_account(a, &account.uuid))).filter_map(|m| m.relay_name.clone()).collect();
@@ -975,7 +976,7 @@ pub async fn names() -> Result<RelayNames> {
                 local.dedup();
                 names.extend(local.into_iter().map(|n| {
                     let address = proto::address(&n, &s.domain);
-                    entry(n, address, false, false)
+                    entry(n, address, false, false, false)
                 }));
             }
         }

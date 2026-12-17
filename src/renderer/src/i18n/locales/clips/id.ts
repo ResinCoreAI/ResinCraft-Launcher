@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': 'Memotong…',
   'clips.trim.done': 'Klip yang dipotong disimpan',
 
-  'clips.set.lead': 'Rekam game-mu selama bermain dan simpan momen terakhir dengan tombol pintas, seperti tayangan ulang instan. Beta: cara kerjanya masih bisa berubah.',
+  'clips.set.lead': 'Rekam game-mu selama bermain dan simpan momen terakhir dengan tombol pintas, seperti tayangan ulang instan.',
   'clips.set.enabled': 'Rekam game untuk klip',
   'clips.set.enabledHint': 'Selama game yang dimulai dari ResinCraft berjalan, jendela dan suaranya disimpan di buffer singkat di PC ini, lalu dibuang saat game selesai. Mati: tidak ada yang direkam.',
   'clips.set.key': 'Tombol simpan klip',

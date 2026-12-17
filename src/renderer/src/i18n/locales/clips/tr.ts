@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': 'Kırpılıyor…',
   'clips.trim.done': 'Kırpılmış klip kaydedildi',
 
-  'clips.set.lead': 'Oynarken oyunlarını kaydet ve son anları bir kısayol tuşuyla sakla, anında tekrar gibi. Beta: çalışma şekli hâlâ değişebilir.',
+  'clips.set.lead': 'Oynarken oyunlarını kaydet ve son anları bir kısayol tuşuyla sakla, anında tekrar gibi.',
   'clips.set.enabled': 'Klipler için oyunları kaydet',
   'clips.set.enabledHint': 'ResinCraft’tan başlatılan bir oyun çalışırken penceresi ve sesi bu bilgisayarda kısa bir arabellekte tutulur ve oyun bitince silinir. Kapalı: hiçbir şey kaydedilmez.',
   'clips.set.key': 'Klip kaydetme tuşu',

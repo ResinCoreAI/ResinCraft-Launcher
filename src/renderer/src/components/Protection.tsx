@@ -116,7 +116,7 @@ export function ProtectionSection() {
           <div className="setting">
             <div className="text">
               <b>
-                {t('safety.hideToken')} <span className="chip">{t('updates.channel.beta')}</span>
+                {t('safety.hideToken')}
               </b>
               <span>{t('safety.hideTokenHint')}</span>
             </div>

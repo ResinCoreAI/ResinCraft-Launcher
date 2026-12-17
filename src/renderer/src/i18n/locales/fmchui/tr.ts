@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Gri sekmeler ve düğmeler, FreeMcHosting'in henüz ResinCraft'a sunmadığı şeylerdir. Sunduğunda açılırlar.",
   "servers.place.addonsHint": "ResinCraft bunları indirir ve ResinCraft Relay üzerinden sunucunun klasörüne koyar, sonra kendi kopyasını siler.",
   "servers.place.software": "Yazılım",
-  "servers.place.softwareHint": "Yazılımı veya sürümü değiştirmek FreeMcHosting'de yapılır.",
+  "servers.place.softwareHint": "Değiştir, sunucuya başka bir yazılım veya başka bir Minecraft sürümü kurar.",
   "servers.place.change": "Değiştir",
   "servers.place.unknown": "FreeMcHosting belirtmiyor",
   "servers.place.address": "Katılma adresi",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name} kaldırıldı",
   "servers.fmch.addons.noVersion": "FreeMcHosting bu sunucunun Minecraft sürümünü henüz söylemiyor. ResinCraft'ın uygun eklentileri bulabilmesi için sunucuyu bir kez başlat (ya da sürümü Ayarlar'dan seç).",
   "servers.fmch.addons.failed": "Kurulum tamamlanmadı. Tekrar dene.",
-  "servers.place.relayNameYours": "Boştaki adların:"
+  "servers.place.relayNameYours": "Boştaki adların:",
+  "servers.place.fmchDefault": "FreeMcHosting varsayılanı",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting yeni sunucuları Paper ile başlatır. Başka bir yazılım için başlatıcı, sunucu oluşturulunca onu kurar.",
+  "servers.place.versionsFailed": "Sürümler yüklenemedi.",
+  "servers.place.switchTitle": "{name} sunucusunun çalıştırdığını değiştir",
+  "servers.place.switchNow": "Şu an {software} {version} çalıştırıyor.",
+  "servers.place.switchNote": "Başlatıcı onu indirir ve server.jar yerine koyar. Dünya, yapılandırmalar, modlar ve eklentiler kalır, ama başka yazılımlar için yapılanlar yüklenmez. Çalışan bir sunucu yeniden başlar. Daha eski bir Minecraft sürümüne mi geçiyorsun? Önce yedekle.",
+  "servers.place.switchOlder": "{version}, sunucunun şu an çalıştırdığı {current} sürümünden daha eski. Önce dünyayı yedekle: daha eski bir Minecraft onu açamayabilir.",
+  "servers.place.switch": "Geçiş yap",
+  "servers.place.switching": "Geçiliyor…",
+  "servers.place.switchBusy": "{software} {version} kuruluyor… Bu pencereyi kapatabilirsin, işlem devam eder.",
+  "servers.fmch.switched": "{name} artık {software} {version} çalıştırıyor",
+  "servers.fmch.switchedRestarted": "{name} artık {software} {version} çalıştırıyor ve yeniden başlatıldı",
+  "servers.fmch.switchFailed": "{software}, {name} sunucusuna kurulamadı: {error}"
 }
 
 export default dict

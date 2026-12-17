@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ChevronDown, EyeOff, Gamepad2, Loader2, Pin, Play, Plus, Server, Signal, Smartphone, UserRound, Users, WifiOff, Zap } from 'lucide-react'
 import {
   HYBRID_SERVERS,
+  LIMBO_SERVERS,
   PLUGIN_SERVERS,
   type Instance,
   type QuickJoinData,
@@ -92,7 +93,7 @@ export function itemIcon(item: QjItem, ping?: Ping): string | undefined {
 
 /** Instances that can join a hosted server: its version, and its loader for mod servers. */
 export function compatibleWith(s: ServerInfo, instances: Instance[]): Instance[] {
-  const anyClient = PLUGIN_SERVERS.includes(s.type) || s.type === 'vanilla'
+  const anyClient = PLUGIN_SERVERS.includes(s.type) || LIMBO_SERVERS.includes(s.type) || s.type === 'vanilla'
   return instances.filter(
     (i) => i.mcVersion === s.mcVersion && (anyClient || i.loader === s.loader || (HYBRID_SERVERS.includes(s.type) && i.loader === 'vanilla'))
   )

@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "Abrir FreeMcHosting",
   "servers.fmch.players": "{online}/{max} jugadores",
   "servers.fmch.preview": "Beta",
-  "servers.fmch.settingHint": "Servidores de Minecraft gratuitos que siguen en línea con tu PC apagado: créalos, ejecútalos y gestiónalos en la página Servidores. Beta: su funcionamiento aún puede cambiar.",
+  "servers.fmch.settingHint": "Servidores de Minecraft gratuitos que siguen en línea con tu PC apagado: créalos, ejecútalos y gestiónalos en la página Servidores.",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "Añade una cuenta en Cuentas para usar FreeMcHosting.",
   "servers.fmch.software": "Tipo de servidor",

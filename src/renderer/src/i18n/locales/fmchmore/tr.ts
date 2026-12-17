@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "FreeMcHosting'i aç",
   "servers.fmch.players": "{online}/{max} oyuncu",
   "servers.fmch.preview": "Beta",
-  "servers.fmch.settingHint": "Bilgisayarın kapalıyken de çevrimiçi kalan ücretsiz Minecraft sunucuları: Sunucular sayfasında oluştur, çalıştır ve yönet. Beta: çalışma şekli hâlâ değişebilir.",
+  "servers.fmch.settingHint": "Bilgisayarın kapalıyken de çevrimiçi kalan ücretsiz Minecraft sunucuları: Sunucular sayfasında oluştur, çalıştır ve yönet.",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "FreeMcHosting'i kullanmak için Hesaplar'da bir hesap ekle.",
   "servers.fmch.software": "Sunucu türü",

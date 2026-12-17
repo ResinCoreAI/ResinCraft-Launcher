@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': 'Wird gekürzt…',
   'clips.trim.done': 'Gekürzter Clip gespeichert',
 
-  'clips.set.lead': 'Nimm deine Spiele beim Spielen auf und speichere die letzten Momente per Taste, wie eine Sofortwiederholung. Beta: Wie es funktioniert, kann sich noch ändern.',
+  'clips.set.lead': 'Nimm deine Spiele beim Spielen auf und speichere die letzten Momente per Taste, wie eine Sofortwiederholung.',
   'clips.set.enabled': 'Spiele für Clips aufnehmen',
   'clips.set.enabledHint': 'Solange ein aus ResinCraft gestartetes Spiel läuft, werden sein Fenster und sein Ton kurz auf diesem PC zwischengespeichert und verworfen, wenn das Spiel endet. Aus: Es wird nichts aufgenommen.',
   'clips.set.key': 'Taste zum Speichern',

@@ -1042,6 +1042,22 @@ pub enum ServerKind {
     Nukkit,
     Powernukkitx,
     Nukkitpm1,
+    // From MCJars (installers.rs `mcjars`): each one jar.
+    /// Paper forks.
+    Canvas,
+    Divinemc,
+    Leaves,
+    Aspaper,
+    Pluto,
+    /// NeoForge mods and Bukkit plugins together (MohistMC's).
+    Youer,
+    /// Fabric for Minecraft 1.3–1.13.2.
+    Legacyfabric,
+    /// A Velocity fork.
+    Velocityctd,
+    /// Limbo servers: a waiting room with no world, written from scratch (no Mojang code).
+    Loohplimbo,
+    Nanolimbo,
 }
 
 impl ServerKind {
@@ -1052,6 +1068,7 @@ impl ServerKind {
             Self::Quilt => Some(LoaderType::Quilt),
             Self::Forge => Some(LoaderType::Forge),
             Self::Neoforge => Some(LoaderType::Neoforge),
+            Self::Legacyfabric => Some(LoaderType::Legacyfabric),
             _ => None,
         }
     }
@@ -1067,7 +1084,10 @@ impl ServerKind {
     }
     /// Runs Bukkit plugins.
     pub fn bukkit(self) -> bool {
-        matches!(self, Self::Paper | Self::Purpur | Self::Folia | Self::Spigot | Self::Leaf | Self::Pufferfish | Self::Craftbukkit)
+        matches!(
+            self,
+            Self::Paper | Self::Purpur | Self::Folia | Self::Spigot | Self::Leaf | Self::Pufferfish | Self::Craftbukkit | Self::Canvas | Self::Divinemc | Self::Leaves | Self::Aspaper | Self::Pluto
+        )
     }
     /// Has a plugins/ folder: Bukkit servers, Sponge and Java proxies (their plugins are their own kind).
     pub fn plugins(self) -> bool {
@@ -1075,20 +1095,24 @@ impl ServerKind {
     }
     /// Routes players to other servers: no world, players or server.properties of its own.
     pub fn proxy(self) -> bool {
-        matches!(self, Self::Velocity | Self::Bungeecord | Self::Waterfall | Self::Travertine | Self::Waterdogpe | Self::Geyser)
+        matches!(self, Self::Velocity | Self::Velocityctd | Self::Bungeecord | Self::Waterfall | Self::Travertine | Self::Waterdogpe | Self::Geyser)
+    }
+    /// A limbo: a waiting room with no world.
+    pub fn limbo(self) -> bool {
+        matches!(self, Self::Loohplimbo | Self::Nanolimbo)
     }
     /// Runs Mojang's server code, so its EULA applies.
     pub fn needs_eula(self) -> bool {
-        !self.proxy() && !matches!(self, Self::Glowstone | Self::Cuberite | Self::Pumpkin | Self::Pocketmine | Self::Nukkit | Self::Powernukkitx | Self::Nukkitpm1)
+        !self.proxy() && !self.limbo() && !matches!(self, Self::Glowstone | Self::Cuberite | Self::Pumpkin | Self::Pocketmine | Self::Nukkit | Self::Powernukkitx | Self::Nukkitpm1)
     }
     /// Reads its port from server.properties.
     pub fn uses_properties(self) -> bool {
-        !self.proxy() && !matches!(self, Self::Cuberite | Self::Pumpkin)
+        !self.proxy() && !matches!(self, Self::Cuberite | Self::Pumpkin | Self::Nanolimbo)
     }
     /// The console command that stops it cleanly.
     pub fn stop_command(self) -> &'static str {
         match self {
-            Self::Velocity => "shutdown",
+            Self::Velocity | Self::Velocityctd => "shutdown",
             Self::Bungeecord | Self::Waterfall | Self::Travertine | Self::Waterdogpe => "end",
             Self::Geyser => "geyser stop",
             _ => "stop",
@@ -1096,7 +1120,7 @@ impl ServerKind {
     }
     /// Hybrids (Arclight) run mods (mods/) and plugins (plugins/) together.
     pub fn hybrid(self) -> bool {
-        matches!(self, Self::Arclight | Self::Mohist | Self::Magma | Self::Catserver | Self::Crucible | Self::Spongeforge | Self::Cardboard)
+        matches!(self, Self::Arclight | Self::Mohist | Self::Youer | Self::Magma | Self::Catserver | Self::Crucible | Self::Spongeforge | Self::Cardboard)
     }
     /// Runs mods, as a mod loader or a hybrid.
     pub fn modded(self) -> bool {
@@ -1143,6 +1167,16 @@ impl ServerKind {
             Self::Nukkit => "Nukkit",
             Self::Powernukkitx => "PowerNukkitX",
             Self::Nukkitpm1 => "Nukkit PetteriM1",
+            Self::Canvas => "Canvas",
+            Self::Divinemc => "DivineMC",
+            Self::Leaves => "Leaves",
+            Self::Aspaper => "ASPaper",
+            Self::Pluto => "Pluto",
+            Self::Youer => "Youer",
+            Self::Legacyfabric => "Legacy Fabric",
+            Self::Velocityctd => "Velocity-CTD",
+            Self::Loohplimbo => "LooHP Limbo",
+            Self::Nanolimbo => "NanoLimbo",
         }
     }
 }
@@ -1414,6 +1448,8 @@ pub struct RelayNameEntry {
     pub online: bool,
     /// Given by the relay's admin.
     pub assigned: bool,
+    /// Pointed at one of the account's FreeMcHosting servers (relay 2.1.8): doesn't count toward its names.
+    pub fmch: bool,
     pub servers: Vec<RelayNameServer>,
 }
 

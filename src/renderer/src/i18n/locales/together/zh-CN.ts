@@ -46,6 +46,11 @@ const dict: TogetherStrings = {
   'engine.fmch.wake.said': '服务器没有启动：{reason}',
   'engine.fmch.host.title': '正在 FreeMcHosting 上为 {name} 开服',
   'engine.fmch.host.building': '正在生成服务器文件…',
+  'engine.fmch.software.title': '正在把 {name} 切换到 {software} {version}',
+  'engine.fmch.software.getting': '正在获取 {software} {version}…',
+  'engine.fmch.software.stopping': '正在停止服务器…',
+  'engine.fmch.software.starting': '正在启动服务器…',
+  'engine.fmch.software.unsupported': '启动器无法为 FreeMcHosting 服务器装上 {software}。',
   'engine.fmch.host.uploading': '正在上传 {file}',
   'engine.fmch.host.tooBig': '{file} 太大，无法上传到 FreeMcHosting。',
   'engine.fmch.host.unsupported':

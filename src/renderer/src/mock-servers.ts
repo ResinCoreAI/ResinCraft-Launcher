@@ -1209,9 +1209,11 @@ export function mockServers(): {
         assigned: false,
         servers: servers.filter((s) => s.relayName === name).map((s) => ({ id: s.id, name: s.name }))
       })
+      // A name on a FreeMcHosting server: listed, but not counted.
+      const fmch = { ...entry('puirkle-fm'), fmch: true }
       return {
         available: true,
-        names: list.map(entry),
+        names: [...list.map(entry), fmch],
         accounts: [{ account: PUIRKLE, accountName: 'Puirkle', used: list.length, limit: list.length, requestsOn: true, request: nameRequest }]
       }
     },

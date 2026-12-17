@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Ausgegraute Tabs und Knöpfe bietet FreeMcHosting in ResinCraft noch nicht an. Sie werden aktiv, sobald es das tut.",
   "servers.place.addonsHint": "ResinCraft lädt sie herunter und legt sie über ResinCraft Relay in den Ordner des Servers. Danach löscht es seine eigene Kopie.",
   "servers.place.software": "Software",
-  "servers.place.softwareHint": "Software oder Version änderst du auf FreeMcHosting.",
+  "servers.place.softwareHint": "Mit „Ändern“ kommt andere Software oder eine andere Minecraft-Version auf den Server.",
   "servers.place.change": "Ändern",
   "servers.place.unknown": "FreeMcHosting sagt es nicht",
   "servers.place.address": "Beitrittsadresse",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name} wurde entfernt",
   "servers.fmch.addons.noVersion": "FreeMcHosting nennt die Minecraft-Version dieses Servers noch nicht. Starte ihn einmal (oder wähle die Version in den Einstellungen), damit ResinCraft passende Plugins findet.",
   "servers.fmch.addons.failed": "Die Installation wurde nicht abgeschlossen. Versuch es noch einmal.",
-  "servers.place.relayNameYours": "Deine freien Namen:"
+  "servers.place.relayNameYours": "Deine freien Namen:",
+  "servers.place.fmchDefault": "Standard von FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting startet neue Server mit Paper. Andere Software spielt der Launcher auf, sobald der Server erstellt ist.",
+  "servers.place.versionsFailed": "Die Versionen konnten nicht geladen werden.",
+  "servers.place.switchTitle": "Ändern, was auf {name} läuft",
+  "servers.place.switchNow": "Jetzt läuft {software} {version}.",
+  "servers.place.switchNote": "Der Launcher lädt sie herunter und setzt sie anstelle von server.jar ein. Welt, Konfigurationen, Mods und Plugins bleiben, aber solche für andere Software werden nicht geladen. Ein laufender Server startet neu. Wechselst du zu einer älteren Minecraft-Version? Sichere vorher.",
+  "servers.place.switchOlder": "{version} ist älter als {current}, das der Server jetzt nutzt. Sichere zuerst die Welt: Ein älteres Minecraft kann sie eventuell nicht öffnen.",
+  "servers.place.switch": "Wechseln",
+  "servers.place.switching": "Wird gewechselt…",
+  "servers.place.switchBusy": "{software} {version} wird aufgespielt… Du kannst dieses Fenster schließen, es läuft weiter.",
+  "servers.fmch.switched": "{name} läuft jetzt mit {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} läuft jetzt mit {software} {version} und wurde neu gestartet",
+  "servers.fmch.switchFailed": "{software} konnte nicht auf {name} gebracht werden: {error}"
 }
 
 export default dict

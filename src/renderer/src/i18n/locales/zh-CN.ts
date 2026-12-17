@@ -24,6 +24,7 @@ import tiktok from './tiktok/zh-CN'
 import together from './together/zh-CN'
 import client from './client/zh-CN'
 import fmchmore from './fmchmore/zh-CN'
+import sounds from './sounds/zh-CN'
 
 const dict: Dict = {
   // Shared instances (./sharedinst).
@@ -73,6 +74,8 @@ const dict: Dict = {
   // ResinCraft Client (./client).
   ...client,
   ...fmchmore,
+  // Settings → Sounds (./sounds).
+  ...sounds,
   // common
   'common.cancel': '取消',
   'common.save': '保存',
@@ -3385,6 +3388,16 @@ const dict: Dict = {
   "servers.type.crucible": "在 Minecraft 1.7.10 上运行 Forge 模组和 Bukkit 插件。",
   "servers.type.spongeforge": "Forge 模组和 Sponge 插件。",
   "servers.type.cardboard": "通过一个 Fabric 模组运行 Fabric 模组和 Bukkit 插件。",
+  "servers.type.canvas": "针对性能优化的 Folia 分支。支持它的插件很少。",
+  "servers.type.divinemc": "带有额外性能优化的 Purpur 分支。",
+  "servers.type.leaves": "为生电玩家保留原版机制的 Paper 分支。",
+  "servers.type.aspaper": "以小巧的 Slime 格式保存世界的 Paper 分支，适合小游戏。",
+  "servers.type.pluto": "带有性能改动的 Pufferfish 分支。",
+  "servers.type.youer": "在一个服务器上同时运行 NeoForge 模组和 Bukkit 插件。",
+  "servers.type.legacyfabric": "适用于旧版 Minecraft（1.3 到 1.13.2）的 Fabric。",
+  "servers.type.velocityctd": "带有额外功能的 Velocity 分支。",
+  "servers.type.loohplimbo": "没有世界的轻量等候室，例如在另一个服务器重启时使用。",
+  "servers.type.nanolimbo": "没有世界的迷你等候室。占用内存极少。",
   "servers.horizon.nav": "Horizon",
   "servers.horizon.title": "Horizon",
   "servers.horizon.subtitle": "用 Rust 重写的 Minecraft: Java Edition 客户端，带有自己的启动器。",
@@ -3392,6 +3405,7 @@ const dict: Dict = {
   "servers.horizon.installed": "已安装 Horizon 启动器 {version}。",
   "servers.horizon.needs": "它需要已运行过一次的 Minecraft: Java Edition 26.3，并会用这些文件完成准备。它目前还不支持 Microsoft 登录，因此只能玩单人游戏和离线服务器。",
   "servers.horizon.instanceHint": "Horizon 自己的客户端，使用它自己的 Minecraft 版本。需要拥有 Java Edition 的 Microsoft 账户。",
+  "servers.horizon.unreachable": "这台电脑上没有 Horizon 版本，也无法访问 playhorizon.dev 上的 Horizon 下载，因此无法创建 Horizon 实例。请选择其他加载器。",
   "servers.horizon.install": "安装 Horizon",
   "servers.horizon.open": "打开 Horizon",
   "servers.horizon.update": "更新到 {version}",
@@ -3408,6 +3422,7 @@ const dict: Dict = {
   "servers.type.cuberite": "用 C++ 编写，速度快。Minecraft 1.12.2，仅限 Linux。",
   "servers.create.groupProxy": "代理端",
   "servers.create.groupOther": "其他",
+  "servers.create.groupLimbo": "Limbo",
   "servers.type.arclight": "在一个服务器上同时运行模组和 Bukkit 插件。",
   "servers.type.bedrock": "Mojang 官方的 Bedrock 专用服务器。",
   "servers.type.snapshot": "运行下一次更新测试版本的原版服务器。",
@@ -3663,6 +3678,7 @@ const dict: Dict = {
   "servers.relayNames.given": "由中继管理员分配",
   "servers.relayNames.usedBy": "{servers} · {account}",
   "servers.relayNames.unused": "这台电脑上没有服务器在使用 · {account}",
+  "servers.relayNames.onFmch": "在 FreeMcHosting 服务器上：不计入你的名称数量 · {account}",
   "servers.relayNames.goTo": "前往",
   "servers.relayNames.goToHint": "这台电脑上没有服务器使用这个名称",
   "servers.relayNames.update": "更改",
@@ -4403,7 +4419,7 @@ const dict: Dict = {
   "rtxRemix.pick": "实例",
   "rtxRemix.noneFit": "你没有 Fabric {mc} 实例。",
   "rtxRemix.existingHint": "也可以用来完成中断的配置，或把实例更新到最新的 RTX Remix。",
-  "rtxRemix.beta": "测试版：改变渲染的模组（Sodium、Iris、OptiFine 等）可能无法一起使用。在游戏中，/rtx status 检查它是否在运行，F8 开关路径追踪。",
+  "rtxRemix.beta": "改变渲染的模组（Sodium、Iris、OptiFine 等）可能无法一起使用。在游戏中，/rtx status 检查它是否在运行，F8 开关路径追踪。",
   "rtxRemix.working": "下载内容很大。可以关闭此窗口：配置会在任务列表中继续。",
   "rtxRemix.create": "创建并加入 RTX Remix",
   "rtxRemix.add": "添加 RTX Remix",
@@ -5889,6 +5905,7 @@ const dict: Dict = {
   "servers.wallet.topupExpiresIn": "请在 {time} 内付款，否则此次充值将被取消。",
   "servers.wallet.topupExpired": "此次充值已超时并被取消，未扣任何费用；请重新发起。",
   "servers.wallet.kind.gift": "礼品码",
+  "servers.wallet.kind.transfer": "好友赠送",
   "servers.admin.pay.giftCredit": "{amount} Resin Credit",
   "servers.admin.pay.giftCreditOption": "Resin Credit（金额）",
   "servers.admin.pay.f.creditAmount": "每个码的余额（฿）",

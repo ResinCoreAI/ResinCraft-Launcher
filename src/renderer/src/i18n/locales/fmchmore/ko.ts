@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "FreeMcHosting 열기",
   "servers.fmch.players": "플레이어 {online}/{max}명",
   "servers.fmch.preview": "베타",
-  "servers.fmch.settingHint": "PC가 꺼져 있어도 온라인으로 유지되는 무료 Minecraft 서버예요. 서버 페이지에서 만들고, 실행하고, 관리하세요. 베타: 작동 방식이 아직 바뀔 수 있어요.",
+  "servers.fmch.settingHint": "PC가 꺼져 있어도 온라인으로 유지되는 무료 Minecraft 서버예요. 서버 페이지에서 만들고, 실행하고, 관리하세요.",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "FreeMcHosting을 쓰려면 '계정'에서 계정을 추가하세요.",
   "servers.fmch.software": "서버 종류",

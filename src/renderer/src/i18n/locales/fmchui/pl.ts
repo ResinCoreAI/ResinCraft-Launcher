@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Wyszarzone karty i przyciski to funkcje, których FreeMcHosting jeszcze nie udostępnia ResinCraft. Włączą się, gdy to zrobi.",
   "servers.place.addonsHint": "ResinCraft pobiera je i umieszcza w folderze serwera przez ResinCraft Relay, a potem usuwa własną kopię.",
   "servers.place.software": "Oprogramowanie",
-  "servers.place.softwareHint": "Oprogramowanie lub wersję zmienia się na FreeMcHosting.",
+  "servers.place.softwareHint": "Zmień wgrywa na serwer inne oprogramowanie lub inną wersję Minecrafta.",
   "servers.place.change": "Zmień",
   "servers.place.unknown": "FreeMcHosting nie podaje",
   "servers.place.address": "Adres do dołączenia",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "Usunięto {name}",
   "servers.fmch.addons.noVersion": "FreeMcHosting nie podaje jeszcze wersji Minecrafta tego serwera. Uruchom go raz (lub wybierz wersję w Ustawieniach), żeby ResinCraft znalazł pasujące pluginy.",
   "servers.fmch.addons.failed": "Instalacja się nie zakończyła. Spróbuj ponownie.",
-  "servers.place.relayNameYours": "Twoje wolne nazwy:"
+  "servers.place.relayNameYours": "Twoje wolne nazwy:",
+  "servers.place.fmchDefault": "Domyślne FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting uruchamia nowe serwery na Paper. Inne oprogramowanie launcher wgrywa, gdy serwer już powstanie.",
+  "servers.place.versionsFailed": "Nie udało się wczytać wersji.",
+  "servers.place.switchTitle": "Zmień, co działa na {name}",
+  "servers.place.switchNow": "Teraz działa na nim {software} {version}.",
+  "servers.place.switchNote": "Launcher je pobiera i wgrywa w miejsce server.jar. Świat, konfiguracje, mody i pluginy zostają, ale te zrobione pod inne oprogramowanie się nie wczytają. Działający serwer się zrestartuje. Przechodzisz na starszą wersję Minecrafta? Najpierw zrób kopię zapasową.",
+  "servers.place.switchOlder": "{version} jest starsza niż {current}, na której serwer działa teraz. Najpierw zrób kopię zapasową świata: starszy Minecraft może go nie otworzyć.",
+  "servers.place.switch": "Przełącz",
+  "servers.place.switching": "Przełączanie…",
+  "servers.place.switchBusy": "Wgrywanie {software} {version}… Możesz zamknąć to okno, proces będzie trwał dalej.",
+  "servers.fmch.switched": "Na {name} działa teraz {software} {version}",
+  "servers.fmch.switchedRestarted": "Na {name} działa teraz {software} {version}, serwer został zrestartowany",
+  "servers.fmch.switchFailed": "Nie udało się wgrać {software} na {name}: {error}"
 }
 
 export default dict

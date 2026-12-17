@@ -1031,6 +1031,9 @@ pub struct MyName {
     /// Given to this account by the relay's admin.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub assigned: bool,
+    /// Pointed at one of the account's FreeMcHosting servers: doesn't count toward the account's names.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fmch: bool,
 }
 
 /// Where a request for more names stands.

@@ -60,7 +60,7 @@ const dict: ClipsStrings = {
   'clips.trim.working': 'Przycinanie…',
   'clips.trim.done': 'Zapisano przycięty klip',
 
-  'clips.set.lead': 'Nagrywaj gry podczas grania i zapisuj ostatnie chwile skrótem klawiszowym, jak natychmiastową powtórkę. Beta: działanie może się jeszcze zmienić.',
+  'clips.set.lead': 'Nagrywaj gry podczas grania i zapisuj ostatnie chwile skrótem klawiszowym, jak natychmiastową powtórkę.',
   'clips.set.enabled': 'Nagrywaj gry do klipów',
   'clips.set.enabledHint': 'Gdy działa gra uruchomiona z ResinCraft, jej okno i dźwięk są trzymane w krótkim buforze na tym komputerze i usuwane po zakończeniu gry. Wyłączone: nic nie jest nagrywane.',
   'clips.set.key': 'Klawisz zapisu klipu',

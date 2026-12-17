@@ -93,7 +93,7 @@ const dict: FmchMoreStrings = {
   "servers.fmch.openPage": "開啟 FreeMcHosting",
   "servers.fmch.players": "{online}/{max} 名玩家",
   "servers.fmch.preview": "測試版",
-  "servers.fmch.settingHint": "即使你的電腦關機也保持上線的免費 Minecraft 伺服器：在「伺服器」頁面中建立、執行和管理。測試版：運作方式仍可能改變。",
+  "servers.fmch.settingHint": "即使你的電腦關機也保持上線的免費 Minecraft 伺服器：在「伺服器」頁面中建立、執行和管理。",
   "servers.fmch.settingTitle": "FreeMcHosting",
   "servers.fmch.signIn": "請在「帳戶」中新增一個帳戶以使用 FreeMcHosting。",
   "servers.fmch.software": "伺服器類型",

@@ -56,6 +56,8 @@ const WATERDOGPE: &str = "WaterdogPE/WaterdogPE";
 const NUKKIT: &str = "https://repo.opencollab.dev/maven-snapshots/cn/nukkit/nukkit/1.0-SNAPSHOT";
 const GEYSER: &str = "https://download.geysermc.org/v2/projects/geyser";
 const LATEST: &str = "latest";
+/// MCJars: one index of server jars, for software that has no download API of its own here.
+const MCJARS: &str = "https://mcjars.app/api/v2";
 /// Pufferfish's Jenkins: one job per Minecraft series ("Pufferfish-1.21").
 const PUFFERFISH: &str = "https://ci.pufferfish.host";
 const BUNGEECORD: &str = "https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/artifact/bootstrap/target/BungeeCord.jar";
@@ -101,7 +103,7 @@ pub async fn choose_java(meta: &ServerMeta) -> Result<String> {
     }
     let required = match meta.kind {
         ServerKind::Nukkit | ServerKind::Nukkitpm1 | ServerKind::Powernukkitx => PROXY_JAVA,
-        ServerKind::Velocity if meta.mc_version.split('.').next().and_then(|v| v.parse::<u32>().ok()).is_some_and(|major| major >= 4) => VELOCITY_4_JAVA,
+        ServerKind::Velocity | ServerKind::Velocityctd if meta.mc_version.split('.').next().and_then(|v| v.parse::<u32>().ok()).is_some_and(|major| major >= 4) => VELOCITY_4_JAVA,
         k if k.proxy() => PROXY_JAVA,
         ServerKind::Glowstone => GLOWSTONE_JAVA,
         _ => required_java(&meta.mc_version).await?,
@@ -177,6 +179,13 @@ pub async fn software_versions(kind: ServerKind) -> Result<Vec<String>> {
         ServerKind::Pocketmine => release_tags(POCKETMINE, "PocketMine-MP.phar").await?,
         ServerKind::Powernukkitx => release_tags(POWERNUKKITX, "powernukkitx.jar").await?,
         ServerKind::Nukkitpm1 => release_tags(NUKKIT_PM1, "Nukkit-PM1E.jar").await?,
+        // Velocity-CTD's versions are its own, all snapshots.
+        ServerKind::Velocityctd => {
+            let mut v = mcjars_versions(kind).await?;
+            v.sort_by(|a, b| natural_cmp(b, a));
+            return Ok(v);
+        }
+        k if mcjars_type(k).is_some() => mcjars_versions(k).await?,
         _ => return Ok(Vec::new()),
     };
     // Releases only; pre-releases and release candidates are experimental builds.
@@ -346,6 +355,25 @@ pub async fn install(meta: &mut ServerMeta, dir: &Path, task: &Arc<Task>) -> Res
             let build = purpur(&mc, wanted.as_deref(), dir, task).await?;
             (jar("purpur.jar"), Some(build))
         }
+        k @ (ServerKind::Canvas
+        | ServerKind::Divinemc
+        | ServerKind::Leaves
+        | ServerKind::Aspaper
+        | ServerKind::Pluto
+        | ServerKind::Youer
+        | ServerKind::Legacyfabric
+        | ServerKind::Velocityctd
+        | ServerKind::Loohplimbo
+        | ServerKind::Nanolimbo) => {
+            let file = mcjars_file(k);
+            let build = mcjars(k, &mc, wanted.as_deref(), &dir.join(&file), task).await?;
+            match k {
+                ServerKind::Youer => loader = Some(LoaderType::Neoforge),
+                ServerKind::Nanolimbo => nanolimbo_settings(&dir.join(&file), dir).await?,
+                _ => {}
+            }
+            (jar(&file), Some(build))
+        }
         ServerKind::Spigot => {
             let java = choose_java(meta).await?;
             spigot(&mc, dir, &java, "spigot", task).await?;
@@ -387,6 +415,152 @@ pub async fn install(meta: &mut ServerMeta, dir: &Path, task: &Arc<Task>) -> Res
     meta.launch = launch;
     meta.loader = loader;
     meta.loader_version = version;
+    Ok(())
+}
+
+/// Server software that starts from one jar, for hosts that only start `server.jar` (FreeMcHosting, fmch/host.rs).
+pub const ONE_JAR: [ServerKind; 13] = [
+    ServerKind::Paper,
+    ServerKind::Purpur,
+    ServerKind::Folia,
+    ServerKind::Leaf,
+    ServerKind::Pufferfish,
+    ServerKind::Vanilla,
+    ServerKind::Canvas,
+    ServerKind::Divinemc,
+    ServerKind::Leaves,
+    ServerKind::Aspaper,
+    ServerKind::Pluto,
+    ServerKind::Youer,
+    ServerKind::Legacyfabric,
+];
+
+/// Downloads the newest `kind` server for Minecraft `mc` into `dir`: the jar's file name, and the build. Only `ONE_JAR`.
+pub async fn one_jar(kind: ServerKind, mc: &str, dir: &Path, task: &Arc<Task>) -> Result<(String, Option<String>)> {
+    tokio::fs::create_dir_all(dir).await?;
+    match kind {
+        ServerKind::Vanilla => {
+            vanilla_jar(mc, &dir.join("server.jar"), task).await?;
+            Ok(("server.jar".into(), None))
+        }
+        ServerKind::Paper | ServerKind::Folia => {
+            let build = paper_like(kind, mc, None, dir, task).await?;
+            Ok((format!("{}.jar", project_of(kind)), Some(build)))
+        }
+        ServerKind::Purpur => Ok(("purpur.jar".into(), Some(purpur(mc, None, dir, task).await?))),
+        ServerKind::Leaf => Ok(("leaf.jar".into(), Some(leaf(mc, None, dir, task).await?))),
+        ServerKind::Pufferfish => Ok(("pufferfish.jar".into(), Some(pufferfish(mc, dir, task).await?))),
+        k if mcjars_type(k).is_some() => {
+            let file = mcjars_file(k);
+            let build = mcjars(k, mc, None, &dir.join(&file), task).await?;
+            Ok((file, Some(build)))
+        }
+        _ => bail!("{} doesn't start from one jar", kind.label()),
+    }
+}
+
+/// The software installed from MCJars, by MCJars' type id.
+fn mcjars_type(kind: ServerKind) -> Option<&'static str> {
+    Some(match kind {
+        ServerKind::Canvas => "CANVAS",
+        ServerKind::Divinemc => "DIVINEMC",
+        ServerKind::Leaves => "LEAVES",
+        ServerKind::Aspaper => "ASPAPER",
+        ServerKind::Pluto => "PLUTO",
+        ServerKind::Youer => "YOUER",
+        ServerKind::Legacyfabric => "LEGACY_FABRIC",
+        ServerKind::Velocityctd => "VELOCITY_CTD",
+        ServerKind::Loohplimbo => "LOOHP_LIMBO",
+        ServerKind::Nanolimbo => "NANOLIMBO",
+        _ => return None,
+    })
+}
+
+/// The jar's name in the server folder.
+fn mcjars_file(kind: ServerKind) -> String {
+    format!("{}.jar", mcjars_type(kind).unwrap_or("server").to_ascii_lowercase().replace('_', "-"))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct McjarsBuild {
+    #[serde(default)]
+    id: u64,
+    #[serde(default)]
+    build_number: Option<u64>,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    jar_url: Option<String>,
+    #[serde(default)]
+    jar_size: Option<u64>,
+    #[serde(default)]
+    experimental: bool,
+}
+
+impl McjarsBuild {
+    fn number(&self) -> String {
+        self.build_number.map(|n| n.to_string()).unwrap_or_else(|| self.name.trim_start_matches('#').to_string())
+    }
+}
+
+/// The versions MCJars has builds of, for `kind`.
+async fn mcjars_versions(kind: ServerKind) -> Result<Vec<String>> {
+    #[derive(Deserialize)]
+    struct Answer {
+        builds: HashMap<String, serde_json::Value>,
+    }
+    let t = mcjars_type(kind).ok_or_else(|| anyhow!("{} isn't on MCJars", kind.label()))?;
+    Ok(fetch_json::<Answer>(&format!("{MCJARS}/builds/{t}")).await?.builds.into_keys().collect())
+}
+
+/// Downloads `kind` for `mc` from MCJars to `dest`: build `build` when given, else the newest (stable when there is
+/// one). Every MCJars build of the software here is one jar. Returns the build.
+async fn mcjars(kind: ServerKind, mc: &str, build: Option<&str>, dest: &Path, task: &Arc<Task>) -> Result<String> {
+    #[derive(Deserialize)]
+    struct Answer {
+        builds: Vec<McjarsBuild>,
+    }
+    let t = mcjars_type(kind).ok_or_else(|| anyhow!("{} isn't on MCJars", kind.label()))?;
+    task.update(format!("Finding {} for {mc}…", kind.label()), None);
+    let builds = match fetch_json::<Answer>(&format!("{MCJARS}/builds/{t}/{}", enc(mc))).await {
+        Err(e) if matches!(status_of(&e), Some(400 | 404)) => bail!("{} isn't available for {mc}", kind.label()),
+        r => r?.builds,
+    };
+    let pick = match build {
+        Some(b) => builds.iter().find(|x| x.number() == b || x.name == b),
+        None => mcjars_newest(&builds),
+    };
+    let pick = pick.ok_or_else(|| anyhow!("{} has no build for {mc}", kind.label()))?;
+    let url = pick.jar_url.clone().ok_or_else(|| anyhow!("{} build {} has no jar to download", kind.label(), pick.number()))?;
+    let item = DownloadItem::new(url, dest).size(pick.jar_size);
+    download_all(vec![item], 1, task.counter(&format!("Downloading {}", kind.label()))).await?;
+    Ok(pick.number())
+}
+
+/// The newest build with a jar: a stable one when there is one.
+fn mcjars_newest(builds: &[McjarsBuild]) -> Option<&McjarsBuild> {
+    let newest = |stable: bool| builds.iter().filter(|b| b.jar_url.is_some() && (!stable || !b.experimental)).max_by_key(|b| (b.build_number.unwrap_or(0), b.id));
+    newest(true).or_else(|| newest(false))
+}
+
+/// NanoLimbo's settings.yml, from its jar (it only writes one on first start, listening on localhost): the port is then
+/// set like other software's (runtime.rs).
+async fn nanolimbo_settings(jar: &Path, dir: &Path) -> Result<()> {
+    let dest = dir.join("settings.yml");
+    if tokio::fs::try_exists(&dest).await.unwrap_or(false) {
+        return Ok(());
+    }
+    let jar = jar.to_path_buf();
+    let text = tokio::task::spawn_blocking(move || -> Result<String> {
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&jar)?)?;
+        let mut f = zip.by_name("settings.yml")?;
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut f, &mut s)?;
+        Ok(s)
+    })
+    .await??;
+    tokio::fs::write(dest, text).await?;
     Ok(())
 }
 
@@ -1619,6 +1793,21 @@ pub fn describe(meta: &ServerMeta) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mcjars_picks_the_newest_stable_build_with_a_jar() {
+        let b = |id: u64, n: u64, jar: bool, exp: bool| McjarsBuild { id, build_number: Some(n), name: format!("#{n}"), jar_url: jar.then(|| format!("https://x/{n}.jar")), jar_size: Some(1), experimental: exp };
+        let builds = vec![b(1, 3, true, false), b(2, 476, true, false), b(3, 500, true, true), b(4, 600, false, false)];
+        assert_eq!(mcjars_newest(&builds).map(|x| x.number()), Some("476".into()));
+        assert_eq!(mcjars_newest(&[b(1, 9, true, true)]).map(|x| x.number()), Some("9".into()));
+        assert!(mcjars_newest(&[b(1, 9, false, false)]).is_none());
+        assert_eq!(mcjars_type(ServerKind::Legacyfabric), Some("LEGACY_FABRIC"));
+        assert_eq!(mcjars_file(ServerKind::Velocityctd), "velocity-ctd.jar");
+        assert!(mcjars_type(ServerKind::Paper).is_none());
+        for k in ONE_JAR {
+            assert!(k == ServerKind::Vanilla || k.bukkit() || k.modded(), "{k:?}");
+        }
+    }
 
     #[test]
     fn forge_server_files_go_where_the_installer_looks() {

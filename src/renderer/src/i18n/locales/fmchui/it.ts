@@ -56,7 +56,7 @@ const dict: FmchUiStrings = {
   "servers.place.notYetTabs": "Le schede e i pulsanti in grigio sono quelli che FreeMcHosting non offre ancora a ResinCraft. Si attivano quando lo farà.",
   "servers.place.addonsHint": "ResinCraft li scarica e li mette nella cartella del server tramite ResinCraft Relay, poi elimina la propria copia.",
   "servers.place.software": "Software",
-  "servers.place.softwareHint": "Software e versione si cambiano su FreeMcHosting.",
+  "servers.place.softwareHint": "Cambia mette un altro software o un’altra versione di Minecraft sul server.",
   "servers.place.change": "Cambia",
   "servers.place.unknown": "FreeMcHosting non lo indica",
   "servers.place.address": "Indirizzo per entrare",
@@ -88,7 +88,20 @@ const dict: FmchUiStrings = {
   "servers.fmch.addons.removed": "{name} è stato rimosso",
   "servers.fmch.addons.noVersion": "FreeMcHosting non indica ancora la versione di Minecraft di questo server. Avvialo una volta (o scegli la versione in Impostazioni) così ResinCraft trova i plugin adatti.",
   "servers.fmch.addons.failed": "L'installazione non è terminata. Riprova.",
-  "servers.place.relayNameYours": "I tuoi nomi liberi:"
+  "servers.place.relayNameYours": "I tuoi nomi liberi:",
+  "servers.place.fmchDefault": "Predefinito di FreeMcHosting",
+  "servers.place.fmchSoftwareHint": "FreeMcHosting avvia i nuovi server con Paper. Per un altro software, il launcher lo installa appena il server è creato.",
+  "servers.place.versionsFailed": "Impossibile caricare le versioni.",
+  "servers.place.switchTitle": "Cambia cosa fa girare {name}",
+  "servers.place.switchNow": "Ora fa girare {software} {version}.",
+  "servers.place.switchNote": "Il launcher lo scarica e lo mette al posto di server.jar. Mondo, configurazioni, mod e plugin restano, ma quelli fatti per un altro software non verranno caricati. Un server acceso si riavvia. Passi a una versione di Minecraft più vecchia? Fai prima un backup.",
+  "servers.place.switchOlder": "{version} è più vecchia di {current}, che il server fa girare ora. Fai prima il backup del mondo: un Minecraft più vecchio potrebbe non aprirlo.",
+  "servers.place.switch": "Cambia",
+  "servers.place.switching": "Cambio in corso…",
+  "servers.place.switchBusy": "Installazione di {software} {version}… Puoi chiudere questa finestra, continua lo stesso.",
+  "servers.fmch.switched": "{name} ora fa girare {software} {version}",
+  "servers.fmch.switchedRestarted": "{name} ora fa girare {software} {version} ed è stato riavviato",
+  "servers.fmch.switchFailed": "Impossibile mettere {software} su {name}: {error}"
 }
 
 export default dict
