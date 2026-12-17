@@ -16,6 +16,7 @@
 
 pub mod app_cmds;
 pub mod chat;
+pub mod client;
 pub mod clips;
 pub mod content;
 pub mod core;

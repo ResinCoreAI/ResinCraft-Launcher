@@ -200,6 +200,17 @@ impl RelayClient {
     pub async fn clear_relay_name(&self, id: &str) -> FmchResult<Value> {
         call("DELETE", &format!("servers/{id}/relay-name"), None).await
     }
+
+    /// Who may start the server by joining it through its relay name while it's asleep (relay 2.1.5): "off",
+    /// "friends" (the owner's friends and the server's whitelist) or "anyone". Each start uses the owner's credits.
+    pub async fn set_wake(&self, id: &str, who: &str) -> FmchResult<Value> {
+        call("PUT", &format!("servers/{id}/wake"), Some(json!({ "who": who }))).await
+    }
+
+    /// `{state}` of the FMCH server behind a relay name: "asleep", "starting", "online" or "unknown" (relay 2.1.5).
+    pub async fn wake_status(&self, address: &str) -> FmchResult<Value> {
+        call("GET", &format!("wake-status?address={}", urlencoding::encode(address)), None).await
+    }
 }
 
 impl FmchClient for RelayClient {

@@ -21,6 +21,8 @@ import devmods from './devmods/es'
 import gamelib from './gamelib/es'
 import capes from './capes/es'
 import tiktok from './tiktok/es'
+import together from './together/es'
+import client from './client/es'
 import fmchmore from './fmchmore/es'
 
 const dict: Dict = {
@@ -66,6 +68,10 @@ const dict: Dict = {
   ...capes,
   // TikTok LIVE and TikTok actions (./tiktok).
   ...tiktok,
+  // Wake on join and Host this instance (./together).
+  ...together,
+  // ResinCraft Client (./client).
+  ...client,
   ...fmchmore,
   // common
   'common.cancel': 'Cancelar',

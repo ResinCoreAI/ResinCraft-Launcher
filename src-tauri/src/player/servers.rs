@@ -226,7 +226,12 @@ fn strip_codes(s: &str) -> String {
     RE.get_or_init(|| Regex::new("§.").unwrap()).replace_all(s, "").into_owned()
 }
 
-fn varint(n: i32, out: &mut Vec<u8>) {
+/// A chat component (a disconnect reason, a MOTD) as plain text.
+pub(crate) fn chat_text(chat: &Value) -> String {
+    strip_codes(&chat_to_legacy(chat, &Style::default()))
+}
+
+pub(crate) fn varint(n: i32, out: &mut Vec<u8>) {
     let mut v = n as u32;
     loop {
         let mut b = (v & 0x7f) as u8;
@@ -241,7 +246,7 @@ fn varint(n: i32, out: &mut Vec<u8>) {
     }
 }
 
-fn packet(id: i32, body: &[u8]) -> Vec<u8> {
+pub(crate) fn packet(id: i32, body: &[u8]) -> Vec<u8> {
     let mut inner = Vec::new();
     varint(id, &mut inner);
     inner.extend_from_slice(body);
@@ -251,13 +256,13 @@ fn packet(id: i32, body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn mc_string(s: &str, out: &mut Vec<u8>) {
+pub(crate) fn mc_string(s: &str, out: &mut Vec<u8>) {
     varint(s.len() as i32, out);
     out.extend_from_slice(s.as_bytes());
 }
 
 /// Reads a varint at `pos`: Ok(None) if the buffer doesn't hold all of it yet.
-fn read_varint(buf: &[u8], pos: usize) -> Result<Option<(i32, usize)>> {
+pub(crate) fn read_varint(buf: &[u8], pos: usize) -> Result<Option<(i32, usize)>> {
     let mut value: u32 = 0;
     for i in 0..5 {
         let Some(&b) = buf.get(pos + i) else { return Ok(None) };
@@ -270,7 +275,7 @@ fn read_varint(buf: &[u8], pos: usize) -> Result<Option<(i32, usize)>> {
 }
 
 /// Splits "host", "host:port", "[v6]:port" into parts; port is None when not given.
-fn parse_address(address: &str) -> Result<(String, Option<u16>)> {
+pub(crate) fn parse_address(address: &str) -> Result<(String, Option<u16>)> {
     static V6: OnceLock<Regex> = OnceLock::new();
     static HP: OnceLock<Regex> = OnceLock::new();
     let a = address.trim();

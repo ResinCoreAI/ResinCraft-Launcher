@@ -706,7 +706,7 @@ async fn fill_ftb(dir: &Path, v: &FtbVersion, task: &Arc<Task>) -> Result<Vec<Pe
 
 // ---------- Instance ----------
 
-async fn fill_instance(dir: &Path, inst: &Instance, task: &Arc<Task>) -> Result<Vec<String>> {
+pub(crate) async fn fill_instance(dir: &Path, inst: &Instance, task: &Arc<Task>) -> Result<Vec<String>> {
     task.update("Copying mods and configs…", None);
     let src = paths::game_dir(&inst.id);
     let (src2, dir2) = (src.clone(), dir.to_path_buf());

@@ -709,7 +709,8 @@ export interface FmchDraft {
 }
 
 /** The Create window's FreeMcHosting part: linking first if needed, then FMCH's options, the balance and the price. */
-export function FmchCreatePanel({ onDraft }: { onDraft: (d: FmchDraft) => void }) {
+/** `defaultName`/`hosting`: Host this instance, which uploads the instance's own server jar (no note that FMCH picks one). */
+export function FmchCreatePanel({ onDraft, defaultName = '', hosting = false }: { onDraft: (d: FmchDraft) => void; defaultName?: string; hosting?: boolean }) {
   const f = useFmch()
   const link = useFmchLink()
 
@@ -747,13 +748,13 @@ export function FmchCreatePanel({ onDraft }: { onDraft: (d: FmchDraft) => void }
       </div>
     )
   if (f.ready !== 'ready') return null
-  return <FmchForm onDraft={onDraft} />
+  return <FmchForm onDraft={onDraft} defaultName={defaultName} hosting={hosting} />
 }
 
-function FmchForm({ onDraft }: { onDraft: (d: FmchDraft) => void }) {
+function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d: FmchDraft) => void; defaultName?: string; hosting?: boolean }) {
   const f = useFmch()
   const earn = useFmchEarn()
-  const [name, setName] = useState('')
+  const [name, setName] = useState(defaultName.slice(0, 32))
   const [pool, setPool] = useState('free')
   /** FMCH's choices; null: they couldn't be read (FMCH's example values then); undefined: still loading. */
   const [options, setOptions] = useState<FmchCreateOptions | null>()
@@ -843,10 +844,12 @@ function FmchForm({ onDraft }: { onDraft: (d: FmchDraft) => void }) {
           <span className="hint">{t('servers.place.resHint')}</span>
         </div>
       </div>
-      <div className="callout fmch-soft-note">
-        <Cloud />
-        <span>{t('servers.place.fmchSoftware')}</span>
-      </div>
+      {!hosting && (
+        <div className="callout fmch-soft-note">
+          <Cloud />
+          <span>{t('servers.place.fmchSoftware')}</span>
+        </div>
+      )}
       <div className="fmch-res-grid fmch-place">
         <div className="field">
           <label htmlFor="fmch-name">{t('servers.fmch.name')}</label>

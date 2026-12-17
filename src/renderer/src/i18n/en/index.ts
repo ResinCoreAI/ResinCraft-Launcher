@@ -53,6 +53,8 @@ import safety from './safety'
 import gamelib from './gamelib'
 import capes from './capes'
 import tiktok from './tiktok'
+import together from './together'
+import client from './client'
 
 const en = {
   ...common,
@@ -107,6 +109,8 @@ const en = {
   ...gamelib,
   ...capes,
   ...tiktok,
+  ...together,
+  ...client,
   ...engine
 }
 export default en

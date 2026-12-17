@@ -1206,6 +1206,10 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     if let Some((text, warn)) = crate::content::cosmetics::before_launch(&inst).await {
         push(LogLine { text, level: if warn { "warn" } else { "info" } });
     }
+    // ResinCraft Client: Resin HUD and Resin Tweaks with the Client page's settings, unless it's off (client/).
+    for (text, warn) in crate::client::before_launch(&inst).await {
+        push(LogLine { text, level: if warn { "warn" } else { "info" } });
+    }
     // VR mode (Settings → Game): VR follows the headset, added or turned on while a VR runtime runs, off without one.
     // Without it, only one VR mod stays on (a Vivecraft the player added, or the one picked in Instance → Settings).
     if !vanilla_vr {
@@ -1540,6 +1544,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         }
         // What the player changed in the game's settings goes to the other instances (once the last run closed).
         if !running_instances().contains(&id) {
+            // What was changed in Resin HUD or Resin Tweaks in game goes to the Client page's settings.
+            crate::client::after_exit(&id).await;
             match crate::player::settingsync::after_exit(&id).await {
                 Ok(0) => {}
                 Ok(n) => push(LogLine { text: format!("{n} changed game settings were shared with the other instances"), level: "info" }),

@@ -145,6 +145,8 @@ pub async fn launch_then(id: &str, account: Option<&str>, target: Option<launch:
     crate::core::automemory::before_launch(id).await?;
     let settings = settings::get().await;
     let auth = crate::player::accounts::launch_auth_for(account).await?;
+    // A sleeping FreeMcHosting server behind a ResinCraft address: woken and waited for, so the join works first time.
+    crate::fmch::wake::before_join(id, target.as_ref(), &auth.username, &auth.uuid).await?;
     let mode = settings.on_launch.clone();
     let exit_mode = mode.clone();
     let closing_mode = mode.clone();

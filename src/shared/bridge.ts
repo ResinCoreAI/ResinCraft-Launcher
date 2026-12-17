@@ -563,6 +563,10 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       onStatus: on('clipsStatus'),
       onSettings: on('clipsSettings')
     },
+    client: {
+      get: fn('client:get'),
+      set: fn('client:set')
+    },
     fmch: {
       status: fn('fmch:status'),
       createAccount: fn('fmch:createAccount'),
@@ -592,6 +596,9 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       relayName: fn('fmch:relayName'),
       setRelayName: fn('fmch:setRelayName'),
       clearRelayName: fn('fmch:clearRelayName'),
+      setWake: fn('fmch:setWake'),
+      host: fn('fmch:host'),
+      hostedFrom: fn('fmch:hostedFrom'),
       addons: fn('fmch:addons'),
       addonSearch: fn('fmch:addonSearch'),
       plan: fn('fmch:plan'),

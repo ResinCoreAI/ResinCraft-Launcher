@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Compass,
+  Gauge,
   Home as HomeIcon,
   Layers,
   Mail,
@@ -72,6 +73,7 @@ import './resin-credit.css'
 import { decideWelcome, useWelcome } from './welcomeState'
 import { ResinLinkWatch } from './components/ResinAccounts'
 import { SendToChatHost } from './components/chat/SendToChat'
+import { HostInviteHost } from './components/HostInvite'
 import { Snow } from './components/Snow'
 import { plainEmoji } from './components/chat/chatEmoji'
 import { playSound } from './sounds'
@@ -112,6 +114,7 @@ const Admin = lazy(() => import('./pages/Admin'))
 const Inbox = page(() => import('./pages/Inbox'))
 // Clips (beta): only once it's turned on in Settings.
 const Clips = lazy(() => import('./pages/Clips'))
+const Client = lazy(() => import('./pages/Client'))
 // Only a brand-new launcher (or Settings → About) ever shows it.
 const Welcome = lazy(() => import('./components/Welcome'))
 
@@ -140,6 +143,9 @@ const NAV: { page: Route['page']; label: Key; icon: ReactNode; group: 'play' | '
   { page: 'bedrock', label: 'nav.bedrock', icon: <Smartphone />, group: 'play' },
   // Clips (beta): shown while it's on in Settings (or open).
   { page: 'clips', label: 'clips.nav', icon: <Clapperboard />, group: 'play' },
+  // ResinCraft Client: Resin HUD and Resin Tweaks for every game (pages/Client.tsx). Last of its group, so the
+  // other pages keep their Ctrl+number.
+  { page: 'client', label: 'client.nav', icon: <Gauge />, group: 'play' },
   // Horizon's own launcher (pages/Horizon.tsx) is hidden: Horizon instances and servers don't need it.
   { page: 'discover', label: 'nav.discover', icon: <Compass />, group: 'get' },
   { page: 'servers', label: 'servers.nav', icon: <Server />, group: 'get' },
@@ -393,6 +399,7 @@ export default function App() {
             {route.page === 'status' && <Status />}
             {route.page === 'inbox' && <Inbox />}
             {route.page === 'clips' && <Clips open={route.open} />}
+            {route.page === 'client' && <Client />}
             {route.page === 'servers' && <Servers key={`${route.id ?? ''}${route.fromInstance ?? ''}`} id={route.id} fromInstance={route.fromInstance} />}
           </Suspense>
           </ErrorBoundary>
@@ -406,6 +413,7 @@ export default function App() {
       )}
       {newInstanceOpen && <NewInstanceModal onClose={() => setNewInstanceOpen(false)} />}
       <SendToChatHost />
+      <HostInviteHost />
       {bigScreen && (
         <Suspense fallback={null}>
           <BigScreen pages={nav.filter((n) => n.page !== 'home' && n.page !== 'library').map((n) => ({ page: n.page, label: t(n.label), icon: n.icon }))} />

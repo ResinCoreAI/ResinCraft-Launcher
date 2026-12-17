@@ -222,6 +222,9 @@ pub struct Instance {
     /// Resin Cosmetics, our mod that shows custom capes (content/cosmetics.rs): None is on, false keeps it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resin_cosmetics: Option<bool>,
+    /// ResinCraft Client (client/): Resin HUD and Resin Tweaks in this game. None is on, false keeps them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resin_client: Option<bool>,
     /// Safety Mode's sandbox (game/sandbox) for this instance; None follows Settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox: Option<bool>,

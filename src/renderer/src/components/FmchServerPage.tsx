@@ -5,7 +5,7 @@
 // the server and the Danger zone's Delete (only servers made in ResinCraft).
 import { useEffect, useState, type ReactNode } from 'react'
 import { CircleCheck, CircleX, Cloud, Coins, Copy, ExternalLink, FolderTree, Loader2, MoreHorizontal, Plus, Puzzle, RefreshCw, Search, Server, Settings2, SlidersHorizontal, Terminal, Trash2, Users } from 'lucide-react'
-import type { FmchAddon, FmchRelayName, FmchServer } from '@shared/types'
+import type { FmchAddon, FmchRelayName, FmchServer, FmchWake } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { t } from '../i18n'
@@ -295,6 +295,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
             </>,
             s.software && s.minecraftVersion ? t('servers.place.softwareHint') : t('servers.place.softwarePickHint')
           )}
+          <HostedSync s={s} />
           {row(t('servers.fmch.pool'), <span className="fmch-value">{fmchPool(s.tier)}</span>)}
           {row(t('servers.fmch.memory'), <span className="fmch-value mono">{known(s.memoryMb != null ? fmtMb(s.memoryMb) : null)}</span>)}
           {row(t('servers.fmch.disk'), <span className="fmch-value mono">{known(s.diskMb != null ? fmtMb(s.diskMb) : null)}</span>)}
@@ -372,6 +373,52 @@ function SettingsTab({ s }: { s: FmchServer }) {
 /** FMCH doesn't say what the server runs and its files didn't tell: the player picks it (kept on this PC, remote.rs). */
 const SOFTWARE = ['paper', 'purpur', 'fabric', 'forge', 'neoforge', 'quilt', 'spigot', 'vanilla']
 const softwareName = (v: string) => ({ neoforge: 'NeoForge' } as Record<string, string>)[v] ?? v[0].toUpperCase() + v.slice(1)
+
+/** A server made with Host this instance: which instance, and Sync (its files uploaded again, see fmch/host.rs). */
+function HostedSync({ s }: { s: FmchServer }) {
+  const { instances, toast, go } = useStore()
+  const [from, setFrom] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    api.fmch.hostedFrom(s.id).then(
+      (r) => live && setFrom(r.instanceId),
+      () => live && setFrom(null)
+    )
+    return () => {
+      live = false
+    }
+  }, [s.id])
+  const inst = instances.find((i) => i.id === from)
+  if (!inst) return null
+  const sync = async () => {
+    setBusy(true)
+    try {
+      await api.fmch.host(s.id, inst.id)
+      toast(t('together.sync.done', { name: s.name }), 'success')
+    } catch (e) {
+      toast(t('together.host.failed', { name: s.name, error: fmchMessage(e) }), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="setting">
+      <div className="text">
+        <b>{t('together.sync.from')}</b>
+        <span>{t('together.sync.hint')}</span>
+      </div>
+      <div className="control">
+        <button className="btn sm ghost" onClick={() => go({ page: 'instance', id: inst.id })}>
+          {inst.name}
+        </button>
+        <button className="btn sm" disabled={busy} onClick={() => void sync()}>
+          {busy ? <Loader2 className="spin" /> : <RefreshCw />} {t('together.sync.button')}
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function SoftwarePick({ s, onSaved }: { s: FmchServer; onSaved: () => void }) {
   const { toast } = useStore()
@@ -453,17 +500,20 @@ function RelayNamePick({ s }: { s: FmchServer }) {
       {!cur ? (
         <Loader2 className="spin" />
       ) : cur.name && !editing ? (
-        <div className="row wrap">
-          <button className="btn sm fmch-address-btn" title={t('common.copy')} onClick={() => void copy(address)}>
-            <span className="mono">{address}</span> <Copy />
-          </button>
-          <button className="btn sm" disabled={busy} onClick={() => (setTyped(cur.name ?? ''), setEditing(true))}>
-            {t('servers.place.change')}
-          </button>
-          <button className="btn sm ghost danger" disabled={busy} onClick={() => void act(() => api.fmch.clearRelayName(s.id), () => t('servers.place.relayNameRemoved', { address }))}>
-            {busy ? <Loader2 className="spin" /> : null} {t('common.remove')}
-          </button>
-        </div>
+        <>
+          <div className="row wrap">
+            <button className="btn sm fmch-address-btn" title={t('common.copy')} onClick={() => void copy(address)}>
+              <span className="mono">{address}</span> <Copy />
+            </button>
+            <button className="btn sm" disabled={busy} onClick={() => (setTyped(cur.name ?? ''), setEditing(true))}>
+              {t('servers.place.change')}
+            </button>
+            <button className="btn sm ghost danger" disabled={busy} onClick={() => void act(() => api.fmch.clearRelayName(s.id), () => t('servers.place.relayNameRemoved', { address }))}>
+              {busy ? <Loader2 className="spin" /> : null} {t('common.remove')}
+            </button>
+          </div>
+          {cur.wake && <WakePick s={s} address={address} wake={cur.wake} onChange={(w) => setCur((c) => (c ? { ...c, wake: w } : c))} />}
+        </>
       ) : (
         <>
           <div className="row wrap">
@@ -510,6 +560,48 @@ function RelayNamePick({ s }: { s: FmchServer }) {
           )}
         </>
       )}
+    </div>
+  )
+}
+
+const WAKES: FmchWake[] = ['off', 'friends', 'anyone']
+
+/** Wake on join (relay 2.1.5): who may start the server by joining it through its ResinCraft address while it's asleep.
+ * The relay knocks it awake; each start uses the owner's FMCH credits, so the hint shows the balance. Shown only once
+ * the relay says the server has a name and knows the setting. */
+function WakePick({ s, address, wake, onChange }: { s: FmchServer; address: string; wake: FmchWake; onChange: (w: FmchWake) => void }) {
+  const { toast } = useStore()
+  const { credits } = useFmch()
+  const [busy, setBusy] = useState<FmchWake | null>(null)
+  const pick = async (who: FmchWake) => {
+    if (who === wake || busy) return
+    setBusy(who)
+    try {
+      const r = await api.fmch.setWake(s.id, who)
+      onChange(r.wake)
+      toast(t(`together.wake.set.${r.wake}`, { address }), 'success')
+    } catch (e) {
+      toast(fmchMessage(e), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div className="fmch-wake">
+      <div className="text">
+        <b>{t('together.wake.title')}</b>
+        <span>
+          {t('together.wake.hint', { address })}
+          {credits && ` ${t('together.wake.credits', { credits: fmtCredits(credits.balance) })}`}
+        </span>
+      </div>
+      <div className="segmented" role="radiogroup" aria-label={t('together.wake.title')}>
+        {WAKES.map((w) => (
+          <button key={w} role="radio" aria-checked={wake === w} className={wake === w ? 'on' : ''} disabled={!!busy} onClick={() => void pick(w)}>
+            {busy === w && <Loader2 className="spin" />} {t(`together.wake.${w}`)}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

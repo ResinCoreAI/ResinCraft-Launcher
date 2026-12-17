@@ -1,0 +1,394 @@
+/* The Client page (pages/Client.tsx): ResinCraft Client's switch, its modules and the HUD layout editor. */
+
+.client-master {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  margin-bottom: 16px;
+}
+.client-master b {
+  display: block;
+  font-size: 15px;
+}
+.client-master span {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.client-master-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-faint);
+  flex: none;
+}
+.client-master.on .client-master-ico {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.client-views {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.client-views .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.client-off .client-body {
+  opacity: 0.55;
+}
+
+/* ---------- Modules ---------- */
+
+.client-bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.client-bar .search {
+  min-width: 220px;
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+.client-cats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.client-cats .chip,
+.client-el-list .chip {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+}
+.client-cats .chip:hover,
+.client-el-list .chip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.client-cats .chip.on,
+.client-el-list .chip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.client-el-list .chip.off {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.client-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.client-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease;
+}
+.client-card.on {
+  border-color: var(--border-strong);
+}
+.client-card.open {
+  grid-row: span 2;
+}
+.client-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.client-card-head b {
+  display: block;
+  font-size: 14px;
+}
+.client-card-cat {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.client-card-desc {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.client-card-foot {
+  display: flex;
+  gap: 4px;
+  margin: 2px -6px -4px;
+}
+.client-drawer {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.client-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.client-opt.col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.client-opt .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.client-opt input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.client-num {
+  width: 84px;
+  padding: 4px 8px;
+  text-align: right;
+}
+.client-reset {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.client-color {
+  width: 36px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+/* ---------- HUD layout ---------- */
+
+.client-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .client-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.client-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* The game's screen: a plain evening sky over the ground, so the HUD reads as it would over the world. */
+.client-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background:
+    linear-gradient(180deg, #2b4a73 0%, #5b7fa6 52%, #7c9b6a 52.2%, #4f6b40 70%, #3a4f2f 100%);
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.client-stage:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.client-guides span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+.client-guides span.h {
+  left: 0 !important;
+  right: 0;
+  bottom: auto;
+  width: auto;
+  height: 0;
+  border-left: none;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.client-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.85)) center / 2px 100% no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.85)) center / 100% 2px no-repeat;
+}
+.client-hotbar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 2%;
+  padding: 0.6%;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+.client-hotbar span {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.client-hotbar span.on {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+.client-el {
+  position: absolute;
+  cursor: grab;
+  outline: 1px dashed transparent;
+  outline-offset: 1px;
+}
+.client-el:hover {
+  outline-color: rgba(255, 255, 255, 0.45);
+}
+.client-el.sel {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.client-el.dragging {
+  cursor: grabbing;
+  z-index: 3;
+}
+.client-el-in {
+  transform-origin: top left;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 8px;
+  line-height: 10px;
+  padding: 1.5px 2px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+.client-el-in.shadow {
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+}
+.client-lines.armor > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+}
+.client-item {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #9fb7c9, #5d7486);
+  flex: none;
+}
+.client-keys {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.client-keys > div {
+  display: flex;
+  gap: 2px;
+}
+.client-key {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 7px;
+}
+.client-keys .mouse .client-key {
+  width: 27px;
+  height: 14px;
+}
+.client-key.wide {
+  width: 58px;
+  height: 8px;
+}
+
+.client-el-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.client-side {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: sticky;
+  top: 12px;
+}
+.client-side .hint {
+  margin: 0 0 6px;
+}
+.client-side-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+.client-side-head b {
+  font-size: 14px;
+}
+.client-side-foot {
+  margin-top: 8px;
+  gap: 8px;
+}
+.client-anchors {
+  display: grid;
+  grid-template-columns: repeat(3, 26px);
+  gap: 4px;
+}
+.client-anchors button {
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  cursor: pointer;
+  padding: 0;
+}
+.client-anchors button:hover {
+  border-color: var(--text-faint);
+}
+.client-anchors button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}

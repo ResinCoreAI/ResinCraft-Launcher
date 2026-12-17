@@ -1240,7 +1240,7 @@ async fn spigot(mc: &str, dir: &Path, java: &str, what: &str, task: &Arc<Task>) 
 }
 
 /// Fabric's server launcher (it fetches its libraries on first start) plus the vanilla server.jar it wraps.
-async fn fabric(mc: &str, loader: &str, dir: &Path, task: &Arc<Task>) -> Result<()> {
+pub(crate) async fn fabric(mc: &str, loader: &str, dir: &Path, task: &Arc<Task>) -> Result<()> {
     #[derive(Deserialize)]
     struct Installer {
         version: String,

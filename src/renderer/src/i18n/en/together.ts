@@ -1,0 +1,47 @@
+// Strings for this area of the UI (see ../index.tsx for the format).
+// Playing together on your own servers: Wake on join for FreeMcHosting servers (FmchServerPage.tsx WakePick, the
+// engine's src-tauri/src/fmch/wake.rs) and Host this instance (InstancePage.tsx, NewServerModal.tsx).
+export default {
+  'together.wake.title': 'Wake on join',
+  'together.wake.hint': 'While the server is asleep, players who join through {address} start it. Players who join from ResinCraft get in as soon as it’s up; others are asked to join again in about a minute. Each start uses your FreeMcHosting credits.',
+  'together.wake.credits': 'You have {credits} credits.',
+  'together.wake.off': 'Off',
+  'together.wake.friends': 'Friends and whitelist',
+  'together.wake.anyone': 'Anyone',
+  'together.wake.set.off': 'Nobody can wake {address} by joining it now',
+  'together.wake.set.friends': 'Your friends and whitelisted players can now wake {address} by joining it',
+  'together.wake.set.anyone': 'Anyone can now wake {address} by joining it',
+
+  'together.host.button': 'Host',
+  'together.host.buttonHint': 'Host this instance as a server, on this PC or on FreeMcHosting',
+  'together.host.create': 'Make and upload',
+  'together.host.fmchHint': '{name}’s mods and configs are uploaded once the server is made. Mods that only run in the game window are left out.',
+  'together.host.fmchNo': 'FreeMcHosting can only run vanilla and Fabric servers made from an instance. Host {name} on this PC instead.',
+  'together.host.onPc': 'On this PC',
+  'together.host.uploaded': 'The files are on {name} now',
+  'together.host.failed': 'Couldn’t upload the files to {name}: {error}',
+  'together.host.ready': '{name} is ready',
+  'together.host.openServer': 'Open the server',
+  'together.host.sendTitle': 'Send friends the instance',
+  'together.host.sendHint': 'Send it in chat: it goes into their library with the same mods, so they can join right away.',
+  'together.host.send': 'Send {name}',
+  'together.host.addressTitle': 'Give them the address',
+  'together.host.addressFmch': 'Pick a ResinCraft address on the server’s page. Friends join with it, and joining it starts the server while it’s asleep.',
+  'together.host.addressPc': 'Start the server: its page shows the address friends join with.',
+  'together.sync.from': 'Made from',
+  'together.sync.hint': 'Sync uploads the instance’s mods and configs again, and takes out mods it no longer has. Restart the server to use them.',
+  'together.sync.button': 'Sync',
+  'together.sync.done': '{name} is in sync with its instance',
+  'together.host.droppedHint': 'They only run in the game window. Friends keep them in the instance you send.',
+
+  'engine.fmch.wake.title': 'Starting {address}',
+  'engine.fmch.wake.knocking': 'Asking the server to start…',
+  'engine.fmch.wake.starting': 'The server is starting… {secs} s',
+  'engine.fmch.wake.said': 'The server didn’t start: {reason}',
+  'engine.fmch.host.title': 'Hosting {name} on FreeMcHosting',
+  'engine.fmch.host.building': 'Building the server files…',
+  'engine.fmch.host.uploading': 'Uploading {file}',
+  'engine.fmch.host.tooBig': '{file} is too big to upload to FreeMcHosting.',
+  'engine.fmch.host.unsupported': 'FreeMcHosting can only run vanilla and Fabric servers made from an instance. Host this {loader} instance on this PC instead.',
+  'engine.fmch.wake.notStarted': 'The server didn’t start. Its owner may not let you wake it, or is out of FreeMcHosting credits.'
+}

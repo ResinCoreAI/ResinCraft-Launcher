@@ -18,6 +18,8 @@ pub mod client;
 pub mod mock;
 pub mod relay;
 pub mod remote;
+pub mod host;
+pub mod wake;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, OnceLock};
@@ -487,6 +489,24 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
             done()
         }
         // A ResinCraft Relay name for the server: players who join it are sent straight to the server's FMCH address.
+        // The instance a server was hosted from (Sync uploads it again with `fmch:host`), or null.
+        "fmch:hostedFrom" => {
+            let id: String = args.get(0)?;
+            json(jv!({ "instanceId": host::hosted_from(&id).await }))
+        }
+        // Host this instance: its server files built here and uploaded to FMCH server `id` (host.rs). Waits until done.
+        "fmch:host" => {
+            let (owner, tok) = token(mode).await?;
+            let id: String = args.get(0)?;
+            let instance: String = args.get(1)?;
+            match host::host(c, &tok, &id, &instance).await {
+                Ok(h) => json(h),
+                Err(e) => match host::fmch_error(e) {
+                    Ok(fe) => Err(fail(&owner, fe).await),
+                    Err(e) => Err(e),
+                },
+            }
+        }
         "fmch:relayName" | "fmch:setRelayName" | "fmch:clearRelayName" if mode == Mode::Relay => {
             let (owner, _) = token(mode).await?;
             let id: String = args.get(0)?;
@@ -499,11 +519,29 @@ async fn run<C: FmchClient>(c: &C, mode: Mode, channel: &str, args: Args) -> Res
                 _ => RelayClient.clear_relay_name(&id).await,
             };
             match r {
-                Ok(v) => json(jv!({ "name": v.get("name").cloned().unwrap_or(Value::Null), "address": v.get("address").cloned().unwrap_or(Value::Null), "baseDomain": v.get("baseDomain").cloned().unwrap_or(Value::Null) })),
+                // `wake` only from relay 2.1.5 on (who may start the server by joining it); the UI hides it without.
+                Ok(v) => json(jv!({ "name": v.get("name").cloned().unwrap_or(Value::Null), "address": v.get("address").cloned().unwrap_or(Value::Null), "baseDomain": v.get("baseDomain").cloned().unwrap_or(Value::Null), "wake": v.get("wake").cloned().unwrap_or(Value::Null) })),
                 Err(e) => Err(fail(&owner, e).await),
             }
         }
         "fmch:relayName" | "fmch:setRelayName" | "fmch:clearRelayName" => json(jv!({ "name": Value::Null })),
+        // Who may start the server by joining it through its relay name while it's asleep (wake.rs): off, friends
+        // (and the whitelist) or anyone. Each start uses the owner's FMCH credits.
+        "fmch:setWake" => {
+            let id: String = args.get(0)?;
+            let who: String = args.get(1)?;
+            if !matches!(who.as_str(), "off" | "friends" | "anyone") {
+                bail!("Unknown wake setting: {who}");
+            }
+            if mode != Mode::Relay {
+                return json(jv!({ "wake": who }));
+            }
+            let (owner, _) = token(mode).await?;
+            match RelayClient.set_wake(&id, &who).await {
+                Ok(v) => json(jv!({ "wake": v.get("wake").cloned().unwrap_or_else(|| jv!(who)) })),
+                Err(e) => Err(fail(&owner, e).await),
+            }
+        }
         "fmch:credits" => {
             let (owner, tok) = token(mode).await?;
             match c.credits(&tok).await {

@@ -11,7 +11,7 @@
 // file tree to browse, edit, upload to and download from; deleting files, the earn link and accounts made for players
 // are off, and each account has a server made on FMCH's dashboard that can't be deleted here. Pretend data only;
 // nothing is sent anywhere.
-import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchCreateOptions, FmchFeatures, FmchFileEntry, FmchJob, FmchPlan, FmchPlanFile, FmchServer, FmchServerStats, ResinApi } from '@shared/types'
+import type { AddonSource, FmchAccount, FmchAddon, FmchConsoleLine, FmchCreateOptions, FmchFeatures, FmchFileEntry, FmchJob, FmchPlan, FmchPlanFile, FmchRelayName, FmchServer, FmchServerStats, ResinApi } from '@shared/types'
 
 interface Item {
   id: string
@@ -209,7 +209,9 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
   ]
   n = servers.length
   const jobs = new Map<string, { job: FmchJob; plan: FmchPlan; since: number; restart: boolean }>()
-  const relayNames = new Map<string, { name: string | null; address?: string; baseDomain?: string }>()
+  const relayNames = new Map<string, FmchRelayName>()
+  // Host this instance: which instance each preview server was hosted from (its Sync button).
+  const hostedFrom = new Map<string, string>()
   const wait = <T>(v: T, ms = 200) => new Promise<T>((r) => setTimeout(() => r(v), ms))
   const fail = (code: string) => Promise.reject(new Error(`fmch:${code}`))
   const gate = () => (kase('banned') ? fail('bannedIp') : kase('down') ? fail('unreachable') : linked ? null : fail('notLinked'))
@@ -603,11 +605,23 @@ export function mockFmch(): Pick<ResinApi, 'fmch'> {
       setRelayName: (id, name) => {
         const n = name.toLowerCase()
         if (n === 'taken') return fail('api:nameNotYours')
-        const r = { name: n, address: `${n}.rscraft.invalid`, baseDomain: 'rscraft.invalid' }
+        const r: FmchRelayName = { name: n, address: `${n}.rscraft.invalid`, baseDomain: 'rscraft.invalid', wake: relayNames.get(id)?.wake ?? 'friends' }
         relayNames.set(id, r)
         return gate() ?? wait(r)
       },
       clearRelayName: (id) => (relayNames.delete(id), gate() ?? wait({ name: null, baseDomain: 'rscraft.invalid' })),
+      setWake: (id, who) => {
+        const r = relayNames.get(id)
+        if (r) relayNames.set(id, { ...r, wake: who })
+        return gate() ?? wait({ wake: who })
+      },
+      // The preview's Host this instance: a few seconds of "uploading", and a Fabric pack's usual client-only mods left out.
+      host: (id, instanceId) => {
+        if (!find(id)) return fail('api:notFound')
+        hostedFrom.set(id, instanceId)
+        return gate() ?? wait({ files: 214, bytes: 187_000_000, dropped: ['Sodium', 'Iris Shaders'], software: 'fabric', version: '1.21.4' }, 2500)
+      },
+      hostedFrom: (id) => gate() ?? wait({ instanceId: hostedFrom.get(id) ?? null }),
       addons: (id) => gate() ?? wait(find(id)?.addons ?? []),
       addonSearch: (id, query) => {
         const g = gate()

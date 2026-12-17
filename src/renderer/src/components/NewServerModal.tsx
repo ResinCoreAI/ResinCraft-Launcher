@@ -22,6 +22,7 @@ import { useRemotePc } from './RemotePcs'
 import { remoteInstances } from '../remotePc'
 import { FmchCreatePanel, FmchWhere, type FmchDraft, type Place } from './FmchHosting'
 import { fmchMessage, fmtCredits, isBanned, setFmch, useFmch } from '../fmchState'
+import type { HostInviteInfo } from './HostInvite'
 
 type Mode = 'software' | 'modpack' | 'instance' | 'file'
 
@@ -188,7 +189,8 @@ export default function NewServerModal({
   fmch = false,
   place: startPlace,
   onClose,
-  onCreated
+  onCreated,
+  onInvite
 }: {
   fromInstance?: string
   /** FreeMcHosting is on (Settings → fmchPreview, on this PC): the window asks where the server runs first. */
@@ -196,7 +198,10 @@ export default function NewServerModal({
   /** Where it runs, when that's picked already (New here in a group of the server list). */
   place?: Place
   onClose: () => void
-  onCreated: (r: ServerCreated) => void
+  /** `from`: the instance it was made from (Host this instance), so the page can show the invite step. */
+  onCreated: (r: ServerCreated, from?: string) => void
+  /** A FreeMcHosting server made from an instance has its files uploaded: the invite step. */
+  onInvite?: (i: HostInviteInfo) => void
 }) {
   const { instances: here, info, toast, go } = useStore()
   // Where it runs: without FreeMcHosting always this PC (or the other PC that's open).
@@ -251,6 +256,9 @@ export default function NewServerModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [there])
   const instance = instances.find((i) => i.id === instanceId)
+  // Host this instance on FreeMcHosting: FMCH starts server.jar only, so vanilla and Fabric (src-tauri/src/fmch/host.rs).
+  const hosting = onFmch && mode === 'instance' && !!instance
+  const hostable = !!instance && (instance.loader === 'vanilla' || instance.loader === 'fabric')
 
   useEffect(() => {
     let live = true
@@ -389,6 +397,18 @@ export default function NewServerModal({
       const s = await api.fmch.create(draft.req)
       toast(t('servers.fmch.created', { name: s.name }))
       onClose()
+      // The instance's files go up in the background, shown as a task on the instance; then the invite step.
+      if (hosting && instance) {
+        const inst = instance
+        api.fmch.host(s.id, inst.id).then(
+          (h) => {
+            toast(t('together.host.uploaded', { name: s.name }), 'success')
+            void fmchState.load()
+            onInvite?.({ serverId: `fmch:${s.id}`, name: s.name, instanceId: inst.id, place: 'fmch', dropped: h.dropped })
+          },
+          (e) => toast(t('together.host.failed', { name: s.name, error: fmchMessage(e) }), 'error')
+        )
+      }
       await fmchState.load()
       go({ page: 'servers', id: `fmch:${s.id}` })
     } catch (e) {
@@ -412,9 +432,10 @@ export default function NewServerModal({
       source
     })
     onClose()
+    const from = mode === 'instance' ? instance?.id : undefined
     request.then(
       (r) => {
-        onCreated(r)
+        onCreated(r, from)
         if (vr)
           void api.server.setVr(r.server.id, true).then(
             () => toast(t('servers.vr.on'), 'success'),
@@ -447,8 +468,8 @@ export default function NewServerModal({
             <button className="btn ghost" onClick={onClose}>
               {t('common.cancel')}
             </button>
-            <button className="btn primary" disabled={!draft.req || sending} onClick={() => void createFmch()}>
-              {sending ? <Loader2 className="spin" /> : <Cloud />} {t('servers.create.create')}
+            <button className="btn primary" disabled={!draft.req || sending || (hosting && !hostable)} onClick={() => void createFmch()}>
+              {sending ? <Loader2 className="spin" /> : <Cloud />} {t(hosting ? 'together.host.create' : 'servers.create.create')}
             </button>
           </>
         ) : (
@@ -489,7 +510,18 @@ export default function NewServerModal({
           }}
         />
       )}
-      {onFmch && <FmchCreatePanel onDraft={setDraft} />}
+      {hosting && instance && (
+        <div className={`callout ${hostable ? '' : 'danger'}`}>
+          {hostable ? <Cloud /> : <Server />}
+          <span className="grow">{t(hostable ? 'together.host.fmchHint' : 'together.host.fmchNo', { name: instance.name })}</span>
+          {!hostable && (
+            <button className="btn sm" onClick={() => setPlace('pc')}>
+              {t('together.host.onPc')}
+            </button>
+          )}
+        </div>
+      )}
+      {onFmch && <FmchCreatePanel onDraft={setDraft} defaultName={hosting && instance ? instance.name : ''} hosting={hosting && hostable} />}
       {!onFmch && (
       <>
       <div className="sv-modes">

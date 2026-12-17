@@ -197,6 +197,8 @@ export interface Instance {
   liveMixins?: boolean
   /** Resin Cosmetics (custom capes in game) for this instance; unset is on. */
   resinCosmetics?: boolean
+  /** ResinCraft Client (Client page): Resin HUD and Resin Tweaks in this game. Unset is on. */
+  resinClient?: boolean
   /** Safety Mode's sandbox for this instance; unset follows Settings. */
   sandbox?: boolean
   /** Folders this instance's sandboxed game may use besides its own ("Allow this folder"). */
@@ -392,6 +394,8 @@ export type InstancePatch = Partial<Pick<Instance, 'name' | 'color' | 'loaderVer
   liveMixins?: boolean | null
   /** `null` goes back to on (the default). */
   resinCosmetics?: boolean | null
+  /** `null` goes back to on (the default). */
+  resinClient?: boolean | null
   /** `null` follows Settings again. */
   sandbox?: boolean | null
   sandboxFolders?: string[]
@@ -4789,6 +4793,8 @@ export interface ResinApi {
   sharePage: SharePageApi
   /** FreeMcHosting servers (fmch/), behind Settings' fmchPreview. Errors are `fmch:<code>` (see FmchErrorCode). */
   fmch: FmchApi
+  /** ResinCraft Client: Resin HUD and Resin Tweaks for every game, and their settings (src-tauri/src/client). */
+  client: ClientApi
   /** Streamers' Twitch and YouTube chat and alerts over the game and in OBS (src-tauri/src/stream). */
   stream: StreamApi
   /** Clips (beta): the replay buffer while a game runs and the clips folder (src-tauri/src/clips). */
@@ -4831,7 +4837,7 @@ export interface ResinApi {
     gameWindow(cb: (e: { instanceId: string; runId: string }) => void): () => void
     update(cb: (s: UpdateStatus) => void): () => void
     /** A list changed on disk (an install made an entry, or one went): fetch it again. */
-    listChanged(cb: (what: 'instances' | 'servers') => void): () => void
+    listChanged(cb: (what: 'instances' | 'servers' | 'client') => void): () => void
     remote(cb: (s: RemoteStatus) => void): () => void
     /** The web console changed something (started a server, made one…). */
     remoteAction(cb: (e: { method: string; serverId?: string; by?: string | null }) => void): () => void
@@ -5571,6 +5577,12 @@ export interface FmchApi {
   /** Points one of the player's reserved relay names at this server. */
   setRelayName(serverId: string, name: string): Promise<FmchRelayName>
   clearRelayName(serverId: string): Promise<FmchRelayName>
+  /** Who may wake the server by joining it through its relay name (relay 2.1.5): `{wake}` as the relay saved it. */
+  setWake(serverId: string, who: FmchWake): Promise<{ wake: FmchWake }>
+  /** Builds an instance's server files (vanilla or Fabric) and uploads them to a new FMCH server. Waits until done. */
+  host(serverId: string, instanceId: string): Promise<FmchHosted>
+  /** The instance a server was hosted from, so its page offers Sync (`host` again). */
+  hostedFrom(serverId: string): Promise<{ instanceId: string | null }>
 
   // Mods and plugins. ResinCraft Relay sends the files over SFTP (the player's internet isn't used) and deletes its
   // copy once they're sent. Only what ResinCraft installed is listed or touched; the player's own files are left alone.
@@ -5590,6 +5602,37 @@ export interface FmchRelayName {
   /** `<name>.<base domain>`, when a name is set. */
   address?: string | null
   baseDomain?: string | null
+  /** Who may start the server by joining it through the name while it's asleep (relay 2.1.5 and newer; null before). */
+  wake?: FmchWake | null
+}
+
+/** Wake on join: nobody, the owner's friends and the server's whitelist, or anyone. Each start uses the owner's credits. */
+export type FmchWake = 'off' | 'friends' | 'anyone'
+
+/**
+ * ResinCraft Client's settings for every game (src-tauri/src/client): values by the dotted paths Resin HUD's and
+ * Resin Tweaks' config files use (`elements.fps.x`, `zoom.level`). A path that isn't set uses the mod's default.
+ */
+export interface ClientProfile {
+  enabled: boolean
+  hud: Record<string, ClientValue>
+  tweaks: Record<string, ClientValue>
+}
+export type ClientValue = boolean | number | string
+export interface ClientApi {
+  get(): Promise<ClientProfile>
+  /** `null` takes a value out (back to the mod's default). Games running now get the change within a second. */
+  set(patch: { enabled?: boolean; hud?: Record<string, ClientValue | null>; tweaks?: Record<string, ClientValue | null> }): Promise<ClientProfile>
+}
+
+/** What Host this instance uploaded to FreeMcHosting (src-tauri/src/fmch/host.rs). */
+export interface FmchHosted {
+  files: number
+  bytes: number
+  /** Client-only mods left out, by name. */
+  dropped: string[]
+  software: string
+  version: string
 }
 
 export interface FmchAddon {

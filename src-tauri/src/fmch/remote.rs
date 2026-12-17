@@ -492,7 +492,7 @@ async fn all_installed() -> BTreeMap<String, Vec<Addon>> {
     read_json(&paths::root().join(INSTALLED_FILE)).await.unwrap_or_default()
 }
 
-async fn installed_of(server_id: &str) -> Vec<Addon> {
+pub(crate) async fn installed_of(server_id: &str) -> Vec<Addon> {
     all_installed().await.remove(server_id).unwrap_or_default()
 }
 

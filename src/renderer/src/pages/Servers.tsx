@@ -61,6 +61,7 @@ import ServerAddons from '../components/ServerAddons'
 import ServerDownloads from '../components/ServerDownloads'
 import { ReinstallServerModal, type ServerReinstall } from '../components/Reinstall'
 import NewServerModal, { SERVER_LABEL } from '../components/NewServerModal'
+import { showHostInvite } from '../components/HostInvite'
 import MigrateModal from '../components/MigrateModal'
 import { DomainAddress, DomainSettings } from '../components/ServerDomain'
 import { ClientPackSettings, ServerListSettings } from '../components/ServerList'
@@ -233,15 +234,18 @@ export default function Servers({ id, fromInstance }: { id?: string; fromInstanc
         <NewServerModal
           fromInstance={fromInstance}
           fmch={fmchOn}
-          place={typeof creating === 'string' ? creating : fromInstance ? 'pc' : undefined}
+          place={typeof creating === 'string' ? creating : undefined}
           onClose={() => setCreating(false)}
-          onCreated={async (r) => {
+          onCreated={async (r, from) => {
             setCreating(false)
             await load()
             toast(t('servers.create.done', { name: r.server.name }))
-            if (r.dropped.length || r.pending.length || r.builtPack) setCreated(r)
+            // Made from an instance (Host this instance): the next step is inviting friends.
+            if (from) showHostInvite({ serverId: r.server.id, name: r.server.name, instanceId: from, place: 'pc', dropped: r.dropped })
+            else if (r.dropped.length || r.pending.length || r.builtPack) setCreated(r)
             go({ page: 'servers', id: r.server.id })
           }}
+          onInvite={showHostInvite}
         />
       )}
       {created && <CreatedSummary result={created} onClose={() => setCreated(undefined)} />}

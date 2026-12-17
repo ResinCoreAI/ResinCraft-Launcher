@@ -27,6 +27,7 @@ import { mockChat } from './mock-chat'
 import { mockScan } from './mock-scan'
 import { mockOverlay } from './mock-overlay'
 import { mockFmch } from './mock-fmch'
+import { mockClient } from './mock-client'
 import { mockShare } from './mock-send'
 import { mockSharedInst } from './mock-sharedinst'
 import { mockOwnerReports } from './mock-ownerreports'
@@ -1091,6 +1092,7 @@ export function mockApi(): ResinApi {
     ...mockStream(),
     ...mockClips(),
     ...mockFmch(),
+    ...mockClient(),
     sharedInst: mockSharedInst(
       () => instances,
       (inst) => {

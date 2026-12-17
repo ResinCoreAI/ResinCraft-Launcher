@@ -20,3 +20,21 @@ export function CosmeticsSetting({ inst, save }: { inst: Instance; save: (patch:
     </div>
   )
 }
+
+/**
+ * The instance's ResinCraft Client switch: Resin HUD and Resin Tweaks with the Client page's settings, added when the
+ * game starts (src-tauri/src/client). On unless switched off here; the Client page's own switch turns it off for all.
+ */
+export function ClientSetting({ inst, save }: { inst: Instance; save: (patch: InstancePatch) => Promise<unknown> }) {
+  const supported = LOADERS.includes(inst.loader)
+  const on = supported && inst.resinClient !== false
+  return (
+    <div className="setting">
+      <div className="text">
+        <b>{t('client.instance.title')}</b>
+        <span>{supported ? t('client.instance.lead') : t('client.instance.unsupported')}</span>
+      </div>
+      <Switch on={on} disabled={!supported} onChange={(v) => void save({ resinClient: v })} label={t('client.instance.title')} />
+    </div>
+  )
+}

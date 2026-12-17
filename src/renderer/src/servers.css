@@ -1232,6 +1232,65 @@ a svg.inline {
   align-items: center;
   margin-bottom: 12px;
 }
+/* Wake on join, under the ResinCraft address (FmchServerPage.tsx WakePick). */
+/* Host this instance: the invite step (components/HostInvite.tsx). */
+.host-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.host-invite-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.host-invite-step b {
+  display: block;
+  margin-bottom: 2px;
+}
+.host-invite-step .hint {
+  margin: 0 0 8px;
+}
+.host-invite-step .hint svg {
+  vertical-align: -2px;
+}
+.host-invite-n {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.fmch-wake {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.fmch-wake .text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fmch-wake .text span {
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+.fmch-wake .segmented {
+  align-self: flex-start;
+}
+.fmch-wake .segmented .spin {
+  width: 13px;
+  height: 13px;
+}
 .fmch-relay-names {
   align-items: center;
   gap: 6px;

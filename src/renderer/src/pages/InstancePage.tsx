@@ -89,7 +89,7 @@ import { Rocket, Send } from 'lucide-react'
 import { sendToChat } from '../components/chat/SendToChat'
 import { playSound } from '../sounds'
 import { InstanceLibrarySetting } from '../components/GameLibraries'
-import { CosmeticsSetting } from '../components/CosmeticsSetting'
+import { ClientSetting, CosmeticsSetting } from '../components/CosmeticsSetting'
 
 // Loaded with the Files tab, so the editor and file browser stay out of the startup bundle.
 const FileManager = lazy(() => import('../components/FileManager'))
@@ -198,8 +198,8 @@ export default function InstancePage({ id, tab: initialTab }: { id: string; tab?
         <button className="btn lg icon" title={t('copyFrom.title')} aria-label={t('copyFrom.title')} onClick={() => setCopyingFrom(true)}>
           <FolderInput />
         </button>
-        <button className="btn lg icon" title={t('servers.fromInstance')} onClick={() => go({ page: 'servers', fromInstance: inst.id })}>
-          <Server />
+        <button className="btn lg" title={t('together.host.buttonHint')} onClick={() => go({ page: 'servers', fromInstance: inst.id })}>
+          <Server /> {t('together.host.button')}
         </button>
         <button className="btn lg icon" title={t('common.openFolder')} onClick={() => void api.instances.openFolder(inst.id)}>
           <FolderOpen />
@@ -1488,6 +1488,7 @@ function SettingsTab({ inst }: { inst: Instance }) {
           <LowEndSetting inst={inst} />
           <LiveModsSettings inst={inst} save={save} />
           <CosmeticsSetting inst={inst} save={save} />
+          <ClientSetting inst={inst} save={save} />
           <SafetySetting inst={inst} save={save} />
           <div className="setting">
             <div className="text">
