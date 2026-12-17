@@ -34,6 +34,19 @@ pub fn quit(app: &AppHandle) {
     app.exit(0);
 }
 
+/// Before the updater starts the installer and exits: the window and the tray icon go away at once, so nothing looks
+/// left open while the old process finishes (installer/hooks.nsh waits for it, and stops it if it hangs).
+pub fn leave_for_update(app: &AppHandle) {
+    use tauri::Manager;
+    QUITTING.store(true, Ordering::SeqCst);
+    if let Some(tray) = app.tray_by_id(ID) {
+        let _ = tray.set_visible(false);
+    }
+    for window in app.webview_windows().values() {
+        let _ = window.hide();
+    }
+}
+
 /// Brings the main window back (from the tray, minimised, or behind other windows).
 /// True when the window had closed to save memory and is being made again.
 pub fn show(app: &AppHandle) -> bool {

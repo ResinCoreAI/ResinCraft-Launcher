@@ -75,6 +75,30 @@ pub struct UpdateStatus {
     pub test: Option<bool>,
 }
 
+/// The updater with ResinCraft's settings: a 30 s timeout, and the window and tray icon closed before the installer
+/// starts (Windows; the plugin then exits the app).
+fn updater_builder(app: &tauri::AppHandle) -> tauri_plugin_updater::UpdaterBuilder {
+    let handle = app.clone();
+    app.updater_builder().timeout(Duration::from_secs(30)).on_before_exit(move || crate::tray::leave_for_update(&handle))
+}
+
+/// Deletes resincraft.exe.old<N> next to the program. An update moves the old program aside when a copy of it couldn't
+/// be closed (installer/hooks.nsh); a file that is still open stays until a later start or update.
+pub fn clean_moved_aside() {
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        let Ok(exe) = std::env::current_exe() else { return };
+        let (Some(dir), Some(name)) = (exe.parent(), exe.file_name().and_then(|n| n.to_str())) else { return };
+        let prefix = format!("{}.old", name.to_ascii_lowercase());
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().to_ascii_lowercase().starts_with(&prefix) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    });
+}
+
 /// Whether this copy runs from an MSIX package (the Microsoft Store), which Windows updates itself.
 pub fn packaged() -> bool {
     #[cfg(windows)]
@@ -257,7 +281,7 @@ async fn check_with(reinstall: bool) -> Result<UpdateStatus> {
     // Dev and Test: that relay build next to Beta's feed; an account that isn't on its list (any more) gets Beta.
     let relay_channel = channel == "dev" || channel == "test";
     let dev = if relay_channel { ask_dev_access().await } else { DevAccess::No };
-    let mut builder = app.updater_builder().timeout(Duration::from_secs(30));
+    let mut builder = updater_builder(app);
     if channel == "beta" || relay_channel {
         // The stable feed second: the updater tries the next address when one fails (no beta.json yet).
         builder = builder.endpoints(vec![BETA_FEED.parse().expect("beta feed address"), STABLE_FEED.parse().expect("stable feed address")])?;
@@ -408,7 +432,7 @@ async fn dev_access() -> DevAccess {
 /// The relay's Dev or Test build, when it's newer than the running version (or, `reinstall`, whatever it is).
 async fn check_dev(app: &tauri::AppHandle, feed: &str, session: &str, reinstall: bool) -> Result<Option<Update>, UpdaterError> {
     let Ok(url) = feed.parse() else { return Ok(None) };
-    let mut builder = app.updater_builder().timeout(Duration::from_secs(30)).endpoints(vec![url])?.header("Authorization", format!("Bearer {session}"))?;
+    let mut builder = updater_builder(app).endpoints(vec![url])?.header("Authorization", format!("Bearer {session}"))?;
     if reinstall {
         builder = builder.version_comparator(|_, _| true);
     }
