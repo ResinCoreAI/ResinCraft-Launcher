@@ -1,59 +1,75 @@
 {
-  "version": "2.1.2",
-  "notes": "Downloads: Windows, `_amd64_windows.exe` (or the `_amd64_windows.msi` for managed installs). macOS (Apple Silicon and Intel), `_universal_macos.dmg`. Linux, the `.AppImage` (any distribution), the `.deb` (Debian, Ubuntu, Mint…) or the `.tar.gz` (a plain folder): `amd64` for most PCs, `arm64` for ARM ones such as a Raspberry Pi 5.\n\nWindows may warn that the publisher is unverified, and macOS that the app is from an unidentified developer, until releases are code-signed: on macOS, right-click the app and choose Open the first time. Already have ResinCraft? It offers this update by itself and installs it in place; your instances and accounts stay.\n\nNOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
-  "pub_date": "2026-12-03T03:47:09Z",
+  "version": "2.2.0",
+  "notes": "Downloads: Windows, `_amd64_windows.exe` (or the `_amd64_windows.msi` for managed installs), `_arm64_windows.exe` for ARM PCs such as Snapdragon laptops. macOS (Apple Silicon and Intel), `_universal_macos.dmg`. Linux, the `.AppImage` (any distribution), the `.deb` (Debian, Ubuntu, Mint…), the `.rpm` (Fedora, RHEL, Nobara…) or the `.tar.gz` (a plain folder): `amd64` for most PCs, `arm64` for ARM ones such as a Raspberry Pi 5.\n\nWindows may warn that the publisher is unverified, and macOS that the app is from an unidentified developer, until releases are code-signed: on macOS, right-click the app and choose Open the first time. Already have ResinCraft? It offers this update by itself and installs it in place; your instances and accounts stay.\n\nNOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
+  "pub_date": "2026-12-17T13:13:35Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGJ4RThZSDZpYmVkV3RYYXV1T0NyT3VGVXJnRHY2SVlMbjJkeXdNSzhpQnB0NWpvWlk4ZVAxYWVhRkgrSTNYT21lZ2c3NGdXQ084R25VeDhqOVF6QWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4NzIwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi4xLjIKWk81TkxHZjJuQ1dTTnY0WmppejJrTXY5bkNJc3JKeStQZCtKaXVLOS9abmJnMDdjdXNkcklFRWxCSHdDTUZVanUzeUdrSnc1RmVoL1RoOFd1ZmJ1RHc9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_amd64_windows.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFJ0V1lzMWx3Y1ZRaDdhRHhqNGp2Y3kyREhhYkwzVnBkcjdNK0dEMWlGMzVhL3dLS0pjeTZocUszUmpnUm5ROCtPKzRuTGMzbm5NTVljdkZRK1ByK2dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExNDcwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi4yLjAKZkhDWnJmU2pnZlRSZkpQdCtNQ3p2aFV6SGVZSWtIUVo1UHBWMVJEejJxTEhmQjQ1RkhaSDlkdFhzTTBqdDdyWkkraDFnRTFaU0NOSTZtRC9sbGFKQ3c9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_amd64_windows.exe"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGJ4RThZSDZpYmVkV3RYYXV1T0NyT3VGVXJnRHY2SVlMbjJkeXdNSzhpQnB0NWpvWlk4ZVAxYWVhRkgrSTNYT21lZ2c3NGdXQ084R25VeDhqOVF6QWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4NzIwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi4xLjIKWk81TkxHZjJuQ1dTTnY0WmppejJrTXY5bkNJc3JKeStQZCtKaXVLOS9abmJnMDdjdXNkcklFRWxCSHdDTUZVanUzeUdrSnc1RmVoL1RoOFd1ZmJ1RHc9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_amd64_windows.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFJ0V1lzMWx3Y1ZRaDdhRHhqNGp2Y3kyREhhYkwzVnBkcjdNK0dEMWlGMzVhL3dLS0pjeTZocUszUmpnUm5ROCtPKzRuTGMzbm5NTVljdkZRK1ByK2dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExNDcwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi4yLjAKZkhDWnJmU2pnZlRSZkpQdCtNQ3p2aFV6SGVZSWtIUVo1UHBWMVJEejJxTEhmQjQ1RkhaSDlkdFhzTTBqdDdyWkkraDFnRTFaU0NOSTZtRC9sbGFKQ3c9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_amd64_windows.exe"
     },
     "windows-x86_64-msi": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFpKdlcrdVd2UHdEcE9qeWY0dy9TQ1hjTkJPU1JONktZdUphUVVyS1VIZ2ZHSDNUZ0JKWmk1RE02RUNERWd0SnN0Q1Z4K216WXJPZ0paQVRLK0E2U2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4NzIwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl94NjRfZW4tVVMubXNpCXZlcnNpb246Mi4xLjIKcFU1OTM3anZ3cXBnU1V2VDRqZzh6dm9FdWl2dDFWYjFrL29KaGxWRDN3TGhGMFdKTUxOelpWSzRhdDBhU2c1R1NvRFJ5ekFjUnRrR2g5THdSLzRvQVE9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_amd64_windows.msi"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGJLME85UXZvVEdySmhIeDFOY0djSEN6YmtwaVFaZndRQ05UZHNCTkhnVjBhM0VrVGFLV3JXWlpBaUtVdUJxcUdpSzkwSjgrTmVaMXh2a3J3THRuSEFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExNDcwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF94NjRfZW4tVVMubXNpCXZlcnNpb246Mi4yLjAKREJua3NZSTBadVhubXNUdFlsTVhhRXJkVkNMdWxlbC90SXoxZXdoWVpGOE02SUwxR1B5VjlHWDg0M1puQ3RyZEVOa2syS0hiNFVSVCtVNWJ0dnlrQnc9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_amd64_windows.msi"
+    },
+    "windows-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFpQMDhDSlFSN2tubDcwMkRzNkYvTEUvNWNUaVFQRXZtd2QrWE92N0RmZjR0bzZ1enZ0eHE3S1lnbWx6Q28zU0lEMjNRZkdjd3J4OEpFMTAzM1BnQndFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExODY1CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hcm02NC1zZXR1cC5leGUJdmVyc2lvbjoyLjIuMApSSDRoWXJ4TEJaK0hNMjhZTnVZWFRlNG5UcGhtTEVDMHhRTEdzeDVUUVhOeE1wZVFHUSt3Uzd0bzVvQ2h2cktJV2pNem5yUkxieURyTVFpNHpHMnRBQT09Cg==",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_arm64_windows.exe"
+    },
+    "windows-aarch64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFpQMDhDSlFSN2tubDcwMkRzNkYvTEUvNWNUaVFQRXZtd2QrWE92N0RmZjR0bzZ1enZ0eHE3S1lnbWx6Q28zU0lEMjNRZkdjd3J4OEpFMTAzM1BnQndFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExODY1CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hcm02NC1zZXR1cC5leGUJdmVyc2lvbjoyLjIuMApSSDRoWXJ4TEJaK0hNMjhZTnVZWFRlNG5UcGhtTEVDMHhRTEdzeDVUUVhOeE1wZVFHUSt3Uzd0bzVvQ2h2cktJV2pNem5yUkxieURyTVFpNHpHMnRBQT09Cg==",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_arm64_windows.exe"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFl2WmFnM25CV1hQYitGc01NM2R5dnNhYVh4NWJlUFJtSWxRNHdBT1ViY2NVaGE0L096cFR6N2JyRmU0dEFtenZFMU1ob3dyUXdsR1ZEcmRqYjMyMWd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NTUyCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4xLjIKL1dOYVhkN0NXYTJXSHZZZW9IUEpIYzhYTVl6dnYrZUV0SXMrNWJMY1lJTTBsZWJ3YXQyNncvdUFzc0Y1cnN1NDdON2hBbkJKM2FPamQ3RTdpd1JOQkE9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_universal_macos.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGFkTEpmU1Y0K1dWWDlyUW1hTC9xcDRJSnNISHo4NDQydzEwTjlsYXFoNWhrWFBMS1BzYUVHdUVsSm9wcFhvcWJDZmpSTU9sMEZCZVZlZmlGdDB1dVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzMTMxCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4yLjAKK2JDKzBpWnYybEdIc3dISk54MEtNa1o2bitra2RVb1ZlUHV6VHJOWFJwMHZrQUNJZlZicmR3d01rR2hDa3BtRHJxUEdqUW9DMS9tUTZjV2ZSSGIrRGc9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_universal_macos.app.tar.gz"
     },
     "darwin-x86_64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFl2WmFnM25CV1hQYitGc01NM2R5dnNhYVh4NWJlUFJtSWxRNHdBT1ViY2NVaGE0L096cFR6N2JyRmU0dEFtenZFMU1ob3dyUXdsR1ZEcmRqYjMyMWd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NTUyCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4xLjIKL1dOYVhkN0NXYTJXSHZZZW9IUEpIYzhYTVl6dnYrZUV0SXMrNWJMY1lJTTBsZWJ3YXQyNncvdUFzc0Y1cnN1NDdON2hBbkJKM2FPamQ3RTdpd1JOQkE9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_universal_macos.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGFkTEpmU1Y0K1dWWDlyUW1hTC9xcDRJSnNISHo4NDQydzEwTjlsYXFoNWhrWFBMS1BzYUVHdUVsSm9wcFhvcWJDZmpSTU9sMEZCZVZlZmlGdDB1dVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzMTMxCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4yLjAKK2JDKzBpWnYybEdIc3dISk54MEtNa1o2bitra2RVb1ZlUHV6VHJOWFJwMHZrQUNJZlZicmR3d01rR2hDa3BtRHJxUEdqUW9DMS9tUTZjV2ZSSGIrRGc9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_universal_macos.app.tar.gz"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFl2WmFnM25CV1hQYitGc01NM2R5dnNhYVh4NWJlUFJtSWxRNHdBT1ViY2NVaGE0L096cFR6N2JyRmU0dEFtenZFMU1ob3dyUXdsR1ZEcmRqYjMyMWd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NTUyCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4xLjIKL1dOYVhkN0NXYTJXSHZZZW9IUEpIYzhYTVl6dnYrZUV0SXMrNWJMY1lJTTBsZWJ3YXQyNncvdUFzc0Y1cnN1NDdON2hBbkJKM2FPamQ3RTdpd1JOQkE9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_universal_macos.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGFkTEpmU1Y0K1dWWDlyUW1hTC9xcDRJSnNISHo4NDQydzEwTjlsYXFoNWhrWFBMS1BzYUVHdUVsSm9wcFhvcWJDZmpSTU9sMEZCZVZlZmlGdDB1dVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzMTMxCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4yLjAKK2JDKzBpWnYybEdIc3dISk54MEtNa1o2bitra2RVb1ZlUHV6VHJOWFJwMHZrQUNJZlZicmR3d01rR2hDa3BtRHJxUEdqUW9DMS9tUTZjV2ZSSGIrRGc9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_universal_macos.app.tar.gz"
     },
     "darwin-aarch64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFl2WmFnM25CV1hQYitGc01NM2R5dnNhYVh4NWJlUFJtSWxRNHdBT1ViY2NVaGE0L096cFR6N2JyRmU0dEFtenZFMU1ob3dyUXdsR1ZEcmRqYjMyMWd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NTUyCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4xLjIKL1dOYVhkN0NXYTJXSHZZZW9IUEpIYzhYTVl6dnYrZUV0SXMrNWJMY1lJTTBsZWJ3YXQyNncvdUFzc0Y1cnN1NDdON2hBbkJKM2FPamQ3RTdpd1JOQkE9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_universal_macos.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGFkTEpmU1Y0K1dWWDlyUW1hTC9xcDRJSnNISHo4NDQydzEwTjlsYXFoNWhrWFBMS1BzYUVHdUVsSm9wcFhvcWJDZmpSTU9sMEZCZVZlZmlGdDB1dVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzMTMxCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci5hcHAudGFyLmd6CXZlcnNpb246Mi4yLjAKK2JDKzBpWnYybEdIc3dISk54MEtNa1o2bitra2RVb1ZlUHV6VHJOWFJwMHZrQUNJZlZicmR3d01rR2hDa3BtRHJxUEdqUW9DMS9tUTZjV2ZSSGIrRGc9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_universal_macos.app.tar.gz"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFFOaFBLakZHNDIweXpFek9GUFd3ajhPbWtlTm9ONVZXVlJLdTBTL1I2ZU1BMDJwcVNpYjFpQk5ONjBxRUFHODZKVCtrKzdzR0MzY0VlYlBha211cVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4MzI5CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjIuMS4yClhZZ2Q4VVdqblNmbG95ZzFpbmR4SjVzZU9rNU5JazB2V0tTd054blZGMVZPSEpCTFg4MThici9ZamV1V3ZnRWxTSzNtMEFuYnRDR2VOMHFxdGttL0R3PT0K",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_amd64_linux.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFluc25VVTlxRmNLcnYyMWNRZDRiYnZ5MVhyaVZMWUhnWG5EQzBldnEzd3JEdDgvTGlrYTJiV0Fpcyswak9TUFM2VDVaR1JYbkdvYVhlbXdFZm51eHdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMjk0CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjIuMi4wCkFTcFJPQWtiM3plZzBIY29NSmNRV1Vxc1BLTlFaN3VhQXJSaVlPdDVweEVKK2tEVEV6dCtTdkxtakVzdVMvR3d2UitjemgwRjZ6eGNYYVcxNlVvWEFnPT0K",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_amd64_linux.AppImage"
     },
     "linux-x86_64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFFOaFBLakZHNDIweXpFek9GUFd3ajhPbWtlTm9ONVZXVlJLdTBTL1I2ZU1BMDJwcVNpYjFpQk5ONjBxRUFHODZKVCtrKzdzR0MzY0VlYlBha211cVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4MzI5CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjIuMS4yClhZZ2Q4VVdqblNmbG95ZzFpbmR4SjVzZU9rNU5JazB2V0tTd054blZGMVZPSEpCTFg4MThici9ZamV1V3ZnRWxTSzNtMEFuYnRDR2VOMHFxdGttL0R3PT0K",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_amd64_linux.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFluc25VVTlxRmNLcnYyMWNRZDRiYnZ5MVhyaVZMWUhnWG5EQzBldnEzd3JEdDgvTGlrYTJiV0Fpcyswak9TUFM2VDVaR1JYbkdvYVhlbXdFZm51eHdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMjk0CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjIuMi4wCkFTcFJPQWtiM3plZzBIY29NSmNRV1Vxc1BLTlFaN3VhQXJSaVlPdDVweEVKK2tEVEV6dCtTdkxtakVzdVMvR3d2UitjemgwRjZ6eGNYYVcxNlVvWEFnPT0K",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_amd64_linux.AppImage"
     },
     "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFlSN3VVNTl1NTNqd1V2UnJULzhtdFJQcGhZSlE4RTFrV3RGNjQxcTFnVVJlclkxSzc0MmFLYVJTNEJ6Tk1rSDA1ZFFscElTL3paaldnK3J0VEQvWGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4MzI5CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl9hbWQ2NC5kZWIJdmVyc2lvbjoyLjEuMgpLbk1OK0lXVHFTZ0JqWmxHTTVieG1OaS96cjREcXJuT2s0Y1lzZWM0WEpRYWYzcmdUMDhBYmRtdlJKYXBuWUFETWtRODlKRmhaeWVFMTkrdyt1ZjNEUT09Cg==",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_amd64_linux.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFlxbGpLdEw0RmN0R3ljaTBrOFQzdW1Mck5oVTV6K0RsSDEyZ3lpNUszREtRVi8xRUVuU0pSZmtPQXNjMW1UditwZVFCNXNJWEMzZTdBUGpiRm1sN3c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMjk1CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hbWQ2NC5kZWIJdmVyc2lvbjoyLjIuMApnRFl5aFdFSndNVVY3NmpFV3pTTnIyRlRPcnA1MitaK0NOM29RcmhJWDNlcDdkV0NMQ1BKcnlyUVhJWjRiTFpOTVFOczdxVURjTHVBdWhDZXExK0JBUT09Cg==",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_amd64_linux.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFdHbml4NnJpS0pvSnA3eTdHSWgvVWpSbzB4Z2EweU5XeXJIVkY1VTltd1NIenYyOW8vMkw1SmY5T04xZFNRdGM1M2crOTJZWWZYRjFQTkdnNS9LYVF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMjk1CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci0yLjIuMC0xLng4Nl82NC5ycG0JdmVyc2lvbjoyLjIuMApVUnRiVGdUcU9iY1pQVTVxaWZZTEtVUGU0RklDM1NOR2hkV2c3UlZlWDlJWk1yVU5GQ251a2JIaEFWMFFwb3d1clhDUWllZXlTZUFuam9HcEdrdk5CQT09Cg==",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_amd64_linux.rpm"
     },
     "linux-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFpOS0pLaDZUN1AzM1k4VGgxblhvWDE2M3gzeU5VdXJJZzkwMUNDb2hicFdrTlkyekxjdmZacFFnSlFhc1cxWUtnSnJuWjlFcjg2WjhmQTd2cEZPRmcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4MjU2CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl9hYXJjaDY0LkFwcEltYWdlCXZlcnNpb246Mi4xLjIKbEQ3a2JxQXRhSmorSmFEekJ2amlxY3V1a3V6bHk5Wm9IaFkwRisyeFg4Zkt4ZTRMcUd6eS85Y05qdTdDaGR3aUJNRkM5aElXOWd0TEFWR2xtNmdRQUE9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_arm64_linux.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGRUdENkdG5jNm5WQ1ZaZ09aekU4SStsUHM3RFhDWlNQRUxXTzZvQURHZHF4NW9meG5WWE9zNEk4dWY1R1VySHZab0M1TnZTVzgzaEg5TWZ3dU9NbXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMTEwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hYXJjaDY0LkFwcEltYWdlCXZlcnNpb246Mi4yLjAKc1hOY3pLMXJMU2NIcGgyMEFSMGtLM0hnQlVydFJjbGV2TnNiSHJnbzIvWSttUVZObzBPdDMyZlFzY0RpVEJ5UVNSNVhnQmRwVzF0bi9nOEo3djROQlE9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_arm64_linux.AppImage"
     },
     "linux-aarch64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFpOS0pLaDZUN1AzM1k4VGgxblhvWDE2M3gzeU5VdXJJZzkwMUNDb2hicFdrTlkyekxjdmZacFFnSlFhc1cxWUtnSnJuWjlFcjg2WjhmQTd2cEZPRmcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4MjU2CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl9hYXJjaDY0LkFwcEltYWdlCXZlcnNpb246Mi4xLjIKbEQ3a2JxQXRhSmorSmFEekJ2amlxY3V1a3V6bHk5Wm9IaFkwRisyeFg4Zkt4ZTRMcUd6eS85Y05qdTdDaGR3aUJNRkM5aElXOWd0TEFWR2xtNmdRQUE9PQo=",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_arm64_linux.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGRUdENkdG5jNm5WQ1ZaZ09aekU4SStsUHM3RFhDWlNQRUxXTzZvQURHZHF4NW9meG5WWE9zNEk4dWY1R1VySHZab0M1TnZTVzgzaEg5TWZ3dU9NbXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMTEwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hYXJjaDY0LkFwcEltYWdlCXZlcnNpb246Mi4yLjAKc1hOY3pLMXJMU2NIcGgyMEFSMGtLM0hnQlVydFJjbGV2TnNiSHJnbzIvWSttUVZObzBPdDMyZlFzY0RpVEJ5UVNSNVhnQmRwVzF0bi9nOEo3djROQlE9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_arm64_linux.AppImage"
     },
     "linux-aarch64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGI5QWdMQWc2Qk9BMW53WlN0VnpqZlBOOGxpVFA1Z1RIN0Y2V1pjN0g5S1hXYUhLMTJkRFFKY3h2c1U0aUFGbEZkL2hCaTNHa1J3Z2NwUlJ6aVB0NWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY4MjU2CWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjEuMl9hcm02NC5kZWIJdmVyc2lvbjoyLjEuMgpBeXgvTHRuNVBjcFFtcjNmdFBtbXlMVTYwL0tESkdUZ1EyMjVhMkw5aE4wM3pSZ29oTnZJMkJjeTVEdzdhQi94QXNORS9lV1VaS2JGb2F3T1pOUzVCZz09Cg==",
-      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.1.2/ResinCraft.Launcher_2.1.2_arm64_linux.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSGNldVViQW0xV2RRRHdZelRXbGNMbEsxMjVRWm1uc3M2OTVkMFQ1TzRKM2dLaW1UaUs2aXFYd1VDaGpDQm9lNU5XRVd0UGxBRzZHYzliZURmTk03NmdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMTEwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlcl8yLjIuMF9hcm02NC5kZWIJdmVyc2lvbjoyLjIuMAp2TjlTcXRtZ3JJeUtpcUVUREM5SG5WS1JQUGtEV2FmamU0aHpUYk9ieVVnTXA5Yk1LR1R0L1RVNVU0YXVEcFJIQjhhUWtyVTBRYmdBMTRPN0tJM1RDZz09Cg==",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_arm64_linux.deb"
+    },
+    "linux-aarch64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdjREUFFsa0VKSFpUbHBQVDBpSVNWSzlsREZhZFNYUUM3TVI0YTlQQ0J0YmV3cDVqMUxjV3VMWFRPVDlYczhVNXVBK3plRG83SDBxSVk2Tm9yQ3dGYUNaRmFpQXpkdXdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTExMTEwCWZpbGU6UmVzaW5DcmFmdCBMYXVuY2hlci0yLjIuMC0xLmFhcmNoNjQucnBtCXZlcnNpb246Mi4yLjAKUEwrdE1KQ1h0YXh2OFNIRm5aMkczVGtYQmhYTnI0ZWp5UDlxK3JGWCtSVHdmRnpzQnRRdjY4Y2lEYjhnOFo0UUxkNzJLc3VYajJDeEpzRit5UEhvQVE9PQo=",
+      "url": "https://github.com/ResinCoreAI/ResinCraft-Launcher/releases/download/v2.2.0/ResinCraft.Launcher_2.2.0_arm64_linux.rpm"
     }
   }
 }
