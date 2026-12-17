@@ -11,6 +11,7 @@ export default {
   "servers.fmch.power.killBody": "The server stops at once, without saving the world. Anything since its last save may be lost. Use Stop when you can.",
   "servers.fmch.error.tooLarge": "That file is too big for ResinCraft Relay: text files up to 2 MB, uploads up to 95 MB, downloads up to 256 MB.",
   "servers.fmch.console.connecting": "Connecting to the console…",
+  "servers.fmch.console.earlier": "Earlier, from the server's last log",
   "servers.fmch.console.unreadable": "FreeMcHosting's console answered something ResinCraft can't read. Try again in a moment.",
   "servers.fmch.console.limit": "Too many consoles are open on ResinCraft Relay right now. Try again in a moment.",
   "servers.fmch.console.memory": "RAM {used}",

@@ -10,6 +10,7 @@ const dict: FmchToolsStrings = {
   "servers.fmch.power.killBody": "Le serveur s’arrête tout de suite, sans sauvegarder le monde. Tout ce qui s’est passé depuis la dernière sauvegarde peut être perdu. Utilise Arrêter quand c’est possible.",
   "servers.fmch.error.tooLarge": "Ce fichier est trop gros pour ResinCraft Relay : fichiers texte jusqu’à 2 Mo, envois jusqu’à 95 Mo, téléchargements jusqu’à 256 Mo.",
   "servers.fmch.console.connecting": "Connexion à la console…",
+  "servers.fmch.console.earlier": "Plus tôt, depuis le dernier journal du serveur",
   "servers.fmch.console.unreadable": "La console de FreeMcHosting a répondu quelque chose que ResinCraft ne sait pas lire. Réessaie dans un instant.",
   "servers.fmch.console.limit": "Trop de consoles sont ouvertes sur ResinCraft Relay en ce moment. Réessaie dans un instant.",
   "servers.fmch.console.memory": "RAM {used}",

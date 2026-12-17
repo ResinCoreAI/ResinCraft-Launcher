@@ -23,6 +23,18 @@ const CodeEditor = lazy(() => import('./CodeEditor'))
 
 const up = (s: FmchServer) => s.status === 'online'
 
+/** The server's own log, for the console's earlier lines. */
+const LATEST_LOG = '/logs/latest.log'
+/** The last lines of a log, without colour codes or empty lines. */
+function logTail(text: string, keep = 300): string[] {
+  return text
+    .split(/\r?\n/)
+    // eslint-disable-next-line no-control-regex
+    .map((l) => l.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').trimEnd())
+    .filter((l) => l.trim())
+    .slice(-keep)
+}
+
 // ---------- Console ----------
 
 /** Uptime as "3 h 12 min" / "12 min" / "40 s". */
@@ -74,6 +86,27 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
   const follow = useRef(true)
   const seenState = useRef<string | null | undefined>(undefined)
   const { fail, refreshServers } = f
+  // FMCH's console socket only sends lines from now on, so what the server wrote before (or its last run, when it's
+  // stopped) comes from its own logs/latest.log, as FMCH's dashboard shows it. Read once; no log is no harm.
+  const [earlier, setEarlier] = useState<string[]>([])
+  useEffect(() => {
+    let gone = false
+    setEarlier([])
+    api.fmch.readFile(s.id, LATEST_LOG).then(
+      (file) => {
+        if (!gone) setEarlier(logTail(file.content))
+      },
+      () => undefined
+    )
+    return () => {
+      gone = true
+    }
+  }, [s.id, attempt])
+  // Where the live lines begin, the log's copy of them is dropped.
+  const before = useMemo(() => {
+    const at = lines.length ? earlier.lastIndexOf(lines[0].text) : -1
+    return at >= 0 ? earlier.slice(0, at) : earlier
+  }, [earlier, lines])
 
   useEffect(() => {
     let stopped = false
@@ -138,7 +171,7 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
     }
   }
 
-  const connecting = !error && (!reply || !reply.connected) && lines.length === 0
+  const connecting = !error && (!reply || !reply.connected) && lines.length === 0 && before.length === 0
   return (
     <div className="fmch-console">
       {reply?.stats && !error && <StatChips stats={reply.stats} />}
@@ -156,10 +189,22 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
             <Loader2 className="spin" />
             <span>{t('servers.fmch.console.connecting')}</span>
           </div>
-        ) : lines.length === 0 ? (
+        ) : lines.length === 0 && before.length === 0 ? (
           <div className="empty-log">{state === 'online' || state === 'starting' ? t('servers.fmch.consoleEmpty') : t('servers.console.idle')}</div>
         ) : (
-          lines.map((l) => <div key={l.seq}>{l.text}</div>)
+          <>
+            {before.length > 0 && (
+              <div className="fmch-earlier">
+                <div className="fmch-earlier-label">{t('servers.fmch.console.earlier')}</div>
+                {before.map((l, i) => (
+                  <div key={i}>{l}</div>
+                ))}
+              </div>
+            )}
+            {lines.map((l) => (
+              <div key={l.seq}>{l.text}</div>
+            ))}
+          </>
         )}
       </div>
       <form className="sv-cmd" onSubmit={(e) => void send(e)}>

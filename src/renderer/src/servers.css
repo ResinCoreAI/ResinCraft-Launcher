@@ -1108,6 +1108,17 @@ a svg.inline {
 .fmch-console .sv-console {
   height: 220px;
 }
+/* What the server wrote before the console connected (its logs/latest.log): a step quieter than the live lines. */
+.fmch-earlier {
+  color: var(--text-dim);
+}
+.fmch-earlier-label {
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
 .fmch-banned {
   display: flex;
   gap: 12px;

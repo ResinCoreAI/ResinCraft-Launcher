@@ -10,6 +10,7 @@ const dict: FmchToolsStrings = {
   "servers.fmch.power.killBody": "Sunucu dünyayı kaydetmeden hemen durur. Son kayıttan bu yana olan her şey kaybolabilir. Mümkünse Durdur'u kullan.",
   "servers.fmch.error.tooLarge": "Bu dosya ResinCraft Relay için fazla büyük: metin dosyaları en fazla 2 MB, yüklemeler en fazla 95 MB, indirmeler en fazla 256 MB.",
   "servers.fmch.console.connecting": "Konsola bağlanılıyor…",
+  "servers.fmch.console.earlier": "Daha önce, sunucunun son günlüğünden",
   "servers.fmch.console.unreadable": "FreeMcHosting konsolu ResinCraft'ın okuyamadığı bir yanıt verdi. Biraz sonra tekrar dene.",
   "servers.fmch.console.limit": "Şu anda ResinCraft Relay'de çok fazla konsol açık. Biraz sonra tekrar dene.",
   "servers.fmch.console.memory": "RAM {used}",

@@ -10,6 +10,7 @@ const dict: FmchToolsStrings = {
   "servers.fmch.power.killBody": "Máy chủ sẽ tắt ngay mà không lưu thế giới. Mọi thứ kể từ lần lưu gần nhất có thể bị mất. Hãy dùng Dừng khi có thể.",
   "servers.fmch.error.tooLarge": "Tệp đó quá lớn với ResinCraft Relay: tệp văn bản tối đa 2 MB, tải lên tối đa 95 MB, tải xuống tối đa 256 MB.",
   "servers.fmch.console.connecting": "Đang kết nối với console…",
+  "servers.fmch.console.earlier": "Trước đó, từ nhật ký gần nhất của máy chủ",
   "servers.fmch.console.unreadable": "Console của FreeMcHosting trả lời thứ mà ResinCraft không đọc được. Hãy thử lại sau giây lát.",
   "servers.fmch.console.limit": "Hiện có quá nhiều console đang mở trên ResinCraft Relay. Hãy thử lại sau giây lát.",
   "servers.fmch.console.memory": "RAM {used}",
