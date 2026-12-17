@@ -24,7 +24,7 @@ let settings: StreamSettings = {
   obs: { enabled: false, port: 0, token: '' },
   extensions: { enabled: false, port: 0, key: '', commands: false }
 }
-const off = (available: boolean) => ({ available, connected: false, user: null, state: 'off' as const, error: null, quota: null })
+const off = (available: boolean) => ({ available, connected: false, user: null, state: 'off' as const, error: null, quota: null, signedIn: false })
 let status: StreamStatus = {
   twitch: { ...off(true), connected: true, user: 'Puirkle' },
   youtube: off(true),
@@ -34,7 +34,8 @@ let status: StreamStatus = {
   extensionsUrl: null,
   extensionsError: null,
   followsGame: true,
-  capture: 'windows'
+  capture: 'windows',
+  twitchSignIn: true
 }
 const recent: StreamEvent[] = []
 
@@ -52,7 +53,11 @@ function setStatus(next: Partial<StreamStatus>) {
 function emit(e: StreamEvent, filtered = true) {
   if (filtered && e.kind !== 'custom' && e.kind !== 'goal') {
     const s = settings[e.platform]
-    const group = e.kind === 'chat' ? 'chat' : ['follow', 'sub', 'resub', 'member', 'milestone', 'share'].includes(e.kind) ? 'follows' : e.kind === 'raid' ? 'raids' : 'gifts'
+    const group = e.kind === 'chat' ? 'chat' : ['follow', 'sub', 'resub', 'member', 'milestone', 'share'].includes(e.kind)
+          ? 'follows'
+          : ['raid', 'shoutout', 'hypetrain', 'hypetrainend', 'poll', 'prediction'].includes(e.kind)
+            ? 'raids'
+            : 'gifts'
     if (!s[group]) return
   }
   recent.push(e)
@@ -101,6 +106,9 @@ function testEvents() {
   emit({ id: `test-${at}-c`, platform: 'twitch', kind: 'chat', user: 'ResinCraft', color: '#9ec5ff', text: 'Hello from ResinCraft! 👋', at, badges: ['moderator'] }, false)
   emit({ id: `test-${at}-r`, platform: 'twitch', kind: 'raid', user: 'ResinCraft', count: 42, at }, false)
   emit({ id: `test-${at}-f`, platform: 'twitch', kind: 'follow', user: 'ResinCraft', at }, false)
+  if (!status.twitch.signedIn) return
+  emit({ id: `test-${at}-p`, platform: 'twitch', kind: 'points', user: 'ResinCraft', amount: 'Hydrate!', count: 500, text: 'drink water', at }, false)
+  emit({ id: `test-${at}-h`, platform: 'twitch', kind: 'hypetrain', user: '', count: 2, at }, false)
 }
 
 const wait = <T>(v: T, ms = 250) => new Promise<T>((r) => setTimeout(() => r(v), ms))
@@ -129,13 +137,13 @@ export function mockStream(): Pick<ResinApi, 'stream'> {
       status: () => wait((setStatus({}), status), 50),
       recent: () => wait([...recent], 50),
       connectTwitch: async () => {
-        setTimeout(() => setStatus({ twitch: { ...status.twitch, connected: true, user: 'Puirkle', error: null } }), 6000)
+        setTimeout(() => setStatus({ twitch: { ...status.twitch, connected: true, signedIn: true, user: 'Puirkle', error: null } }), 6000)
         return wait({ userCode: 'WDJB-MJHT', verificationUri: 'https://www.twitch.tv/activate?device-code=WDJBMJHT', expiresIn: 1800 })
       },
       connectTwitchChannel: async (name: string) => {
         const login = name.trim().replace(/[?#].*$/, '').split('/').filter(Boolean).pop()?.replace(/^@/, '').toLowerCase() ?? ''
         if (!/^[a-z0-9_]{3,25}$/.test(login)) throw new Error('stream.err.twitchChannel')
-        setStatus({ twitch: { ...status.twitch, connected: true, user: login, error: null } })
+        setStatus({ twitch: { ...status.twitch, connected: true, signedIn: false, user: login, error: null } })
         return wait(status)
       },
       connectYoutube: async () => {
@@ -145,7 +153,7 @@ export function mockStream(): Pick<ResinApi, 'stream'> {
       cancelConnect: async () => {},
       disconnect: async (p: StreamPlatform) => {
         if (p === 'tiktok') await tiktok.setSettings({ username: '' })
-        setStatus({ [p]: { ...status[p], connected: false, user: null, error: null, state: 'off' } })
+        setStatus({ [p]: { ...status[p], connected: false, signedIn: false, user: null, error: null, state: 'off' } })
         return status
       },
       test: async () => testEvents(),

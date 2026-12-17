@@ -322,7 +322,9 @@ pub fn group(kind: &str) -> &'static str {
     match kind {
         "chat" => "chat",
         "follow" | "sub" | "resub" | "member" | "milestone" | "share" => "follows",
-        "raid" => "raids",
+        // Things happening on the channel: raids, shoutouts, hype trains, polls and predictions.
+        "raid" | "shoutout" | "hypetrain" | "hypetrainend" | "poll" | "prediction" => "raids",
+        // Bits, gifts, gifted subs, Super Chats, channel point rewards and charity.
         _ => "gifts",
     }
 }
@@ -489,6 +491,8 @@ pub struct PlatformStatus {
     /// A `stream.err.<code>` key, or the platform's own words.
     pub error: Option<String>,
     pub quota: Option<Quota>,
+    /// Signed in with the platform's own sign-in (Twitch: not just a channel name read anonymously).
+    pub signed_in: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Default, PartialEq)]
@@ -507,6 +511,8 @@ pub struct StreamStatus {
     pub follows_game: bool,
     /// How "Show on stream" off hides the panel: "windows" | "macos" | "none" (Linux: it can't).
     pub capture: String,
+    /// This build has a Twitch app id, so the streamer can sign in for follows, channel points and the rest.
+    pub twitch_sign_in: bool,
 }
 
 static STATUS: Mutex<Option<StreamStatus>> = Mutex::new(None);
@@ -522,6 +528,7 @@ pub fn status() -> StreamStatus {
     s.obs_error = error;
     (s.extensions_url, s.extensions_error) = extensions::state();
     s.follows_game = cfg!(windows);
+    s.twitch_sign_in = twitch::client_id().is_some();
     s.capture = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "none" }.into();
     for p in [&mut s.twitch, &mut s.youtube, &mut s.tiktok] {
         if p.state.is_empty() {
@@ -581,6 +588,7 @@ pub async fn sync() {
         set_status(platform, |p| {
             p.connected = acc.is_some();
             p.user = acc.as_ref().map(|a| a.name.clone());
+            p.signed_in = acc.as_ref().is_some_and(|a| !a.anonymous);
             if acc.is_none() {
                 p.quota = None;
             }

@@ -106,7 +106,7 @@ pub fn matches(r: &Rule, e: &Event) -> bool {
             // A word on its own, or a phrase anywhere.
             text.split_whitespace().any(|w| w == word) || (word.contains(' ') && text.contains(&word))
         }
-        "gift" => e.amount.trim().to_lowercase() == word,
+        "gift" | "points" => e.amount.trim().to_lowercase() == word,
         _ => true,
     }
 }
@@ -190,6 +190,7 @@ pub fn sample(r: &Rule) -> Event {
         text: if r.word.is_empty() { "Hello!".into() } else { r.word.clone() },
         amount: match r.kind.as_str() {
             "gift" => if r.word.is_empty() { "Rose".into() } else { r.word.clone() },
+            "points" => if r.word.is_empty() { "Hydrate".into() } else { r.word.clone() },
             "superchat" | "supersticker" => format!("${}.00", count),
             _ => count.to_string(),
         },
@@ -268,6 +269,9 @@ mod tests {
         let rose = Rule { kind: "gift".into(), word: "Rose".into(), ..Rule::default() };
         assert!(matches(&rose, &Event { kind: "gift".into(), amount: "rose".into(), ..Event::default() }));
         assert!(!matches(&rose, &Event { kind: "gift".into(), amount: "Lion".into(), ..Event::default() }));
+        let hydrate = Rule { kind: "points".into(), word: "Hydrate".into(), ..rose.clone() };
+        assert!(matches(&hydrate, &Event { kind: "points".into(), amount: "hydrate".into(), count: 500, ..Event::default() }));
+        assert!(!matches(&hydrate, &Event { kind: "points".into(), amount: "Dance".into(), count: 500, ..Event::default() }));
         let coins = Rule { kind: "gift".into(), min: 100.0, ..Rule::default() };
         assert!(matches(&coins, &Event { kind: "gift".into(), count: 2, coins: 50, ..Event::default() }), "50 coins twice");
     }

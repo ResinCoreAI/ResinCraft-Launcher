@@ -110,7 +110,7 @@ Fields that don't apply are left out, so check before you use them.
 | `kind` | Twitch | YouTube | TikTok |
 |---|---|---|---|
 | `chat` | ✓ | ✓ | ✓ |
-| `follow` | needs Twitch sign-in (not in this build yet) | | ✓ |
+| `follow` | ✓ with Twitch sign-in | | ✓ |
 | `sub` | ✓ | | ✓ |
 | `resub` | ✓ (`months`) | | |
 | `giftsub` | ✓ (`count`) | ✓ gifted memberships (`count`) | |
@@ -124,8 +124,16 @@ Fields that don't apply are left out, so check before you use them.
 | `like` | | | ✓ (`count`) |
 | `share` | | | ✓ |
 | `join` | | | ✓ a viewer came in |
+| `points` | ✓ with sign-in: a channel point reward (`amount` = title, `count` = cost, `text` = what the viewer typed) | | |
+| `hypetrain` | ✓ with sign-in: a hype train started (`count` = level) | | |
+| `hypetrainend` | ✓ with sign-in: it ended (`count` = level reached) | | |
+| `poll` | ✓ with sign-in: a poll started (`amount` = title) | | |
+| `prediction` | ✓ with sign-in: a prediction started (`amount` = title) | | |
+| `charity` | ✓ with sign-in: a donation (`amount` like `100.00 USD`, `text` = charity) | | |
+| `shoutout` | ✓ with sign-in: another channel shouted you out (`count` = their viewers) | | |
 
-Twitch chat, subs, gifted subs, bits and raids come from the channel name you typed, with no Twitch sign-in. New kinds
+Twitch chat, subs, gifted subs, bits and raids come from the channel name you typed, with no Twitch sign-in. Follows
+and the kinds marked "with sign-in" need the streamer to sign in with Twitch in Settings → Streaming. New kinds
 may be added later: skip a `kind` you don't know rather than failing.
 
 ### `targets`, when you connect and when you ask

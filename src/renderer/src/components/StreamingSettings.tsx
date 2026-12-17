@@ -1,9 +1,9 @@
 // Settings → Streaming: chat and alerts (src-tauri/src/stream; actions are left to extensions, NO_ACTIONS). Twitch by
-// channel name (read anonymously), YouTube by sign-in, TikTok LIVE (beta) by username; which alerts show per platform;
+// channel name (read anonymously), or by Twitch sign-in in a build with a Twitch app id; YouTube by sign-in, TikTok LIVE (beta) by username; which alerts show per platform;
 // the panel over the game and the OBS browser source.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Copy, ExternalLink, Keyboard, Loader2, RefreshCw, Send, Unplug } from 'lucide-react'
-import type { StreamCorner, StreamPlatform, StreamPlatformStatus, StreamSettings, StreamSettingsPatch, StreamShows, StreamStatus } from '@shared/types'
+import type { StreamCorner, StreamPlatform, StreamPlatformStatus, StreamSettings, StreamSettingsPatch, StreamShows, StreamStatus, TwitchDeviceCode } from '@shared/types'
 import { api } from '../api'
 import { t, type Key } from '../i18n'
 import { useStore } from '../store'
@@ -47,14 +47,15 @@ function Range({ label, value, min, max, step, show, onChange }: { label: Key; v
   )
 }
 
-/** Which alerts show for one platform (chat always shows). Twitch's follows need a sign-in, so its first group is subs. */
-function Alerts({ value, platform, onChange }: { value: StreamShows; platform: StreamPlatform; onChange: (p: Partial<StreamShows>) => void }) {
+/** Which alerts show for one platform (chat always shows). Twitch by channel name has no follows, channel points and
+ *  the rest; signed in, its switches name them. */
+function Alerts({ value, platform, signedIn, onChange }: { value: StreamShows; platform: StreamPlatform; signedIn?: boolean; onChange: (p: Partial<StreamShows>) => void }) {
   const items: { key: keyof StreamShows; label: Key }[] =
     platform === 'twitch'
       ? [
-          { key: 'follows', label: 'stream.show.subs' },
-          { key: 'gifts', label: 'stream.show.gifts' },
-          { key: 'raids', label: 'stream.show.raids' }
+          { key: 'follows', label: signedIn ? 'stream.show.follows' : 'stream.show.subs' },
+          { key: 'gifts', label: signedIn ? 'stream.show.giftsTwitch' : 'stream.show.gifts' },
+          { key: 'raids', label: signedIn ? 'stream.show.raidsTwitch' : 'stream.show.raids' }
         ]
       : platform === 'youtube'
         ? [
@@ -129,6 +130,7 @@ export function StreamingSection() {
   const [st, setSt] = useState<StreamStatus>()
   const [channel, setChannel] = useState('')
   const [googleUrl, setGoogleUrl] = useState<string>()
+  const [twitchCode, setTwitchCode] = useState<TwitchDeviceCode>()
   const [busy, setBusy] = useState<StreamPlatform>()
   const feed = useStreamFeed()
 
@@ -140,6 +142,7 @@ export function StreamingSection() {
       setSt(next)
       // A sign-in finished (or failed): the "finish in your browser" line goes.
       if (next.youtube.connected || next.youtube.error) setGoogleUrl(undefined)
+      if (next.twitch.signedIn || next.twitch.error) setTwitchCode(undefined)
     })
     const offSettings = api.stream.onSettings(setS)
     return () => {
@@ -168,8 +171,21 @@ export function StreamingSection() {
       setBusy(undefined)
     }
   }
+  const signInTwitch = async () => {
+    setBusy('twitch')
+    try {
+      const code = await api.stream.connectTwitch()
+      setTwitchCode(code)
+      void api.app.openExternal(code.verificationUri)
+    } catch (e) {
+      toast(streamError(e), 'error')
+    } finally {
+      setBusy(undefined)
+    }
+  }
   const cancel = () => {
     setGoogleUrl(undefined)
+    setTwitchCode(undefined)
     void api.stream.cancelConnect()
     void api.stream.status().then(setSt, () => {})
   }
@@ -215,7 +231,37 @@ export function StreamingSection() {
 
       <div className="card stream-platform">
         {head('twitch', 'Twitch', st.twitch)}
-        {!st.twitch.connected && (
+        {twitchCode && !st.twitch.signedIn && (
+          <div className="setting">
+            <div className="text">
+              <span>{t('stream.twitch.code')}</span>
+              <b className="stream-code">{twitchCode.userCode}</b>
+              <span className="hint">{t('stream.twitch.waiting')}</span>
+            </div>
+            <div className="row">
+              <button className="btn sm" onClick={() => void copy(twitchCode.userCode, t('stream.copied'))}>
+                <Copy /> {t('stream.copyCode')}
+              </button>
+              <button className="btn sm" onClick={() => void api.app.openExternal(twitchCode.verificationUri)}>
+                <ExternalLink /> {t('stream.twitch.open')}
+              </button>
+              <button className="btn sm ghost" onClick={cancel}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        )}
+        {st.twitchSignIn && !st.twitch.signedIn && !twitchCode && (
+          <div className="setting">
+            <div className="text">
+              <span>{t('stream.twitch.signInHint')}</span>
+            </div>
+            <button className="btn sm primary" disabled={busy === 'twitch'} onClick={() => void signInTwitch()}>
+              {busy === 'twitch' ? <Loader2 className="spin" /> : null} {t('stream.twitch.signIn')}
+            </button>
+          </div>
+        )}
+        {!st.twitch.connected && !twitchCode && (
           <div className="setting">
             <div className="text">
               <span>{t('stream.twitch.channelHint')}</span>
@@ -236,7 +282,7 @@ export function StreamingSection() {
             </div>
           </div>
         )}
-        <Alerts value={s.twitch} platform="twitch" onChange={(p) => set({ twitch: p })} />
+        <Alerts value={s.twitch} platform="twitch" signedIn={st.twitch.signedIn} onChange={(p) => set({ twitch: p })} />
       </div>
 
       <div className="card stream-platform">

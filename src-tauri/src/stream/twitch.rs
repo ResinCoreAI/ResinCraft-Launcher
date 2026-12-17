@@ -5,8 +5,9 @@
 //!
 //! Twitch: the streamer signs in with the OAuth Device Code flow (a code to type at twitch.tv/activate), with the
 //! public client id the app is built with (`RESINCRAFT_TWITCH_CLIENT_ID` in keys.local.env, no client secret: a public
-//! client's tokens refresh without one). Then EventSub over WebSocket brings chat messages, follows, subs, resubs,
-//! gifted subs, cheers and raids for their own channel.
+//! client's tokens refresh without one). Settings offers it only in a build with that id. Then EventSub over WebSocket
+//! brings chat messages, follows, subs, resubs, gifted subs, cheers, raids, channel point rewards, hype trains, polls,
+//! predictions, charity donations and shoutouts for their own channel.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,8 +27,10 @@ const ID: &str = "https://id.twitch.tv/oauth2";
 const HELIX: &str = "https://api.twitch.tv/helix";
 const EVENTSUB: &str = "wss://eventsub.wss.twitch.tv/ws";
 const IRC: &str = "wss://irc-ws.chat.twitch.tv:443";
-/// Chat, follows (as the channel's own moderator), subs, cheers. Raids need no scope.
-const SCOPES: &str = "user:read:chat moderator:read:followers channel:read:subscriptions bits:read";
+/// Chat, follows and shoutouts (as the channel's own moderator), subs, cheers, channel points, hype trains, polls,
+/// predictions and charity donations. Raids need no scope.
+const SCOPES: &str = "user:read:chat moderator:read:followers moderator:read:shoutouts channel:read:subscriptions bits:read \
+channel:read:redemptions channel:read:hype_train channel:read:polls channel:read:predictions channel:read:charity";
 
 /// The app's public Twitch client id, compiled in by build.rs (or the environment while developing).
 pub fn client_id() -> Option<String> {
@@ -264,8 +267,38 @@ pub fn event_of(kind: &str, id: &str, e: &Value) -> Option<StreamEvent> {
             StreamEvent { count: bits, amount: bits.map(|b| b.to_string()), text: s(e, "message").map(str::to_string), ..base("bits", named(e, "user_name")) }
         }
         "channel.raid" => StreamEvent { count: e["viewers"].as_u64(), ..base("raid", s(e, "from_broadcaster_user_name").unwrap_or_default().to_string()) },
+        "channel.channel_points_custom_reward_redemption.add" => StreamEvent {
+            amount: s(&e["reward"], "title").map(str::to_string),
+            count: e["reward"]["cost"].as_u64(),
+            text: s(e, "user_input").map(str::to_string),
+            ..base("points", s(e, "user_name").unwrap_or_default().to_string())
+        },
+        "channel.hype_train.begin" => StreamEvent { count: e["level"].as_u64().or(Some(1)), ..base("hypetrain", String::new()) },
+        "channel.hype_train.end" => StreamEvent { count: e["level"].as_u64(), ..base("hypetrainend", String::new()) },
+        "channel.poll.begin" => StreamEvent { amount: s(e, "title").map(str::to_string), ..base("poll", String::new()) },
+        "channel.prediction.begin" => StreamEvent { amount: s(e, "title").map(str::to_string), ..base("prediction", String::new()) },
+        "channel.charity_campaign.donate" => StreamEvent {
+            amount: money(&e["amount"]),
+            text: s(e, "charity_name").map(str::to_string),
+            ..base("charity", s(e, "user_name").unwrap_or_default().to_string())
+        },
+        "channel.shoutout.receive" => StreamEvent { count: e["viewer_count"].as_u64(), ..base("shoutout", s(e, "from_broadcaster_user_name").unwrap_or_default().to_string()) },
         _ => return None,
     })
+}
+
+/// Twitch's money ({value: 10000, decimal_places: 2, currency: "USD"}) as "100.00 USD".
+fn money(a: &Value) -> Option<String> {
+    let value = a["value"].as_i64()?;
+    let places = a["decimal_places"].as_u64().unwrap_or(0).min(6) as u32;
+    let currency = s(a, "currency").unwrap_or_default();
+    let shown = if places == 0 {
+        value.to_string()
+    } else {
+        let div = 10i64.pow(places);
+        format!("{}{}.{:0width$}", if value < 0 { "-" } else { "" }, (value / div).abs(), (value % div).abs(), width = places as usize)
+    };
+    Some(format!("{shown} {currency}").trim().to_string())
 }
 
 /// The subscriptions for the streamer's own channel: (type, version, condition).
@@ -278,6 +311,13 @@ pub fn subscriptions(user: &str) -> Vec<(&'static str, &'static str, Value)> {
         ("channel.subscription.gift", "1", json!({ "broadcaster_user_id": user })),
         ("channel.cheer", "1", json!({ "broadcaster_user_id": user })),
         ("channel.raid", "1", json!({ "to_broadcaster_user_id": user })),
+        ("channel.channel_points_custom_reward_redemption.add", "1", json!({ "broadcaster_user_id": user })),
+        ("channel.hype_train.begin", "2", json!({ "broadcaster_user_id": user })),
+        ("channel.hype_train.end", "2", json!({ "broadcaster_user_id": user })),
+        ("channel.poll.begin", "1", json!({ "broadcaster_user_id": user })),
+        ("channel.prediction.begin", "1", json!({ "broadcaster_user_id": user })),
+        ("channel.charity_campaign.donate", "1", json!({ "broadcaster_user_id": user })),
+        ("channel.shoutout.receive", "1", json!({ "broadcaster_user_id": user, "moderator_user_id": user })),
     ]
 }
 
@@ -546,6 +586,7 @@ pub async fn run() {
                 set_status("twitch", |p| {
                     p.connected = false;
                     p.user = None;
+                    p.signed_in = false;
                     p.state = "error".into();
                     p.error = Some(SIGN_IN_AGAIN.into());
                 });
@@ -673,9 +714,43 @@ mod tests {
     }
 
     #[test]
+    fn reads_channel_events() {
+        let points = event(&note(
+            "channel.channel_points_custom_reward_redemption.add",
+            json!({ "user_name": "Cool_User", "user_input": "pogchamp", "status": "unfulfilled", "reward": { "id": "9001", "title": "title", "cost": 100, "prompt": "reward prompt" } }),
+        ));
+        assert_eq!((points.kind.as_str(), points.user.as_str(), points.amount.as_deref(), points.count), ("points", "Cool_User", Some("title"), Some(100)));
+        assert_eq!(points.text.as_deref(), Some("pogchamp"));
+
+        let train = event(&note("channel.hype_train.begin", json!({ "total": 137, "progress": 137, "goal": 500, "level": 2, "type": "regular" })));
+        assert_eq!((train.kind.as_str(), train.count, train.user.as_str()), ("hypetrain", Some(2), ""));
+        let ended = event(&note("channel.hype_train.end", json!({ "total": 137, "level": 5, "type": "golden_kappa" })));
+        assert_eq!((ended.kind.as_str(), ended.count), ("hypetrainend", Some(5)));
+
+        let poll = event(&note("channel.poll.begin", json!({ "title": "Aren't shoes just really hard socks?", "choices": [{ "id": "123", "title": "Yeah!" }] })));
+        assert_eq!((poll.kind.as_str(), poll.amount.as_deref()), ("poll", Some("Aren't shoes just really hard socks?")));
+        let prediction = event(&note("channel.prediction.begin", json!({ "title": "Aren't shoes just really hard socks?", "outcomes": [{ "id": "1", "title": "Yeah", "color": "blue" }] })));
+        assert_eq!(prediction.kind, "prediction");
+
+        let charity = event(&note(
+            "channel.charity_campaign.donate",
+            json!({ "user_name": "Cool_User", "charity_name": "Example name", "amount": { "value": 10000, "decimal_places": 2, "currency": "USD" } }),
+        ));
+        assert_eq!((charity.kind.as_str(), charity.amount.as_deref(), charity.text.as_deref()), ("charity", Some("100.00 USD"), Some("Example name")));
+        assert_eq!(money(&json!({ "value": 505, "decimal_places": 2, "currency": "EUR" })).as_deref(), Some("5.05 EUR"));
+        assert_eq!(money(&json!({ "value": 500, "decimal_places": 0, "currency": "JPY" })).as_deref(), Some("500 JPY"));
+
+        let shoutout = event(&note("channel.shoutout.receive", json!({ "from_broadcaster_user_name": "SomeStreamer", "viewer_count": 860 })));
+        assert_eq!((shoutout.kind.as_str(), shoutout.user.as_str(), shoutout.count), ("shoutout", "SomeStreamer", Some(860)));
+    }
+
+    #[test]
     fn subscribes_to_the_streamers_own_channel() {
         let subs = subscriptions("1337");
-        assert_eq!(subs.len(), 7);
+        assert_eq!(subs.len(), 14);
+        let shoutout = subs.iter().find(|s| s.0 == "channel.shoutout.receive").unwrap();
+        assert_eq!(shoutout.2, json!({ "broadcaster_user_id": "1337", "moderator_user_id": "1337" }));
+        assert_eq!(subs.iter().find(|s| s.0 == "channel.hype_train.begin").unwrap().1, "2");
         let follow = subs.iter().find(|s| s.0 == "channel.follow").unwrap();
         assert_eq!(follow.1, "2");
         assert_eq!(follow.2["moderator_user_id"], "1337");

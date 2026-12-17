@@ -95,6 +95,9 @@ jobs:
           RESINCRAFT_BBB_CLIENT_ID: ${{ secrets.RESINCRAFT_BBB_CLIENT_ID }}
           RESINCRAFT_BBB_REDIRECT: ${{ secrets.RESINCRAFT_BBB_REDIRECT }}
           RESINCRAFT_BBB_SCOPES: ${{ secrets.RESINCRAFT_BBB_SCOPES }}
+          # Optional: Twitch app (public client, no secret) for Twitch sign-in in Settings → Streaming (follows,
+          # channel points, hype trains…). Without it, Twitch chat and alerts still work by channel name.
+          RESINCRAFT_TWITCH_CLIENT_ID: ${{ secrets.RESINCRAFT_TWITCH_CLIENT_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build ${{ matrix.args }}

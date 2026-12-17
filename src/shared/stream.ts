@@ -18,6 +18,18 @@ export type StreamKind =
   | 'supersticker'
   | 'gift'
   | 'raid'
+  /** Twitch, signed in: a channel point reward (its title is `amount`, its cost `count`, what the viewer typed `text`). */
+  | 'points'
+  /** Twitch, signed in: a hype train started or ended at level `count`. */
+  | 'hypetrain'
+  | 'hypetrainend'
+  /** Twitch, signed in: a poll or prediction started; its title is `amount`. */
+  | 'poll'
+  | 'prediction'
+  /** Twitch, signed in: a charity donation of `amount` ("100.00 USD") to `text`. */
+  | 'charity'
+  /** Twitch, signed in: another channel shouted this one out to `count` viewers. */
+  | 'shoutout'
   /** TikTok. */
   | 'share'
   /** A TikTok action's own alert: its words are `text`. */
@@ -111,6 +123,8 @@ export interface StreamPlatformStatus {
   error: string | null
   /** YouTube: polls this account used today, of its budget. */
   quota: { used: number; budget: number } | null
+  /** Signed in with the platform's own sign-in (Twitch: not just a channel name). */
+  signedIn: boolean
 }
 
 export interface StreamStatus {
@@ -127,6 +141,8 @@ export interface StreamStatus {
   followsGame: boolean
   /** How "Show on stream" off hides the panel: Windows' or macOS' capture exclusion, or not at all (Linux). */
   capture: 'windows' | 'macos' | 'none'
+  /** This build has a Twitch app id: Twitch sign-in (follows, channel points, hype trains…) is offered. */
+  twitchSignIn: boolean
 }
 
 export interface TwitchDeviceCode {

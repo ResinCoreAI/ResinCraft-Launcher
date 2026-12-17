@@ -20,7 +20,11 @@ const KINDS = [
   ['gift', 'Gift', 'TikTok'],
   ['like', 'Likes', 'TikTok'],
   ['share', 'Share', 'TikTok'],
-  ['join', 'Viewer joins', 'TikTok']
+  ['join', 'Viewer joins', 'TikTok'],
+  ['points', 'Channel point reward', 'Twitch (with sign-in)'],
+  ['hypetrain', 'Hype train starts', 'Twitch (with sign-in)'],
+  ['charity', 'Charity donation', 'Twitch (with sign-in)'],
+  ['shoutout', 'Shoutout', 'Twitch (with sign-in)']
 ]
 const KIND_NAME = Object.fromEntries(KINDS.map(([k, n]) => [k, n]))
 const PLATFORM = { any: 'Any platform', twitch: 'Twitch', youtube: 'YouTube', tiktok: 'TikTok' }
@@ -65,6 +69,8 @@ function minWord(kind) {
     case 'raid': return ['Raiders, at least', '', '']
     case 'like': return ['Likes in a batch, at least', '', '']
     case 'chat': return ['', 'Word in the message (like !tnt)', '']
+    case 'points': return ['Points, at least', 'Reward name (empty: any)', '']
+    case 'hypetrain': return ['Level, at least', '', '']
     default: return ['', '', '']
   }
 }
