@@ -25,6 +25,18 @@ const up = (s: FmchServer) => s.status === 'online'
 
 /** The server's own log, for the console's earlier lines. */
 const LATEST_LOG = '/logs/latest.log'
+/** How often the log is read again while FMCH's socket brings no lines. */
+const LOG_EVERY_MS = 5000
+/** What a server's log says it's doing: the last of its start, "Done" or stop lines decides. */
+export function logState(lines: string[]): 'online' | 'offline' | 'starting' | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i]
+    if (/\bDone \([\d.,]+m?s\)! For help, type/.test(l)) return 'online'
+    if (/\b(Stopping (the )?server|Closing Server|Server stopped|Stopping proxy|Shutting down)\b/i.test(l)) return 'offline'
+    if (/\b(Starting minecraft server version|Loading libraries, please wait|Starting Minecraft server on)\b/i.test(l)) return 'starting'
+  }
+  return null
+}
 /** The last lines of a log, without colour codes or empty lines. */
 function logTail(text: string, keep = 300): string[] {
   return text
@@ -87,11 +99,13 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
   const seenState = useRef<string | null | undefined>(undefined)
   const { fail, refreshServers } = f
   // FMCH's console socket only sends lines from now on, so what the server wrote before (or its last run, when it's
-  // stopped) comes from its own logs/latest.log, as FMCH's dashboard shows it. Read once; no log is no harm.
+  // stopped) comes from its own logs/latest.log, as FMCH's dashboard shows it. While the socket brings no lines, the
+  // log is read again every few seconds (and soon after a command), so the console still moves. No log is no harm.
   const [earlier, setEarlier] = useState<string[]>([])
+  const [logTick, setLogTick] = useState(0)
+  useEffect(() => setEarlier([]), [s.id])
   useEffect(() => {
     let gone = false
-    setEarlier([])
     api.fmch.readFile(s.id, LATEST_LOG).then(
       (file) => {
         if (!gone) setEarlier(logTail(file.content))
@@ -101,7 +115,13 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
     return () => {
       gone = true
     }
-  }, [s.id, attempt])
+  }, [s.id, attempt, logTick])
+  const quiet = lines.length === 0
+  useEffect(() => {
+    if (!quiet) return
+    const id = window.setInterval(() => setLogTick((n) => n + 1), LOG_EVERY_MS)
+    return () => window.clearInterval(id)
+  }, [quiet, s.id])
   // Where the live lines begin, the log's copy of them is dropped.
   const before = useMemo(() => {
     const at = lines.length ? earlier.lastIndexOf(lines[0].text) : -1
@@ -154,7 +174,10 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
     if (box.current && follow.current) box.current.scrollTop = box.current.scrollHeight
   }, [lines])
 
-  const state = reply?.state ?? s.status
+  // FMCH's own status can be a word the relay doesn't know ("Ready", shown as unknown) and its socket may not say
+  // either; then the server's log tells: its last start, "Done" or stop line.
+  const fromLog = useMemo(() => logState([...earlier, ...lines.map((l) => l.text)]), [earlier, lines])
+  const state = reply?.state ?? (s.status === 'unknown' && fromLog ? fromLog : s.status)
   const canType = command && state === 'online' && !error
   const send = async (e: FormEvent) => {
     e.preventDefault()
@@ -164,6 +187,8 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
     try {
       await api.fmch.command(s.id, c)
       setCmd('')
+      // The answer shows once the log is read again (when the socket brings nothing).
+      window.setTimeout(() => setLogTick((n) => n + 1), 1500)
     } catch (err) {
       fail(err)
     } finally {
