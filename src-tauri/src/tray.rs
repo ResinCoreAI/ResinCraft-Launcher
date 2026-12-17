@@ -22,6 +22,9 @@ const RECENT: usize = 5;
 const PLAY: &str = "play:";
 
 static QUITTING: AtomicBool = AtomicBool::new(false);
+/// Whether tray mode is on, as [`sync`] last heard. The setting is read at start on another task, which can finish
+/// before [`build`] made the icon: the icon then shows as soon as it's made, instead of staying hidden.
+static WANTED: AtomicBool = AtomicBool::new(false);
 
 /// Whether the player chose Quit (the window's close then really closes).
 pub fn quitting() -> bool {
@@ -108,7 +111,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     let tray = tray.build(app)?;
-    let _ = tray.set_visible(false);
+    let _ = tray.set_visible(WANTED.load(Ordering::SeqCst));
     refresh_soon();
     Ok(())
 }
@@ -169,6 +172,7 @@ pub async fn handle(channel: &str, _args: Args) -> Result<Value> {
 
 /// Shows the tray icon while tray mode is on (at start, and when the setting changes).
 pub fn sync(on: bool) {
+    WANTED.store(on, Ordering::SeqCst);
     if let Some(tray) = crate::core::ctx::app().and_then(|a| a.tray_by_id(ID)) {
         let _ = tray.set_visible(on);
     }
