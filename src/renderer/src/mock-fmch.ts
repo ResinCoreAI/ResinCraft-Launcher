@@ -696,7 +696,7 @@ let fmchAdmin = {
     { uuid: '1f2e3d4c5b6a49788796a5b4c3d2e1f0', name: 'SteveMines', fmchId: 'fm_10431', fmchName: 'steve.mines', linkedAt: nowSecs() - 86400, lastUsed: nowSecs() - 600 },
     { uuid: '2a3b4c5d6e7f88818293a4b5c6d7e8f9', name: 'Alex_Builds', fmchId: 'fm_10460', fmchName: 'alexb', linkedAt: nowSecs() - 3600, lastUsed: null }
   ],
-  forwards: [{ name: 'puirklesmp', address: 'puirklesmp.rscraft.resincore.tech', uuid: '8667ba71b85a4004af54457a9734eed7', playerName: 'Puirkle', server: '101', target: '45.13.237.208:5025', at: nowSecs() - 7200 }]
+  forwards: [{ name: 'puirklesmp', address: 'puirklesmp.rscraft.resincore.tech', uuid: '8667ba71b85a4004af54457a9734eed7', playerName: 'Puirkle', server: '101', target: '45.13.237.208:5025', at: nowSecs() - 7200, wake: 'friends' as const, wakes: [{ who: 'Sprout', uuid: '4566e69f-c907-48ee-8d71-d7ba5aa00d20', at: nowSecs() - 1800, result: 'started' as const }, { who: 'randomguy', at: nowSecs() - 5400, result: 'notAllowed' as const }] }]
 }
 export function mockFmchAdmin(method: string, path: string, b: Record<string, unknown>): unknown {
   if (method === 'POST' && path === '/api/fmch-admin/unlink') {

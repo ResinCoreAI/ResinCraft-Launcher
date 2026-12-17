@@ -37,6 +37,10 @@ interface FmchForwardRow {
   server: string
   target: string
   at: number
+  /** Who may wake the server by joining while it's asleep (relay 2.1.5; older relays leave it out). */
+  wake?: 'off' | 'friends' | 'anyone'
+  /** Its latest wakes, newest first. */
+  wakes?: { who: string; uuid?: string; at: number; result: 'started' | 'notAllowed' | 'noCredits' | 'failed' }[]
 }
 interface FmchAdminData {
   configured: boolean
@@ -166,6 +170,19 @@ export function FmchAdmin() {
                       </span>{' '}
                       · <span title={when(f.at)}>{ago(f.at)}</span>
                     </div>
+                    {f.wake && (
+                      <div className="file">
+                        {t('servers.admin.fmch.wake', { who: t(`together.wake.${f.wake}` as Key) })} ·{' '}
+                        {f.wakes?.length
+                          ? f.wakes.slice(0, 5).map((w, i) => (
+                              <span key={i} title={when(w.at) + (w.uuid ? ` · ${w.uuid}` : '')}>
+                                {i > 0 && ', '}
+                                {t(`servers.admin.fmch.wake.${w.result}` as Key, { who: w.who, ago: ago(w.at) })}
+                              </span>
+                            ))
+                          : t('servers.admin.fmch.noWakes')}
+                      </div>
+                    )}
                   </div>
                   <button className="btn sm ghost danger" onClick={() => setTakingOff(f)}>
                     <Unlink /> {t('servers.admin.fmch.takeOff')}
