@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Activity, Archive, ArrowLeftRight, Bot, Bug, Coffee, Download, FolderPlus, FolderSearch, FolderSync, Gamepad2, Globe, Hammer, HardDrive, Info, IdCard, Mic, Minus, Monitor, Moon, Palette, Plus, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Sun, Terminal, Trash2, Tv, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Activity, Archive, ArrowLeftRight, Bot, Bug, Clapperboard, Coffee, Download, FolderPlus, FolderSearch, FolderSync, Gamepad2, Globe, Hammer, HardDrive, Info, IdCard, Mic, Minus, Monitor, Moon, Palette, Plus, Radio, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Sun, Terminal, Trash2, Tv, Volume2 } from 'lucide-react'
 import type { JavaInstall, ModSourcePreference, Settings } from '@shared/types'
 import { api } from '../api'
 import { showWelcome } from '../welcomeState'
@@ -199,6 +199,8 @@ const SECTION_ICONS: Record<string, React.ReactNode> = {
   sync: <FolderSync size={16} />,
   'voice-chat': <Mic size={16} />,
   sounds: <Volume2 size={16} />,
+  streaming: <Radio size={16} />,
+  clips: <Clapperboard size={16} />,
   protection: <ShieldCheck size={16} />,
   java: <Coffee size={16} />,
   commands: <Terminal size={16} />,
@@ -215,6 +217,8 @@ const SECTION_ICONS: Record<string, React.ReactNode> = {
   about: <Info size={16} />
 }
 const SECTIONS = SETTING_SECTIONS.map((x) => ({ ...x, icon: SECTION_ICONS[x.id] }))
+/** The room kept free at the bottom of the page for the dock (.content's bottom padding). */
+const DOCK_ROOM = 112
 
 
 /** Interface size: like a browser's zoom, kept on this PC. */
@@ -296,12 +300,21 @@ export default function SettingsPage() {
   // marked, so you always know where in Settings you are. Positions are measured, not assumed: the sections' order
   // on the page is the page's business.
   const [here, setHere] = useState(SECTIONS[0].id)
+  const navRef = useRef<HTMLElement>(null)
   useEffect(() => {
     const page = document.querySelector('.content')
     if (!page || !loaded) return
     let frame = 0
     const look = () => {
       frame = 0
+      // The side list scrolls on its own: it is never taller than the part of the page you can see (above the
+      // dock's room at the bottom), so every section in it can be reached on a short window.
+      const nav = navRef.current
+      if (nav) {
+        const box = page.getBoundingClientRect()
+        const room = box.bottom - DOCK_ROOM - Math.max(nav.getBoundingClientRect().top, box.top)
+        nav.style.maxHeight = `${Math.max(160, Math.floor(room))}px`
+      }
       const line = page.getBoundingClientRect().top + 150
       let best = SECTIONS[0].id
       let bestTop = -Infinity
@@ -338,6 +351,16 @@ export default function SettingsPage() {
     }
   }, [loaded])
 
+  // The marked section stays in view in the side list as the page scrolls.
+  useEffect(() => {
+    const nav = navRef.current
+    const item = nav?.querySelector<HTMLElement>('.nav-item.active')
+    if (!nav || !item) return
+    const top = item.offsetTop // the list is sticky, so it is the items' offsetParent
+    if (top < nav.scrollTop) nav.scrollTo({ top: top - 8, behavior: 'smooth' })
+    else if (top + item.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTo({ top: top + item.offsetHeight - nav.clientHeight + 8, behavior: 'smooth' })
+  }, [here])
+
   if (!s) return null
   const set = (p: Partial<Settings>) => void updateSettings(p)
   const totalMem = info?.totalMemMb ?? 8192
@@ -354,7 +377,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="settings-grid">
-        <nav className="settings-nav">
+        <nav className="settings-nav" ref={navRef}>
           {SECTIONS.map((x) => (
             <button
               key={x.id}

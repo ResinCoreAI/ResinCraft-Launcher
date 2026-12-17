@@ -2214,6 +2214,11 @@ label.more-filters-row {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  /* Its own scroll: the page sets max-height to the room you can see, so a short window still reaches every item. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
 }
 /* The section in view as the page scrolls: marked with a bar in the accent, so the place can be found at a glance. */
 .settings-nav .nav-item.active {
