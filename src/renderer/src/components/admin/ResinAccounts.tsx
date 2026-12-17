@@ -28,6 +28,8 @@ interface ResinRow {
   mergedName?: string | null
   mergedAt?: number | null
   banned?: boolean
+  /** A Resin Account whose name a Minecraft player on ResinCraft has too. */
+  clashWith?: { name: string; uuid: string } | null
 }
 interface ResinSettings {
   enabled: boolean
@@ -122,6 +124,7 @@ export function ResinAccountsAdmin() {
                     {a.name}{' '}
                     {a.minecraft ? <span className="chip">{t('servers.admin.resin.minecraft')}</span> : <span className="chip">{t('account.kind.resin')}</span>}
                     {a.banned && <span className="chip bad">{t('servers.admin.resin.banned')}</span>}
+                    {a.clashWith && <span className="chip warn">{t('servers.admin.resin.clash', { name: a.clashWith.name })}</span>}
                     {a.mergedInto && <span className="chip">{t('servers.admin.resin.merged', { name: a.mergedName || shortId(a.mergedInto) })}</span>}
                     {a.mergedInto && <span className="chip">{t('servers.admin.resin.nameFreed')}</span>}
                     {a.emailVerified && <span className="chip ok" title={a.email ?? undefined}>{t('servers.admin.resin.emailVerified')}</span>}

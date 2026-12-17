@@ -1,0 +1,44 @@
+/* Resin Accounts (components/ResinAccounts.tsx): the name-clash question's two choices. */
+
+.resin-clash-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.resin-clash-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.resin-clash-choice:hover,
+.resin-clash-choice:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  outline: none;
+}
+.resin-clash-choice > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.resin-clash-choice b {
+  display: block;
+  font-size: 14px;
+}
+.resin-clash-choice span span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}

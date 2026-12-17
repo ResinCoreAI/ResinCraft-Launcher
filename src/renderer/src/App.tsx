@@ -71,7 +71,7 @@ import './classic.css'
 import { money, useStoreOpen, useWalletOf } from './storeStatus'
 import './resin-credit.css'
 import { decideWelcome, useWelcome } from './welcomeState'
-import { ResinLinkWatch } from './components/ResinAccounts'
+import { ResinClashWatch, ResinLinkWatch } from './components/ResinAccounts'
 import { SendToChatHost } from './components/chat/SendToChat'
 import { HostInviteHost } from './components/HostInvite'
 import { Snow } from './components/Snow'
@@ -445,6 +445,7 @@ export default function App() {
       <SharePageWatch />
       {/* A Microsoft account signed in while a Resin Account is on this PC: link them? */}
       <ResinLinkWatch />
+      <ResinClashWatch />
       <ContextMenuHost />
       {/* A chat call going on, and a friend calling (components/chat/VoiceCall.tsx). */}
       <CallDock />

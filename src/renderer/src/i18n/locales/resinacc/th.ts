@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': 'ฉันมีบัญชีอยู่แล้ว',
   'resinAcc.makeOne': 'สร้างบัญชีใหม่',
   'resinAcc.name': 'ชื่อ',
-  'resinAcc.nameRules': '3–16 ตัว ใช้ตัวอักษร ตัวเลข และ _ ได้ ตั้งชื่ออะไรก็ได้ แม้แต่ชื่อผู้เล่น Minecraft ในกรณีนั้นเพื่อนจะค้นหาคุณด้วยโค้ดเพื่อน',
+  'resinAcc.nameRules': '3–16 ตัว ใช้ตัวอักษร ตัวเลข และ _ ได้ ถ้ามีผู้เล่น Minecraft บน ResinCraft ใช้ชื่อนี้ด้วย เราจะถามว่าใช่คุณหรือไม่',
   'resinAcc.password': 'รหัสผ่าน',
   'resinAcc.passwordAgain': 'ยืนยันรหัสผ่าน',
   'resinAcc.passwordRules': 'อย่างน้อย {min} ตัว คุณต้องใช้รหัสนี้เมื่อลงชื่อเข้าใช้บนพีซีเครื่องอื่น',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'ลงชื่อเข้าใช้บัญชี Resin {name} อีกครั้ง: การตั้งค่า → บัญชี Resin → ลงชื่อเข้าใช้',
   'engine.resinAcc.tooManyTries': 'ลองหลายครั้งเกินไป รอ 10 นาทีแล้วลองใหม่',
-  'engine.resinAcc.unreachable': 'เข้าถึง ResinCraft Relay ไม่ได้ ({error})'
+  'engine.resinAcc.unreachable': 'เข้าถึง ResinCraft Relay ไม่ได้ ({error})',
+  'engine.resinAcc.emailFailed': 'ResinCraft ส่งอีเมลไม่ได้ในตอนนี้ ลองใหม่ในอีกไม่กี่นาที',
+  'resinAcc.renamedResin': 'ตอนนี้คุณคือ {name}',
+  'resinAcc.rename.hint': 'ชื่อที่เพื่อนเห็นและชื่อของคุณในเกม เปลี่ยนแล้วโลกของคุณก็ยังจำคุณได้',
+  'resinAcc.clash.title': 'นี่คือคุณหรือไม่?',
+  'resinAcc.clash.subtitle': 'บัญชี Resin {name} ของคุณมีชื่อเดียวกับผู้เล่น Minecraft {player}',
+  'resinAcc.clash.mine': 'ใช่ ฉันคือ {player} ใน Minecraft',
+  'resinAcc.clash.mineHint': 'เชื่อมบัญชีแล้ว เพื่อน แชท และอินสแตนซ์ที่แชร์ของคุณจะย้ายไปที่บัญชี Minecraft และคุณจะเป็นผู้เล่นคนเดียวกันทุกที่',
+  'resinAcc.clash.mineSignIn': 'ลงชื่อเข้าใช้ด้วยบัญชี Microsoft นั้น แล้วเชื่อมบัญชี เพื่อน แชท และอินสแตนซ์ที่แชร์ของคุณจะย้ายไปที่บัญชีนั้น',
+  'resinAcc.clash.notMine': 'ไม่ใช่ นั่นคือคนอื่น',
+  'resinAcc.clash.notMineHint': 'เลือกชื่อใหม่ เพื่อนจะได้ไม่สับสนระหว่างคุณสองคน',
+  'resinAcc.clash.newName': 'ชื่อใหม่',
+  'resinAcc.clash.renameHint': '3–16 ตัว ใช้ตัวอักษร ตัวเลข และ _ ได้ เพื่อน แชท และโลกของคุณยังอยู่กับคุณ',
+  'resinAcc.clash.renameButton': 'เปลี่ยนชื่อ',
+  'resinAcc.clash.later': 'ถามภายหลัง',
+  'resinAcc.clash.callout': 'มีผู้เล่น Minecraft ชื่อ {player} ใช้ ResinCraft ด้วย ถ้าเป็นคุณ ให้เชื่อมบัญชี ถ้าไม่ใช่ ให้เลือกชื่อใหม่ที่นี่',
+  'servers.admin.resin.clash': 'ชื่อเดียวกับผู้เล่น Minecraft {name}'
 }
 
 export default dict

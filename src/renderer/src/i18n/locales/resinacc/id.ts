@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': 'Aku sudah punya',
   'resinAcc.makeOne': 'Buat yang baru',
   'resinAcc.name': 'Nama',
-  'resinAcc.nameRules': '3–16 karakter: huruf, angka, dan _. Nama apa saja, termasuk nama pemain Minecraft: kalau begitu, teman menemukan kamu lewat kode teman kamu.',
+  'resinAcc.nameRules': '3–16 karakter: huruf, angka, dan _. Kalau ada pemain Minecraft di ResinCraft yang juga memakainya, kami tanya apakah itu kamu.',
   'resinAcc.password': 'Kata sandi',
   'resinAcc.passwordAgain': 'Ulangi kata sandi',
   'resinAcc.passwordRules': 'Minimal {min} karakter. Kamu butuh ini untuk masuk di PC lain.',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Masuk lagi ke Akun Resin {name} kamu: Pengaturan → Akun Resin → Masuk.',
   'engine.resinAcc.tooManyTries': 'Terlalu banyak percobaan. Tunggu 10 menit lalu coba lagi.',
-  'engine.resinAcc.unreachable': 'Tidak bisa menjangkau ResinCraft Relay ({error}).'
+  'engine.resinAcc.unreachable': 'Tidak bisa menjangkau ResinCraft Relay ({error}).',
+  'engine.resinAcc.emailFailed': 'ResinCraft tidak bisa mengirim email saat ini. Coba lagi dalam beberapa menit.',
+  'resinAcc.renamedResin': 'Sekarang kamu {name}',
+  'resinAcc.rename.hint': 'Nama yang dilihat teman, dan nama kamu di dalam game. Dunia kamu tetap mengenali kamu setelah diganti.',
+  'resinAcc.clash.title': 'Ini kamu?',
+  'resinAcc.clash.subtitle': 'Akun Resin kamu {name} punya nama yang sama dengan pemain Minecraft {player}.',
+  'resinAcc.clash.mine': 'Ya, aku {player} di Minecraft',
+  'resinAcc.clash.mineHint': 'Tautkan: teman, obrolan, dan instalasi bersama kamu pindah ke akun Minecraft kamu, dan kamu jadi satu pemain di mana saja.',
+  'resinAcc.clash.mineSignIn': 'Masuk dengan akun Microsoft itu, lalu tautkan: teman, obrolan, dan instalasi bersama kamu pindah ke sana.',
+  'resinAcc.clash.notMine': 'Bukan, itu orang lain',
+  'resinAcc.clash.notMineHint': 'Pilih nama baru supaya teman tidak tertukar antara kalian berdua.',
+  'resinAcc.clash.newName': 'Nama baru',
+  'resinAcc.clash.renameHint': '3–16 karakter: huruf, angka, dan _. Teman, obrolan, dan dunia kamu tetap ikut kamu.',
+  'resinAcc.clash.renameButton': 'Ganti nama',
+  'resinAcc.clash.later': 'Tanya nanti',
+  'resinAcc.clash.callout': 'Pemain Minecraft bernama {player} juga memakai ResinCraft. Kalau itu kamu, tautkan akun kamu; kalau bukan, pilih nama baru di sini.',
+  'servers.admin.resin.clash': 'Nama sama dengan pemain Minecraft {name}'
 }
 
 export default dict

@@ -73,6 +73,10 @@ struct StoredAccount {
     /// A Resin Account: the Minecraft accounts (UUIDs) the player chose to keep apart from it when asked to link them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     kept_apart: Vec<String>,
+    /// A renamed Resin Account: the offline UUID it played under before, kept so its singleplayer worlds still know it
+    /// (an offline UUID comes from the name).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    offline_uuid: Option<String>,
     /// Anything else in the file is kept as is.
     #[serde(flatten)]
     extra: Map<String, Value>,
@@ -590,6 +594,7 @@ async fn finish_login(tok: &Value, abort: &AtomicBool) -> Result<Option<StoredAc
         xuid: mc.xuid,
         owns_bedrock: mc.owns_bedrock,
         kept_apart: Vec::new(),
+        offline_uuid: None,
         extra: Map::new(),
     })
     .await?;
@@ -837,7 +842,7 @@ pub async fn get_launch_auth() -> Result<LaunchAuth> {
 /// How a Resin Account (or a Minecraft account's Resin sign-in) starts the game: like an offline profile, under its
 /// name and that name's offline UUID (not the relay's UUID, which only its online features use).
 fn resin_launch(acc: StoredAccount) -> LaunchAuth {
-    let uuid = offline_uuid(&acc.username);
+    let uuid = acc.offline_uuid.clone().filter(|u| !u.is_empty()).unwrap_or_else(|| offline_uuid(&acc.username));
     LaunchAuth { account_id: acc.id, username: acc.username, uuid, access_token: "0".into(), user_type: "legacy", xuid: None }
 }
 
@@ -1043,6 +1048,16 @@ mod tests {
         assert_ne!(b.uuid, "8667ba71-b85a-4004-af54-457a9734eed7");
     }
 
+    #[test]
+    fn a_renamed_resin_account_keeps_its_worlds() {
+        let mut acc = StoredAccount { id: "r1".into(), kind: "resin".into(), username: "Dream".into(), uuid: "1f0c3a2b-9d4e-8a11-b2c3-0123456789ab".into(), ..Default::default() };
+        renamed(&mut acc, "Sprout");
+        renamed(&mut acc, "Sprout_2");
+        let a = resin_launch(acc);
+        assert_eq!(a.username, "Sprout_2");
+        assert_eq!(a.uuid, offline_uuid("Dream"), "the first name's offline UUID, through every rename");
+    }
+
     use super::*;
 
     #[test]
@@ -1112,6 +1127,27 @@ pub(super) async fn save_resin(uuid: &str, name: &str) -> Result<AccountView> {
 /// A stored account by its id: (kind, uuid, name).
 pub(super) async fn account_by_id(id: &str) -> Option<(String, String, String)> {
     load().await.into_iter().find(|a| a.id == id).map(|a| (a.kind, a.uuid, a.username))
+}
+
+/// A Resin Account's new name (renamed here, or on another PC as the relay says): it shows and plays under it, with the
+/// offline UUID it had before, so its worlds still know it.
+pub(super) async fn renamed_resin(id: &str, name: &str) -> Result<()> {
+    let mut list = load().await;
+    let Some(acc) = list.iter_mut().find(|a| a.id == id && a.kind == "resin") else {
+        return Ok(());
+    };
+    if acc.username == name {
+        return Ok(());
+    }
+    renamed(acc, name);
+    save(&list).await
+}
+
+fn renamed(acc: &mut StoredAccount, name: &str) {
+    if acc.offline_uuid.is_none() {
+        acc.offline_uuid = Some(offline_uuid(&acc.username));
+    }
+    acc.username = name.to_string();
 }
 
 /// The player chose to keep a Resin Account apart from a Minecraft account (`mc_uuid`): don't ask again.

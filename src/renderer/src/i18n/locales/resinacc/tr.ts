@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': 'Zaten bir hesabım var',
   'resinAcc.makeOne': 'Yeni hesap aç',
   'resinAcc.name': 'Ad',
-  'resinAcc.nameRules': '3–16 karakter: harf, rakam ve _. Herhangi bir ad olabilir, bir Minecraft oyuncusunun adı bile: o zaman arkadaşların seni arkadaş kodunla bulur.',
+  'resinAcc.nameRules': "3–16 karakter: harf, rakam ve _. ResinCraft'taki bir Minecraft oyuncusu da bu adı kullanıyorsa, o kişinin sen olup olmadığını sorarız.",
   'resinAcc.password': 'Parola',
   'resinAcc.passwordAgain': 'Parola (tekrar)',
   'resinAcc.passwordRules': 'En az {min} karakter. Başka bir bilgisayarda giriş yapmak için gerekir.',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Resin hesabın {name} için tekrar giriş yap: Ayarlar → Resin hesapları → Giriş yap.',
   'engine.resinAcc.tooManyTries': 'Çok fazla deneme. 10 dakika bekleyip yeniden dene.',
-  'engine.resinAcc.unreachable': 'ResinCraft Relay’e ulaşılamadı ({error}).'
+  'engine.resinAcc.unreachable': 'ResinCraft Relay’e ulaşılamadı ({error}).',
+  'engine.resinAcc.emailFailed': 'ResinCraft şu anda e-postayı gönderemedi. Birkaç dakika sonra yeniden dene.',
+  'resinAcc.renamedResin': 'Artık {name} oldun',
+  'resinAcc.rename.hint': 'Arkadaşların seni böyle görür, oyundaki adın da bu. Değiştirdikten sonra dünyaların seni yine tanır.',
+  'resinAcc.clash.title': 'Bu sen misin?',
+  'resinAcc.clash.subtitle': 'Resin hesabın {name}, Minecraft oyuncusu {player} ile aynı ada sahip.',
+  'resinAcc.clash.mine': "Evet, Minecraft'taki {player} benim",
+  'resinAcc.clash.mineHint': 'Bağla: arkadaşların, sohbetlerin ve paylaşılan kurulumların Minecraft hesabına taşınır ve her yerde tek bir oyuncu olursun.',
+  'resinAcc.clash.mineSignIn': 'O Microsoft hesabıyla giriş yap, sonra bağla: arkadaşların, sohbetlerin ve paylaşılan kurulumların o hesaba taşınır.',
+  'resinAcc.clash.notMine': 'Hayır, o başka biri',
+  'resinAcc.clash.notMineHint': 'Arkadaşların ikinizi karıştırmasın diye yeni bir ad seç.',
+  'resinAcc.clash.newName': 'Yeni ad',
+  'resinAcc.clash.renameHint': '3–16 karakter: harf, rakam ve _. Arkadaşların, sohbetlerin ve dünyaların seninle kalır.',
+  'resinAcc.clash.renameButton': 'Adı değiştir',
+  'resinAcc.clash.later': 'Daha sonra sor',
+  'resinAcc.clash.callout': '{player} adlı bir Minecraft oyuncusu da ResinCraft kullanıyor. O sensen hesaplarını bağla; değilsen burada yeni bir ad seç.',
+  'servers.admin.resin.clash': 'Minecraft oyuncusu {name} ile aynı ad'
 }
 
 export default dict

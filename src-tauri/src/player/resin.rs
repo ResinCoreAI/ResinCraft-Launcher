@@ -115,6 +115,7 @@ async fn call(method: &str, path: &str, body: Option<Value>, bearer: Option<&str
                 "This email address is linked to a Microsoft account's Resin sign-in. Sign in with Microsoft, or use Forgot password."
             ),
             Some("rate-limited") => err_tr!("resinAcc.tooManyTries", "Too many tries. Wait 10 minutes and try again."),
+            Some("email-failed") => err_tr!("resinAcc.emailFailed", "ResinCraft couldn't send the email just now. Try again in a few minutes."),
             _ => err_tr!("resinAcc.relaySaid", "ResinCraft Relay: {error}", error = why),
         };
         if answer.get("twoFactor").and_then(Value::as_bool) == Some(true) {
@@ -253,8 +254,16 @@ async fn with_session(id: &str, method: &str, path: &str, body: Option<Value>) -
 /// The account's Resin sign-in as the relay has it (`GET me`): `{uuid, name, resin, code, signin: {name, password}?,
 /// fromSignin, email, emailPending, twoFactor, emailOn}`. For a Minecraft account the relay makes its sign-in now if
 /// it had none.
+/// A Resin Account's `clash`: `{name, uuid}` of a Minecraft player with its name, or null. A Resin Account renamed on
+/// another PC gets its new name here too.
 pub async fn me(id: &str) -> Result<Value> {
-    with_session(id, "GET", "me", None).await
+    let answer = with_session(id, "GET", "me", None).await?;
+    if answer.get("resin").and_then(Value::as_bool) == Some(true) {
+        if let Some(name) = answer.get("name").and_then(Value::as_str).filter(|n| valid_name(n)) {
+            accounts::renamed_resin(id, name).await?;
+        }
+    }
+    Ok(answer)
 }
 
 /// A new password: a Resin Account (or a Resin sign-in) needs the old one; a Minecraft account signed in with
@@ -265,14 +274,21 @@ pub async fn change_password(id: &str, old: &str, new: &str) -> Result<()> {
     Ok(())
 }
 
-/// A Minecraft account's new sign-in name (same rules as a Resin Account's name).
+/// A new name: a Minecraft account's sign-in name, or a Resin Account's own name (it shows, chats and plays under it;
+/// its offline UUID stays, see `accounts::renamed_resin`).
 pub async fn rename(id: &str, name: &str) -> Result<String> {
     let name = name.trim();
     if !valid_name(name) {
         bail_tr!("accounts.badUsername", "Usernames are 3–16 characters: letters, numbers and _");
     }
     let answer = with_session(id, "POST", "name", Some(json!({ "name": name }))).await?;
-    Ok(answer.get("name").and_then(Value::as_str).unwrap_or(name).to_string())
+    let name = answer.get("name").and_then(Value::as_str).unwrap_or(name).to_string();
+    if let Some((kind, uuid, _)) = accounts::account_by_id(id).await {
+        if kind == "resin" && is_resin_uuid(&uuid) {
+            accounts::renamed_resin(id, &name).await?;
+        }
+    }
+    Ok(name)
 }
 
 pub async fn email_start(id: &str, email: &str) -> Result<()> {

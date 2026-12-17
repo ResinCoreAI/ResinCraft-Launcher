@@ -476,6 +476,8 @@ export interface ResinMe {
   twoFactor?: boolean
   /** The relay sends email (codes, Forgot password). */
   emailOn?: boolean
+  /** A Resin Account whose name a Minecraft player on ResinCraft has too: that player. */
+  clash?: { name: string; uuid: string } | null
 }
 
 /** A Resin Account merged into another account: everything is under `name` now; `moved` is the relay's count. */

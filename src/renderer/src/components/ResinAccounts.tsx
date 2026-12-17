@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { Copy, Fingerprint, Info, KeyRound, Link2, Loader2, LogIn, Mail, Merge, ShieldCheck, Trash2, UserPlus, UserRoundCheck } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Copy, Fingerprint, Info, KeyRound, Link2, Loader2, LogIn, Mail, Merge, PenLine, ShieldCheck, Trash2, UserPlus, UserRoundCheck } from 'lucide-react'
 import type { AccountView, ResinInfo, ResinMe, ResinMerged } from '@shared/types'
 import { api } from '../api'
 import { Avatar, ConfirmModal, Modal, openMenuBelow, useCopy } from './ui'
 import { useStore } from '../store'
 import { t } from '../i18n'
 import { playSound } from '../sounds'
+import '../resin-accounts.css'
 
 /**
  * Resin Accounts: ResinCraft Relay's own accounts for players without Minecraft. One has the launcher's online
@@ -367,6 +368,125 @@ export function ResinLinkWatch() {
         await api.accounts.keepResinApart(ask.resin.id, ask.target.id)
       }}
     />
+  )
+}
+
+// The Microsoft sign-in window, loaded with the Accounts page only when "It's my Minecraft account" needs it.
+const MicrosoftLogin = lazy(() => import('../pages/Accounts').then((m) => ({ default: m.MicrosoftLogin })))
+
+/**
+ * A Resin Account named like a Minecraft player on ResinCraft (the relay's `clash`): asked once each time the launcher
+ * starts (and when one is signed in or made) whether that player is them, to link the two, or else to pick a new name
+ * so friends don't mix them up. "Later" asks again next time.
+ */
+export function ResinClashWatch() {
+  const { accounts } = useStore()
+  const checked = useRef(new Set<string>())
+  const [ask, setAsk] = useState<{ resin: AccountView; clash: { name: string; uuid: string } }>()
+  useEffect(() => {
+    if (ask) return
+    for (const a of accounts) {
+      if (a.type !== 'resin' || !isResinUuid(a.uuid) || checked.current.has(a.id)) continue
+      checked.current.add(a.id)
+      api.accounts.resinMe(a.id).then(
+        (me) => me.clash && setAsk((cur) => cur ?? { resin: a, clash: me.clash! }),
+        () => {}
+      )
+    }
+  }, [accounts, ask])
+  if (!ask) return null
+  return <NameClashModal resin={ask.resin} clash={ask.clash} onClose={() => setAsk(undefined)} />
+}
+
+export function NameClashModal({ resin, clash, onClose }: { resin: AccountView; clash: { name: string; uuid: string }; onClose: () => void }) {
+  const { accounts, refreshAccounts, toast } = useStore()
+  const [step, setStep] = useState<'ask' | 'rename' | 'login'>('ask')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  // The Minecraft player signed in with Microsoft here already: linking needs nothing else.
+  const mine = accounts.find((a) => a.type === 'msa' && plain(a.uuid) === plain(clash.uuid))
+  const [link, setLink] = useState(false)
+  const rename = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const n = await api.accounts.resinRename(resin.id, name.trim())
+      await refreshAccounts()
+      toast(t('resinAcc.renamedResin', { name: n }), 'success')
+      onClose()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+  if (link && mine) return <LinkResinModal resin={resin} target={mine} onClose={onClose} />
+  // Signing in with Microsoft: once it's in, "Link your Resin Account?" asks (ResinLinkWatch).
+  if (step === 'login')
+    return (
+      <Suspense fallback={null}>
+        <MicrosoftLogin onClose={onClose} />
+      </Suspense>
+    )
+  const valid = /^[A-Za-z0-9_]{3,16}$/.test(name.trim()) && name.trim().toLowerCase() !== resin.username.toLowerCase()
+  return (
+    <Modal
+      title={t('resinAcc.clash.title')}
+      subtitle={t('resinAcc.clash.subtitle', { name: resin.username, player: clash.name })}
+      onClose={onClose}
+      footer={
+        step === 'rename' ? (
+          <>
+            <button className="btn ghost" disabled={busy} onClick={() => (setStep('ask'), setError(undefined))}>
+              {t('resinAcc.back')}
+            </button>
+            <button className="btn primary" disabled={busy || !valid} onClick={() => void rename()}>
+              {busy ? <Loader2 className="spin" /> : <PenLine />} {t('resinAcc.clash.renameButton')}
+            </button>
+          </>
+        ) : (
+          <button className="btn ghost" onClick={onClose}>
+            {t('resinAcc.clash.later')}
+          </button>
+        )
+      }
+    >
+      {step === 'ask' ? (
+        <div className="resin-clash-choices">
+          <button className="resin-clash-choice" onClick={() => (mine ? setLink(true) : setStep('login'))}>
+            <Link2 />
+            <span>
+              <b>{t('resinAcc.clash.mine', { player: clash.name })}</b>
+              <span>{t(mine ? 'resinAcc.clash.mineHint' : 'resinAcc.clash.mineSignIn')}</span>
+            </span>
+          </button>
+          <button className="resin-clash-choice" onClick={() => setStep('rename')}>
+            <PenLine />
+            <span>
+              <b>{t('resinAcc.clash.notMine')}</b>
+              <span>{t('resinAcc.clash.notMineHint')}</span>
+            </span>
+          </button>
+        </div>
+      ) : (
+        <>
+          <label className="field">
+            <span>{t('resinAcc.clash.newName')}</span>
+            <input
+              className="input"
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && valid && !busy && void rename()}
+              spellCheck={false}
+              maxLength={16}
+            />
+          </label>
+          <p className="hint" style={{ margin: 0 }}>{t('resinAcc.clash.renameHint')}</p>
+          {error && <div className="callout danger">{error}</div>}
+        </>
+      )}
+    </Modal>
   )
 }
 
@@ -739,12 +859,15 @@ function ManageModal({ account, onClose }: { account: AccountView; onClose: () =
   const hasPassword = !!me && (me.resin || !!me.signin?.password)
   // A Minecraft account signed in with Microsoft here sets or replaces it without the old one.
   const needOld = !!me && (me.resin || (!!me.fromSignin && hasPassword))
+  const { refreshAccounts } = useStore()
+  const current = me ? (me.resin ? me.name : me.signin?.name) : undefined
   const rename = async () => {
     setRenaming(true)
     try {
       const n = await api.accounts.resinRename(account.id, name.trim())
-      toast(t('resinAcc.renamed', { name: n }), 'success')
+      toast(t(me?.resin ? 'resinAcc.renamedResin' : 'resinAcc.renamed', { name: n }), 'success')
       await load()
+      if (me?.resin) await refreshAccounts()
     } catch (e) {
       toast((e as Error).message, 'error')
     }
@@ -770,20 +893,19 @@ function ManageModal({ account, onClose }: { account: AccountView; onClose: () =
           )
         ) : (
           <div className="card">
-            {minecraft && (
-              <div className="setting">
-                <div className="text">
-                  <b>{t('resinAcc.signinName')}</b>
-                  <span>{t('resinAcc.signinName.hint')}</span>
-                </div>
-                <div className="row" style={{ gap: 6 }}>
-                  <input className="input" style={{ width: 150 }} value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} aria-label={t('resinAcc.signinName')} />
-                  <button className="btn sm" disabled={renaming || !/^[A-Za-z0-9_]{3,16}$/.test(name.trim()) || name.trim() === me.signin?.name} onClick={() => void rename()}>
-                    {renaming && <Loader2 className="spin" />} {t('common.save')}
-                  </button>
-                </div>
+            {me.clash && <div className="callout warn">{t('resinAcc.clash.callout', { player: me.clash.name })}</div>}
+            <div className="setting">
+              <div className="text">
+                <b>{t(minecraft ? 'resinAcc.signinName' : 'resinAcc.name')}</b>
+                <span>{t(minecraft ? 'resinAcc.signinName.hint' : 'resinAcc.rename.hint')}</span>
               </div>
-            )}
+              <div className="row" style={{ gap: 6 }}>
+                <input className="input" style={{ width: 150 }} value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} aria-label={t(minecraft ? 'resinAcc.signinName' : 'resinAcc.name')} />
+                <button className="btn sm" disabled={renaming || !/^[A-Za-z0-9_]{3,16}$/.test(name.trim()) || name.trim() === current} onClick={() => void rename()}>
+                  {renaming && <Loader2 className="spin" />} {t('common.save')}
+                </button>
+              </div>
+            </div>
             <div className="setting">
               <div className="text">
                 <b>{t('resinAcc.password')}</b>

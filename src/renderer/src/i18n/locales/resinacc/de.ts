@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': 'Ich habe schon eins',
   'resinAcc.makeOne': 'Neues erstellen',
   'resinAcc.name': 'Name',
-  'resinAcc.nameRules': '3–16 Zeichen: Buchstaben, Zahlen und _. Jeder Name geht, auch der eines Minecraft-Spielers: Dann finden dich Freunde über deinen Freundescode.',
+  'resinAcc.nameRules': '3–16 Zeichen: Buchstaben, Zahlen und _. Wenn ein Minecraft-Spieler auf ResinCraft den Namen auch hat, fragen wir, ob du das bist.',
   'resinAcc.password': 'Passwort',
   'resinAcc.passwordAgain': 'Passwort wiederholen',
   'resinAcc.passwordRules': 'Mindestens {min} Zeichen. Du brauchst es, um dich an einem anderen PC anzumelden.',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Melde dich bei deinem Resin-Konto {name} erneut an: Einstellungen → Resin-Konten → Anmelden.',
   'engine.resinAcc.tooManyTries': 'Zu viele Versuche. Warte 10 Minuten und versuche es erneut.',
-  'engine.resinAcc.unreachable': 'ResinCraft Relay ist nicht erreichbar ({error}).'
+  'engine.resinAcc.unreachable': 'ResinCraft Relay ist nicht erreichbar ({error}).',
+  'engine.resinAcc.emailFailed': 'ResinCraft konnte die E-Mail gerade nicht senden. Versuch es in ein paar Minuten erneut.',
+  'resinAcc.renamedResin': 'Du bist jetzt {name}',
+  'resinAcc.rename.hint': 'So sehen dich Freunde, und so heißt du im Spiel. Deine Welten erkennen dich auch nach einer Änderung.',
+  'resinAcc.clash.title': 'Bist du das?',
+  'resinAcc.clash.subtitle': 'Dein Resin-Konto {name} hat denselben Namen wie der Minecraft-Spieler {player}.',
+  'resinAcc.clash.mine': 'Ja, ich bin {player} in Minecraft',
+  'resinAcc.clash.mineHint': 'Verknüpfe sie: Deine Freunde, Chats und geteilten Instanzen ziehen zu deinem Minecraft-Konto um, und du bist überall derselbe Spieler.',
+  'resinAcc.clash.mineSignIn': 'Melde dich mit diesem Microsoft-Konto an und verknüpfe sie dann: Deine Freunde, Chats und geteilten Instanzen ziehen dorthin um.',
+  'resinAcc.clash.notMine': 'Nein, das ist jemand anderes',
+  'resinAcc.clash.notMineHint': 'Wähle einen neuen Namen, damit Freunde euch beide nicht verwechseln.',
+  'resinAcc.clash.newName': 'Neuer Name',
+  'resinAcc.clash.renameHint': '3–16 Zeichen: Buchstaben, Zahlen und _. Deine Freunde, Chats und Welten bleiben dir erhalten.',
+  'resinAcc.clash.renameButton': 'Namen ändern',
+  'resinAcc.clash.later': 'Später fragen',
+  'resinAcc.clash.callout': 'Ein Minecraft-Spieler namens {player} nutzt auch ResinCraft. Wenn du das bist, verknüpfe deine Konten; wenn nicht, wähle hier einen neuen Namen.',
+  'servers.admin.resin.clash': 'Gleicher Name wie Minecraft-Spieler {name}'
 }
 
 export default dict

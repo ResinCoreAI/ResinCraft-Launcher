@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': 'Tôi đã có tài khoản',
   'resinAcc.makeOne': 'Tạo tài khoản mới',
   'resinAcc.name': 'Tên',
-  'resinAcc.nameRules': '3–16 ký tự: chữ cái, chữ số và _. Tên nào cũng được, kể cả tên của người chơi Minecraft: khi đó bạn bè tìm bạn bằng mã kết bạn.',
+  'resinAcc.nameRules': '3–16 ký tự: chữ cái, chữ số và _. Nếu một người chơi Minecraft trên ResinCraft cũng dùng tên này, chúng tôi sẽ hỏi đó có phải là bạn không.',
   'resinAcc.password': 'Mật khẩu',
   'resinAcc.passwordAgain': 'Nhập lại mật khẩu',
   'resinAcc.passwordRules': 'Ít nhất {min} ký tự. Bạn cần mật khẩu này để đăng nhập trên PC khác.',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Hãy đăng nhập lại tài khoản Resin {name}: Cài đặt → Tài khoản Resin → Đăng nhập.',
   'engine.resinAcc.tooManyTries': 'Thử quá nhiều lần. Hãy đợi 10 phút rồi thử lại.',
-  'engine.resinAcc.unreachable': 'Không kết nối được ResinCraft Relay ({error}).'
+  'engine.resinAcc.unreachable': 'Không kết nối được ResinCraft Relay ({error}).',
+  'engine.resinAcc.emailFailed': 'ResinCraft hiện không gửi được email. Hãy thử lại sau vài phút.',
+  'resinAcc.renamedResin': 'Giờ bạn là {name}',
+  'resinAcc.rename.hint': 'Tên bạn bè nhìn thấy và tên của bạn trong game. Thế giới của bạn vẫn nhận ra bạn sau khi đổi.',
+  'resinAcc.clash.title': 'Đây có phải là bạn?',
+  'resinAcc.clash.subtitle': 'Tài khoản Resin {name} của bạn trùng tên với người chơi Minecraft {player}.',
+  'resinAcc.clash.mine': 'Đúng, tôi là {player} trên Minecraft',
+  'resinAcc.clash.mineHint': 'Liên kết chúng: bạn bè, cuộc trò chuyện và bản cài chia sẻ của bạn chuyển sang tài khoản Minecraft, và bạn là cùng một người chơi ở mọi nơi.',
+  'resinAcc.clash.mineSignIn': 'Đăng nhập bằng tài khoản Microsoft đó, rồi liên kết chúng: bạn bè, cuộc trò chuyện và bản cài chia sẻ của bạn sẽ chuyển sang đó.',
+  'resinAcc.clash.notMine': 'Không, đó là người khác',
+  'resinAcc.clash.notMineHint': 'Chọn tên mới để bạn bè không nhầm hai người với nhau.',
+  'resinAcc.clash.newName': 'Tên mới',
+  'resinAcc.clash.renameHint': '3–16 ký tự: chữ cái, chữ số và _. Bạn bè, cuộc trò chuyện và thế giới vẫn ở lại với bạn.',
+  'resinAcc.clash.renameButton': 'Đổi tên',
+  'resinAcc.clash.later': 'Hỏi lại sau',
+  'resinAcc.clash.callout': 'Một người chơi Minecraft tên {player} cũng dùng ResinCraft. Nếu đó là bạn, hãy liên kết tài khoản; nếu không, hãy chọn tên mới tại đây.',
+  'servers.admin.resin.clash': 'Trùng tên với người chơi Minecraft {name}'
 }
 
 export default dict

@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': '我已有账户',
   'resinAcc.makeOne': '创建新账户',
   'resinAcc.name': '名称',
-  'resinAcc.nameRules': '3–16 个字符：字母、数字和 _。任何名字都可以，包括 Minecraft 玩家的名字：这种情况下好友通过你的好友码找到你。',
+  'resinAcc.nameRules': '3–16 个字符：字母、数字和 _。如果 ResinCraft 上有 Minecraft 玩家也用这个名字，我们会问你那是不是你。',
   'resinAcc.password': '密码',
   'resinAcc.passwordAgain': '再次输入密码',
   'resinAcc.passwordRules': '至少 {min} 个字符。在其他电脑上登录时需要用到。',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay：{error}',
   'engine.resinAcc.signedOut': '请重新登录 Resin 账户 {name}：设置 → Resin 账户 → 登录。',
   'engine.resinAcc.tooManyTries': '尝试次数过多。请等待 10 分钟后重试。',
-  'engine.resinAcc.unreachable': '无法连接到 ResinCraft Relay（{error}）。'
+  'engine.resinAcc.unreachable': '无法连接到 ResinCraft Relay（{error}）。',
+  'engine.resinAcc.emailFailed': 'ResinCraft 暂时无法发送邮件。请几分钟后重试。',
+  'resinAcc.renamedResin': '你现在是 {name}',
+  'resinAcc.rename.hint': '好友看到的就是这个名字，也是你在游戏中的名字。改名后你的世界仍然认得你。',
+  'resinAcc.clash.title': '这是你吗？',
+  'resinAcc.clash.subtitle': '你的 Resin 账户 {name} 与 Minecraft 玩家 {player} 同名。',
+  'resinAcc.clash.mine': '是的，我就是 Minecraft 上的 {player}',
+  'resinAcc.clash.mineHint': '关联它们：你的好友、聊天和共享实例会转移到你的 Minecraft 账户，你在各处都是同一个玩家。',
+  'resinAcc.clash.mineSignIn': '用那个 Microsoft 账户登录，然后关联它们：你的好友、聊天和共享实例会转移到该账户。',
+  'resinAcc.clash.notMine': '不，那是别人',
+  'resinAcc.clash.notMineHint': '换一个新名称，以免好友把你们俩搞混。',
+  'resinAcc.clash.newName': '新名称',
+  'resinAcc.clash.renameHint': '3–16 个字符：字母、数字和 _。你的好友、聊天和世界都会保留。',
+  'resinAcc.clash.renameButton': '更改名称',
+  'resinAcc.clash.later': '以后再问',
+  'resinAcc.clash.callout': '名为 {player} 的 Minecraft 玩家也在使用 ResinCraft。如果那是你，请关联你的账户；如果不是，请在这里选择新名称。',
+  'servers.admin.resin.clash': '与 Minecraft 玩家 {name} 同名'
 }
 
 export default dict

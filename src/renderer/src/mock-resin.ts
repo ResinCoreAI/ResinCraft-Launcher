@@ -52,6 +52,13 @@ const relay = new Map<string, Signin>([
   ['5b7c2d10-4e6f-8a21-9c3d-7e8f9a0b1c2d', { name: 'Pebble', password: 'pebble123', email: 'pebble@example.com', twoFactor: true }],
   ['1c2d3e4f-5a6b-4c7d-9e8f-0a1b2c3d4e5f', { name: 'Notch', password: 'notch1234', minecraft: 'Notch' }]
 ])
+/** Minecraft players the mock relay knows (a Resin Account named like one is asked to rename or link). `SproutMC` is
+ * the account `?mslogin=1` signs in. */
+const MINECRAFT = new Map([
+  ['sproutmc', { name: 'SproutMC', uuid: '4566e69f-c907-48ee-8d71-d7ba5aa00d20' }],
+  ['notch', { name: 'Notch', uuid: '1c2d3e4f-5a6b-4c7d-9e8f-0a1b2c3d4e5f' }],
+  ['dream', { name: 'Dream', uuid: 'ec70bcaf-702f-4bb8-b48d-276fa52a780c' }]
+])
 const find = (who: string) => [...relay.entries()].find(([, r]) => r.name.toLowerCase() === who.trim().toLowerCase() || r.email === who.trim().toLowerCase())
 const nameTaken = (name: string, except?: string) => [...relay.entries()].some(([u, r]) => u !== except && r.name.toLowerCase() === name.toLowerCase())
 
@@ -133,7 +140,8 @@ export function mockResinAccounts(get: () => AccountView[], set: (list: AccountV
         email: r.email ?? null,
         emailPending: r.emailPending ?? null,
         twoFactor: !!r.twoFactor,
-        emailOn: emailOn()
+        emailOn: emailOn(),
+        clash: isResin(uuid) ? (MINECRAFT.get(a.username.toLowerCase()) ?? null) : null
       }
       return me
     },
@@ -148,9 +156,10 @@ export function mockResinAccounts(get: () => AccountView[], set: (list: AccountV
     resinRename: async (id, name) => {
       await wait(null, 400)
       const [uuid, r] = signinOf(id)
-      if (isResin(uuid)) throw fail("a Resin Account's name can't be changed")
       if (nameTaken(name, uuid)) throw fail('that name is taken')
       r.name = name
+      // A Resin Account shows and plays under its name.
+      if (isResin(uuid)) set(get().map((x) => (x.id === id ? { ...x, username: name } : x)))
       return name
     },
     resinEmail: async (id, email) => {
@@ -264,6 +273,7 @@ interface AdminRow {
   mergedName: string | null
   mergedAt: number | null
   banned: boolean
+  clashWith?: { name: string; uuid: string } | null
 }
 const resinRow = { minecraft: false, hasPassword: true, email: null as string | null, emailVerified: false, twoFactor: false, mergedInto: null as string | null, mergedName: null as string | null, mergedAt: null as number | null, banned: false }
 let adminRows: AdminRow[] = [
@@ -272,6 +282,7 @@ let adminRows: AdminRow[] = [
   { ...resinRow, uuid: '8667ba71-b85a-4004-af54-457a9734eed7', name: 'Puirkle', signinName: 'Puirkle', minecraft: true, hasPassword: false, code: 'RC-PK4R-1QZX', created: now() - 86_400 * 2, lastSeen: now() - 120 },
   { ...resinRow, uuid: '1c2d3e4f-5a6b-4c7d-9e8f-0a1b2c3d4e5f', name: 'Notch', signinName: 'Notch', minecraft: true, code: 'RC-N0TC-HH11', created: now() - 86_400, lastSeen: now() - 7200, email: 'n****@example.com', emailVerified: true },
   { ...resinRow, uuid: '0f1e2d3c-4b5a-8697-8877-665544332211', name: 'oldbuddy', signinName: null, code: 'RC-9PLM-4KDA', created: now() - 86_400 * 40, lastSeen: now() - 86_400 * 9, hasPassword: false, mergedInto: '8667ba71-b85a-4004-af54-457a9734eed7', mergedName: 'Puirkle', mergedAt: now() - 86_400 * 9 },
+  { ...resinRow, uuid: '3e4f5a6b-7c8d-8e9f-a0b1-c2d3e4f5a6b7', name: 'Dream', signinName: 'Dream', code: 'RC-DR3M-5KQA', created: now() - 86_400 * 5, lastSeen: now() - 1800, clashWith: { name: 'Dream', uuid: 'ec70bcaf-702f-4bb8-b48d-276fa52a780c' } },
   { ...resinRow, uuid: '77aa88bb-99cc-8ddd-aeee-ff0011223344', name: 'spam_bot_7', signinName: 'spam_bot_7', code: 'RC-ZZ2B-7TTQ', created: now() - 86_400, lastSeen: now() - 86_000, banned: true }
 ]
 

@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': 'У меня уже есть',
   'resinAcc.makeOne': 'Создать новый',
   'resinAcc.name': 'Имя',
-  'resinAcc.nameRules': 'От 3 до 16 символов: буквы, цифры и _. Любое имя, даже ник игрока Minecraft: тогда друзья найдут тебя по коду друга.',
+  'resinAcc.nameRules': 'От 3 до 16 символов: буквы, цифры и _. Если у игрока Minecraft в ResinCraft такое же имя, мы спросим, ты ли это.',
   'resinAcc.password': 'Пароль',
   'resinAcc.passwordAgain': 'Пароль ещё раз',
   'resinAcc.passwordRules': 'Не короче {min} символов. Он понадобится для входа на другом ПК.',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Войди в свой аккаунт Resin {name} снова: Настройки → Аккаунты Resin → Войти.',
   'engine.resinAcc.tooManyTries': 'Слишком много попыток. Подождите 10 минут и попробуйте снова.',
-  'engine.resinAcc.unreachable': 'Не удалось связаться с ResinCraft Relay ({error}).'
+  'engine.resinAcc.unreachable': 'Не удалось связаться с ResinCraft Relay ({error}).',
+  'engine.resinAcc.emailFailed': 'ResinCraft не смог отправить письмо прямо сейчас. Попробуй ещё раз через несколько минут.',
+  'resinAcc.renamedResin': 'Теперь ты {name}',
+  'resinAcc.rename.hint': 'Так тебя видят друзья, и это твоё имя в игре. Твои миры узнают тебя и после смены.',
+  'resinAcc.clash.title': 'Это ты?',
+  'resinAcc.clash.subtitle': 'У твоего аккаунта Resin {name} такое же имя, как у игрока Minecraft {player}.',
+  'resinAcc.clash.mine': 'Да, я {player} в Minecraft',
+  'resinAcc.clash.mineHint': 'Привяжи их: твои друзья, чаты и общие сборки перейдут на твой аккаунт Minecraft, и ты будешь везде одним игроком.',
+  'resinAcc.clash.mineSignIn': 'Войди с этим аккаунтом Microsoft, а затем привяжи их: твои друзья, чаты и общие сборки перейдут на него.',
+  'resinAcc.clash.notMine': 'Нет, это кто-то другой',
+  'resinAcc.clash.notMineHint': 'Выбери новое имя, чтобы друзья вас не путали.',
+  'resinAcc.clash.newName': 'Новое имя',
+  'resinAcc.clash.renameHint': 'От 3 до 16 символов: буквы, цифры и _. Друзья, чаты и миры останутся с тобой.',
+  'resinAcc.clash.renameButton': 'Сменить имя',
+  'resinAcc.clash.later': 'Спросить позже',
+  'resinAcc.clash.callout': 'Игрок Minecraft с именем {player} тоже пользуется ResinCraft. Если это ты, привяжи аккаунты; если нет, выбери здесь новое имя.',
+  'servers.admin.resin.clash': 'Совпадает с именем игрока Minecraft {name}'
 }
 
 export default dict

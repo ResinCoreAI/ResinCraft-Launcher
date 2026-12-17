@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': 'すでに持っています',
   'resinAcc.makeOne': '新しく作る',
   'resinAcc.name': '名前',
-  'resinAcc.nameRules': '3〜16文字、英字・数字・_ が使えます。どんな名前でも使え、Minecraftのプレイヤー名も使えます。その場合、フレンドはフレンドコードであなたを探します。',
+  'resinAcc.nameRules': '3〜16文字、英字・数字・_ が使えます。ResinCraftに同じ名前のMinecraftプレイヤーがいる場合は、それがあなたかどうかをお聞きします。',
   'resinAcc.password': 'パスワード',
   'resinAcc.passwordAgain': 'パスワード（確認）',
   'resinAcc.passwordRules': '{min}文字以上。ほかのPCでサインインするときに必要です。',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Resinアカウント {name} に再度サインインしてください: 設定 → Resinアカウント → サインイン。',
   'engine.resinAcc.tooManyTries': '試行回数が多すぎます。10 分待ってからもう一度お試しください。',
-  'engine.resinAcc.unreachable': 'ResinCraft Relay に接続できませんでした（{error}）。'
+  'engine.resinAcc.unreachable': 'ResinCraft Relay に接続できませんでした（{error}）。',
+  'engine.resinAcc.emailFailed': 'ResinCraft はいまメールを送信できませんでした。数分後にもう一度お試しください。',
+  'resinAcc.renamedResin': '名前が {name} になりました',
+  'resinAcc.rename.hint': 'フレンドに表示される名前で、ゲーム内の名前にもなります。変更してもワールドはあなたを認識します。',
+  'resinAcc.clash.title': 'これはあなたですか？',
+  'resinAcc.clash.subtitle': 'あなたのResinアカウント {name} は、Minecraftプレイヤー {player} と同じ名前です。',
+  'resinAcc.clash.mine': 'はい、Minecraftの {player} です',
+  'resinAcc.clash.mineHint': 'リンクすると、フレンド、チャット、共有インスタンスがMinecraftアカウントに移り、どこでも同じプレイヤーになります。',
+  'resinAcc.clash.mineSignIn': 'そのMicrosoftアカウントでサインインしてからリンクしてください。フレンド、チャット、共有インスタンスはそのアカウントに移ります。',
+  'resinAcc.clash.notMine': 'いいえ、別の人です',
+  'resinAcc.clash.notMineHint': 'フレンドが2人を取り違えないように、新しい名前を選んでください。',
+  'resinAcc.clash.newName': '新しい名前',
+  'resinAcc.clash.renameHint': '3〜16文字、英字・数字・_ が使えます。フレンド、チャット、ワールドはそのまま残ります。',
+  'resinAcc.clash.renameButton': '名前を変更',
+  'resinAcc.clash.later': 'あとで聞く',
+  'resinAcc.clash.callout': 'Minecraftプレイヤー {player} もResinCraftを使っています。あなたならアカウントをリンクし、違うならここで新しい名前を選んでください。',
+  'servers.admin.resin.clash': 'Minecraftプレイヤー {name} と同じ名前'
 }
 
 export default dict

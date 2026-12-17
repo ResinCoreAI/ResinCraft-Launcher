@@ -20,7 +20,7 @@ const dict: ResinAccStrings = {
   'resinAcc.haveOne': '이미 계정이 있어요',
   'resinAcc.makeOne': '새로 만들기',
   'resinAcc.name': '이름',
-  'resinAcc.nameRules': '3~16자, 영문자·숫자·_ 를 쓸 수 있어요. Minecraft 플레이어 이름을 포함해 어떤 이름이든 괜찮아요: 그럴 때는 친구가 친구 코드로 찾아요.',
+  'resinAcc.nameRules': '3~16자, 영문자·숫자·_ 를 쓸 수 있어요. ResinCraft에 같은 이름의 Minecraft 플레이어가 있으면 본인인지 물어봐요.',
   'resinAcc.password': '비밀번호',
   'resinAcc.passwordAgain': '비밀번호 확인',
   'resinAcc.passwordRules': '{min}자 이상이어야 해요. 다른 PC에서 로그인할 때 필요해요.',
@@ -182,7 +182,23 @@ const dict: ResinAccStrings = {
   'engine.resinAcc.relaySaid': 'ResinCraft Relay: {error}',
   'engine.resinAcc.signedOut': 'Resin 계정 {name}에 다시 로그인하세요: 설정 → Resin 계정 → 로그인.',
   'engine.resinAcc.tooManyTries': '시도 횟수가 너무 많습니다. 10분 후에 다시 시도하세요.',
-  'engine.resinAcc.unreachable': 'ResinCraft Relay에 연결할 수 없었어요 ({error}).'
+  'engine.resinAcc.unreachable': 'ResinCraft Relay에 연결할 수 없었어요 ({error}).',
+  'engine.resinAcc.emailFailed': 'ResinCraft가 지금 이메일을 보내지 못했어요. 몇 분 뒤에 다시 시도해 주세요.',
+  'resinAcc.renamedResin': '이제 이름이 {name}(으)로 바뀌었어요',
+  'resinAcc.rename.hint': '친구에게 보이는 이름이자 게임 속 이름이에요. 바꿔도 내 월드는 그대로 나를 알아봐요.',
+  'resinAcc.clash.title': '본인인가요?',
+  'resinAcc.clash.subtitle': 'Resin 계정 {name}의 이름이 Minecraft 플레이어 {player}와(과) 같아요.',
+  'resinAcc.clash.mine': '네, Minecraft의 {player}은(는) 저예요',
+  'resinAcc.clash.mineHint': '연결하면 친구, 채팅, 공유 인스턴스가 Minecraft 계정으로 옮겨지고, 어디서나 같은 플레이어가 돼요.',
+  'resinAcc.clash.mineSignIn': '그 Microsoft 계정으로 로그인한 다음 연결하세요: 친구, 채팅, 공유 인스턴스가 그 계정으로 옮겨져요.',
+  'resinAcc.clash.notMine': '아니요, 다른 사람이에요',
+  'resinAcc.clash.notMineHint': '친구들이 두 사람을 헷갈리지 않도록 새 이름을 골라 주세요.',
+  'resinAcc.clash.newName': '새 이름',
+  'resinAcc.clash.renameHint': '3~16자, 영문자·숫자·_ 를 쓸 수 있어요. 친구, 채팅, 월드는 그대로 남아요.',
+  'resinAcc.clash.renameButton': '이름 바꾸기',
+  'resinAcc.clash.later': '나중에 묻기',
+  'resinAcc.clash.callout': 'Minecraft 플레이어 {player}도 ResinCraft를 쓰고 있어요. 본인이라면 계정을 연결하고, 아니라면 여기서 새 이름을 골라 주세요.',
+  'servers.admin.resin.clash': 'Minecraft 플레이어 {name}와(과) 같은 이름'
 }
 
 export default dict
