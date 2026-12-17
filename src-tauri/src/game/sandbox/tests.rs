@@ -45,6 +45,8 @@ fn finds_whose_code_it_was() {
     assert_eq!(mod_package("not a frame"), None);
 }
 
+// Windows paths throughout, and the sandbox only runs on Windows.
+#[cfg(windows)]
 #[test]
 fn the_watcher_names_the_mod_once_and_leaves_allowed_folders_alone() {
     let plan = plan_with(&["C:\\Games\\inst\\minecraft"], &[]);

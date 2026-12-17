@@ -564,7 +564,8 @@ mod tests {
     #[test]
     fn steamvr_is_found_through_openvr_paths() {
         let vrpath = r#"{"config":["C:\\Program Files (x86)\\Steam\\config"],"runtime":["C:\\Gone","C:\\Program Files (x86)\\Steam\\steamapps\\common\\SteamVR"],"version":1}"#;
-        assert!(steamvr_installed(vrpath, |p| p.ends_with("SteamVR")));
+        // Compared as text: the paths are Windows paths, which other systems read as one file name.
+        assert!(steamvr_installed(vrpath, |p| p.to_string_lossy().ends_with("SteamVR")));
         assert!(!steamvr_installed(vrpath, |_| false));
         assert!(!steamvr_installed(r#"{"runtime":[]}"#, |_| true));
         assert!(!steamvr_installed("not json", |_| true));
