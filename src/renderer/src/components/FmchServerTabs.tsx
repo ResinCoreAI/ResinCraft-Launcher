@@ -5,7 +5,7 @@
 // commands while the server runs, as on a server of your own. Laid out like this PC's servers (pages/Servers.tsx).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertTriangle, Ban, Crown, FolderPlus, Info, Loader2, Play, Plus, RefreshCw, RotateCw, Search, Send, Trash2, UserMinus } from 'lucide-react'
-import type { FmchConsoleLine, FmchConsoleReply, FmchServer, FmchServerStats } from '@shared/types'
+import type { FmchConsoleLine, FmchConsoleReply, FmchServer, FmchServerStats, FmchServerStatus } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
 import { bytes, fixed } from '../util'
@@ -25,6 +25,21 @@ const up = (s: FmchServer) => s.status === 'online'
 
 /** The server's own log, for the console's earlier lines. */
 const LATEST_LOG = '/logs/latest.log'
+/** The console's state: the socket's word first, then the list's, then the log's. A server the list or its log says is
+ *  running takes commands, whatever an old socket word says, unless the socket says it's stopping or the list says it's
+ *  off. A command sent to a server that stopped without a stop line only fails with FMCH's error. */
+export function consoleState(
+  said: FmchConsoleReply['state'] | 'unknown' | undefined,
+  listed: FmchServerStatus,
+  fromLog: ReturnType<typeof logState>
+): FmchServerStatus {
+  const socket = said && said !== 'unknown' ? said : undefined
+  const list = listed !== 'unknown' ? listed : undefined
+  const state = socket ?? list ?? fromLog ?? listed
+  if (state !== 'online' && state !== 'stopping' && list !== 'offline' && (list === 'online' || fromLog === 'online')) return 'online'
+  return state
+}
+
 /** How often the log is read again while FMCH's socket brings no lines. */
 const LOG_EVERY_MS = 5000
 /** What a server's log says it's doing: the last of its start, "Done" or stop lines decides. */
@@ -174,10 +189,11 @@ export function FmchConsole({ s, command }: { s: FmchServer; command: boolean })
     if (box.current && follow.current) box.current.scrollTop = box.current.scrollHeight
   }, [lines])
 
-  // FMCH's own status can be a word the relay doesn't know ("Ready", shown as unknown) and its socket may not say
-  // either; then the server's log tells: its last start, "Done" or stop line.
+  // What the server is doing, from three places that can each be wrong: FMCH's console socket (it says a state when it
+  // opens, often while the server still starts, and may never say another), the server list (FMCH's "Ready" is
+  // unknown) and the server's own log (its last start, "Done" or stop line). See consoleState.
   const fromLog = useMemo(() => logState([...earlier, ...lines.map((l) => l.text)]), [earlier, lines])
-  const state = reply?.state ?? (s.status === 'unknown' && fromLog ? fromLog : s.status)
+  const state = consoleState(reply?.state, s.status, fromLog)
   const canType = command && state === 'online' && !error
   const send = async (e: FormEvent) => {
     e.preventDefault()
