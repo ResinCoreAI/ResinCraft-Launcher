@@ -74,6 +74,9 @@ pub async fn host<C: FmchClient>(c: &C, tok: &str, id: &str, instance_id: &str) 
     let work = paths::cache().join("fmch-host").join(id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect::<String>());
     let _ = tokio::fs::remove_dir_all(&work).await;
     tokio::fs::create_dir_all(&work).await?;
+    // What the server will run, for its page at once (the upload takes a while; FMCH only sees server.jar).
+    let old = super::remote::remembered(id).await;
+    let _ = super::remote::pick(id, if inst.loader == LoaderType::Fabric { "fabric" } else { "vanilla" }, &inst.mc_version).await;
     let title = crate::tr!("fmch.host.title", "Hosting {name} on FreeMcHosting", name = inst.name.clone());
     let result = Task::run(title, Some(inst.id.clone()), |task| {
         let work = work.clone();
@@ -93,6 +96,10 @@ pub async fn host<C: FmchClient>(c: &C, tok: &str, id: &str, instance_id: &str) 
     })
     .await;
     let _ = tokio::fs::remove_dir_all(&work).await;
+    if result.is_err() {
+        // It didn't go on: the server's page goes back to what it said before.
+        let _ = super::remote::restore(id, old).await;
+    }
     result
 }
 
@@ -191,7 +198,16 @@ pub async fn change_software<C: FmchClient>(c: &C, tok: &str, id: &str, software
     if mc.is_empty() {
         anyhow::bail!("No Minecraft version was picked");
     }
-    let mut server = c.server(tok, id).await.map_err(anyhow::Error::from)?;
+    // What the server will run, for its page at once: a new server waits here for FMCH (up to 5 minutes) first.
+    let old = super::remote::remembered(id).await;
+    let _ = super::remote::pick(id, &software, &mc).await;
+    let mut server = match c.server(tok, id).await {
+        Ok(s) => s,
+        Err(e) => {
+            let _ = super::remote::restore(id, old).await;
+            return Err(anyhow::Error::from(e));
+        }
+    };
     // A new server: FMCH is still putting Paper on it, which would overwrite ours (up to 5 minutes).
     for _ in 0..60 {
         if server.status != ServerStatus::Creating {
@@ -234,6 +250,10 @@ pub async fn change_software<C: FmchClient>(c: &C, tok: &str, id: &str, software
     })
     .await;
     let _ = tokio::fs::remove_dir_all(&work).await;
+    if result.is_err() {
+        // It didn't go on: the server's page goes back to what it said before.
+        let _ = super::remote::restore(id, old).await;
+    }
     result
 }
 

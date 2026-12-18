@@ -284,9 +284,9 @@ function SettingsTab({ s }: { s: FmchServer }) {
           {row(
             t('servers.place.software'),
             <>
-              {s.software && s.minecraftVersion ? (
+              {s.software ? (
                 <span className="chip">
-                  <Server /> {s.software} {s.minecraftVersion}
+                  <Server /> {softwareName(s.software.toLowerCase())} {s.minecraftVersion}
                 </span>
               ) : (
                 <SoftwarePick s={s} onSaved={() => void f.load()} />
@@ -295,7 +295,7 @@ function SettingsTab({ s }: { s: FmchServer }) {
                 <RefreshCw /> {t('servers.place.change')}
               </button>
             </>,
-            s.software && s.minecraftVersion ? t('servers.place.softwareHint') : t('servers.place.softwarePickHint')
+            s.software ? t('servers.place.softwareHint') : t('servers.place.softwarePickHint')
           )}
           <HostedSync s={s} />
           {row(t('servers.fmch.pool'), <span className="fmch-value">{fmchPool(s.tier)}</span>)}

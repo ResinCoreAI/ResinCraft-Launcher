@@ -267,6 +267,22 @@ fn merged(old: Option<&Software>, found: Software, fmch_software: &str) -> Optio
     (!found.software.is_empty() || !found.version.is_empty()).then_some(found)
 }
 
+/// What was remembered for a server (read or picked), to put back with [`restore`].
+pub async fn remembered(id: &str) -> Option<Software> {
+    known().await.remove(id)
+}
+
+/// Puts back what [`remembered`] gave (None: forgets the server, so its files are read again).
+pub async fn restore(id: &str, old: Option<Software>) -> Result<()> {
+    let mut map = known().await;
+    match old {
+        Some(k) => map.insert(id.to_string(), k),
+        None => map.remove(id),
+    };
+    tried().lock().unwrap().remove(id);
+    write_json(&paths::root().join(SOFTWARE_FILE), &map).await
+}
+
 /// The player says what the server runs (FMCH didn't, and its files didn't tell); empty `software`: forget it.
 pub async fn pick(id: &str, software: &str, version: &str) -> Result<()> {
     let mut map = known().await;

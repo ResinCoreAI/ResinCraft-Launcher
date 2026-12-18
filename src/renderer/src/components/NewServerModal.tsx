@@ -421,6 +421,8 @@ export default function NewServerModal({
       onClose()
       // FMCH puts Paper on every new server: other software goes on once it's made (waits for FMCH to finish).
       const soft = !hosting ? draft.software : undefined
+      // FMCH's Paper stays: its page says Paper at once (the version is read from its files once it has run).
+      if (!hosting && !soft) await api.fmch.setSoftware(s.id, 'paper', '').catch(() => undefined)
       if (soft) {
         const label = fmchSoftwareLabel(soft.software)
         api.fmch.changeSoftware(s.id, soft.software, soft.version).then(
