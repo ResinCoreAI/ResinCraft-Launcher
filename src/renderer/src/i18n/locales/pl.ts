@@ -10,6 +10,7 @@ import safety from './safety/pl'
 import moddeps from './moddeps/pl'
 import joinmods from './joinmods/pl'
 import friendjoin from './friendjoin/pl'
+import consolelogins from './consolelogins/pl'
 import stickers from './stickers/pl'
 import resinacc from './resinacc/pl'
 import streaming from './streaming/pl'
@@ -48,6 +49,8 @@ const dict: Dict = {
   ...joinmods,
   // Joining friends from chat (./friendjoin).
   ...friendjoin,
+  // Username + password logins for the web console (./consolelogins).
+  ...consolelogins,
   // Stickers in chat (./stickers).
   ...stickers,
   // Resin Accounts (./resinacc).

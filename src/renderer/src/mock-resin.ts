@@ -337,3 +337,24 @@ export function mockResinAdmin(method: string, path: string, b: Record<string, a
     .sort((a, z) => z.created - a.created)
   return { settings: adminSettings, accounts: list, total: list.length, emailOn: emailOn() }
 }
+
+// Console logins (the relay's admin list of username + password logins for the web console).
+let consoleLoginRows = [
+  { id: '1f0c3a2b9d4e8a11b2c30123456789ab', username: 'helper', owner: '8667ba71b85a4004af54457a9734eed7', ownerName: 'Puirkle', created: now() - 86_400 * 4, lastSignin: now() - 900, lockedUntil: null as number | null, mustChange: false, sessions: 1 },
+  { id: '4a5b6c7d8e9f8a0b9c1d2e3f4a5b6c7d', username: 'mod.team', owner: '1c2d3e4f5a6b4c7d9e8f0a1b2c3d4e5f', ownerName: 'Notch', created: now() - 86_400, lastSignin: null as number | null, lockedUntil: now() + 600, mustChange: true, sessions: 0 }
+]
+
+export function mockConsoleLoginsAdmin(method: string, path: string, b: Record<string, any>): unknown { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [p, query] = path.split('?')
+  const row = () => {
+    const r = consoleLoginRows.find((x) => x.id === b.id)
+    if (!r) throw new Error('The relay refused: no such console login')
+    return r
+  }
+  if (method === 'POST' && p === '/api/console-logins-admin/unlock') return void (row().lockedUntil = null)
+  if (method === 'POST' && p === '/api/console-logins-admin/signout') return void (row().sessions = 0)
+  if (method === 'POST' && p === '/api/console-logins-admin/delete') return void (row(), (consoleLoginRows = consoleLoginRows.filter((x) => x.id !== b.id)))
+  const q = (new URLSearchParams(query ?? '').get('q') ?? '').toLowerCase()
+  const logins = consoleLoginRows.filter((x) => !q || x.username.toLowerCase().includes(q) || x.ownerName.toLowerCase().includes(q) || x.owner.includes(q))
+  return { logins, total: consoleLoginRows.length }
+}

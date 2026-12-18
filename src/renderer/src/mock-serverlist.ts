@@ -20,7 +20,7 @@ import { mockMailAdmin, mockWelcomeAdmin } from './mock-mail'
 import { mockCommunityAdmin } from './mock-community'
 import { mockSharesAdmin } from './mock-sharedinst'
 import { mockChatAdmin, mockDriveAdmin } from './mock-chat'
-import { mockResinAdmin } from './mock-resin'
+import { mockConsoleLoginsAdmin, mockResinAdmin } from './mock-resin'
 import { mockStreamAdmin } from './mock-stream'
 import { mockFmchAdmin } from './mock-fmch'
 import { mockCapesAdmin } from './mock-capes'
@@ -222,6 +222,7 @@ function relayMock(method: string, path: string, b: Record<string, any>): unknow
   if (p === '/api/welcome' || p.startsWith('/api/welcome/')) return mockWelcomeAdmin(method, p, b)
   if (p === '/api/chat-admin' || p.startsWith('/api/chat-admin/')) return mockChatAdmin(method, p, b)
   if (p === '/api/resin-admin' || p.startsWith('/api/resin-admin/')) return mockResinAdmin(method, path, b)
+  if (p === '/api/console-logins-admin' || p.startsWith('/api/console-logins-admin/')) return mockConsoleLoginsAdmin(method, path, b)
   if (p === '/api/stream-admin' || p.startsWith('/api/stream-admin/')) return mockStreamAdmin(method, p, b)
   if (p === '/api/fmch-admin' || p.startsWith('/api/fmch-admin/')) return mockFmchAdmin(method, p, b)
   if (p === '/api/capes-admin' || p.startsWith('/api/capes-admin/')) return mockCapesAdmin(method, path, b)

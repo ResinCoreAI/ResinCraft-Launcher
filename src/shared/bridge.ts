@@ -129,7 +129,14 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       status: fn('remote:status'),
       grants: fn('remote:grants'),
       setGrants: fn('remote:setGrants'),
-      lookupName: fn('remote:lookupName')
+      lookupName: fn('remote:lookupName'),
+      logins: fn('remote:logins'),
+      loginCreate: fn('remote:loginCreate'),
+      loginSetAccess: fn('remote:loginSetAccess'),
+      loginPassword: fn('remote:loginPassword'),
+      loginSignout: fn('remote:loginSignout'),
+      loginUnlock: fn('remote:loginUnlock'),
+      loginDelete: fn('remote:loginDelete')
     },
     remoteView: {
       devices: fn('remoteView:devices'),

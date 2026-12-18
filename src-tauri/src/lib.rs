@@ -36,6 +36,7 @@ pub mod screenshare;
 pub mod server;
 pub mod sharing;
 pub mod remote;
+pub mod remote_logins;
 pub mod remoteview;
 pub mod report;
 pub mod status;

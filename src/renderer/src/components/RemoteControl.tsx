@@ -6,6 +6,7 @@ import { useStore } from '../store'
 import { t, type Key } from '../i18n'
 import { Switch } from './ui'
 import { RemotePeople } from './RemotePcs'
+import { ConsoleLoginsSettings } from './ConsoleLogins'
 
 const STATE_TEXT: Record<RemoteStatus['state'], Key> = {
   off: 'settings.remote.state.off',
@@ -73,6 +74,7 @@ export function RemoteControlSection() {
           </div>
         )}
         {on && <RemotePeople />}
+        {on && <ConsoleLoginsSettings />}
       </div>
     </section>
   )

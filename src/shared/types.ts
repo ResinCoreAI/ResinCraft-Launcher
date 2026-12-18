@@ -3195,6 +3195,44 @@ export interface RemoteGrant {
   fullControl?: boolean
 }
 
+/** What a console login may do on one server. */
+export interface ConsoleLoginAccess {
+  server: string
+  role: RemoteRole
+  fullControl?: boolean
+}
+
+/** A username and password the owner made for the web console (a server's Web access tab). */
+export interface ConsoleLogin {
+  id: string
+  username: string
+  created: number
+  lastSignin?: number | null
+  /** Locked after wrong passwords, until then. */
+  lockedUntil?: number | null
+  /** Has to pick its own password at the next sign-in. */
+  mustChange: boolean
+  /** Browsers signed in with it now. */
+  sessions: number
+  access: ConsoleLoginAccess[]
+}
+
+export interface ConsoleLogins {
+  /** The owner's Minecraft name (the sign-in page asks for it). */
+  owner: string
+  consoleUrl?: string | null
+  logins: ConsoleLogin[]
+}
+
+export interface NewConsoleLogin {
+  username: string
+  password: string
+  mustChange: boolean
+  server: string
+  role: RemoteRole
+  fullControl: boolean
+}
+
 /** A PC with remote control on that this account may open: one of its own, or one shared with it. */
 export interface RemotePc {
   id: number
@@ -4151,6 +4189,15 @@ export interface ResinApi {
     setGrants(list: RemoteGrant[]): Promise<RemoteGrant[]>
     /** A Minecraft account by its name (exact spelling and UUID). */
     lookupName(name: string): Promise<{ uuid: string; name: string }>
+    /** Console logins: usernames and passwords for the web console, with a role per server. */
+    logins(): Promise<ConsoleLogins>
+    loginCreate(login: NewConsoleLogin): Promise<ConsoleLogins>
+    /** What a login may do on one server (role null: it no longer reaches that server). */
+    loginSetAccess(id: string, username: string, server: string, role: RemoteRole | null, fullControl: boolean): Promise<ConsoleLogins>
+    loginPassword(id: string, password: string, mustChange: boolean): Promise<ConsoleLogins>
+    loginSignout(id: string): Promise<ConsoleLogins>
+    loginUnlock(id: string): Promise<ConsoleLogins>
+    loginDelete(id: string): Promise<ConsoleLogins>
   }
   /** Other PCs' servers, through ResinCraft Relay. */
   remoteView: {

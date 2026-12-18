@@ -1,5 +1,5 @@
 // A fake backend so the UI can be designed and previewed in a normal browser (npm run dev, then open the Vite URL).
-import type { AccountView, BackupFormat, ContentItem,Instance, InstanceMemory, McVersion, MemoryCheck, ModDepsEvent, ProjectHit, RemoteGrant, ResinApi, Settings, SyncInfo } from '@shared/types'
+import type { AccountView, BackupFormat, ContentItem,Instance, InstanceMemory, McVersion, MemoryCheck, ModDepsEvent, ProjectHit, RemoteGrant, ConsoleLogin, ConsoleLogins, ResinApi, Settings, SyncInfo } from '@shared/types'
 import { mockInstanceTabs } from './mock-instance-tabs'
 import { mockEngine } from './mock-engine'
 import { crashfix } from './mock-crashfix'
@@ -58,6 +58,11 @@ export function mockApi(): ResinApi {
   })
   // Settings → Remote control → People who can use your servers.
   let grants: RemoteGrant[] = [{ uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5', name: 'Steve', role: 'operator', servers: null }]
+  // Console logins (a server's Web access tab): one helper on the first mock server.
+  let logins: ConsoleLogin[] = [
+    { id: '1f0c3a2b9d4e8a11b2c30123456789ab', username: 'helper', created: Math.floor(Date.now() / 1000) - 86400 * 3, lastSignin: Math.floor(Date.now() / 1000) - 7200, mustChange: false, sessions: 1, access: [{ server: 'smp', role: 'operator' }, { server: 'create-server', role: 'viewer', fullControl: true }] }
+  ]
+  const consoleLogins = (): ConsoleLogins => ({ owner: 'Puirkle', consoleUrl: 'https://console.rscraft.resincore.tech', logins: structuredClone(logins) })
   const updates = mockUpdate()
   const now = Date.now()
   let instances: Instance[] = [
@@ -1129,6 +1134,41 @@ export function mockApi(): ResinApi {
         await new Promise((r) => setTimeout(r, 300))
         if (name.trim().length < 3) throw new Error(`No Minecraft account is called ${name}`)
         return { uuid: '069a79f4-44e9-4726-a5be-fca90e38aaf5', name: name.trim() }
+      },
+      logins: async () => consoleLogins(),
+      loginCreate: async (n) => {
+        await new Promise((r) => setTimeout(r, 300))
+        if (!/^[A-Za-z0-9._-]{3,32}$/.test(n.username.trim())) throw new Error('A username is 3 to 32 letters, numbers, dots, dashes or _.')
+        if (n.password.length < 10) throw new Error('A password is 10 to 128 characters.')
+        if (logins.some((l) => l.username.toLowerCase() === n.username.trim().toLowerCase())) throw new Error('You have a login with that username already.')
+        const id = `1f0c3a2b9d4e8a11b2c3${String(Date.now()).slice(-12)}`
+        logins.push({ id, username: n.username.trim(), created: Math.floor(Date.now() / 1000), mustChange: n.mustChange, sessions: 0, access: [{ server: n.server, role: n.role, fullControl: n.fullControl }] })
+        return consoleLogins()
+      },
+      loginSetAccess: async (id, username, server, role, fullControl) => {
+        const l = logins.find((x) => x.id === id)
+        if (l) l.access = [...l.access.filter((a) => a.server !== server), ...(role ? [{ server, role, fullControl }] : [])]
+        else if (role) logins.push({ id, username, created: Math.floor(Date.now() / 1000), mustChange: false, sessions: 0, access: [{ server, role, fullControl }] })
+        return consoleLogins()
+      },
+      loginPassword: async (id, _password, mustChange) => {
+        const l = logins.find((x) => x.id === id)
+        if (l) Object.assign(l, { mustChange, sessions: 0, lockedUntil: null })
+        return consoleLogins()
+      },
+      loginSignout: async (id) => {
+        const l = logins.find((x) => x.id === id)
+        if (l) l.sessions = 0
+        return consoleLogins()
+      },
+      loginUnlock: async (id) => {
+        const l = logins.find((x) => x.id === id)
+        if (l) l.lockedUntil = null
+        return consoleLogins()
+      },
+      loginDelete: async (id) => {
+        logins = logins.filter((x) => x.id !== id)
+        return consoleLogins()
       }
     },
     // Another PC: answered by this mock's servers (only the first, renamed), like a friend's PC with one server.

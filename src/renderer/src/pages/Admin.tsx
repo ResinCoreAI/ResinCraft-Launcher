@@ -20,6 +20,7 @@ import {
   MessageCircle,
   HardDrive,
   IdCard,
+  KeyRound,
   Pencil,
   Pin,
   PinOff,
@@ -64,6 +65,7 @@ import { MailAdmin } from '../components/admin/Mail'
 import { MailboxAdmin } from '../components/admin/Mailbox'
 import { ChatAdmin } from '../components/admin/Chat'
 import { ResinAccountsAdmin } from '../components/admin/ResinAccounts'
+import { ConsoleLoginsAdmin } from '../components/admin/ConsoleLogins'
 import { DriveAdmin } from '../components/admin/Drive'
 import { StreamingAdmin } from '../components/admin/Streaming'
 import { FmchAdmin } from '../components/admin/Fmch'
@@ -135,7 +137,7 @@ type Tab = 'pending' | 'listings' | 'reports' | 'bans' | 'settings' | 'add'
 const when = (secs?: number | null) => (secs ? new Date(secs * 1000).toLocaleString() : '')
 
 /** The relay's screens, in the dashboard's order. */
-type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'shares' | 'publicShares' | 'chat' | 'resin' | 'capes' | 'stream' | 'fmch' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
+type Section = 'status' | 'mail' | 'mailbox' | 'community' | 'shares' | 'publicShares' | 'chat' | 'resin' | 'consoleLogins' | 'capes' | 'stream' | 'fmch' | 'drive' | 'live' | 'names' | 'bans' | 'usage' | 'list' | 'reports' | 'payments' | 'users' | 'dev' | 'settings' | 'events'
 const SECTIONS: { id: Section; label: Key; icon: ReactNode }[] = [
   { id: 'status', label: 'servers.admin.nav.status', icon: <Activity size={16} /> },
   { id: 'mail', label: 'servers.admin.nav.mail', icon: <Mail size={16} /> },
@@ -145,6 +147,7 @@ const SECTIONS: { id: Section; label: Key; icon: ReactNode }[] = [
   { id: 'publicShares', label: 'sharePage.admin.nav', icon: <Earth size={16} /> },
   { id: 'chat', label: 'servers.admin.nav.chat', icon: <MessageCircle size={16} /> },
   { id: 'resin', label: 'servers.admin.nav.resin', icon: <IdCard size={16} /> },
+  { id: 'consoleLogins', label: 'consolelogins.admin.nav', icon: <KeyRound size={16} /> },
   { id: 'capes', label: 'capes.admin.nav', icon: <Shirt size={16} /> },
   { id: 'stream', label: 'servers.admin.nav.stream', icon: <MonitorPlay size={16} /> },
   { id: 'fmch', label: 'servers.admin.nav.fmch', icon: <CloudCog size={16} /> },
@@ -394,6 +397,8 @@ export default function Admin() {
             <ChatAdmin />
           ) : section === 'resin' ? (
             <ResinAccountsAdmin />
+          ) : section === 'consoleLogins' ? (
+            <ConsoleLoginsAdmin />
           ) : section === 'capes' ? (
             <CapesAdmin />
           ) : section === 'stream' ? (

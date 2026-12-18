@@ -11,6 +11,9 @@
 //! each with a role (Viewer, Operator, Manager) and the servers it reaches. The relay lists this launcher for them
 //! (protocol 9 `remote_share`) and marks their calls with `from`; everything they may do is decided here
 //! ([`check_shared`]), and their live updates only carry the servers they reach.
+//!
+//! Console logins (remote_logins.rs) are shared the same way: a username and password the owner made, with a role
+//! per server. Their calls are checked with the role of the server they name ([`remote_logins::grant_for`]).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -27,6 +30,7 @@ use tokio::sync::mpsc;
 use crate::core::events::{emit, tap};
 use crate::core::router::{dispatch, Args};
 use crate::player::accounts;
+use crate::remote_logins;
 use crate::server::relay;
 
 /// What Settings → Remote control shows (also sent as the `remote` event).
@@ -94,6 +98,7 @@ pub fn sync(on: bool) {
 
 pub async fn init() {
     *GRANTS.lock().unwrap() = read_grants().await;
+    remote_logins::init().await;
     sync(crate::core::settings::get().await.remote_control);
 }
 
@@ -119,8 +124,8 @@ pub struct Grant {
 }
 
 const ROLES: &[&str] = &["viewer", "operator", "manager"];
-/// Accounts one PC may let in (the relay's limit too).
-const MAX_GRANTS: usize = 64;
+/// Accounts one PC may let in, console logins included (the relay's limit too).
+pub const MAX_GRANTS: usize = 64;
 
 /// The grants as last saved (also read by the push filter, which can't wait for the disk).
 static GRANTS: Mutex<Vec<Grant>> = Mutex::new(Vec::new());
@@ -159,8 +164,46 @@ fn in_scope(g: &Grant, server: &str) -> bool {
     g.servers.as_ref().is_none_or(|list| list.iter().any(|s| s == server))
 }
 
+/// Who the relay lets in: the Minecraft accounts, then the console logins that reach a server (64 at most).
 fn share_list(grants: &[Grant]) -> Vec<ShareAccount> {
-    grants.iter().map(|g| ShareAccount { uuid: norm(&g.uuid), name: g.name.clone() }).collect()
+    let logins = remote_logins::shared().into_iter().map(|l| ShareAccount { uuid: norm(&l.id), name: l.username });
+    grants.iter().map(|g| ShareAccount { uuid: norm(&g.uuid), name: g.name.clone() }).chain(logins).take(MAX_GRANTS).collect()
+}
+
+/// Tells the relay who may come in now (after console logins changed), while remote control is online.
+pub fn reshare() {
+    if let Some(tx) = SHARE.lock().unwrap().as_ref() {
+        let _ = tx.send(RemoteCommand::Share(share_list(&grants())));
+    }
+}
+
+/// Whether another account (`uuid`, as the relay sends it) may hear about `server` (None: no server in particular).
+fn reaches(uuid: &str, server: Option<&str>) -> bool {
+    if let Some(g) = grant_of(uuid) {
+        return server.is_none_or(|s| in_scope(&g, s));
+    }
+    remote_logins::login_of(uuid).is_some_and(|l| remote_logins::reaches(&l, server))
+}
+
+/// The server a call is about: `server.<x>`'s first parameter, or a file manager call's root.
+fn server_named(method: &str, params: &Value) -> Option<String> {
+    let method = alias(method);
+    if let Some(name) = method.strip_prefix("server.") {
+        return (!NO_SERVER.contains(&name)).then(|| params.get(0).and_then(Value::as_str).map(str::to_string)).flatten();
+    }
+    if method.starts_with("files.") {
+        return params.get(0).and_then(|r| r["id"].as_str()).map(str::to_string);
+    }
+    None
+}
+
+/// What another account may do for this call: its grant, or a console login's role on the server the call names.
+fn grant_for_call(uuid: &str, method: &str, params: &Value) -> Result<Grant> {
+    if let Some(g) = grant_of(uuid) {
+        return Ok(g);
+    }
+    let Some(login) = remote_logins::login_of(uuid) else { bail!("This PC doesn't share its servers with you any more.") };
+    remote_logins::grant_for(&login, server_named(method, params).as_deref()).ok_or_else(|| anyhow::anyhow!("The owner of this PC hasn't shared that server with you."))
 }
 
 /// Saves who may use this PC's servers (checked and tidied first) and tells the relay at once.
@@ -183,7 +226,7 @@ pub async fn set_grants(list: Vec<Grant>) -> Result<Vec<Grant>> {
         }
         clean.push(g);
     }
-    if clean.len() > MAX_GRANTS {
+    if clean.len() + remote_logins::shared().len() > MAX_GRANTS {
         bail!("You can let at most {MAX_GRANTS} people in");
     }
     if let Some(own) = accounts::microsoft_account(None).await {
@@ -395,7 +438,7 @@ fn route(watched: &HashSet<String>, topic: &str, server: Option<&str>) -> Vec<St
         if w == topic {
             out.push(w.clone());
         } else if let Some((uuid, t)) = w.strip_prefix("as:").and_then(|r| r.split_once(':')) {
-            if t == topic && grant_of(uuid).is_some_and(|g| server.is_none_or(|s| in_scope(&g, s))) {
+            if t == topic && reaches(uuid, server) {
                 out.push(w.clone());
             }
         }
@@ -558,13 +601,13 @@ async fn known_servers(refs: &[crate::migrate::ItemRef]) -> Result<()> {
 
 /// Runs one console request (after `check`). `from`: another account's call (its UUID), checked against its grant.
 async fn call(method: &str, params: Value, from: Option<&str>) -> Result<Value> {
+    let params = if params.is_array() { params } else { json!([]) };
     let grant = match from {
-        Some(uuid) => Some(grant_of(uuid).ok_or_else(|| anyhow::anyhow!("This PC doesn't share its servers with you any more."))?),
+        Some(uuid) => Some(grant_for_call(uuid, method, &params)?),
         None => None,
     };
     // Full control: the owner's own account always; another account when the owner gave it to that person.
     let full = grant.as_ref().is_none_or(|g| g.full_control);
-    let params = if params.is_array() { params } else { json!([]) };
     check(method, &params, full)?;
     if let Some(g) = &grant {
         check_shared(method, &params, g)?;
@@ -676,6 +719,7 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "remote:status" => Ok(serde_json::to_value(status())?),
         "remote:grants" => Ok(serde_json::to_value(grants())?),
         "remote:setGrants" => Ok(serde_json::to_value(set_grants(args.get::<Vec<Grant>>(0)?).await?)?),
+        c if c.starts_with("remote:login") => remote_logins::handle(c, args).await,
         "remote:lookupName" => {
             let (uuid, name) = crate::server::properties::lookup(args.get::<String>(0)?.trim()).await?;
             Ok(json!({ "uuid": uuid, "name": name }))
@@ -763,6 +807,49 @@ mod tests {
         assert!(!ok("server.remove", json!(["smp"]), &trusted) && !ok("server.create", json!([]), &trusted), "still never deleting or making");
         let trusted_viewer = Grant { full_control: true, ..viewer.clone() };
         assert!(ok("files.list", json!([{ "kind": "server", "id": "smp" }, ""]), &trusted_viewer) && !ok("server.launchArgs", json!(["smp"]), &trusted_viewer));
+    }
+
+    #[test]
+    fn console_logins_get_the_role_of_the_server_they_name() {
+        use crate::remote_logins::{set_for_test, Access, Login};
+        let id = "1f0c3a2b9d4e8a11b2c30123456789ab";
+        set_for_test(vec![Login {
+            id: id.into(),
+            username: "helper".into(),
+            access: vec![
+                Access { server: "smp".into(), role: "operator".into(), full_control: false },
+                Access { server: "creative".into(), role: "viewer".into(), full_control: true },
+            ],
+        }]);
+        let may = |m: &str, p: Value| {
+            let g = grant_for_call(id, m, &p)?;
+            check(m, &p, g.full_control)?;
+            check_shared(m, &p, &g)
+        };
+        // Operator on smp: runs it, but not its settings or files.
+        assert!(may("server.start", json!(["smp"])).is_ok());
+        assert!(may("server.setProperties", json!(["smp", {}])).is_err());
+        assert!(may("files.list", json!([{ "kind": "server", "id": "smp" }, ""])).is_err(), "no full control on smp");
+        // Viewer with full control on creative: looks and opens its files, can't start it.
+        assert!(may("server.log", json!(["creative"])).is_ok());
+        assert!(may("server.start", json!(["creative"])).is_err());
+        assert!(may("files.list", json!([{ "kind": "server", "id": "creative" }, ""])).is_ok());
+        // Another server, or the owner's own things: never.
+        assert!(may("server.log", json!(["other"])).unwrap_err().to_string().contains("hasn't shared that server"));
+        assert!(may("server.create", json!([{}])).is_err() && may("server.remove", json!(["smp"])).is_err());
+        // The list: its servers only (`server.list` filters with the grant).
+        let g = grant_for_call(id, "server.list", &json!([])).unwrap();
+        assert!(in_scope(&g, "smp") && in_scope(&g, "creative") && !in_scope(&g, "other"));
+        // Live updates: only for its servers; the relay hears it with the Minecraft accounts.
+        let watched: HashSet<String> = [format!("as:{id}:servers"), format!("as:{id}:log:other")].into();
+        assert_eq!(route(&watched, "servers", Some("smp")), vec![format!("as:{id}:servers")]);
+        assert!(route(&watched, "servers", Some("other")).is_empty());
+        assert!(route(&watched, "log:other", Some("other")).is_empty());
+        assert!(share_list(&[]).iter().any(|a| a.uuid == id && a.name == "helper"));
+        // Deleted: refused at once, and gone from the list the relay hears.
+        set_for_test(vec![]);
+        assert!(may("server.start", json!(["smp"])).unwrap_err().to_string().contains("doesn't share"));
+        assert!(share_list(&[]).is_empty());
     }
 
     #[test]
