@@ -152,22 +152,89 @@ async fn software_jar(work: &Path, software: &str, mc: &str, loader: Option<Stri
         return Ok(Some(loader));
     }
     let kind = kind_of(software).ok_or_else(|| unsupported(software))?;
-    let (jar, build) = crate::server::installers::one_jar(kind, mc, work, task).await?;
-    if jar != "server.jar" {
-        tokio::fs::rename(work.join(&jar), work.join("server.jar")).await?;
+    if crate::server::installers::ONE_JAR.contains(&kind) {
+        let (jar, build) = crate::server::installers::one_jar(kind, mc, work, task).await?;
+        if jar != "server.jar" {
+            tokio::fs::rename(work.join(&jar), work.join("server.jar")).await?;
+        }
+        return Ok(build);
+    }
+    // Everything else is installed the way a server on this PC is, then made to start from server.jar.
+    let mut meta: crate::core::types::ServerMeta = serde_json::from_value(serde_json::json!({
+        "id": "fmch-software", "name": "FreeMcHosting", "type": kind, "mcVersion": mc, "memoryMb": 2048, "port": 25565, "createdAt": 0,
+        "loaderVersion": loader.filter(|v| !v.is_empty()),
+    }))?;
+    crate::server::installers::install(&mut meta, work, task).await?;
+    let build = meta.loader_version.clone();
+    let launch = meta.launch;
+    if launch.exe.is_some() {
+        return Err(unsupported(software));
+    }
+    if let Some(args) = launch.args_file {
+        // Forge and NeoForge 1.17+ start from run.sh and an @argument file: NeoForged's ServerStarterJar is a
+        // server.jar that reads run.sh and starts the server in its own process.
+        starter_files(work, &args).await?;
+        crate::core::net::download_file(&crate::core::net::DownloadItem::new(SERVER_STARTER, work.join("server.jar"))).await?;
+    } else if let Some(jar) = launch.jar {
+        match jar.as_str() {
+            // Fabric's and Quilt's launchers start Minecraft's own jar, which can't keep the name server.jar.
+            "fabric-server-launch.jar" | "quilt-server-launch.jar" => {
+                if work.join("server.jar").is_file() {
+                    tokio::fs::rename(work.join("server.jar"), work.join(VANILLA_JAR)).await?;
+                }
+                tokio::fs::rename(work.join(&jar), work.join("server.jar")).await?;
+                let props = if jar.starts_with("quilt") { "quilt-server-launcher.properties" } else { "fabric-server-launcher.properties" };
+                tokio::fs::write(work.join(props), fabric_properties()).await?;
+            }
+            "server.jar" => {}
+            _ => tokio::fs::rename(work.join(&jar), work.join("server.jar")).await?,
+        }
+    } else {
+        return Err(unsupported(software));
+    }
+    // The installers' logs stay here.
+    let mut rd = tokio::fs::read_dir(work).await?;
+    while let Some(e) = rd.next_entry().await? {
+        if e.file_name().to_string_lossy().ends_with(".log") {
+            let _ = tokio::fs::remove_file(e.path()).await;
+        }
     }
     Ok(build)
 }
 
-/// The software an FMCH server can be switched to with `change_software`: each starts from one jar (the module
-/// comment). Paper first: FMCH puts it on every new server.
-pub const SWITCHABLE: [&str; 14] = [
+/// NeoForged's ServerStarterJar (MIT): a `server.jar` for Forge 1.17+ and NeoForge, which only start from run.sh.
+const SERVER_STARTER: &str = "https://github.com/neoforged/ServerStarterJar/releases/latest/download/server.jar";
+
+/// Makes sure run.sh is there for the starter to read (FreeMcHosting runs Linux): the installer writes it, but one run on
+/// Windows may not have, so it's written from the @argument file next to win_args.txt.
+async fn starter_files(work: &Path, args_file: &str) -> Result<()> {
+    if work.join("run.sh").is_file() {
+        return Ok(());
+    }
+    let unix = args_file.replace("win_args.txt", "unix_args.txt");
+    if !work.join(&unix).is_file() {
+        anyhow::bail!("The installer didn't leave {unix}, which the server needs to start on FreeMcHosting");
+    }
+    let jvm = if work.join("user_jvm_args.txt").is_file() { "@user_jvm_args.txt " } else { "" };
+    tokio::fs::write(work.join("run.sh"), format!("#!/usr/bin/env sh\n# Written by ResinCraft\njava {jvm}@{unix} \"$@\"\n")).await?;
+    Ok(())
+}
+
+/// The software an FMCH server can be switched to with `change_software`: every Java Edition server the launcher
+/// installs, each made to start from `server.jar` (FMCH starts nothing else). Paper first: FMCH puts it on every new
+/// server. Not here: Bedrock Edition servers and Bedrock proxies (FMCH's servers are for Java players), and servers that
+/// aren't Java programs (Cuberite, Pumpkin, Horizon).
+pub const SWITCHABLE: [&str; 35] = [
     "paper", "purpur", "fabric", "vanilla", "folia", "leaf", "pufferfish", "canvas", "divinemc", "leaves", "aspaper", "pluto", "youer", "legacyfabric",
+    "spigot", "craftbukkit", "sponge", "forge", "neoforge", "quilt", "arclight", "mohist", "magma", "catserver", "crucible", "spongeforge", "cardboard",
+    "velocity", "velocityctd", "bungeecord", "waterfall", "travertine", "glowstone", "loohplimbo", "nanolimbo",
 ];
 
 fn kind_of(software: &str) -> Option<ServerKind> {
-    let kind: ServerKind = serde_json::from_value(serde_json::Value::String(software.to_string())).ok()?;
-    crate::server::installers::ONE_JAR.contains(&kind).then_some(kind)
+    if !SWITCHABLE.contains(&software) {
+        return None;
+    }
+    serde_json::from_value(serde_json::Value::String(software.to_string())).ok()
 }
 
 fn unsupported(software: &str) -> anyhow::Error {
@@ -276,6 +343,9 @@ async fn forget(id: &str) {
 }
 
 fn software_label(software: &str) -> String {
+    if let Some(kind) = kind_of(software) {
+        return kind.label().to_string();
+    }
     let mut c = software.chars();
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
@@ -366,6 +436,27 @@ pub fn fmch_error(e: anyhow::Error) -> std::result::Result<FmchError, anyhow::Er
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn forge_gets_a_run_sh_the_starter_can_read() {
+        let dir = std::env::temp_dir().join(format!("resincraft-fmch-starter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let args = "libraries/net/neoforged/neoforge/21.1.1";
+        std::fs::create_dir_all(dir.join(args)).unwrap();
+        std::fs::write(dir.join(args).join("unix_args.txt"), b"-p x").unwrap();
+        std::fs::write(dir.join("user_jvm_args.txt"), b"").unwrap();
+        starter_files(&dir, &format!("{args}/win_args.txt")).await.unwrap();
+        let sh = std::fs::read_to_string(dir.join("run.sh")).unwrap();
+        assert!(sh.contains(&format!("java @user_jvm_args.txt @{args}/unix_args.txt \"$@\"")), "{sh}");
+        // One the installer wrote stays as it is.
+        std::fs::write(dir.join("run.sh"), "mine").unwrap();
+        starter_files(&dir, &format!("{args}/win_args.txt")).await.unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("run.sh")).unwrap(), "mine");
+        // Without unix_args.txt it can't start there.
+        std::fs::remove_file(dir.join("run.sh")).unwrap();
+        assert!(starter_files(&dir, "libraries/none/win_args.txt").await.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn plans_folders_before_their_files() {
         let dir = std::env::temp_dir().join(format!("resincraft-fmch-host-{}", std::process::id()));
@@ -391,13 +482,14 @@ mod tests {
     }
 
     #[test]
-    fn switches_only_to_software_that_starts_from_one_jar() {
+    fn switches_to_every_java_server_but_not_bedrock_or_native_ones() {
         for s in SWITCHABLE.iter().filter(|s| **s != "fabric") {
             assert!(kind_of(s).is_some(), "{s}");
         }
-        for s in ["forge", "neoforge", "quilt", "spigot", "velocity", "bedrock", "nope"] {
+        for s in ["bedrock", "pocketmine", "nukkit", "geyser", "waterdogpe", "cuberite", "pumpkin", "horizon", "nope"] {
             assert!(kind_of(s).is_none(), "{s}");
         }
         assert_eq!(software_label("purpur"), "Purpur");
+        assert_eq!(software_label("neoforge"), "NeoForge");
     }
 }

@@ -5751,8 +5751,14 @@ export interface ClientApi {
 }
 
 /** What Host this instance uploaded to FreeMcHosting (src-tauri/src/fmch/host.rs). */
-/** The software `fmch.changeSoftware` can put on an FMCH server: each starts from one jar. Paper first (FMCH's own). */
-export const FMCH_SWITCHABLE = ['paper', 'purpur', 'fabric', 'vanilla', 'folia', 'leaf', 'pufferfish', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto', 'youer', 'legacyfabric'] as const
+/** The software `fmch.changeSoftware` can put on an FMCH server: every Java Edition server the launcher installs, each
+ * made to start from server.jar (Forge and NeoForge through NeoForged's ServerStarterJar). Paper first (FMCH's own).
+ * Not Bedrock Edition servers or proxies, and not servers that aren't Java programs (src-tauri/src/fmch/host.rs). */
+export const FMCH_SWITCHABLE = [
+  'paper', 'purpur', 'fabric', 'vanilla', 'folia', 'leaf', 'pufferfish', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto', 'youer', 'legacyfabric',
+  'spigot', 'craftbukkit', 'sponge', 'forge', 'neoforge', 'quilt', 'arclight', 'mohist', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard',
+  'velocity', 'velocityctd', 'bungeecord', 'waterfall', 'travertine', 'glowstone', 'loohplimbo', 'nanolimbo'
+] as const
 
 export interface FmchSwitched {
   software: string

@@ -19,7 +19,7 @@ import { FMCH_DASHBOARD, fmchMessage, fmchPrice, fmtCredits, fmtMb, isFmchCode, 
 import { BlockArt, ConfirmModal, Modal, openMenuBelow, useCopy, type ContextEntry } from './ui'
 import { useRemotePc } from './RemotePcs'
 import { jobActive, jobLine } from './FmchAddons'
-import { GROUPS, INTENTS, SoftwarePicker, type Intent, type Pick, type PickGroup } from './SoftwarePicker'
+import { GROUPS, INTENTS, SERVER_LABEL, SoftwarePicker, isBest, type Intent, type Pick, type PickGroup } from './SoftwarePicker'
 import EulaModal, { eulaAccepted, eulaSaysYes } from './EulaModal'
 
 const ResinAccountModal = lazy(() => import('./ResinAccounts').then((m) => ({ default: m.ResinAccountModal })))
@@ -765,22 +765,7 @@ export type FmchPage = 1 | 2
 // ---------- Software an FMCH server runs (api.fmch.changeSoftware) ----------
 
 type FmchSwitchable = (typeof FMCH_SWITCHABLE)[number]
-const FMCH_SOFTWARE_LABEL: Record<FmchSwitchable, string> = {
-  paper: 'Paper',
-  purpur: 'Purpur',
-  fabric: 'Fabric',
-  vanilla: 'Vanilla',
-  folia: 'Folia',
-  leaf: 'Leaf',
-  pufferfish: 'Pufferfish',
-  canvas: 'Canvas',
-  divinemc: 'DivineMC',
-  leaves: 'Leaves',
-  aspaper: 'ASPaper',
-  pluto: 'Pluto',
-  youer: 'Youer',
-  legacyfabric: 'Legacy Fabric'
-}
+const FMCH_SOFTWARE_LABEL = SERVER_LABEL as Record<string, string>
 export const fmchSoftwareLabel = (v: string) => FMCH_SOFTWARE_LABEL[v as FmchSwitchable] ?? (v ? v[0].toUpperCase() + v.slice(1) : v)
 /** The launcher can put it on an FMCH server (one jar). */
 export const fmchSwitchable = (v: string | null | undefined): v is FmchSwitchable => !!v && (FMCH_SWITCHABLE as readonly string[]).includes(v)
@@ -912,9 +897,9 @@ export function FmchSoftwareFields({
 
 /** The picker's groups on FreeMcHosting: the software the launcher can put on a server there. */
 const FMCH_GROUPS: PickGroup[] = GROUPS.map((g) => ({ ...g, types: g.types.filter((k) => fmchSwitchable(k)) })).filter((g) => g.types.length > 0)
-const FMCH_INTENTS: Intent[] = INTENTS.filter((i) => i.id !== 'bedrock').map((i) => (i.id === 'mods' ? { ...i, pick: 'fabric' as Pick } : i))
-const FMCH_BEST: Pick[] = ['vanilla', 'paper', 'fabric']
-const fmchBest = (k: Pick) => FMCH_BEST.includes(k)
+/** The same picks as this PC's servers (Forge and NeoForge run there too now), without Bedrock's. */
+const FMCH_INTENTS: Intent[] = INTENTS.filter((i) => i.id !== 'bedrock')
+const fmchBest = (k: Pick) => isBest(k) && fmchSwitchable(k)
 
 /** The Create window's FreeMcHosting part: linking first if needed, then FMCH's options, the balance and the price. */
 /** `defaultName`/`hosting`: Host this instance, which uploads the instance's own server jar (no note that FMCH picks one). */
