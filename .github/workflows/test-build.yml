@@ -1,7 +1,8 @@
-# Builds ResinCraft Launcher for macOS as a Dev or Test build, run by hand (Actions → Test build → Run workflow),
-# with a pre-release version such as 2.2.1-test.20261218. Nothing is released: the signed app (.app.tar.gz and its
-# .sig, the file the updater installs) and the .dmg are kept as the run's artifact, and release-dev.ps1 uploads them
-# to the relay's Dev or Test channel from there. Windows Dev and Test builds are made on a PC (release-dev.ps1).
+# Builds ResinCraft Launcher for macOS and Linux as a Dev or Test build, run by hand (Actions → Test build → Run
+# workflow), with a pre-release version such as 2.2.1-test.20261218. Nothing is released: the signed app (macOS:
+# .app.tar.gz and its .sig, the file the updater installs, and the .dmg; Linux: the .AppImage and its .sig) is kept as
+# the run's artifact, and release-dev.ps1 uploads it to the relay's Dev or Test channel from there (-MacFile,
+# -LinuxFile). Windows Dev and Test builds are made on a PC (release-dev.ps1).
 name: Test build
 
 on:
@@ -74,5 +75,68 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macos-test-${{ inputs.version }}
+          path: out/*
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
+            echo "::error::$VERSION isn't a pre-release version like 2.2.1-test.1."; exit 1
+          fi
+      - uses: actions/checkout@v4
+      - name: Install the Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: linux-test
+      - name: PuirkleRAR access
+        shell: bash
+        env:
+          KEY: ${{ secrets.PUIRKLERAR_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::PUIRKLERAR_DEPLOY_KEY is not set (a read-only deploy key of Puirkle/PuirkleRAR)."; exit 1; fi
+          bash tools/puirklerar-access.sh
+      - run: npm ci
+      - name: Build
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          RESINCRAFT_MS_CLIENT_ID: ${{ secrets.RESINCRAFT_MS_CLIENT_ID }}
+          RESINCRAFT_RELAY_URL: ${{ secrets.RESINCRAFT_RELAY_URL }}
+          RESINCRAFT_RELAY_DOMAIN: ${{ secrets.RESINCRAFT_RELAY_DOMAIN }}
+          RESINCRAFT_MINESKIN_KEY: ${{ secrets.RESINCRAFT_MINESKIN_KEY }}
+          RESINCRAFT_DISCORD_APP_ID: ${{ secrets.RESINCRAFT_DISCORD_APP_ID }}
+          RESINCRAFT_BBB_CLIENT_ID: ${{ secrets.RESINCRAFT_BBB_CLIENT_ID }}
+          RESINCRAFT_BBB_REDIRECT: ${{ secrets.RESINCRAFT_BBB_REDIRECT }}
+          RESINCRAFT_BBB_SCOPES: ${{ secrets.RESINCRAFT_BBB_SCOPES }}
+          RESINCRAFT_TWITCH_CLIENT_ID: ${{ secrets.RESINCRAFT_TWITCH_CLIENT_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          echo "{\"version\":\"$VERSION\"}" > "$RUNNER_TEMP/version.json"
+          npx tauri build --bundles appimage --config "$RUNNER_TEMP/version.json"
+      - name: Collect the files
+        shell: bash
+        run: |
+          mkdir -p out
+          b=src-tauri/target/release/bundle
+          cp "$b"/appimage/*.AppImage "$b"/appimage/*.AppImage.sig out/
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-test-${{ inputs.version }}
           path: out/*
           if-no-files-found: error
