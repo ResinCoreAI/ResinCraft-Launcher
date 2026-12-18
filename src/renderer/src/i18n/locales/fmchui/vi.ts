@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "Đang cài {software} {version}… Bạn có thể đóng cửa sổ này, quá trình vẫn tiếp tục.",
   "servers.fmch.switched": "{name} giờ chạy {software} {version}",
   "servers.fmch.switchedRestarted": "{name} giờ chạy {software} {version} và đã được khởi động lại",
-  "servers.fmch.switchFailed": "Không cài được {software} lên {name}: {error}"
+  "servers.fmch.switchFailed": "Không cài được {software} lên {name}: {error}",
+  "servers.place.next": "Tiếp",
+  "servers.place.back": "Quay lại",
+  "servers.place.stepSoftware": "1 · Phần mềm và tên",
+  "servers.place.stepResources": "2 · Tài nguyên"
 }
 
 export default dict

@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "{software} {version} kuruluyor… Bu pencereyi kapatabilirsin, işlem devam eder.",
   "servers.fmch.switched": "{name} artık {software} {version} çalıştırıyor",
   "servers.fmch.switchedRestarted": "{name} artık {software} {version} çalıştırıyor ve yeniden başlatıldı",
-  "servers.fmch.switchFailed": "{software}, {name} sunucusuna kurulamadı: {error}"
+  "servers.fmch.switchFailed": "{software}, {name} sunucusuna kurulamadı: {error}",
+  "servers.place.next": "İleri",
+  "servers.place.back": "Geri",
+  "servers.place.stepSoftware": "1 · Yazılım ve ad",
+  "servers.place.stepResources": "2 · Kaynaklar"
 }
 
 export default dict

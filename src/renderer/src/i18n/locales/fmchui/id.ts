@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "Memasang {software} {version}… Kamu bisa menutup jendela ini, prosesnya tetap berjalan.",
   "servers.fmch.switched": "{name} sekarang menjalankan {software} {version}",
   "servers.fmch.switchedRestarted": "{name} sekarang menjalankan {software} {version} dan sudah dinyalakan ulang",
-  "servers.fmch.switchFailed": "Gagal memasang {software} di {name}: {error}"
+  "servers.fmch.switchFailed": "Gagal memasang {software} di {name}: {error}",
+  "servers.place.next": "Lanjut",
+  "servers.place.back": "Kembali",
+  "servers.place.stepSoftware": "1 · Software dan nama",
+  "servers.place.stepResources": "2 · Sumber daya"
 }
 
 export default dict

@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "กำลังติดตั้ง {software} {version}… ปิดหน้าต่างนี้ได้ งานจะทำต่อไปเอง",
   "servers.fmch.switched": "ตอนนี้ {name} รัน {software} {version} แล้ว",
   "servers.fmch.switchedRestarted": "ตอนนี้ {name} รัน {software} {version} แล้ว และรีสตาร์ทเรียบร้อย",
-  "servers.fmch.switchFailed": "ติดตั้ง {software} บน {name} ไม่ได้: {error}"
+  "servers.fmch.switchFailed": "ติดตั้ง {software} บน {name} ไม่ได้: {error}",
+  "servers.place.next": "ถัดไป",
+  "servers.place.back": "ย้อนกลับ",
+  "servers.place.stepSoftware": "1 · ซอฟต์แวร์และชื่อ",
+  "servers.place.stepResources": "2 · ทรัพยากร"
 }
 
 export default dict

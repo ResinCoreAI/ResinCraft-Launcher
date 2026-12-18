@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "正在装上 {software} {version}… 你可以关闭此窗口，它会继续进行。",
   "servers.fmch.switched": "{name} 现在运行 {software} {version}",
   "servers.fmch.switchedRestarted": "{name} 现在运行 {software} {version}，并已重启",
-  "servers.fmch.switchFailed": "无法为 {name} 装上 {software}：{error}"
+  "servers.fmch.switchFailed": "无法为 {name} 装上 {software}：{error}",
+  "servers.place.next": "下一步",
+  "servers.place.back": "返回",
+  "servers.place.stepSoftware": "1 · 软件和名称",
+  "servers.place.stepResources": "2 · 资源"
 }
 
 export default dict
