@@ -10,6 +10,7 @@ import type {
   ServerBuild,
   ServerCreated,
   ServerKind,
+  ServerMachine,
   ServerSource
 } from '@shared/types'
 import { api } from '../api'
@@ -90,6 +91,14 @@ export default function NewServerModal({
   const [limits, setLimits] = useLocalLimits()
   const [pcMem, setPcMem] = useState<number>()
   useEffect(() => void remoteMemoryMb().then(setPcMem), [pc?.id])
+  // This PC asks in two pages too: what it runs, then the resources, with the most this PC has.
+  const [localPage, setLocalPage] = useState<1 | 2>(1)
+  const [machine, setMachine] = useState<ServerMachine>()
+  useEffect(() => {
+    if (pc) return
+    api.server.machine().then(setMachine, () => undefined)
+  }, [pc])
+  const most: Partial<ServerMachine> | undefined = pc ? (pcMem ? { ramMb: pcMem } : undefined) : (machine ?? (info?.totalMemMb ? { ramMb: info.totalMemMb } : undefined))
 
   // Server software, all on one page (SoftwarePicker): the pick.
   const [kind, setKind] = useState<Pick>('paper')
@@ -237,10 +246,9 @@ export default function NewServerModal({
   const autoMb = autoMemoryMb(modded, pc ? pcMem : (pcMem ?? info?.totalMemMb), mode === 'instance' ? (instance?.memoryMb ?? undefined) : undefined)
   // Bedrock runs a program of its own, without a RAM setting.
   const withRam = !(mode === 'software' && kind === 'bedrock')
-  const limitReq = limitsRequest(limits, withRam)
+  const limitReq = limitsRequest(limits, withRam, most?.ramMb)
 
-  const ready =
-    limitReq.ok &&
+  const picked =
     (mode === 'software'
       ? !!mc && (!loader || !!loaderVersion) && (!WITH_BUILDS.includes(serverKind) || !!build)
       : mode === 'modpack'
@@ -248,6 +256,7 @@ export default function NewServerModal({
         : mode === 'instance'
           ? !!instance
           : true)
+  const ready = limitReq.ok && picked
 
   // VR's server side fits mod servers (Fabric, Quilt, Forge, NeoForge) and plugin servers (Paper and its family); a
   // modpack or instance becomes a mod server, mostly. The engine says so plainly when the server can't have it.
@@ -393,18 +402,30 @@ export default function NewServerModal({
               {loader && loaderVersion ? ` · ${loaderVersion}` : build ? ` · ${builds?.find((b) => b.id === build)?.label ?? build}` : ''}
             </span>
           )}
-          {vrPossible && (
+          {localPage === 2 && vrPossible && (
             <label className="row" style={{ gap: 6, marginRight: 'auto' }} title={t('servers.vr.hint')}>
               <input type="checkbox" checked={vr} onChange={(e) => setVr(e.target.checked)} />
               <Glasses size={16} /> {t('servers.create.vr')}
             </label>
           )}
+          {localPage === 1 && <span style={{ marginRight: 'auto' }} />}
+          {localPage === 2 && (
+            <button className="btn ghost" onClick={() => setLocalPage(1)}>
+              <ArrowLeft /> {t('servers.place.back')}
+            </button>
+          )}
           <button className="btn ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button className="btn primary" disabled={!ready || !place} onClick={create}>
-            {mode === 'file' ? t('servers.create.chooseAndCreate') : t('servers.create.create')}
-          </button>
+          {localPage === 1 ? (
+            <button className="btn primary" disabled={!picked || !place} onClick={() => setLocalPage(2)}>
+              {t('servers.place.next')} <ArrowRight />
+            </button>
+          ) : (
+            <button className="btn primary" disabled={!ready || !place} onClick={create}>
+              {mode === 'file' ? t('servers.create.chooseAndCreate') : t('servers.create.create')}
+            </button>
+          )}
         </>
         )
       }
@@ -415,6 +436,7 @@ export default function NewServerModal({
           onPlace={(p) => {
             setPlace(p)
             setFmchPage(1)
+            setLocalPage(1)
             setError(undefined)
           }}
         />
@@ -431,8 +453,23 @@ export default function NewServerModal({
         </div>
       )}
       {onFmch && <FmchCreatePanel onDraft={setDraft} defaultName={hosting && instance ? instance.name : ''} hosting={hosting} page={hosting ? 2 : fmchPage} />}
-      {!onFmch && (
+      {!onFmch && place && localPage === 2 && (
+        <div className="fmch-res">
+          <div className="fmch-pages">
+            <span className="chip">{t('servers.limits.step1')}</span>
+            <span className="chip accent">{t('servers.place.stepResources')}</span>
+          </div>
+          <LocalLimits value={limits} onChange={setLimits} autoMb={autoMb} modded={modded} withRam={withRam} remote={!!pc} machine={most} />
+        </div>
+      )}
+      {!onFmch && localPage === 1 && (
       <>
+      {place && (
+        <div className="fmch-pages">
+          <span className="chip accent">{t('servers.limits.step1')}</span>
+          <span className="chip">{t('servers.place.stepResources')}</span>
+        </div>
+      )}
       <div className="sv-modes">
           <Segmented<Mode>
             value={mode}
@@ -624,8 +661,6 @@ export default function NewServerModal({
           <span>{t('servers.create.fileHint')}</span>
         </div>
       )}
-
-      {place && <LocalLimits value={limits} onChange={setLimits} autoMb={autoMb} modded={modded} withRam={withRam} remote={!!pc} />}
 
       </>
       )}

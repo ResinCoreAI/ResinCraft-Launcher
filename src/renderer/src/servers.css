@@ -1446,6 +1446,42 @@ a svg.inline {
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
+/* Page 2 of This PC's Create: the resources alone, under what the PC has. */
+.fmch-res .sv-limits {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.sv-machine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--surface-2, transparent);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.sv-machine-title {
+  font-weight: 600;
+  color: var(--text);
+}
+.sv-machine-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sv-machine-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-dim);
+}
+.sv-machine-item b {
+  color: var(--text);
+  font-weight: 600;
+}
 .sv-limit-input {
   width: 150px;
 }

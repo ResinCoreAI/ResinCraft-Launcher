@@ -130,6 +130,27 @@ async fn fresh_size(meta: &ServerMeta) -> Result<u64> {
     }
 }
 
+/// What this PC has, for the New server window's limits (`server:machine`).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Machine {
+    pub ram_mb: u64,
+    pub cores: u32,
+    /// Free and total bytes on the drive holding the servers folder; None where it can't be read.
+    pub storage_free: Option<u64>,
+    pub storage_total: Option<u64>,
+}
+
+pub fn machine() -> Machine {
+    let space = crate::core::storage::space(&crate::core::paths::servers());
+    Machine {
+        ram_mb: crate::core::settings::total_memory_mb(),
+        cores: std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1),
+        storage_free: space.map(|s| s.0),
+        storage_total: space.map(|s| s.1),
+    }
+}
+
 /// What a server uses (`server:usage`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

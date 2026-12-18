@@ -3130,6 +3130,14 @@ export interface ServerInfo {
   storageBytes?: number
 }
 
+/** What this PC has (`server:machine`). */
+export interface ServerMachine {
+  ramMb: number
+  cores: number
+  storageFree?: number | null
+  storageTotal?: number | null
+}
+
 /** What a server on this PC uses (`server:usage`). */
 export interface ServerUsage {
   /** CPU use, % of the whole PC, while it runs. */
@@ -4627,6 +4635,8 @@ export interface ResinApi {
     /** The Java arguments the next start uses (after "java"). */
     /** CPU use while it runs and the folder's size, with the server's limits. */
     usage(id: string): Promise<ServerUsage>
+    /** What this PC has for a new server (RAM, CPU cores, the servers drive's free and total space). */
+    machine(): Promise<ServerMachine>
     launchArgs(id: string): Promise<string[]>
     /** The Java flags the server pack sets for itself (user_jvm_args.txt, variables.txt, its start script). */
     packFlags(id: string): Promise<string[]>

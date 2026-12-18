@@ -2,8 +2,8 @@
 // and in a server's settings, and what the server uses now (CPU, the folder's size) on its page and in the list.
 // Storage past its limit is only warned about; nothing is deleted. The CPU limit is enforced on Windows.
 import { useEffect, useState } from 'react'
-import { Cpu, HardDrive, TriangleAlert } from 'lucide-react'
-import type { ServerInfo, ServerUsage } from '@shared/types'
+import { Cpu, HardDrive, MemoryStick, TriangleAlert } from 'lucide-react'
+import type { ServerInfo, ServerMachine, ServerUsage } from '@shared/types'
 import { api } from '../api'
 import { t } from '../i18n'
 import { platform } from '../platform'
@@ -54,8 +54,10 @@ export function useLocalLimits() {
 }
 
 /** The request's part, and whether every field holds something usable. */
-export function limitsRequest(v: LimitsText, withRam: boolean): { ok: boolean; memoryMb?: number; storageLimitMb?: number; cpuLimitPercent?: number } {
-  const memoryMb = withRam ? parseGb(v.ram, 512) : undefined
+export function limitsRequest(v: LimitsText, withRam: boolean, maxRamMb?: number): { ok: boolean; memoryMb?: number; storageLimitMb?: number; cpuLimitPercent?: number } {
+  const ram = withRam ? parseGb(v.ram, 512) : undefined
+  // More RAM than the PC has can't be given.
+  const memoryMb = ram !== undefined && maxRamMb && ram > maxRamMb ? NaN : ram
   const storageLimitMb = parseGb(v.storage)
   const cpuLimitPercent = parsePercent(v.cpu)
   const ok = ![memoryMb, storageLimitMb, cpuLimitPercent].some((x) => x !== undefined && Number.isNaN(x))
@@ -114,7 +116,8 @@ export function LocalLimits({
   autoMb,
   modded,
   withRam,
-  remote
+  remote,
+  machine
 }: {
   value: LimitsText
   onChange: (v: LimitsText) => void
@@ -122,15 +125,43 @@ export function LocalLimits({
   modded: boolean
   withRam: boolean
   remote: boolean
+  /** The most this PC has (RAM, cores, the servers drive); on another PC only its RAM is known. */
+  machine?: Partial<ServerMachine>
 }) {
-  const r = limitsRequest(value, withRam)
+  const r = limitsRequest(value, withRam, machine?.ramMb)
   const set = (k: keyof LimitsText) => (v: string) => onChange({ ...value, [k]: v })
+  const ramOver = Number.isNaN(r.memoryMb) && !!machine?.ramMb && (parseGb(value.ram, 512) ?? 0) > machine.ramMb
+  const storageOverFree = r.storageLimitMb != null && !Number.isNaN(r.storageLimitMb) && machine?.storageFree != null && r.storageLimitMb * MB > machine.storageFree
   return (
     <div className="sv-limits">
       <div className="fmch-res-head">
-        <b>{t('servers.limits.title')}</b>
+        <b>{t(remote ? 'servers.limits.titleThere' : 'servers.limits.title')}</b>
         <span className="hint">{t('servers.limits.titleHint')}</span>
       </div>
+      {machine && (machine.ramMb || machine.cores || machine.storageFree != null) && (
+        <div className="sv-machine" aria-label={t(remote ? 'servers.limits.machineThere' : 'servers.limits.machine')}>
+          <span className="sv-machine-title">{t(remote ? 'servers.limits.machineThere' : 'servers.limits.machine')}</span>
+          {!!machine.ramMb && (
+            <span className="sv-machine-item">
+              <MemoryStick />
+              <b>{gbText(machine.ramMb)}</b> {t('servers.limits.ram')}
+            </span>
+          )}
+          {!!machine.cores && (
+            <span className="sv-machine-item">
+              <Cpu />
+              <b>{t('servers.limits.cores', { count: String(machine.cores) })}</b>
+            </span>
+          )}
+          {machine.storageFree != null && (
+            <span className="sv-machine-item">
+              <HardDrive />
+              <b>{size(machine.storageFree)}</b>
+              {machine.storageTotal ? ` ${t('servers.limits.freeOf', { total: size(machine.storageTotal) })}` : ` ${t('servers.limits.free')}`}
+            </span>
+          )}
+        </div>
+      )}
       <div className="fmch-res-grid">
         {withRam && (
           <UnitField
@@ -141,7 +172,9 @@ export function LocalLimits({
             value={value.ram}
             placeholder={t('servers.limits.ramAuto', { size: gbText(autoMb) })}
             hint={
-              Number.isNaN(r.memoryMb)
+              ramOver
+                ? t('servers.limits.ramTooMuch', { size: gbText(machine!.ramMb!) })
+                : Number.isNaN(r.memoryMb)
                 ? t('servers.limits.ramBad')
                 : t(modded ? 'servers.limits.ramHintMods' : 'servers.limits.ramHint', { size: gbText(autoMb) })
             }
@@ -156,7 +189,13 @@ export function LocalLimits({
           step={1}
           value={value.storage}
           placeholder={t('servers.limits.unlimited')}
-          hint={Number.isNaN(r.storageLimitMb) ? t('servers.limits.storageBad') : t('servers.limits.storageHint')}
+          hint={
+            Number.isNaN(r.storageLimitMb)
+              ? t('servers.limits.storageBad')
+              : storageOverFree
+                ? t('servers.limits.storageOverFree', { size: size(machine!.storageFree!) })
+                : t('servers.limits.storageHint')
+          }
           bad={Number.isNaN(r.storageLimitMb)}
           onChange={set('storage')}
         />
@@ -167,7 +206,13 @@ export function LocalLimits({
           step={5}
           value={value.cpu}
           placeholder={t('servers.limits.unlimited')}
-          hint={Number.isNaN(r.cpuLimitPercent) ? t('servers.limits.cpuBad') : cpuHint(remote)}
+          hint={
+            Number.isNaN(r.cpuLimitPercent)
+              ? t('servers.limits.cpuBad')
+              : machine?.cores
+                ? `${cpuHint(remote)} ${t('servers.limits.cpuCores', { count: String(machine.cores) })}`
+                : cpuHint(remote)
+          }
           bad={Number.isNaN(r.cpuLimitPercent)}
           onChange={set('cpu')}
         />

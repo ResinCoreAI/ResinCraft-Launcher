@@ -52,6 +52,8 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "server:get" => json(store::info(store::get(&args.get::<String>(0)?).await?).await),
         // CPU use (while it runs) and the folder's size, with its limits.
         "server:usage" => json(limits::usage(&args.get::<String>(0)?).await?),
+        // What this PC has for a new server: its RAM, CPU cores, and the drive the servers live on.
+        "server:machine" => json(limits::machine()),
         "server:versions" => json(installers::software_versions(args.get::<ServerKind>(0)?).await?),
         "server:softwareIcons" => json(installers::software_icons().await),
         "server:builds" => json(installers::builds(args.get::<ServerKind>(0)?, &args.get::<String>(1)?).await?),

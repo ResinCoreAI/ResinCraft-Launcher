@@ -688,6 +688,7 @@ export function mockServers(): {
     ),
     list: () => wait(servers.map(withStorage), 150),
     get: async (id) => withStorage(find(id)),
+    machine: () => wait({ ramMb: 32768, cores: 16, storageFree: 412 * 1024 ** 3, storageTotal: 953 * 1024 ** 3 }, 80),
     usage: async (id) => {
       const s = withStorage(find(id))
       const run = s.state === 'running' || s.state === 'starting'
