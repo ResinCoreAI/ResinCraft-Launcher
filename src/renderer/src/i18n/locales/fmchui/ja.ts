@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "{software} {version} を入れています… このウィンドウを閉じても処理は続きます。",
   "servers.fmch.switched": "{name} は {software} {version} で動くようになりました",
   "servers.fmch.switchedRestarted": "{name} は {software} {version} で動くようになり、再起動しました",
-  "servers.fmch.switchFailed": "{name} に {software} を入れられませんでした: {error}"
+  "servers.fmch.switchFailed": "{name} に {software} を入れられませんでした: {error}",
+  "servers.place.next": "次へ",
+  "servers.place.back": "戻る",
+  "servers.place.stepSoftware": "1 · ソフトウェアと名前",
+  "servers.place.stepResources": "2 · リソース"
 }
 
 export default dict

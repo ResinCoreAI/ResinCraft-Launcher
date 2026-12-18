@@ -102,5 +102,9 @@ export default {
   "servers.place.switchBusy": "Putting {software} {version} on… You can close this window, it carries on.",
   "servers.fmch.switched": "{name} now runs {software} {version}",
   "servers.fmch.switchedRestarted": "{name} now runs {software} {version} and was restarted",
-  "servers.fmch.switchFailed": "Couldn't put {software} on {name}: {error}"
+  "servers.fmch.switchFailed": "Couldn't put {software} on {name}: {error}",
+  "servers.place.next": "Next",
+  "servers.place.back": "Back",
+  "servers.place.stepSoftware": "1 · Software and name",
+  "servers.place.stepResources": "2 · Resources"
 }

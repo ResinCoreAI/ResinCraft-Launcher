@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "Instalando {software} {version}… Puedes cerrar esta ventana, seguirá adelante.",
   "servers.fmch.switched": "{name} ahora ejecuta {software} {version}",
   "servers.fmch.switchedRestarted": "{name} ahora ejecuta {software} {version} y se reinició",
-  "servers.fmch.switchFailed": "No se pudo poner {software} en {name}: {error}"
+  "servers.fmch.switchFailed": "No se pudo poner {software} en {name}: {error}",
+  "servers.place.next": "Siguiente",
+  "servers.place.back": "Atrás",
+  "servers.place.stepSoftware": "1 · Software y nombre",
+  "servers.place.stepResources": "2 · Recursos"
 }
 
 export default dict

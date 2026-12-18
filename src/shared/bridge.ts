@@ -386,6 +386,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       kill: fn('server:kill'),
       command: fn('server:command'),
       log: fn('server:log'),
+      usage: fn('server:usage'),
       launchArgs: fn('server:launchArgs'),
       packFlags: fn('server:packFlags'),
       antiXray: fn('server:antiXray'),

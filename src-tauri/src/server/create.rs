@@ -108,6 +108,8 @@ pub async fn create(req: NewServer) -> Result<ServerCreated> {
         domain_txt: None,
         pending_downloads: Vec::new(),
         built_pack: false,
+        storage_limit_mb: req.storage_limit_mb.filter(|mb| *mb > 0),
+        cpu_limit_percent: req.cpu_limit_percent.filter(|p| *p > 0).map(|p| super::limits::clamp_cpu(p as u64)),
     };
     tokio::fs::create_dir_all(&dir).await?;
     store::save(&meta).await?;

@@ -101,7 +101,11 @@ const dict: FmchUiStrings = {
   "servers.place.switchBusy": "{software} {version} 설치 중… 이 창을 닫아도 계속 진행돼요.",
   "servers.fmch.switched": "{name}이(가) 이제 {software} {version}을(를) 실행해요",
   "servers.fmch.switchedRestarted": "{name}이(가) 이제 {software} {version}을(를) 실행하고, 재시작됐어요",
-  "servers.fmch.switchFailed": "{name}에 {software}을(를) 설치하지 못했어요: {error}"
+  "servers.fmch.switchFailed": "{name}에 {software}을(를) 설치하지 못했어요: {error}",
+  "servers.place.next": "다음",
+  "servers.place.back": "뒤로",
+  "servers.place.stepSoftware": "1 · 소프트웨어와 이름",
+  "servers.place.stepResources": "2 · 리소스"
 }
 
 export default dict

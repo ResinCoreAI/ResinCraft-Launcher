@@ -57,7 +57,7 @@ async fn run() -> Result<bool> {
     for kind in argv {
         let k: ServerKind = serde_json::from_value(Value::String(kind.clone()))?;
         println!("== {kind} {mc}");
-        let made = create::create(NewServer { name: format!("VR check {kind}"), kind: Some(k), mc_version: Some(mc.clone()), loader_version: None, memory_mb: None, port: None, source: None }).await?;
+        let made = create::create(NewServer { name: format!("VR check {kind}"), kind: Some(k), mc_version: Some(mc.clone()), loader_version: None, memory_mb: None, storage_limit_mb: None, cpu_limit_percent: None, port: None, source: None }).await?;
         let id = made.server.meta.id.clone();
         let dir = store::dir(&id)?;
         let folder = dir.join(if k.loader().is_some() { "mods" } else { "plugins" });

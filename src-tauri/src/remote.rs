@@ -202,7 +202,7 @@ pub async fn set_grants(list: Vec<Grant>) -> Result<Vec<Grant>> {
 /// What a Viewer may call (`server.<name>`): looking only.
 const VIEWER: &[&str] = &[
     "list", "get", "log", "playerList", "properties", "antiXray", "antiCheat", "bedrockJoin", "addons", "addonSources", "relayInfo", "network", "domain",
-    "origin", "clientMods", "requests", "packFlags",
+    "origin", "clientMods", "requests", "packFlags", "usage",
 ];
 /// What an Operator may call on top: running the server, its players and whitelist requests.
 const OPERATOR: &[&str] = &[
@@ -214,7 +214,7 @@ const OWNER_ONLY: &[&str] = &["listing", "setListing", "setPackRequired", "appea
 /// `server.<name>`s that don't name a server.
 const NO_SERVER: &[&str] = &["list", "versions", "builds", "softwareIcons"];
 /// Server settings other accounts may change (Managers).
-const SHARED_PATCH: &[&str] = &["name", "memoryMb", "port", "public", "joinRequests", "optimizedFlags", "packFlags"];
+const SHARED_PATCH: &[&str] = &["name", "memoryMb", "storageLimitMb", "cpuLimitPercent", "port", "public", "joinRequests", "optimizedFlags", "packFlags"];
 
 fn role_allows(role: &str, name: &str) -> bool {
     let viewer = VIEWER.contains(&name);
@@ -420,7 +420,7 @@ const KINDS: &[&str] = &["vanilla", "paper", "purpur", "folia", "spigot", "craft
 
 /// Server-manager actions the console may run as `server.<name>` (the engine's `server:<name>`, same arguments).
 const SERVER: &[&str] = &[
-    "get", "start", "stop", "kill", "command", "log", "acceptEula", "remove", "backup", "setIcon", "update",
+    "get", "start", "stop", "kill", "command", "log", "acceptEula", "remove", "backup", "setIcon", "update", "usage",
     // Players and whitelist requests.
     "playerList", "playerAdd", "playerRemove", "requests", "requestAccept", "requestReject", "requestBlock", "requestUnblockAll", "requestUnblock",
     // Properties, anti-xray, Bedrock players, files to download yourself, client-only mods.
@@ -446,7 +446,7 @@ const SERVER_FULL: &[&str] = &["launchArgs", "addonFromLink", "setBotToken", "se
 const FILES_FULL: &[&str] = &["list", "readText", "writeText", "mkdir", "rename", "move", "copy", "trash"];
 
 /// Server settings the console may change; the rest need full control.
-const SAFE_PATCH: &[&str] = &["name", "memoryMb", "port", "public", "joinRequests", "optimizedFlags", "packFlags", "tunnel", "domain", "dnsAuto"];
+const SAFE_PATCH: &[&str] = &["name", "memoryMb", "storageLimitMb", "cpuLimitPercent", "port", "public", "joinRequests", "optimizedFlags", "packFlags", "tunnel", "domain", "dnsAuto"];
 const FULL_PATCH: &[&str] = &["javaPath", "jvmArgs", "relayHost", "relaySecret"];
 
 /// Names from the first console (kept so it keeps working) → the engine's names.

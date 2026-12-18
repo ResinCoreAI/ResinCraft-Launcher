@@ -19,6 +19,7 @@ import { FMCH_DASHBOARD, fmchMessage, fmchPrice, fmtCredits, fmtMb, isFmchCode, 
 import { BlockArt, ConfirmModal, Modal, openMenuBelow, useCopy, type ContextEntry } from './ui'
 import { useRemotePc } from './RemotePcs'
 import { jobActive, jobLine } from './FmchAddons'
+import { GROUPS, INTENTS, SoftwarePicker, type Intent, type Pick, type PickGroup } from './SoftwarePicker'
 import EulaModal, { eulaAccepted, eulaSaysYes } from './EulaModal'
 
 const ResinAccountModal = lazy(() => import('./ResinAccounts').then((m) => ({ default: m.ResinAccountModal })))
@@ -751,7 +752,15 @@ export interface FmchDraft {
   now?: number
   /** Software to put on once it's made (`api.fmch.changeSoftware`); undefined: FMCH's Paper stays. */
   software?: { software: string; version: string }
+  /** Page 1 (software and name) is filled in: Next can go to the resources. */
+  softwareOk?: boolean
+  /** What's picked, for the footer: "Paper 1.21.4". */
+  label?: string
 }
+
+/** The Create window's FreeMcHosting pages: 1 the software and name, 2 the resources and price (Create). */
+export type FmchPage = 1 | 2
+
 
 // ---------- Software an FMCH server runs (api.fmch.changeSoftware) ----------
 
@@ -827,13 +836,16 @@ export function FmchSoftwareFields({
   version,
   onChange,
   keepPaper = false,
-  disabled = false
+  disabled = false,
+  versionOnly = false
 }: {
   software: string
   version: string
   onChange: (software: string, version: string) => void
   keepPaper?: boolean
   disabled?: boolean
+  /** The software is picked elsewhere (the Create window's picker): the version field alone. */
+  versionOnly?: boolean
 }) {
   const [versions, setVersions] = useState<string[]>()
   const [failed, setFailed] = useState(false)
@@ -863,16 +875,18 @@ export function FmchSoftwareFields({
   }, [software])
   return (
     <>
-      <div className="field">
-        <label htmlFor="fmch-software">{t('servers.place.software')}</label>
-        <select id="fmch-software" className="select" value={software} disabled={disabled} onChange={(e) => onChange(e.target.value, '')}>
-          {FMCH_SWITCHABLE.map((v) => (
-            <option key={v} value={v}>
-              {fmchSoftwareLabel(v)}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!versionOnly && (
+        <div className="field">
+          <label htmlFor="fmch-software">{t('servers.place.software')}</label>
+          <select id="fmch-software" className="select" value={software} disabled={disabled} onChange={(e) => onChange(e.target.value, '')}>
+            {FMCH_SWITCHABLE.map((v) => (
+              <option key={v} value={v}>
+                {fmchSoftwareLabel(v)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="fmch-mc">{t('servers.place.softwareVersion')}</label>
         <select
@@ -896,9 +910,15 @@ export function FmchSoftwareFields({
   )
 }
 
+/** The picker's groups on FreeMcHosting: the software the launcher can put on a server there. */
+const FMCH_GROUPS: PickGroup[] = GROUPS.map((g) => ({ ...g, types: g.types.filter((k) => fmchSwitchable(k)) })).filter((g) => g.types.length > 0)
+const FMCH_INTENTS: Intent[] = INTENTS.filter((i) => i.id !== 'bedrock').map((i) => (i.id === 'mods' ? { ...i, pick: 'fabric' as Pick } : i))
+const FMCH_BEST: Pick[] = ['vanilla', 'paper', 'fabric']
+const fmchBest = (k: Pick) => FMCH_BEST.includes(k)
+
 /** The Create window's FreeMcHosting part: linking first if needed, then FMCH's options, the balance and the price. */
 /** `defaultName`/`hosting`: Host this instance, which uploads the instance's own server jar (no note that FMCH picks one). */
-export function FmchCreatePanel({ onDraft, defaultName = '', hosting = false }: { onDraft: (d: FmchDraft) => void; defaultName?: string; hosting?: boolean }) {
+export function FmchCreatePanel({ onDraft, defaultName = '', hosting = false, page = 1 }: { onDraft: (d: FmchDraft) => void; defaultName?: string; hosting?: boolean; page?: FmchPage }) {
   const f = useFmch()
   const link = useFmchLink()
 
@@ -936,10 +956,12 @@ export function FmchCreatePanel({ onDraft, defaultName = '', hosting = false }: 
       </div>
     )
   if (f.ready !== 'ready') return null
-  return <FmchForm onDraft={onDraft} defaultName={defaultName} hosting={hosting} />
+  return <FmchForm onDraft={onDraft} defaultName={defaultName} hosting={hosting} page={page} />
 }
 
-function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d: FmchDraft) => void; defaultName?: string; hosting?: boolean }) {
+/** Both pages are one form, so going Back keeps what was picked. Hosting an instance has no page 1: the software
+ * comes from the instance, and the name sits with the resources. */
+function FmchForm({ onDraft, defaultName = '', hosting = false, page }: { onDraft: (d: FmchDraft) => void; defaultName?: string; hosting?: boolean; page: FmchPage }) {
   const f = useFmch()
   const earn = useFmchEarn()
   const [name, setName] = useState(defaultName.slice(0, 32))
@@ -982,18 +1004,15 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
   const price = fmchPrice(options, values)
   const balance = f.credits?.balance
   const low = !!price && balance != null && price.now > balance
-  const valid =
-    name.trim().length > 0 &&
-    name.trim().length <= nameMax &&
-    options !== undefined &&
-    FIELDS.every((x) => fits(options?.[x.key], values[x.key])) &&
-    !low &&
-    (keepPaper || !!soft.version)
+  const nameOk = name.trim().length > 0 && name.trim().length <= nameMax
+  const softwareOk = nameOk && (keepPaper || !!soft.version)
+  const valid = softwareOk && options !== undefined && FIELDS.every((x) => fits(options?.[x.key], values[x.key])) && !low
+  const label = soft.version ? `${fmchSoftwareLabel(soft.software)} ${soft.version}` : `${fmchSoftwareLabel(soft.software)} (${t('servers.place.fmchDefault')})`
 
   useEffect(() => {
-    onDraft({ req: valid ? { name: name.trim(), poolType: pool, ...values } : undefined, now: price?.now, software: keepPaper ? undefined : soft })
+    onDraft({ req: valid ? { name: name.trim(), poolType: pool, ...values } : undefined, now: price?.now, software: keepPaper ? undefined : soft, softwareOk, label })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [valid, name, pool, values, price?.now, keepPaper, soft])
+  }, [valid, name, pool, values, price?.now, keepPaper, soft, softwareOk, label])
 
   const field = (x: (typeof FIELDS)[number]) => {
     const r = options?.[x.key]
@@ -1036,19 +1055,45 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
     )
   }
 
+  const nameField = (
+    <div className="field">
+      <label htmlFor="fmch-name">{t('servers.fmch.name')}</label>
+      <input id="fmch-name" className="input" autoFocus maxLength={nameMax} value={name} onChange={(e) => setName(e.target.value)} />
+    </div>
+  )
+  const steps = !hosting && (
+    <div className="fmch-pages" aria-label={t(page === 1 ? 'servers.place.stepSoftware' : 'servers.place.stepResources')}>
+      <span className={`chip ${page === 1 ? 'accent' : ''}`}>{t('servers.place.stepSoftware')}</span>
+      <span className={`chip ${page === 2 ? 'accent' : ''}`}>{t('servers.place.stepResources')}</span>
+    </div>
+  )
+
+  // Page 1: the same picker as on this PC, with the software FreeMcHosting can run, its version and the name.
+  if (page === 1 && !hosting)
+    return (
+      <div className="fmch-res">
+        {steps}
+        <SoftwarePicker groups={FMCH_GROUPS} intents={FMCH_INTENTS} kind={soft.software as Pick} best={fmchBest} onChoose={(k) => k !== soft.software && setSoft({ software: k, version: '' })}>
+          <FmchSoftwareFields versionOnly software={soft.software} version={soft.version} keepPaper onChange={(software, version) => setSoft({ software, version })} />
+          <span className="hint">{t('servers.place.fmchSoftwareHint')}</span>
+          {nameField}
+        </SoftwarePicker>
+        {earn.modal}
+      </div>
+    )
+
+  // Page 2 (or Host this instance): the pool, the resources and what it costs.
   return (
     <div className="fmch-res">
+      {steps}
       <div className="fmch-res-head">
         <div className="grow">
           <b>{t('servers.place.resTitle')}</b>
           <span className="hint">{t('servers.place.resHint')}</span>
         </div>
       </div>
-      <div className="fmch-res-grid fmch-place">
-        <div className="field">
-          <label htmlFor="fmch-name">{t('servers.fmch.name')}</label>
-          <input id="fmch-name" className="input" autoFocus maxLength={nameMax} value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
+      <div className={`fmch-res-grid ${hosting ? 'fmch-place' : 'fmch-pool'}`}>
+        {hosting && nameField}
         <div className="field">
           <label htmlFor="fmch-pool">{t('servers.fmch.pool')}</label>
           <select id="fmch-pool" className="select" value={pool} disabled={pools.length < 2} onChange={(e) => setPool(e.target.value)}>
@@ -1060,14 +1105,6 @@ function FmchForm({ onDraft, defaultName = '', hosting = false }: { onDraft: (d:
           </select>
         </div>
       </div>
-      {!hosting && (
-        <div className="fmch-soft">
-          <div className="fmch-res-grid fmch-soft-grid">
-            <FmchSoftwareFields software={soft.software} version={soft.version} keepPaper onChange={(software, version) => setSoft({ software, version })} />
-          </div>
-          <span className="hint">{t('servers.place.fmchSoftwareHint')}</span>
-        </div>
-      )}
       {options === undefined ? (
         <p className="hint row">
           <Loader2 className="spin" /> {t('servers.fmch.optionsLoading')}

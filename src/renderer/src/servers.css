@@ -1437,6 +1437,37 @@ a svg.inline {
   color: var(--accent);
 }
 
+/* RAM, storage and CPU on this PC (ServerLimits.tsx): under the picker in the Create window, in Settings, on the page. */
+.sv-limits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.sv-limit-input {
+  width: 150px;
+}
+.sv-limit-note {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.sv-limit-note.warn {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+}
+.sv-limit-note.warn > svg {
+  color: var(--warning);
+}
+.sv-row .sub .sv-over {
+  padding: 1px 7px;
+  font-size: 11.5px;
+}
+.sv-row .sub .sv-over svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* Create a server on FreeMcHosting: FMCH's options, the balance and the price. */
 .fmch-res {
   display: flex;
@@ -1462,6 +1493,15 @@ a svg.inline {
 }
 .fmch-res-grid.fmch-place {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+/* Page 2 of FreeMcHosting's Create: the pool on its own row, as wide as one resource field. */
+.fmch-res-grid.fmch-pool {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+/* The two pages of FreeMcHosting's Create, page 1 the software, page 2 the resources. */
+.fmch-pages {
+  display: flex;
+  gap: 6px;
 }
 /* Software and Minecraft version (FmchSoftwareFields): side by side, a hint under them. */
 .fmch-soft {

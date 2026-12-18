@@ -95,6 +95,23 @@ pub async fn update(id: &str, patch: Value) -> Result<ServerMeta> {
             "domain" => m.domain = text(&v).map(|d| super::domain::normalize(&d)).transpose()?,
             "dnsAuto" => m.dns_auto = v.as_bool().unwrap_or(m.dns_auto),
             "iconUrl" => m.icon_url = text(&v),
+            // null or 0: no limit.
+            "storageLimitMb" => {
+                m.storage_limit_mb = match v.as_u64() {
+                    _ if v.is_null() => None,
+                    Some(0) => None,
+                    Some(mb) => Some(u32::try_from(mb).map_err(|_| anyhow!("Invalid storage limit"))?),
+                    None => bail!("Invalid storage limit"),
+                }
+            }
+            "cpuLimitPercent" => {
+                m.cpu_limit_percent = match v.as_u64() {
+                    _ if v.is_null() => None,
+                    Some(0) => None,
+                    Some(p) => Some(super::limits::clamp_cpu(p)),
+                    None => bail!("Invalid CPU limit"),
+                }
+            }
             _ => {}
         }
     }
@@ -122,7 +139,16 @@ pub async fn accept_eula(id: &str) -> Result<()> {
 
 pub async fn info(meta: ServerMeta) -> ServerInfo {
     let id = meta.id.clone();
-    ServerInfo { eula_accepted: !meta.kind.needs_eula() || eula_accepted(&id).await, state: runtime::state(&id), players: runtime::players(&id), online: runtime::online(&id), net: runtime::net(&id), meta }
+    let storage_bytes = super::limits::storage_bytes(&meta);
+    ServerInfo {
+        eula_accepted: !meta.kind.needs_eula() || eula_accepted(&id).await,
+        state: runtime::state(&id),
+        players: runtime::players(&id),
+        online: runtime::online(&id),
+        net: runtime::net(&id),
+        storage_bytes,
+        meta,
+    }
 }
 
 pub async fn touch_started(id: &str) {

@@ -341,6 +341,16 @@ export function mockServers(): {
   ]
 
   const find = (id: string) => servers.find((s) => s.id === id)!
+  // The server folder's size: a steady sample per server (?svlimits: Friends SMP has a 3 GB limit it's past, and a
+  // 50 % CPU limit).
+  const folderBytes = (id: string) => {
+    let h = 7
+    for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
+    return Math.round((0.6 + (h % 1000) / 400) * 2 ** 30)
+  }
+  const withStorage = (s: ServerInfo): ServerInfo => ({ ...s, storageBytes: s.id === 'smp' && s.storageLimitMb ? 3.4 * 2 ** 30 : folderBytes(s.id) })
+  if (new URLSearchParams(location.search).has('svlimits'))
+    servers = servers.map((s) => (s.id === 'smp' ? { ...s, storageLimitMb: 3072, cpuLimitPercent: 50 } : s))
   // Relay names no server here uses, and the preview's request for more.
   let spareNames = ['old-smp']
   // ResinCraft Relay plans (?plans=off: the relay sells nothing).
@@ -676,8 +686,21 @@ export function mockServers(): {
       (id) => servers.find((s) => s.id === id),
       (next) => (servers = servers.map((s) => (s.id === next.id ? next : s)))
     ),
-    list: () => wait(servers, 150),
-    get: async (id) => find(id),
+    list: () => wait(servers.map(withStorage), 150),
+    get: async (id) => withStorage(find(id)),
+    usage: async (id) => {
+      const s = withStorage(find(id))
+      const run = s.state === 'running' || s.state === 'starting'
+      const bytes = s.storageBytes ?? 0
+      return {
+        cpuPercent: run ? Math.min(s.cpuLimitPercent ?? 100, 6 + Math.random() * 18) : undefined,
+        cpuCapped: run && s.cpuLimitPercent ? true : undefined,
+        storageBytes: bytes,
+        storageLimitMb: s.storageLimitMb,
+        cpuLimitPercent: s.cpuLimitPercent,
+        storageOver: !!s.storageLimitMb && bytes > s.storageLimitMb * 2 ** 20
+      }
+    },
     setIcon: async (id, dataUrl) => {
       servers = servers.map((s) => (s.id === id ? { ...s, iconUrl: dataUrl ?? undefined } : s))
       return wait(find(id), 300)
@@ -726,6 +749,8 @@ export function mockServers(): {
         type: data.type ?? 'fabric',
         mcVersion: data.mcVersion ?? '1.20.1',
         memoryMb: data.memoryMb ?? 4096,
+        storageLimitMb: data.storageLimitMb || undefined,
+        cpuLimitPercent: data.cpuLimitPercent || undefined,
         port: data.type === 'bedrock' ? 19134 : 25565 + servers.length,
         ...(data.type === 'arclight'
           ? { loader: (data.loaderVersion?.split('@')[0] ?? 'neoforge') as ServerInfo['loader'], loaderVersion: data.loaderVersion?.split('@')[1] }
@@ -743,8 +768,13 @@ export function mockServers(): {
       return { server: s, dropped: data.source?.kind === 'instance' ? ['Sodium', 'Iris Shaders', 'Mod Menu'] : [], pending: [], builtPack: !!s.builtPack }
     },
     update: async (id, p) => {
-      patch(id, p)
-      return find(id)
+      const { storageLimitMb, cpuLimitPercent, ...rest } = p
+      patch(id, {
+        ...rest,
+        ...('storageLimitMb' in p ? { storageLimitMb: storageLimitMb || undefined } : {}),
+        ...('cpuLimitPercent' in p ? { cpuLimitPercent: cpuLimitPercent ? Math.min(100, Math.max(1, cpuLimitPercent)) : undefined } : {})
+      })
+      return withStorage(find(id))
     },
     remove: async (id) => void (servers = servers.filter((s) => s.id !== id)),
     openFolder: async () => {},

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Blocks, Cloud, Combine, Cpu, Fish, FileArchive, FlaskConical, Glasses, Hammer, Layers, Leaf, Loader2, Network, Package, Pickaxe, Plug, Puzzle, Search, Server, Smartphone, Sparkles, Star, Sunrise } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight, Blocks, Cloud, FileArchive, Glasses, Layers, Loader2, Package, Search, Server } from 'lucide-react'
 import type {
   ContentSource,
   Instance,
@@ -18,181 +18,18 @@ import { compact, describe } from '../util'
 import { t, type Key } from '../i18n'
 import { BlockArt, Modal, Segmented } from './ui'
 import { canHostBedrock } from '../platform'
+import { HYBRID_SERVERS } from '@shared/types'
 import { useRemotePc } from './RemotePcs'
-import { remoteInstances } from '../remotePc'
-import { FmchCreatePanel, FmchWhere, fmchSoftwareLabel, serverVersions, type FmchDraft, type Place } from './FmchHosting'
+import { remoteInstances, remoteMemoryMb } from '../remotePc'
+import { FmchCreatePanel, FmchWhere, fmchSoftwareLabel, serverVersions, type FmchDraft, type FmchPage, type Place } from './FmchHosting'
+import { GROUPS, INTENTS, SERVER_LABEL, SoftwarePicker, pickLabel, type Pick } from './SoftwarePicker'
+import { LocalLimits, autoMemoryMb, limitsRequest, useLocalLimits } from './ServerLimits'
 import { fmchMessage, fmtCredits, isBanned, setFmch, useFmch } from '../fmchState'
 import type { HostInviteInfo } from './HostInvite'
 
 type Mode = 'software' | 'modpack' | 'instance' | 'file'
 
-export const SERVER_LABEL: Record<ServerKind, string> = {
-  vanilla: 'Vanilla',
-  paper: 'Paper',
-  purpur: 'Purpur',
-  folia: 'Folia',
-  spigot: 'Spigot',
-  leaf: 'Leaf',
-  pufferfish: 'Pufferfish',
-  craftbukkit: 'CraftBukkit',
-  sponge: 'Sponge',
-  mohist: 'Mohist',
-  magma: 'Magma',
-  catserver: 'CatServer',
-  crucible: 'Crucible',
-  spongeforge: 'SpongeForge',
-  cardboard: 'Cardboard',
-  velocity: 'Velocity',
-  bungeecord: 'BungeeCord',
-  waterfall: 'Waterfall',
-  travertine: 'Travertine',
-  waterdogpe: 'WaterdogPE',
-  geyser: 'Geyser',
-  glowstone: 'Glowstone',
-  cuberite: 'Cuberite',
-  pumpkin: 'Pumpkin',
-  horizon: 'Horizon',
-  fabric: 'Fabric',
-  quilt: 'Quilt',
-  forge: 'Forge',
-  neoforge: 'NeoForge',
-  arclight: 'Arclight',
-  bedrock: 'Bedrock',
-  pocketmine: 'PocketMine-MP',
-  nukkit: 'Nukkit',
-  powernukkitx: 'PowerNukkitX',
-  nukkitpm1: 'Nukkit PetteriM1',
-  canvas: 'Canvas',
-  divinemc: 'DivineMC',
-  leaves: 'Leaves',
-  aspaper: 'ASPaper',
-  pluto: 'Pluto',
-  youer: 'Youer',
-  legacyfabric: 'Legacy Fabric',
-  velocityctd: 'Velocity-CTD',
-  loohplimbo: 'LooHP Limbo',
-  nanolimbo: 'NanoLimbo'
-}
-
-/** A tile in the picker: a server type, or "snapshot" (a vanilla server on a snapshot). */
-type Pick = ServerKind | 'snapshot'
-
-/** Logos: Modrinth's loader icons where there is one, else one of ours. */
-const MODRINTH_ICON: Partial<Record<Pick, string>> = {
-  vanilla: 'vanilla',
-  paper: 'paper',
-  purpur: 'purpur',
-  folia: 'folia',
-  spigot: 'spigot',
-  fabric: 'fabric',
-  quilt: 'quilt',
-  forge: 'forge',
-  neoforge: 'neoforge'
-}
-const OWN_ICON: Partial<Record<Pick, ReactNode>> = {
-  snapshot: <FlaskConical />,
-  leaf: <Leaf />,
-  pufferfish: <Fish />,
-  craftbukkit: <Hammer />,
-  sponge: <Layers />,
-  mohist: <Combine />,
-  magma: <Combine />,
-  catserver: <Combine />,
-  crucible: <Combine />,
-  spongeforge: <Combine />,
-  cardboard: <Combine />,
-  velocity: <Network />,
-  bungeecord: <Network />,
-  waterfall: <Network />,
-  travertine: <Network />,
-  waterdogpe: <Network />,
-  geyser: <Network />,
-  glowstone: <Sparkles />,
-  cuberite: <Cpu />,
-  pumpkin: <Cpu />,
-  horizon: <Sunrise />,
-  arclight: <Combine />,
-  bedrock: <Smartphone />,
-  pocketmine: <Smartphone />,
-  nukkit: <Smartphone />,
-  powernukkitx: <Smartphone />,
-  nukkitpm1: <Smartphone />,
-  canvas: <Layers />,
-  divinemc: <Sparkles />,
-  leaves: <Leaf />,
-  aspaper: <Layers />,
-  pluto: <Plug />,
-  youer: <Combine />,
-  legacyfabric: <Blocks />,
-  velocityctd: <Network />,
-  loohplimbo: <Cpu />,
-  nanolimbo: <Cpu />
-}
-let iconCache: Promise<Record<string, string>> | undefined
-
-/** Modrinth's icons as CSS masks (so they take the tile's colour), loaded once. */
-function useSoftwareIcons(): Record<string, string> {
-  const [icons, setIcons] = useState<Record<string, string>>({})
-  useEffect(() => {
-    iconCache ??= api.server.softwareIcons().catch(() => ({}))
-    let live = true
-    void iconCache.then((raw) => {
-      if (!live) return
-      const masks: Record<string, string> = {}
-      for (const [name, svg] of Object.entries(raw)) {
-        // As an image, an SVG needs its namespaces declared; some of these leave them out.
-        let full = svg.includes('xmlns=') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
-        if (full.includes('xlink:') && !full.includes('xmlns:xlink')) full = full.replace('<svg', '<svg xmlns:xlink="http://www.w3.org/1999/xlink"')
-        masks[name] = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(full)}")`
-      }
-      setIcons(masks)
-    })
-    return () => {
-      live = false
-    }
-  }, [])
-  return icons
-}
-
-function SoftwareLogo({ kind, icons }: { kind: Pick; icons: Record<string, string> }) {
-  const mask = MODRINTH_ICON[kind] && icons[MODRINTH_ICON[kind]!]
-  return (
-    <span className="sv-logo" aria-hidden>
-      {mask ? <span className="sv-logo-mask" style={{ maskImage: mask, WebkitMaskImage: mask }} /> : (OWN_ICON[kind] ?? <Server />)}
-    </span>
-  )
-}
-const pickLabel = (k: Pick) => (k === 'snapshot' ? 'Snapshot' : SERVER_LABEL[k])
-
-const GROUPS: { title: Key; types: Pick[] }[] = [
-  { title: 'servers.create.groupVanilla', types: ['vanilla', 'snapshot'] },
-  { title: 'servers.create.groupPlugins', types: ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto'] },
-  { title: 'servers.create.groupMods', types: ['fabric', 'quilt', 'forge', 'neoforge', 'legacyfabric'] },
-  { title: 'servers.create.groupHybrid', types: ['arclight', 'mohist', 'youer', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard'] },
-  { title: 'servers.create.groupProxy', types: ['velocity', 'velocityctd', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser'] },
-  { title: 'servers.create.groupLimbo', types: ['loohplimbo', 'nanolimbo'] },
-  { title: 'servers.create.groupOther', types: ['glowstone', 'cuberite', 'pumpkin', 'horizon'] },
-  { title: 'servers.create.groupBedrock', types: ['bedrock', 'pocketmine', 'nukkit', 'powernukkitx', 'nukkitpm1'] }
-]
-
-/** The one most people want in each group, marked on its card and offered first. */
-const BEST: Partial<Record<Key, Pick>> = {
-  'servers.create.groupVanilla': 'vanilla',
-  'servers.create.groupPlugins': 'paper',
-  'servers.create.groupMods': 'neoforge',
-  'servers.create.groupHybrid': 'arclight',
-  'servers.create.groupProxy': 'velocity',
-  'servers.create.groupBedrock': 'bedrock'
-}
-const isBest = (k: Pick) => Object.values(BEST).includes(k)
-
-/** "Start here": what the server is for, each with its best pick. */
-const INTENTS: { id: string; title: Key; body: Key; pick: Pick; icon: ReactNode }[] = [
-  { id: 'vanilla', title: 'servers.create.intent.vanilla', body: 'servers.create.intent.vanilla.body', pick: 'vanilla', icon: <Pickaxe /> },
-  { id: 'plugins', title: 'servers.create.intent.plugins', body: 'servers.create.intent.plugins.body', pick: 'paper', icon: <Plug /> },
-  { id: 'mods', title: 'servers.create.intent.mods', body: 'servers.create.intent.mods.body', pick: 'neoforge', icon: <Puzzle /> },
-  { id: 'bedrock', title: 'servers.create.intent.bedrock', body: 'servers.create.intent.bedrock.body', pick: 'bedrock', icon: <Smartphone /> }
-]
+export { SERVER_LABEL }
 
 /** Server types whose version list comes from their own download site. */
 const OWN_VERSIONS: ServerKind[] = ['paper', 'purpur', 'folia', 'spigot', 'leaf', 'pufferfish', 'craftbukkit', 'sponge', 'arclight', 'mohist', 'magma', 'catserver', 'crucible', 'spongeforge', 'cardboard', 'velocity', 'bungeecord', 'waterfall', 'travertine', 'waterdogpe', 'geyser', 'glowstone', 'cuberite', 'pumpkin', 'horizon', 'bedrock', 'pocketmine', 'nukkit', 'powernukkitx', 'nukkitpm1', 'canvas', 'divinemc', 'leaves', 'aspaper', 'pluto', 'youer', 'legacyfabric', 'velocityctd', 'loohplimbo', 'nanolimbo']
@@ -230,6 +67,8 @@ export default function NewServerModal({
   const onFmch = place === 'fmch'
   const fmchState = useFmch()
   const [draft, setDraft] = useState<FmchDraft>({})
+  // FreeMcHosting asks in two pages: the software and name, then the resources (FmchHosting.tsx).
+  const [fmchPage, setFmchPage] = useState<FmchPage>(1)
   const [sending, setSending] = useState(false)
   // On another PC the server is made there: from its instances, and not from a file on this PC.
   const pc = useRemotePc()
@@ -247,11 +86,12 @@ export default function NewServerModal({
   // Support VR players: VR's server side goes in once the server is made (api.server.setVr).
   const [vr, setVr] = useState(false)
   const [error, setError] = useState<string>()
+  // RAM, storage and CPU on this PC (ServerLimits.tsx): empty is automatic RAM, no storage or CPU limit.
+  const [limits, setLimits] = useLocalLimits()
+  const [pcMem, setPcMem] = useState<number>()
+  useEffect(() => void remoteMemoryMb().then(setPcMem), [pc?.id])
 
-  // Server software, all on one page: what the middle shows ("Start here", one group, or a search) and the pick.
-  const [browse, setBrowse] = useState<'start' | number>('start')
-  const [find, setFind] = useState('')
-  const icons = useSoftwareIcons()
+  // Server software, all on one page (SoftwarePicker): the pick.
   const [kind, setKind] = useState<Pick>('paper')
   const serverKind: ServerKind = kind === 'snapshot' ? 'vanilla' : kind
   const [versions, setVersions] = useState<string[]>()
@@ -378,10 +218,6 @@ export default function NewServerModal({
 
   // The groups this PC can host, and what a search finds across all of them (by name or description).
   const groups = useMemo(() => GROUPS.map((g) => ({ ...g, types: g.types.filter((k) => canHostBedrock || k !== 'bedrock') })), [])
-  const all = groups.flatMap((g) => g.types.map((k) => ({ k, group: g.title })))
-  const needle = find.trim().toLowerCase()
-  const found = needle ? all.filter(({ k }) => `${pickLabel(k)} ${t(`servers.type.${k}` as Key)}`.toLowerCase().includes(needle)) : []
-  const groupOf = (k: Pick) => all.find((x) => x.k === k)?.group
   const intents = INTENTS.map((i) => (i.pick === 'bedrock' && !canHostBedrock ? { ...i, pick: 'pocketmine' as Pick } : i))
   const choose = (k: Pick) => {
     setKind(k)
@@ -396,14 +232,22 @@ export default function NewServerModal({
           ? t('servers.create.instanceName', { name: instance?.name ?? '' })
           : t('servers.create.packName')
 
+  // The RAM a server gets when none is typed: as server/create.rs picks it.
+  const modded = mode === 'software' ? !!loader || serverKind === 'legacyfabric' || HYBRID_SERVERS.includes(serverKind) : mode === 'instance' ? !!instance && instance.loader !== 'vanilla' : true
+  const autoMb = autoMemoryMb(modded, pc ? pcMem : (pcMem ?? info?.totalMemMb), mode === 'instance' ? (instance?.memoryMb ?? undefined) : undefined)
+  // Bedrock runs a program of its own, without a RAM setting.
+  const withRam = !(mode === 'software' && kind === 'bedrock')
+  const limitReq = limitsRequest(limits, withRam)
+
   const ready =
-    mode === 'software'
+    limitReq.ok &&
+    (mode === 'software'
       ? !!mc && (!loader || !!loaderVersion) && (!WITH_BUILDS.includes(serverKind) || !!build)
       : mode === 'modpack'
         ? !!pack
         : mode === 'instance'
           ? !!instance
-          : true
+          : true)
 
   // VR's server side fits mod servers (Fabric, Quilt, Forge, NeoForge) and plugin servers (Paper and its family); a
   // modpack or instance becomes a mod server, mostly. The engine says so plainly when the server can't have it.
@@ -465,6 +309,9 @@ export default function NewServerModal({
       type: mode === 'software' ? serverKind : undefined,
       mcVersion: mode === 'software' ? mc : undefined,
       loaderVersion: mode === 'software' ? (loader ? loaderVersion : build) : undefined,
+      memoryMb: limitReq.memoryMb,
+      storageLimitMb: limitReq.storageLimitMb,
+      cpuLimitPercent: limitReq.cpuLimitPercent,
       source
     })
     onClose()
@@ -495,12 +342,37 @@ export default function NewServerModal({
       onClose={onClose}
       wide
       footer={
-        onFmch ? (
+        onFmch && !hosting && fmchPage === 1 ? (
           <>
             <span className="sv-sum" style={{ marginRight: 'auto' }}>
+              {draft.label && <b>{draft.label}</b>}
+              {draft.label && ' · '}
+              {t('servers.place.onFmch')}
+            </span>
+            <button className="btn ghost" onClick={onClose}>
+              {t('common.cancel')}
+            </button>
+            <button className="btn primary" disabled={!draft.softwareOk} onClick={() => setFmchPage(2)}>
+              {t('servers.place.next')} <ArrowRight />
+            </button>
+          </>
+        ) : onFmch ? (
+          <>
+            <span className="sv-sum" style={{ marginRight: 'auto' }}>
+              {!hosting && draft.label && (
+                <>
+                  <b>{draft.label}</b>
+                  {' · '}
+                </>
+              )}
               <b>{t('servers.place.onFmch')}</b>
               {draft.now != null && ` · ${t('servers.place.creditsNow', { count: fmtCredits(draft.now) })}`}
             </span>
+            {!hosting && (
+              <button className="btn ghost" disabled={sending} onClick={() => setFmchPage(1)}>
+                <ArrowLeft /> {t('servers.place.back')}
+              </button>
+            )}
             <button className="btn ghost" onClick={onClose}>
               {t('common.cancel')}
             </button>
@@ -542,6 +414,7 @@ export default function NewServerModal({
           place={place}
           onPlace={(p) => {
             setPlace(p)
+            setFmchPage(1)
             setError(undefined)
           }}
         />
@@ -557,7 +430,7 @@ export default function NewServerModal({
           )}
         </div>
       )}
-      {onFmch && <FmchCreatePanel onDraft={setDraft} defaultName={hosting && instance ? instance.name : ''} hosting={hosting && hostable} />}
+      {onFmch && <FmchCreatePanel onDraft={setDraft} defaultName={hosting && instance ? instance.name : ''} hosting={hosting} page={hosting ? 2 : fmchPage} />}
       {!onFmch && (
       <>
       <div className="sv-modes">
@@ -577,185 +450,81 @@ export default function NewServerModal({
       </div>
 
       {mode === 'software' && (
-        <div className="sv-one" data-guide-tour="newServer">
-          {/* A: search and the groups down the side. */}
-          <nav className="sv-rail" aria-label={t('servers.create.mode.software')}>
-            <div className="search">
-              <Search />
-              <input className="input" placeholder={t('servers.create.searchAll', { count: all.length })} value={find} onChange={(e) => setFind(e.target.value)} />
-            </div>
-            <button className={`sv-rail-item ${!needle && browse === 'start' ? 'on' : ''}`} onClick={() => (setFind(''), setBrowse('start'))}>
-              <Star /> {t('servers.create.start')}
-            </button>
-            <span className="sv-rail-sep" />
-            {groups.map((g, i) => (
-              <button key={g.title} className={`sv-rail-item ${!needle && browse === i ? 'on' : ''}`} onClick={() => (setFind(''), setBrowse(i))}>
-                {t(g.title)}
-                <em>{g.types.length}</em>
-              </button>
-            ))}
-          </nav>
+        <SoftwarePicker groups={groups} intents={intents} kind={kind} onChoose={choose}>
+          {kind === 'spigot' && <div className="callout">{t('servers.create.spigotSlow')}</div>}
+          {(kind === 'forge' || kind === 'neoforge') && <div className="callout">{t('servers.create.forgeSlow')}</div>}
+          {kind === 'snapshot' && <div className="callout">{t('servers.create.snapshotHint')}</div>}
+          {kind === 'arclight' && <div className="callout">{t('servers.create.arclightHint')}</div>}
+          {kind === 'bedrock' && <div className="callout">{t('servers.create.bedrockHint')}</div>}
 
-          <div className="sv-middle">
-            {needle ? (
-              // C: one list across every group.
-              <>
-                <div className="sv-mid-head">
-                  <b>“{find.trim()}”</b>
-                  <span className="hint">{t('servers.create.found', { count: found.length })}</span>
-                </div>
-                {found.length ? (
-                  <div className="sv-kind-results">
-                    {found.map(({ k, group }) => (
-                      <button key={k} className={`sv-result ${k === kind ? 'on' : ''}`} aria-pressed={k === kind} onClick={() => choose(k)}>
-                        <SoftwareLogo kind={k} icons={icons} />
-                        <span className="sv-type-text grow">
-                          <b>{pickLabel(k)}</b>
-                          <span>{t(`servers.type.${k}` as Key)}</span>
-                        </span>
-                        <span className={`chip ${isBest(k) ? 'accent' : ''}`}>{isBest(k) ? t('servers.create.best') : t(group)}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="hint">{t('servers.create.noMatch')}</p>
-                )}
-              </>
-            ) : browse === 'start' ? (
-              // B: what it's for, each with its best pick.
-              <>
-                <div className="sv-mid-head">
-                  <b>{t('servers.create.intentTitle')}</b>
-                  <span className="hint">{t('servers.create.intentHint')}</span>
-                </div>
-                <div className="sv-intents">
-                  {intents.map((i) => (
-                    <button key={i.id} className={`sv-intent ${i.pick === kind ? 'on' : ''}`} aria-pressed={i.pick === kind} onClick={() => choose(i.pick)}>
-                      <span className="sv-intent-ico">{i.icon}</span>
-                      <b>{t(i.title)}</b>
-                      <span className="sv-intent-body">{t(i.body)}</span>
-                      <span className="sv-intent-pick">
-                        <SoftwareLogo kind={i.pick} icons={icons} />
-                        {pickLabel(i.pick)}
-                        {i.pick !== 'pocketmine' && <span className="chip accent">{t('servers.create.best')}</span>}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <p className="hint">{t('servers.create.browseHint')}</p>
-              </>
+          <div className="field">
+            <label htmlFor="srv-version">{t(kind === 'bedrock' ? 'servers.create.bedrockVersion' : 'servers.create.mcVersion')}</label>
+            {versions?.length === 0 ? (
+              <div className="hint">{t('servers.create.noVersions')}</div>
             ) : (
-              // A: one group at a time.
-              <>
-                <div className="sv-mid-head">
-                  <b>{t(groups[browse].title)}</b>
-                  <span className="hint">{groups[browse].types.length}</span>
-                </div>
-                <div className="sv-types">
-                  {groups[browse].types.map((k) => (
-                    <button
-                      key={k}
-                      className={`sv-type ${k === kind ? 'on' : ''}`}
-                      aria-pressed={k === kind}
-                      onClick={() => choose(k)}
-                    >
-                      <SoftwareLogo kind={k} icons={icons} />
-                      <span className="sv-type-text">
-                        <b>{pickLabel(k)}</b>
-                        <span>{t(`servers.type.${k}` as Key)}</span>
-                        {isBest(k) && <span className="chip accent sv-best">{t('servers.create.best')}</span>}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </>
+              <select id="srv-version" className="select" value={mc ?? ''} disabled={!versions} onChange={(e) => setMc(e.target.value)}>
+                {!versions && <option>{t('common.loading')}</option>}
+                {versions?.map((v, i) => (
+                  <option key={v} value={v}>
+                    {i === 0 ? t('servers.create.latestOption', { version: v }) : v}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
 
-          {/* What's picked: what it is, its version and build, its name. Create is in the footer. */}
-          <div className="sv-detail">
-            <div className="sv-detail-head">
-              <SoftwareLogo kind={kind} icons={icons} />
-              <b className="grow">{pickLabel(kind)}</b>
-              {isBest(kind) && <span className="chip accent">{t('servers.create.best')}</span>}
-            </div>
-            <p className="hint">{t(`servers.type.${kind}` as Key)}</p>
-            {groupOf(kind) && <span className="chip sv-detail-group">{t(groupOf(kind)!)}</span>}
-              {kind === 'spigot' && <div className="callout">{t('servers.create.spigotSlow')}</div>}
-              {(kind === 'forge' || kind === 'neoforge') && <div className="callout">{t('servers.create.forgeSlow')}</div>}
-              {kind === 'snapshot' && <div className="callout">{t('servers.create.snapshotHint')}</div>}
-              {kind === 'arclight' && <div className="callout">{t('servers.create.arclightHint')}</div>}
-              {kind === 'bedrock' && <div className="callout">{t('servers.create.bedrockHint')}</div>}
-
-              <div className="field">
-                <label htmlFor="srv-version">{t(kind === 'bedrock' ? 'servers.create.bedrockVersion' : 'servers.create.mcVersion')}</label>
-                {versions?.length === 0 ? (
-                  <div className="hint">{t('servers.create.noVersions')}</div>
-                ) : (
-                  <select id="srv-version" className="select" value={mc ?? ''} disabled={!versions} onChange={(e) => setMc(e.target.value)}>
-                    {!versions && <option>{t('common.loading')}</option>}
-                    {versions?.map((v, i) => (
-                      <option key={v} value={v}>
-                        {i === 0 ? t('servers.create.latestOption', { version: v }) : v}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {WITH_BUILDS.includes(serverKind) && mc && (
-                <div className="field">
-                  <label htmlFor="srv-build">{t('servers.create.build', { type: SERVER_LABEL[serverKind] })}</label>
-                  {builds?.length === 0 ? (
-                    <div className="callout danger">{t('servers.create.loaderUnavailable', { loader: SERVER_LABEL[serverKind], version: mc })}</div>
-                  ) : (
-                    <select id="srv-build" className="select" value={build ?? ''} disabled={!builds} onChange={(e) => setBuild(e.target.value)}>
-                      {!builds && <option>{t('common.loading')}</option>}
-                      {builds?.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.label}
-                          {b.stable ? '' : ` (${t('servers.create.unstable')})`}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
-
-              {loader && (
-                <div className="field">
-                  <label htmlFor="srv-loader">{t('servers.create.loaderVersion', { loader: SERVER_LABEL[serverKind] })}</label>
-                  {loaderVersions?.length === 0 ? (
-                    <div className="callout danger">
-                      {serverKind === 'forge' && ancientForge
-                        ? t('servers.create.ancientForge')
-                        : t('servers.create.loaderUnavailable', { loader: SERVER_LABEL[serverKind], version: mc ?? '' })}
-                    </div>
-                  ) : (
-                    <select
-                      id="srv-loader"
-                      className="select"
-                      value={loaderVersion ?? ''}
-                      disabled={!loaderVersions}
-                      onChange={(e) => setLoaderVersion(e.target.value)}
-                    >
-                      {!loaderVersions && <option>{t('common.loading')}</option>}
-                      {loaderVersions?.map((l) => (
-                        <option key={l.version} value={l.version}>
-                          {l.version}
-                          {l.stable ? '' : ` (${t('servers.create.unstable')})`}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
+          {WITH_BUILDS.includes(serverKind) && mc && (
             <div className="field">
-              <label htmlFor="srv-name">{t('servers.create.name')}</label>
-              <input id="srv-name" className="input" placeholder={placeholder} value={name} onChange={(e) => setName(e.target.value)} />
+              <label htmlFor="srv-build">{t('servers.create.build', { type: SERVER_LABEL[serverKind] })}</label>
+              {builds?.length === 0 ? (
+                <div className="callout danger">{t('servers.create.loaderUnavailable', { loader: SERVER_LABEL[serverKind], version: mc })}</div>
+              ) : (
+                <select id="srv-build" className="select" value={build ?? ''} disabled={!builds} onChange={(e) => setBuild(e.target.value)}>
+                  {!builds && <option>{t('common.loading')}</option>}
+                  {builds?.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.label}
+                      {b.stable ? '' : ` (${t('servers.create.unstable')})`}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
+          )}
+
+          {loader && (
+            <div className="field">
+              <label htmlFor="srv-loader">{t('servers.create.loaderVersion', { loader: SERVER_LABEL[serverKind] })}</label>
+              {loaderVersions?.length === 0 ? (
+                <div className="callout danger">
+                  {serverKind === 'forge' && ancientForge
+                    ? t('servers.create.ancientForge')
+                    : t('servers.create.loaderUnavailable', { loader: SERVER_LABEL[serverKind], version: mc ?? '' })}
+                </div>
+              ) : (
+                <select
+                  id="srv-loader"
+                  className="select"
+                  value={loaderVersion ?? ''}
+                  disabled={!loaderVersions}
+                  onChange={(e) => setLoaderVersion(e.target.value)}
+                >
+                  {!loaderVersions && <option>{t('common.loading')}</option>}
+                  {loaderVersions?.map((l) => (
+                    <option key={l.version} value={l.version}>
+                      {l.version}
+                      {l.stable ? '' : ` (${t('servers.create.unstable')})`}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+          <div className="field">
+          <label htmlFor="srv-name">{t('servers.create.name')}</label>
+          <input id="srv-name" className="input" placeholder={placeholder} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-        </div>
+        </SoftwarePicker>
       )}
 
       {mode !== 'software' && (
@@ -855,6 +624,8 @@ export default function NewServerModal({
           <span>{t('servers.create.fileHint')}</span>
         </div>
       )}
+
+      {place && <LocalLimits value={limits} onChange={setLimits} autoMb={autoMb} modded={modded} withRam={withRam} remote={!!pc} />}
 
       </>
       )}
