@@ -201,7 +201,7 @@ async fn folia(id: &str) -> Result<()> {
 
 async fn mod_server(mc: &str, kind: &str) -> Result<()> {
     let kind: ServerKind = serde_json::from_value(serde_json::Value::String(kind.into()))?;
-    let made = create::create(NewServer { name: format!("Multicore {mc}"), kind: Some(kind), mc_version: Some(mc.into()), loader_version: None, memory_mb: Some(2048), port: Some(25878), source: None }).await?;
+    let made = create::create(NewServer { name: format!("Multicore {mc}"), kind: Some(kind), mc_version: Some(mc.into()), loader_version: None, memory_mb: Some(2048), storage_limit_mb: None, cpu_limit_percent: None, port: Some(25878), source: None }).await?;
     let id = made.server.meta.id.clone();
     let names = |list: Vec<resincraft_lib::core::types::ServerAddon>| list.into_iter().map(|a| a.item.filename).collect::<Vec<_>>();
     println!("plan");

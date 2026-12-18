@@ -159,6 +159,8 @@ async fn check(t: &str, opts: &Opts, port: u16) -> Result<()> {
         mc_version: source.is_none().then(|| mc.clone()),
         loader_version,
         memory_mb: Some(2048),
+        storage_limit_mb: None,
+        cpu_limit_percent: None,
         port: Some(port),
         source,
     };

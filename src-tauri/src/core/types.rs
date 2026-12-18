@@ -1276,6 +1276,14 @@ pub struct ServerMeta {
     /// Cloudflare updates can create it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub domain_txt: Option<DomainTxt>,
+    /// How much disk the server folder should use at most (MB); None: no limit. Only warned about, never enforced
+    /// by deleting anything (server/limits.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_limit_mb: Option<u32>,
+    /// The most CPU the server may use, in % of the whole PC (1-100); None: no limit. Enforced on Windows with a
+    /// Job Object hard cap when it starts (server/limits.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_limit_percent: Option<u8>,
 }
 
 /// A TXT record proving a domain is the player's: `_rscraft.<domain>` = `rscraft-verify=<token>`.
@@ -1612,6 +1620,9 @@ pub struct ServerInfo {
     pub online: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub net: Option<ServerNet>,
+    /// The server folder's size as last measured (bytes), when it has been (server/limits.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage_bytes: Option<u64>,
 }
 
 /// How a hosted server takes whitelist requests.
@@ -1669,6 +1680,12 @@ pub struct NewServer {
     pub loader_version: Option<String>,
     #[serde(default)]
     pub memory_mb: Option<u32>,
+    /// Disk the server folder should stay under (MB); none or 0: no limit.
+    #[serde(default)]
+    pub storage_limit_mb: Option<u32>,
+    /// The most CPU it may use, % of the whole PC; none or 0: no limit (clamped to 1-100).
+    #[serde(default)]
+    pub cpu_limit_percent: Option<u32>,
     #[serde(default)]
     pub port: Option<u16>,
     #[serde(default)]

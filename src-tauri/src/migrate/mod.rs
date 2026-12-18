@@ -687,6 +687,8 @@ async fn import_server(f: Found, task: &std::sync::Arc<Task>, progress: &impl Fn
         domain_txt: None,
         pending_downloads: Vec::new(),
         built_pack: false,
+        storage_limit_mb: None,
+        cpu_limit_percent: None,
     };
     if port != wanted {
         let _ = crate::server::properties::set_values(&dir, &[("server-port", port.to_string())]).await;

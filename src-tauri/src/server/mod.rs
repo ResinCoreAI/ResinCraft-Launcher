@@ -15,6 +15,7 @@ pub mod create;
 pub mod discordbot;
 pub mod domain;
 pub mod installers;
+pub mod limits;
 pub mod listing;
 pub mod multicore;
 pub mod network;
@@ -49,6 +50,8 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             json(out)
         }
         "server:get" => json(store::info(store::get(&args.get::<String>(0)?).await?).await),
+        // CPU use (while it runs) and the folder's size, with its limits.
+        "server:usage" => json(limits::usage(&args.get::<String>(0)?).await?),
         "server:versions" => json(installers::software_versions(args.get::<ServerKind>(0)?).await?),
         "server:softwareIcons" => json(installers::software_icons().await),
         "server:builds" => json(installers::builds(args.get::<ServerKind>(0)?, &args.get::<String>(1)?).await?),
@@ -65,6 +68,9 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             let meta = store::update(&id, patch).await?;
             if let Some(p) = public {
                 runtime::set_public(&id, p).await;
+            }
+            if meta.cpu_limit_percent != before.cpu_limit_percent {
+                limits::limit_changed(&id, meta.cpu_limit_percent);
             }
             if (meta.tunnel, &meta.relay_host, &meta.relay_secret) != (before.tunnel, &before.relay_host, &before.relay_secret) {
                 runtime::refresh_internet(&id).await;

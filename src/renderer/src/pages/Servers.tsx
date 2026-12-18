@@ -15,6 +15,7 @@ import {
   Gamepad2,
   Glasses,
   Globe,
+  HardDrive,
   Home as HomeIcon,
   ImagePlus,
   Info,
@@ -48,7 +49,8 @@ import type {
   ServerEvent,
   ServerInfo,
   ServerListEntry,
-  ServerTunnel
+  ServerTunnel,
+  ServerUsage
 } from '@shared/types'
 import { BEDROCK_SERVERS, HYBRID_SERVERS, LIMBO_SERVERS, PLUGIN_SERVERS, PROXY_SERVERS } from '@shared/types'
 import { api, isConsole } from '../api'
@@ -96,6 +98,8 @@ import { rich, t, tx, type Key } from '../i18n'
 import '../servers.css'
 import { hasBedrockApp } from '../platform'
 import { ServerMemoryChip } from '../components/Memory'
+import { size } from '../components/Storage'
+import { LimitSettings, ServerLimitNotices, ServerUsageChips, gbText, storageOver, useServerUsage } from '../components/ServerLimits'
 import JoinRequests from '../components/JoinRequests'
 import { usePicturePicker } from '../components/ImagePicker'
 import { ServerMulticore } from '../components/Multicore'
@@ -152,6 +156,9 @@ function removeServer(s: ServerInfo, toast: (text: string, kind?: 'success' | 'e
     })
 }
 
+/** Servers already warned about this session for being past their storage limit. */
+const warnedFull = new Set<string>()
+
 export default function Servers({ id, fromInstance }: { id?: string; fromInstance?: string }) {
   const { go, toast } = useStore()
   const [allServers, setServers] = useState<ServerInfo[]>()
@@ -206,6 +213,15 @@ export default function Servers({ id, fromInstance }: { id?: string; fromInstanc
     },
     [toast]
   )
+
+  // A server past its storage limit: said once per session (nothing is deleted; its page and row say it too).
+  useEffect(() => {
+    for (const s of servers ?? [])
+      if (storageOver(s) && !warnedFull.has(s.id)) {
+        warnedFull.add(s.id)
+        toast(t('servers.usage.overToast', { name: s.name, used: size(s.storageBytes!), limit: gbText(s.storageLimitMb!) }), 'error')
+      } else if (!storageOver(s)) warnedFull.delete(s.id)
+  }, [servers, toast])
 
   const server = id ? servers?.find((s) => s.id === id) : undefined
 
@@ -494,6 +510,11 @@ function ServerList({
                 <PackUpdateBadge target="server" id={s.id} />
                 <span>{t('servers.portShort', { port: String(s.port) })}</span>
                 <span>{s.lastStarted ? t('servers.lastStarted', { when: timeAgo(s.lastStarted, true) }) : t('servers.neverStarted')}</span>
+                {storageOver(s) && (
+                  <span className="chip warn sv-over" title={t('servers.usage.overBody', { name: s.name, used: size(s.storageBytes!), limit: gbText(s.storageLimitMb!) })}>
+                    <HardDrive /> {t('servers.usage.overChip')}
+                  </span>
+                )}
               </div>
             </div>
             {live(s) && (
@@ -616,6 +637,8 @@ function ServerDetail({
   const [tab, setTab] = useState<Tab>('console')
   const [deleting, setDeleting] = useState(false)
   const [reinstalling, setReinstalling] = useState<ServerReinstall>()
+  // CPU and storage use, and the limits' warnings (ServerLimits.tsx).
+  const usage = useServerUsage(s)
   const address = s.net?.state === 'open' && s.net.address ? s.net.address : `localhost:${s.port}`
   const more: ContextEntry[] = [
     { label: t('menu.server.restart'), icon: <RotateCw />, disabled: s.state !== 'running', onSelect: () => void restart(s, onStart, onStop) },
@@ -683,6 +706,7 @@ function ServerDetail({
               </span>
             )}
             <ServerMemoryChip serverId={s.id} running={live(s)} />
+            <ServerUsageChips s={s} usage={usage} />
             <ServerOwnerChip s={s} />
           </div>
         </div>
@@ -705,6 +729,7 @@ function ServerDetail({
         )}
         <StartStop s={s} onStart={onStart} onStop={onStop} size="lg" />
       </div>
+      <ServerLimitNotices s={s} usage={usage} onSettings={() => setTab('settings')} />
       {reinstalling && <ReinstallServerModal s={s} what={reinstalling} onClose={() => setReinstalling(undefined)} after={reload} />}
       {deleting && (
         <ConfirmModal
@@ -736,7 +761,7 @@ function ServerDetail({
       {tab === 'mods' && <ServerAddons key="mods" s={s} area="mods" />}
       {tab === 'properties' && <PropertiesTab s={s} onStart={onStart} />}
       {tab === 'files' && <FileManager root={{ kind: 'server', id: s.id }} rootLabel={t('files.root.server')} running={live(s)} />}
-      {tab === 'settings' && <SettingsTab s={s} reload={reload} onDeleted={() => go({ page: 'servers' })} />}
+      {tab === 'settings' && <SettingsTab s={s} usage={usage} reload={reload} onDeleted={() => go({ page: 'servers' })} />}
     </>
   )
 }
@@ -1282,7 +1307,7 @@ function PropertiesTab({ s, onStart }: { s: ServerInfo; onStart: (s: ServerInfo)
 
 const TUNNELS: ServerTunnel[] = ['auto', 'resin', 'playit', 'relay', 'manual']
 
-function SettingsTab({ s, reload, onDeleted }: { s: ServerInfo; reload: () => Promise<void>; onDeleted: () => void }) {
+function SettingsTab({ s, usage, reload, onDeleted }: { s: ServerInfo; usage?: ServerUsage; reload: () => Promise<void>; onDeleted: () => void }) {
   const { info, toast } = useStore()
   const relay = useRelayInfo(s)
   const [name, setName] = useState(s.name)
@@ -1384,9 +1409,12 @@ function SettingsTab({ s, reload, onDeleted }: { s: ServerInfo; reload: () => Pr
             </div>
           </div>
           {isBedrock(s) ? (
-            <div className="setting stack">
-              <span className="hint">{t('servers.settings.bedrockHint')}</span>
-            </div>
+            <>
+              <div className="setting stack">
+                <span className="hint">{t('servers.settings.bedrockHint')}</span>
+              </div>
+              <LimitSettings s={s} usage={usage} remote={!!pc} save={save} />
+            </>
           ) : (
             <>
               <div className="setting stack">
@@ -1408,6 +1436,7 @@ function SettingsTab({ s, reload, onDeleted }: { s: ServerInfo; reload: () => Pr
                 />
                 <span className="hint">{t('servers.settings.memoryHint')}</span>
               </div>
+              <LimitSettings s={s} usage={usage} remote={!!pc} save={save} />
               <div className="setting">
                 <div className="text">
                   <b>Java</b>

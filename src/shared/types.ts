@@ -3122,6 +3122,25 @@ export interface ServerInfo {
   /** How many are online by the server's own count (its list can hide names, or hold only 12). */
   online?: number
   net?: ServerNet
+  /** Most disk the server folder should use (MB); unset: no limit. Only warned about, nothing is deleted. */
+  storageLimitMb?: number
+  /** Most CPU it may use, % of the whole PC (1-100); unset: no limit. Enforced on Windows. */
+  cpuLimitPercent?: number
+  /** The server folder's size as last measured (bytes). */
+  storageBytes?: number
+}
+
+/** What a server on this PC uses (`server:usage`). */
+export interface ServerUsage {
+  /** CPU use, % of the whole PC, while it runs. */
+  cpuPercent?: number
+  /** While it runs with a CPU limit: false when the limit couldn't be put in force (or not on Windows). */
+  cpuCapped?: boolean
+  /** The server folder's size. */
+  storageBytes: number
+  storageLimitMb?: number | null
+  cpuLimitPercent?: number | null
+  storageOver: boolean
 }
 
 export type ServerSource =
@@ -3136,6 +3155,10 @@ export interface NewServer {
   mcVersion?: string
   loaderVersion?: string
   memoryMb?: number
+  /** Storage limit (MB); unset or 0: no limit. */
+  storageLimitMb?: number
+  /** CPU limit, % of the whole PC; unset or 0: no limit. */
+  cpuLimitPercent?: number
   port?: number
   source?: ServerSource
 }
@@ -3206,7 +3229,11 @@ export type ServerPatch = Partial<
     ServerInfo,
     'name' | 'memoryMb' | 'port' | 'javaPath' | 'jvmArgs' | 'public' | 'optimizedFlags' | 'packFlags' | 'joinRequests' | 'tunnel' | 'relayHost' | 'relaySecret' | 'domain' | 'dnsAuto'
   >
->
+> & {
+  /** null: no limit. */
+  storageLimitMb?: number | null
+  cpuLimitPercent?: number | null
+}
 
 export interface JoinRequestsConfig {
   enabled: boolean
@@ -4598,6 +4625,8 @@ export interface ResinApi {
     command(id: string, command: string): Promise<void>
     log(id: string): Promise<LogLine[]>
     /** The Java arguments the next start uses (after "java"). */
+    /** CPU use while it runs and the folder's size, with the server's limits. */
+    usage(id: string): Promise<ServerUsage>
     launchArgs(id: string): Promise<string[]>
     /** The Java flags the server pack sets for itself (user_jvm_args.txt, variables.txt, its start script). */
     packFlags(id: string): Promise<string[]>

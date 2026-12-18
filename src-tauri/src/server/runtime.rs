@@ -79,6 +79,11 @@ pub fn server_processes() -> Vec<(String, u32, Option<u32>)> {
     with(|w| w.procs.iter().filter_map(|(id, p)| Some((id.clone(), p.pid?, p.max_mb))).collect())
 }
 
+/// The run a server is on, while it runs (each start is a new run).
+pub fn current_run(id: &str) -> Option<u64> {
+    with(|w| w.procs.get(id).map(|p| p.run))
+}
+
 pub fn state(id: &str) -> &'static str {
     with(|w| w.procs.get(id).map(|p| p.state).or_else(|| w.last.get(id).copied()).unwrap_or("stopped"))
 }
@@ -655,6 +660,10 @@ pub async fn start(id: &str) -> Result<()> {
 
     if !bedrock {
         tokio::spawn(watch_players(id.to_string(), run, meta.port));
+    }
+    // Its CPU limit, and its CPU and storage use for the page (server/limits.rs).
+    if let Some(pid) = pid {
+        tokio::spawn(super::limits::watch(id.to_string(), run, pid, meta.clone()));
     }
     let id = id.to_string();
     let port = meta.port;
