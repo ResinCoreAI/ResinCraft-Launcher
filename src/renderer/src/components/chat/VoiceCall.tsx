@@ -135,7 +135,7 @@ const muteBadge = (p: CallPerson) =>
   (!p.mic || p.deaf) && <span className="call-badge">{p.deaf ? <HeadphoneOff aria-label={t('voice.deafened')} /> : <MicOff aria-label={t('voice.muted')} />}</span>
 
 /** A tile in the people row: a click shows it big (again: back), a double click full screen. */
-function Person({ conv, p, ver, focus, onFocus, onFull }: { conv: string; p: CallPerson; ver: number; focus: boolean; onFocus: () => void; onFull: () => void }) {
+function Person({ conv, p, ver, focus, small, onFocus, onFull }: { conv: string; p: CallPerson; ver: number; focus: boolean; small: boolean; onFocus: () => void; onFull: () => void }) {
   const name = p.me ? t('voice.you') : displayName(conv, p.uuid)
   return (
     <li className={`call-person ${p.speaking ? 'speaking' : ''} ${p.cam ? 'cam' : ''} ${focus ? 'focus' : ''}`}>
@@ -148,7 +148,8 @@ function Person({ conv, p, ver, focus, onFocus, onFull }: { conv: string; p: Cal
         onDoubleClick={onFull}
       >
         <span className="call-face">
-          {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={52} />}
+          {/* Drawn at its size: a skin head is a picture scaled to it, which CSS can't shrink. */}
+          {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={small ? 36 : 52} />}
           {muteBadge(p)}
         </span>
         <span className="ellipsis">{name}</span>
@@ -158,8 +159,25 @@ function Person({ conv, p, ver, focus, onFocus, onFull }: { conv: string; p: Cal
 }
 
 /** One person shown big (their camera, else their picture), with Full screen; a click goes back to everyone. */
+/** The face's size in the big view: 128, or 30% of the screen's height while it's full screen (a skin head is a
+ * picture scaled to its size, so CSS can't make it bigger). */
+function useSpotSize(el: React.RefObject<HTMLElement | null>): number {
+  const [size, setSize] = useState(128)
+  useEffect(() => {
+    const update = () => setSize(document.fullscreenElement && document.fullscreenElement === el.current ? Math.round(window.innerHeight * 0.3) : 128)
+    document.addEventListener('fullscreenchange', update)
+    window.addEventListener('resize', update)
+    return () => {
+      document.removeEventListener('fullscreenchange', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [el])
+  return size
+}
+
 function Spotlight({ conv, p, ver, full, onDone, onBack }: { conv: string; p: CallPerson; ver: number; full: boolean; onDone: () => void; onBack: () => void }) {
   const el = useRef<HTMLElement>(null)
+  const faceSize = useSpotSize(el)
   const goFull = () => void el.current?.requestFullscreen().catch(() => {})
   // A double click on a tile: full screen as soon as the big view is there.
   const asked = useRef(false)
@@ -178,7 +196,7 @@ function Spotlight({ conv, p, ver, full, onDone, onBack }: { conv: string; p: Ca
   return (
     <figure ref={el} className={`call-spot ${p.speaking ? 'speaking' : ''} ${p.cam ? 'cam' : ''}`} onClick={(e) => e.target === e.currentTarget && onBack()}>
       <span className="call-spot-face" onClick={onBack}>
-        {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={128} />}
+        {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={faceSize} />}
         {muteBadge(p)}
       </span>
       <figcaption>{p.me ? t('voice.you') : displayName(conv, p.uuid)}</figcaption>
@@ -261,6 +279,7 @@ export function CallStage({ conv }: { conv: string }) {
             p={p}
             ver={c.screensV}
             focus={p.uuid === spotted?.uuid}
+            small={big}
             onFocus={() => setSpot(p.uuid === spotted?.uuid ? null : p.uuid)}
             onFull={() => {
               setSpot(p.uuid)

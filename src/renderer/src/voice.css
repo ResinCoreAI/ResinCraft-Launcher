@@ -196,10 +196,6 @@
 .call-person.speaking .ellipsis {
   color: var(--text);
 }
-.call-stage.with-screens .call-face :is(img, canvas, .chat-head, .chat-avatar-img) {
-  width: 36px !important;
-  height: 36px !important;
-}
 .call-badge {
   position: absolute;
   right: -3px;
@@ -823,7 +819,7 @@
 .call-spot:fullscreen {
   border-radius: 0;
 }
-.call-spot:fullscreen .call-spot-face :is(img, canvas, .chat-head, .chat-avatar-img) {
+.call-spot:fullscreen .call-spot-face :is(img, canvas, .chat-avatar-img) {
   width: 30vh !important;
   height: 30vh !important;
 }
