@@ -29,6 +29,7 @@ export default {
   'files.dragCount': { one: '{count} item', other: '{count} items' },
   'files.moved': { one: 'Moved {count} item to {folder}', other: 'Moved {count} items to {folder}' },
   'files.imported': { one: 'Copied {count} item in', other: 'Copied {count} items in' },
+  'files.uploading': { one: 'Sending {count} file ({size})…', other: 'Sending {count} files ({size})…' },
   'files.trashed.one': '{name} moved to the Recycle Bin',
   'files.trashed.many': { one: '{count} item moved to the Recycle Bin', other: '{count} items moved to the Recycle Bin' },
   'files.drop.label': 'Copy into {folder}',

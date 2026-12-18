@@ -350,6 +350,13 @@ export default {
 
   'servers.addons.addPlugins': 'Add plugins',
   'servers.addons.addMods': 'Add mods',
+  "servers.addons.addJar": "Add a jar",
+  "servers.addons.addJarHint": "Pick .jar files on this computer and put them in the server",
+  "servers.addons.dropPlugins": "Add to plugins",
+  "servers.addons.dropMods": "Add to mods",
+  "servers.addons.dropHint": "Drop .jar files to put them in the server",
+  "servers.addons.jarsOnly": "Only .jar files go here.",
+  "servers.addons.jarsAdded": { one: 'Added {count} jar. It loads the next time the server starts.', other: 'Added {count} jars. They load the next time the server starts.' },
   'servers.addons.filterPlugins': 'Filter plugins',
   'servers.addons.filterMods': 'Filter mods',
   'servers.addons.emptyPlugins': 'No plugins yet',

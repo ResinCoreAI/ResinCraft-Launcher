@@ -443,7 +443,7 @@ const SERVER: &[&str] = &[
 const SERVER_FULL: &[&str] = &["launchArgs", "addonFromLink", "setBotToken", "setDnsToken", "regenerateWorld"];
 
 /// The file manager, on a server's own folder only, with full control.
-const FILES_FULL: &[&str] = &["list", "readText", "writeText", "mkdir", "rename", "move", "copy", "trash"];
+const FILES_FULL: &[&str] = &["list", "readText", "writeText", "mkdir", "rename", "move", "copy", "trash", "upload"];
 
 /// Server settings the console may change; the rest need full control.
 const SAFE_PATCH: &[&str] = &["name", "memoryMb", "storageLimitMb", "cpuLimitPercent", "port", "public", "joinRequests", "optimizedFlags", "packFlags", "tunnel", "domain", "dnsAuto"];
@@ -662,7 +662,9 @@ async fn call(method: &str, params: Value, from: Option<&str>) -> Result<Value> 
         "server.relayInfo", "server.relayCheck", "server.domain", "server.checkDns", "server.network", "server.versions", "server.builds", "server.softwareIcons",
         "server.packFlags", "server.clientMods", "server.clientPack", "server.clientPackChoices", "server.listing", "server.launchArgs", "files.list", "files.readText", "versions.list", "content.search",
         "content.versions", "java.list", "server.downloadsCheck", "migrate.scan", "migrate.scanFolder", "migrate.size"];
-    if !method.starts_with("create.") && !reads.contains(&method) {
+    // An upload's pieces before its last one change nothing yet.
+    let piece = method == "files.upload" && params.get(5).and_then(Value::as_bool) != Some(true);
+    if !method.starts_with("create.") && !reads.contains(&method) && !piece {
         emit("remoteAction", json!({ "method": method, "serverId": params.get(0).and_then(Value::as_str), "by": grant.as_ref().map(|g| g.name.clone()) }));
         crate::core::events::list_changed("servers");
     }
@@ -710,6 +712,10 @@ mod tests {
         assert!(no("server.addonFromLink", json!(["smp", "https://x/a.jar"]), false).contains("full control"));
         assert!(no("files.writeText", json!([{ "kind": "server", "id": "smp" }, "a.txt", "x"]), false).contains("full control"));
         assert!(check("files.writeText", &json!([{ "kind": "server", "id": "smp" }, "a.txt", "x"]), true).is_ok());
+        let up = json!([{ "kind": "server", "id": "smp" }, "plugins", "a.jar", 0, "UEs=", true]);
+        assert!(check("files.upload", &up, true).is_ok());
+        assert!(no("files.upload", up, false).contains("full control"));
+        assert!(no("files.upload", json!([{ "kind": "instance", "id": "i" }, "mods", "a.jar", 0, "", true]), true).contains("server's own files"));
         assert!(no("files.list", json!([{ "kind": "instance", "id": "i" }, ""]), true).contains("server's own files"));
         assert!(no("files.import", json!([{ "kind": "server", "id": "smp" }, "", []]), true).contains("can't do that"));
         // The launcher's own server pages read these while making a server.

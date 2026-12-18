@@ -236,6 +236,22 @@ export function mockFiles(): { files: ResinApi['files'] } {
         })
       )
     },
+    upload: async (r, dest, name, offset, data, last) => {
+      const target = folder(r, dest)
+      const part = `${name}.resin-upload`
+      const had = target.children.get(part)
+      const size = offset && had && !had.dir ? had.size : 0
+      if (size !== offset) throw new Error(`The upload of ${name} lost a piece. Try again.`)
+      const bytes = (data.length * 3) / 4 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0)
+      if (!last) {
+        target.children.set(part, { dir: false, text: '', size: size + bytes, modified: Date.now() })
+        return wait(null, 60)
+      }
+      target.children.delete(part)
+      const n = free(target, name, false)
+      target.children.set(n, { dir: false, text: '', size: size + bytes, modified: Date.now() })
+      return wait(join(segments(dest).join('/'), n), 60)
+    },
     trash: async (r, paths) => {
       for (const p of paths) {
         const { parent, name } = parentOf(r, p)

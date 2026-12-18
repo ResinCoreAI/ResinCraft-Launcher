@@ -4,6 +4,7 @@
 // settings, accounts, game runs) are answered here. The launcher decides what's allowed (src-tauri/src/remote.rs).
 import type { AppInfo, Instance, ResinApi, Settings } from '@shared/types'
 import { buildApi } from '@shared/bridge'
+import { slowDownRetry } from '../slowDown'
 
 /** The launcher this console runs: `?device=` in the address, else the account's first online one. */
 let device = new URLSearchParams(location.search).get('device') ?? ''
@@ -41,7 +42,11 @@ export function useDevice(name: string) {
 }
 
 /** One request to the launcher, through the relay. Errors come back worded for players. */
-async function remote(method: string, params: unknown[]): Promise<unknown> {
+function remote(method: string, params: unknown[]): Promise<unknown> {
+  return slowDownRetry(() => remoteOnce(method, params))
+}
+
+async function remoteOnce(method: string, params: unknown[]): Promise<unknown> {
   const res = await fetch('/api/call', {
     method: 'POST',
     credentials: 'same-origin',

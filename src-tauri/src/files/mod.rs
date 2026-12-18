@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::Result;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -92,6 +93,11 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
         "files:move" => json(move_to(&base, &args.get::<Vec<String>>(1)?, &args.get::<String>(2)?).await?),
         "files:copy" => json(copy_to(&base, &args.get::<Vec<String>>(1)?, &args.get::<String>(2)?).await?),
         "files:import" => json(import(&base, &args.get::<String>(1)?, &args.get::<Vec<String>>(2)?).await?),
+        // [root, folder, name, offset, base64 chunk, last] → the new file's path once `last`, else null.
+        "files:upload" => {
+            let data = base64::engine::general_purpose::STANDARD.decode(args.get::<String>(4)?.trim()).map_err(|_| err_tr!("files.badUpload", "The upload got garbled. Try again."))?;
+            json(upload(&base, &args.get::<String>(1)?, &args.get::<String>(2)?, args.get::<u64>(3)?, &data, args.get::<Option<bool>>(5)?.unwrap_or(false)).await?)
+        }
         "files:trash" => {
             for rel in args.get::<Vec<String>>(1)? {
                 let path = entry_path(&base, &rel)?;
@@ -408,9 +414,69 @@ pub async fn import(base: &Path, dest: &str, sources: &[String]) -> Result<Vec<S
     Ok(out)
 }
 
+/// The most one `files:upload` chunk may carry (the web console sends 1 MiB).
+pub const MAX_UPLOAD_CHUNK: usize = 2 * 1024 * 1024;
+/// The largest file an upload may make.
+pub const MAX_UPLOAD_BYTES: u64 = 1024 * 1024 * 1024;
+const UPLOAD_PART: &str = ".resin-upload";
+
+/// A file sent in pieces (from the web console or a file picker, where there's no path on this PC). The pieces go
+/// to `<name>.resin-upload` in order, starting at offset 0; the last one renames it to a free name. → that path.
+pub async fn upload(base: &Path, dest: &str, name: &str, offset: u64, data: &[u8], last: bool) -> Result<Option<String>> {
+    use tokio::io::AsyncWriteExt;
+    let name = name.trim();
+    check_name(name)?;
+    if name.ends_with(UPLOAD_PART) {
+        bail_tr!("files.badName", "\"{name}\" can't be used as a name", name = name.to_string());
+    }
+    if data.len() > MAX_UPLOAD_CHUNK {
+        bail_tr!("files.uploadChunk", "That piece of the upload is too big.");
+    }
+    if offset + data.len() as u64 > MAX_UPLOAD_BYTES {
+        bail_tr!("files.uploadTooBig", "Files of 1 GB or more can't be uploaded here.");
+    }
+    let dest_dir = dir_path(base, dest)?;
+    let part = resolve(base, &format!("{}/{name}{UPLOAD_PART}", rel_of(base, &dest_dir)))?;
+    let have = tokio::fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
+    let mut f = if offset == 0 {
+        tokio::fs::File::create(&part).await?
+    } else if have == offset {
+        tokio::fs::OpenOptions::new().append(true).open(&part).await?
+    } else {
+        bail_tr!("files.uploadOrder", "The upload of {name} lost a piece. Try again.", name = name.to_string());
+    };
+    f.write_all(data).await?;
+    f.flush().await?;
+    drop(f);
+    if !last {
+        return Ok(None);
+    }
+    let free = free_name(&dest_dir, name, false).await;
+    let target = resolve(base, &format!("{}/{free}", rel_of(base, &dest_dir)))?;
+    tokio::fs::rename(&part, &target).await?;
+    Ok(Some(rel_of(base, &target)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn uploads_arrive_in_pieces_and_stay_inside() {
+        let base = sandbox("upload");
+        std::fs::create_dir_all(base.join("plugins")).unwrap();
+        assert_eq!(upload(&base, "plugins", "a.jar", 0, b"PK", false).await.unwrap(), None);
+        assert!(upload(&base, "plugins", "a.jar", 5, b"x", true).await.is_err(), "a lost piece");
+        assert_eq!(upload(&base, "plugins", "a.jar", 2, b"zz", true).await.unwrap().as_deref(), Some("plugins/a.jar"));
+        assert_eq!(std::fs::read(base.join("plugins/a.jar")).unwrap(), b"PKzz");
+        assert!(!base.join("plugins/a.jar.resin-upload").exists());
+        // A second one keeps the first.
+        assert_eq!(upload(&base, "plugins", "a.jar", 0, b"PK", true).await.unwrap().as_deref(), Some("plugins/a (2).jar"));
+        for bad in ["../x.jar", "a/b.jar", "x.resin-upload", ""] {
+            assert!(upload(&base, "plugins", bad, 0, b"", true).await.is_err(), "{bad}");
+        }
+        assert!(upload(&base, "../..", "x.jar", 0, b"", true).await.is_err());
+    }
 
     fn sandbox(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("resin-files-{name}-{}", std::process::id()));

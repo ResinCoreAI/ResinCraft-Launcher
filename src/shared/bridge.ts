@@ -508,6 +508,7 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       move: fn('files:move'),
       copy: fn('files:copy'),
       import: fn('files:import'),
+      upload: fn('files:upload'),
       trash: fn('files:trash'),
       reveal: fn('files:reveal')
     },

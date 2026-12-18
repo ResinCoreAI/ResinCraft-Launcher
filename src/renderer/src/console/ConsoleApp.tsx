@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { t } from '../i18n'
 import { ContextMenuHost, Dock, Logo } from '../components/ui'
 import { currentDevice, devices, onConsoleOnline, startConsole, type ConsoleDevice } from './console-api'
+import DropImport from '../components/DropImport'
 
 const Servers = lazy(() => import('../pages/Servers'))
 
@@ -123,6 +124,7 @@ export default function ConsoleApp() {
         )}
       </main>
       <Dock />
+      <DropImport targetsOnly />
       <ContextMenuHost />
     </div>
   )

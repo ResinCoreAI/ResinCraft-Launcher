@@ -4858,6 +4858,9 @@ export interface ResinApi {
     copy(root: FileRoot, paths: string[], dest: string): Promise<string[]>
     /** Copies files from elsewhere on the computer (absolute paths, e.g. dropped on the window) into `dest`. */
     import(root: FileRoot, dest: string, sources: string[]): Promise<string[]>
+    /** One piece (base64, at most 2 MiB) of a file sent as bytes, in order from offset 0 (the web console has no paths).
+     * The `last` piece names the file (a free name in `dest`) and returns its path; the others return null. */
+    upload(root: FileRoot, dest: string, name: string, offset: number, data: string, last: boolean): Promise<string | null>
     /** Moves entries to the Recycle Bin. */
     trash(root: FileRoot, paths: string[]): Promise<void>
     /** Opens a folder in Explorer / Finder, or shows a file selected in its folder. */

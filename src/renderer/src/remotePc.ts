@@ -3,6 +3,7 @@
 // the server events the pages listen for come from its live updates instead of this PC's. Everything else (the
 // rest of the launcher, tasks) stays on this PC.
 import type { RemotePc, RemoteViewPush, ResinApi, ServerInfo } from '@shared/types'
+import { slowDownRetry } from './slowDown'
 
 let current: RemotePc | undefined
 const listeners = new Set<() => void>()
@@ -92,7 +93,8 @@ export function withRemotePc(base: ResinApi): ResinApi {
         return (...args: unknown[]) => {
           if (!current) return (f as (...a: unknown[]) => unknown).apply(target, args)
           const method = `${prefix}.${key}`
-          return base.remoteView.call(current.id, method, args).then((v) => (key === 'list' && Array.isArray(v) ? v.map(strip) : key === 'get' ? strip(v) : v))
+          const id = current.id
+          return slowDownRetry(() => base.remoteView.call(id, method, args)).then((v) => (key === 'list' && Array.isArray(v) ? v.map(strip) : key === 'get' ? strip(v) : v))
         }
       }
     })

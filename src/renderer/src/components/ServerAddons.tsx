@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpCircle,
   Check,
@@ -17,11 +17,12 @@ import {
   Repeat,
   Search,
   Trash2,
+  Upload,
   X
 } from 'lucide-react'
 import type { AddonArea, ServerAddon, ServerInfo } from '@shared/types'
 import { PLUGIN_SERVERS } from '@shared/types'
-import { api, isConsole } from '../api'
+import { api, isConsole, isTauri } from '../api'
 import { remotePc } from '../remotePc'
 import { useStore } from '../store'
 import { bytes, projectUrl } from '../util'
@@ -29,6 +30,8 @@ import { rich, t, type Key } from '../i18n'
 import AddonBrowser, { ADDON_SOURCE_LABEL } from './AddonBrowser'
 import { SERVER_LABEL } from './NewServerModal'
 import VersionPicker from './VersionPicker'
+import { useDropTarget, type DropTarget } from './DropImport'
+import { uploadFiles } from '../uploadFiles'
 import { ConfirmModal, Empty, openContextMenu, Switch, useCopy, type ContextEntry } from './ui'
 
 const isLive = (s: ServerInfo) => s.state === 'starting' || s.state === 'running' || s.state === 'stopping'
@@ -72,6 +75,44 @@ export default function ServerAddons({ s, area }: { s: ServerInfo; area?: AddonA
   useEffect(() => {
     void load()
   }, [load])
+
+  // Jars from this computer: dropped (a path on this PC, or in a browser the file itself) or picked.
+  const folder = plugins ? 'plugins' : 'mods'
+  const picker = useRef<HTMLInputElement>(null)
+  const [sending, setSending] = useState<number>()
+  const addJars = async (input: { paths?: string[]; files?: File[] }) => {
+    const names = input.files?.map((f) => f.name) ?? input.paths?.map((p) => p.split(/[\\/]/).pop() ?? p) ?? []
+    if (!names.length) return
+    if (!names.every((n) => /\.jar$/i.test(n))) return toast(t('servers.addons.jarsOnly'), 'info')
+    const root = { kind: 'server' as const, id: s.id }
+    try {
+      setSending(0)
+      await api.files.mkdir(root, folder).catch(() => undefined)
+      if (input.files) await uploadFiles(root, folder, input.files, (sent, total) => setSending(total ? Math.round((sent * 100) / total) : 100))
+      else await api.files.import(root, folder, input.paths ?? [])
+      toast(t('servers.addons.jarsAdded', { count: names.length }))
+      await load()
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    } finally {
+      setSending(undefined)
+    }
+  }
+  const drop = useMemo<DropTarget | null>(
+    () =>
+      browsing
+        ? null
+        : {
+            label: t(plugins ? 'servers.addons.dropPlugins' : 'servers.addons.dropMods'),
+            hint: t('servers.addons.dropHint'),
+            icon: <Puzzle size={28} />,
+            onDrop: (paths) => void addJars({ paths }),
+            onFiles: isTauri ? undefined : (files) => void addJars({ files })
+          },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [browsing, plugins, s.id, area]
+  )
+  useDropTarget(drop)
 
   // Update info survives reloads (file names change when a jar is updated) until that version is installed.
   const shown = useMemo(
@@ -311,6 +352,29 @@ export default function ServerAddons({ s, area }: { s: ServerInfo; area?: AddonA
         <button data-pc-only className="btn icon" title={t('common.openFolder')} onClick={() => void api.server.openFolder(s.id, plugins ? 'plugins' : 'mods')}>
           <FolderOpen />
         </button>
+        <button className="btn" title={t('servers.addons.addJarHint')} disabled={sending !== undefined} onClick={() => picker.current?.click()}>
+          {sending !== undefined ? (
+            <>
+              <Loader2 className="spin" /> {sending}%
+            </>
+          ) : (
+            <>
+              <Upload /> {t('servers.addons.addJar')}
+            </>
+          )}
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".jar"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])]
+            e.target.value = ''
+            void addJars({ files })
+          }}
+        />
         <button className="btn primary" onClick={() => setBrowsing(true)}>
           <Plus /> {t(plugins ? 'servers.addons.addPlugins' : 'servers.addons.addMods')}
         </button>

@@ -18,6 +18,8 @@ export interface DropTarget {
   hint?: string
   icon?: ReactNode
   onDrop: (paths: string[]) => void
+  /** In a browser (the web console), where dropped files have no path on the PC: the files themselves. */
+  onFiles?: (files: File[]) => void
 }
 
 let target: DropTarget | null = null
@@ -33,8 +35,9 @@ export function useDropTarget(drop: DropTarget | null): void {
   }, [drop])
 }
 
-/** Drop a .mrpack or CurseForge .zip anywhere on the window to import it (or files into the File manager). */
-export default function DropImport() {
+/** Drop a .mrpack or CurseForge .zip anywhere on the window to import it (or files into the File manager).
+ * `targetsOnly` (the web console): only drops on a target count, never a modpack import. */
+export default function DropImport({ targetsOnly = false }: { targetsOnly?: boolean } = {}) {
   const { refreshInstances, toast, go } = useStore()
   const [over, setOver] = useState(false)
 
@@ -94,7 +97,7 @@ export default function DropImport() {
     const enter = (e: DragEvent) => {
       if (!hasFiles(e)) return
       depth++
-      setOver(true)
+      setOver(!targetsOnly || !!target)
     }
     const dragOver = (e: DragEvent) => {
       if (hasFiles(e)) e.preventDefault()
@@ -109,6 +112,12 @@ export default function DropImport() {
       e.preventDefault()
       depth = 0
       setOver(false)
+      if (target?.onFiles) {
+        const files = [...(e.dataTransfer?.files ?? [])]
+        if (files.length) target.onFiles(files)
+        return
+      }
+      if (targetsOnly) return
       if (target) {
         const paths = [...(e.dataTransfer?.files ?? [])].map((f) => {
           try {
@@ -143,9 +152,9 @@ export default function DropImport() {
       window.removeEventListener('dragleave', leave)
       window.removeEventListener('drop', drop)
     }
-  }, [importPath, toast])
+  }, [importPath, toast, targetsOnly])
 
-  if (!over) return null
+  if (!over || (targetsOnly && !target)) return null
   if (target)
     return (
       <div className="drop-overlay" aria-hidden>

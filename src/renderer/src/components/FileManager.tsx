@@ -37,7 +37,8 @@ import {
   X
 } from 'lucide-react'
 import type { FileEntry, FileRoot, TextFile } from '@shared/types'
-import { api } from '../api'
+import { api, isTauri } from '../api'
+import { uploadFiles } from '../uploadFiles'
 import { useStore } from '../store'
 import { bytes, instancePath, serverPath, timeAgo } from '../util'
 import { rich, t } from '../i18n'
@@ -397,7 +398,20 @@ export default function FileManager({ root, rootLabel, running }: { root: FileRo
               } catch (e) {
                 fail(e)
               }
-            }
+            },
+            // The web console: the files are sent to the PC (they have no path there).
+            onFiles: isTauri
+              ? undefined
+              : async (files) => {
+                  toast(t('files.uploading', { count: files.length, size: bytes(files.reduce((n, f) => n + f.size, 0)) }), 'info')
+                  try {
+                    const out = await uploadFiles(root, dir, files)
+                    toast(t('files.imported', { count: out.length }))
+                    await load(dir, out)
+                  } catch (e) {
+                    fail(e)
+                  }
+                }
           },
     [open, dir, key, rootLabel]
   )
