@@ -7083,6 +7083,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "CPU 上限僅在 Windows 上有效。此伺服器在不限制的情況下執行。",
   "servers.account.inUse": "使用中",
   "servers.account.switch": "切換到此帳號",
+  "servers.account.up": "上移 {name}",
+  "servers.account.down": "下移 {name}",
   "servers.account.none": "未綁定帳號",
   "servers.account.noneHint": "在伺服器記錄帳號之前建立，或以已登出的帳號建立。按右鍵即可將其移到某個帳號。",
   "servers.account.pcEmpty": "此電腦上沒有使用該帳號的伺服器。",

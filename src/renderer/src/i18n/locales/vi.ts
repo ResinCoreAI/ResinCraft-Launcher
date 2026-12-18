@@ -7093,6 +7093,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "Giới hạn CPU chỉ hoạt động trên Windows. Máy chủ này chạy không có giới hạn.",
   "servers.account.inUse": "Đang dùng",
   "servers.account.switch": "Chuyển sang",
+  "servers.account.up": "Đưa {name} lên",
+  "servers.account.down": "Đưa {name} xuống",
   "servers.account.none": "Chưa gắn với tài khoản",
   "servers.account.noneHint": "Được tạo trước khi máy chủ lưu tài khoản, hoặc bằng tài khoản đã đăng xuất. Nhấp chuột phải để chuyển nó sang một tài khoản.",
   "servers.account.pcEmpty": "Không có máy chủ nào trên PC này dùng tài khoản này.",

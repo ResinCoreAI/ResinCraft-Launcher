@@ -7096,6 +7096,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "Batas CPU hanya berfungsi di Windows. Server ini berjalan tanpanya.",
   "servers.account.inUse": "Dipakai",
   "servers.account.switch": "Beralih ke sini",
+  "servers.account.up": "Pindahkan {name} ke atas",
+  "servers.account.down": "Pindahkan {name} ke bawah",
   "servers.account.none": "Tidak terikat ke akun",
   "servers.account.noneHint": "Dibuat sebelum server menyimpan akunnya, atau dengan akun yang sudah keluar. Klik kanan salah satunya untuk memindahkannya ke sebuah akun.",
   "servers.account.pcEmpty": "Tidak ada server di PC ini yang memakai akun ini.",

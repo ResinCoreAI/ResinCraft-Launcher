@@ -7088,6 +7088,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "CPU 한도는 Windows에서만 작동합니다. 이 서버는 한도 없이 실행됩니다.",
   "servers.account.inUse": "사용 중",
   "servers.account.switch": "전환",
+  "servers.account.up": "{name} 위로",
+  "servers.account.down": "{name} 아래로",
   "servers.account.none": "계정에 연결 안 됨",
   "servers.account.noneHint": "서버가 계정을 저장하기 전에 만들었거나, 로그아웃한 계정으로 만들었습니다. 오른쪽 클릭해서 계정으로 옮기세요.",
   "servers.account.pcEmpty": "이 계정을 쓰는 서버가 이 PC에 없습니다.",

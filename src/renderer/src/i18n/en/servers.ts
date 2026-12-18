@@ -1240,6 +1240,8 @@ export default {
   'servers.usage.cpuNotHere': 'The CPU limit only works on Windows. This server runs without it.',
   'servers.account.inUse': 'In use',
   'servers.account.switch': 'Switch to it',
+  'servers.account.up': 'Move {name} up',
+  'servers.account.down': 'Move {name} down',
   'servers.account.none': 'Not tied to an account',
   'servers.account.noneHint': 'Made before servers kept their account, or with an account that has signed out. Right-click one to move it to an account.',
   'servers.account.pcEmpty': 'No servers on this PC use this account.',

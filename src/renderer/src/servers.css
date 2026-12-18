@@ -1844,6 +1844,11 @@ a svg.inline {
   color: var(--text-dim);
   flex: none;
 }
+.sv-account-order {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
 .sv-account-head .grow {
   display: flex;
   flex-direction: column;

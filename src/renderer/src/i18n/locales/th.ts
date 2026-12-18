@@ -7248,6 +7248,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "ขีดจำกัด CPU ใช้ได้บน Windows เท่านั้น เซิร์ฟเวอร์นี้ทำงานโดยไม่มีขีดจำกัด",
   "servers.account.inUse": "ใช้อยู่",
   "servers.account.switch": "สลับไปบัญชีนี้",
+  "servers.account.up": "เลื่อน {name} ขึ้น",
+  "servers.account.down": "เลื่อน {name} ลง",
   "servers.account.none": "ไม่ได้ผูกกับบัญชีใด",
   "servers.account.noneHint": "สร้างก่อนที่เซิร์ฟเวอร์จะจำบัญชีไว้ หรือสร้างด้วยบัญชีที่ออกจากระบบแล้ว คลิกขวาที่เซิร์ฟเวอร์เพื่อย้ายไปบัญชีหนึ่ง",
   "servers.account.pcEmpty": "ไม่มีเซิร์ฟเวอร์ในพีซีนี้ที่ใช้บัญชีนี้",

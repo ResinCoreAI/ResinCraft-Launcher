@@ -22,6 +22,8 @@ import {
   ImagePlus,
   Info,
   Loader2,
+  ChevronDown,
+  ChevronUp,
   Monitor,
   MoreHorizontal,
   Play,
@@ -452,7 +454,19 @@ function ServerList({
   // Every signed-in account's servers and reserved names, each under its account (this PC only).
   const local = !pc && !isConsole
   const { names, load: loadNames } = useNames()
-  const groups = useMemo(() => accountGroups(names?.available ? names : undefined, servers ?? [], activeAccount?.uuid), [names, servers, activeAccount?.uuid])
+  const [order, setOrder] = useState(readOrder)
+  const groups = useMemo(() => accountGroups(names?.available ? names : undefined, servers ?? [], activeAccount?.uuid, order), [names, servers, activeAccount?.uuid, order])
+  /** Moves an account's block one place up (-1) or down (1); the order is kept on this PC. */
+  const moveAccount = (account: string, by: -1 | 1) => {
+    const list = groups.filter((g) => g.account).map((g) => g.account)
+    const i = list.findIndex((a) => sameAccount(a, account))
+    const j = i + by
+    if (i < 0 || j < 0 || j >= list.length) return
+    ;[list[i], list[j]] = [list[j], list[i]]
+    localStorage.setItem(ORDER_KEY, JSON.stringify(list))
+    setOrder(list)
+  }
+  const sortable = groups.filter((g) => g.account).length > 1
   const grouped = local && !!names?.available
   const nameAccounts = names?.accounts ?? []
   const changed = async () => {
@@ -563,7 +577,7 @@ function ServerList({
         <>
           {/* FreeMcHosting is the active account's: when that isn't an account with relay names, it stands on its own. */}
           {fmchOn && filter !== 'pc' && !groups.some((g) => g.active) && <FmchGroup onCreate={() => onCreate('fmch')} />}
-          {groups.map((g) => {
+          {groups.map((g, i) => {
             const view = signedIn.find((a) => sameAccount(a.uuid, g.account))
             return (
               <section key={g.account || 'none'} className={`sv-account${g.active ? ' active' : ''}`}>
@@ -578,6 +592,22 @@ function ServerList({
                     <button className="btn sm" onClick={() => void switchAccount(view.id)}>
                       {t('servers.account.switch')}
                     </button>
+                  )}
+                  {sortable && g.account && (
+                    <div className="sv-account-order">
+                      <button className="btn sm icon ghost" aria-label={t('servers.account.up', { name: g.name })} title={t('servers.account.up', { name: g.name })} disabled={i === 0} onClick={() => moveAccount(g.account, -1)}>
+                        <ChevronUp />
+                      </button>
+                      <button
+                        className="btn sm icon ghost"
+                        aria-label={t('servers.account.down', { name: g.name })}
+                        title={t('servers.account.down', { name: g.name })}
+                        disabled={!groups[i + 1]?.account}
+                        onClick={() => moveAccount(g.account, 1)}
+                      >
+                        <ChevronDown />
+                      </button>
+                    </div>
                   )}
                 </div>
                 {filter !== 'fmch' && (
@@ -704,7 +734,18 @@ interface AccountGroup {
 
 /** The Servers page by account: each signed-in account's servers on this PC and reserved names, the account in use
  * first, then servers not tied to one of them. */
-function accountGroups(names: { accounts: RelayNameAccount[]; names: RelayNameEntry[] } | undefined, servers: ServerInfo[], active?: string): AccountGroup[] {
+/** The order the player put the account blocks in (account UUIDs), kept on this PC. */
+const ORDER_KEY = 'resin.servers.accountOrder'
+function readOrder(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(ORDER_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function accountGroups(names: { accounts: RelayNameAccount[]; names: RelayNameEntry[] } | undefined, servers: ServerInfo[], active?: string, order: string[] = []): AccountGroup[] {
   if (!names) return []
   const out: AccountGroup[] = []
   const add = (account: string, name: string) => {
@@ -720,7 +761,12 @@ function accountGroups(names: { accounts: RelayNameAccount[]; names: RelayNameEn
     if (g) g.servers.push(s)
     else none.push(s)
   }
-  out.sort((a, b) => Number(b.active) - Number(a.active))
+  // The player's own order; accounts it doesn't have yet come after, the one in use first among them.
+  const at = (g: AccountGroup) => {
+    const i = order.findIndex((o) => sameAccount(o, g.account))
+    return i < 0 ? order.length + (g.active ? 0 : 1) : i
+  }
+  out.sort((a, b) => at(a) - at(b))
   if (none.length) out.push({ account: '', name: '', active: false, servers: none, names: [] })
   return out
 }

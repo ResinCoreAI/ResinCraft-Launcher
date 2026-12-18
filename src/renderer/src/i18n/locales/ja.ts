@@ -7092,6 +7092,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "CPU 上限は Windows でのみ有効です。このサーバーは上限なしで動いています。",
   "servers.account.inUse": "使用中",
   "servers.account.switch": "切り替える",
+  "servers.account.up": "{name} を上へ",
+  "servers.account.down": "{name} を下へ",
   "servers.account.none": "アカウントに紐付いていません",
   "servers.account.noneHint": "サーバーがアカウントを記録する前に作られたか、サインアウトしたアカウントで作られました。右クリックでアカウントに移動できます。",
   "servers.account.pcEmpty": "このアカウントを使うサーバーはこのPCにありません。",

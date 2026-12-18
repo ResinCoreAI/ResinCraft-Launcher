@@ -7125,6 +7125,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "Das CPU-Limit funktioniert nur unter Windows. Dieser Server läuft ohne.",
   "servers.account.inUse": "Aktiv",
   "servers.account.switch": "Wechseln",
+  "servers.account.up": "{name} nach oben",
+  "servers.account.down": "{name} nach unten",
   "servers.account.none": "Keinem Konto zugeordnet",
   "servers.account.noneHint": "Erstellt, bevor Server ihr Konto speicherten, oder mit einem abgemeldeten Konto. Rechtsklick, um einen einem Konto zuzuordnen.",
   "servers.account.pcEmpty": "Kein Server auf diesem PC nutzt dieses Konto.",

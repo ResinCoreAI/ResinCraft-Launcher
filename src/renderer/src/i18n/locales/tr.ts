@@ -7106,6 +7106,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "CPU sınırı yalnızca Windows’ta çalışır. Bu sunucu sınırsız çalışıyor.",
   "servers.account.inUse": "Kullanımda",
   "servers.account.switch": "Buna geç",
+  "servers.account.up": "{name} yukarı taşı",
+  "servers.account.down": "{name} aşağı taşı",
   "servers.account.none": "Bir hesaba bağlı değil",
   "servers.account.noneHint": "Sunucular hesaplarını kaydetmeden önce ya da çıkış yapmış bir hesapla oluşturuldu. Bir hesaba taşımak için sağ tıkla.",
   "servers.account.pcEmpty": "Bu PC'de bu hesabı kullanan sunucu yok.",

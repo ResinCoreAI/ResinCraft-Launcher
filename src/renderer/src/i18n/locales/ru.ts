@@ -7155,6 +7155,8 @@ const dict: Dict = {
   "servers.usage.cpuNotHere": "Лимит ЦП работает только в Windows. Этот сервер работает без него.",
   "servers.account.inUse": "Используется",
   "servers.account.switch": "Переключиться",
+  "servers.account.up": "Переместить {name} вверх",
+  "servers.account.down": "Переместить {name} вниз",
   "servers.account.none": "Без аккаунта",
   "servers.account.noneHint": "Создан до того, как серверы стали запоминать аккаунт, или с аккаунтом, из которого вышли. Нажмите правой кнопкой, чтобы перенести его на аккаунт.",
   "servers.account.pcEmpty": "На этом ПК нет серверов с этим аккаунтом.",
