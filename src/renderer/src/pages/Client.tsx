@@ -2,8 +2,10 @@
 // switch at the top puts Resin HUD and Resin Tweaks into every Fabric, Quilt, Forge and NeoForge game when it starts
 // (an instance can opt out in its Settings). Below it:
 // - Modules: a card per HUD element and tweak, each with its switch and a drawer of its settings (client/modules.ts).
-// - HUD layout: the game's screen at 16:9, where elements are dragged into place and snap to Resin HUD's nine anchors,
-//   with each one's size, background and label, and the HUD's colours.
+// - HUD layout: the game's screen at 16:9 as the game draws it (client/hudPreview.ts: a pixel-art field, the vanilla
+//   hotbar, hearts, hunger, XP bar and crosshair, and each element laid out as Resin HUD lays it out, in a pixel
+//   font), where elements are dragged into place and snap to Resin HUD's nine anchors, resized by their corner, with
+//   each one's size, background and label, and the HUD's colours.
 // Changes are saved for every game and reach games already running within a second; what the player changes in game
 // (Right Shift in Resin HUD) comes back here when the game closes.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
@@ -14,6 +16,7 @@ import { t, type Key } from '../i18n'
 import { useStore } from '../store'
 import { Segmented, Switch } from '../components/ui'
 import { ANCHORS, ANCHOR_AT, HUD_ELEMENTS, HUD_GLOBAL, MAX_SCALE, MIN_SCALE, TWEAKS, el, valueOf, type Anchor, type HudElement, type Opt, type TweakCategory } from '../client/modules'
+import { Px, SH, SW, argb, element, scene, vanillaHud, type Drawn, type HudLook } from '../client/hudPreview'
 import '../client.css'
 
 type Part = 'hud' | 'tweaks'
@@ -128,6 +131,7 @@ interface Card {
   enabledKey?: string
   enabledDef?: boolean
   options: Opt[]
+  note?: Key
 }
 
 const CARDS: Card[] = [
@@ -140,10 +144,11 @@ const CARDS: Card[] = [
       cat: 'hud',
       enabledKey: el(e.id, 'enabled'),
       enabledDef: e.on,
-      options: [...e.options.map((o) => ({ ...o, key: el(e.id, o.key) })), { key: el(e.id, 'background'), label: 'client.opt.background', kind: 'bool', def: true }]
+      options: [...e.options.map((o) => ({ ...o, key: el(e.id, o.key) })), { key: el(e.id, 'background'), label: 'client.opt.background', kind: 'bool', def: true }],
+      note: e.note
     })
   ),
-  ...TWEAKS.map((w): Card => ({ id: w.id, part: 'tweaks', name: w.name, desc: w.desc, cat: w.category, enabledKey: w.enabledKey, enabledDef: w.enabledDef, options: w.options }))
+  ...TWEAKS.map((w): Card => ({ id: w.id, part: 'tweaks', name: w.name, desc: w.desc, cat: w.category, enabledKey: w.enabledKey, enabledDef: w.enabledDef, options: w.options, note: w.note }))
 ]
 
 function Modules({ p, change, onLayout }: { p: ClientProfile; change: (part: Part, v: Patch) => void; onLayout: () => void }) {
@@ -185,6 +190,7 @@ function Modules({ p, change, onLayout }: { p: ClientProfile; change: (part: Par
                 {c.enabledKey && <Switch on={on} onChange={(v) => set(c.enabledKey!, v)} label={t(c.name)} />}
               </div>
               <p className="client-card-desc">{t(c.desc)}</p>
+              {c.note && <p className="client-card-note">{t(c.note)}</p>}
               <div className="client-card-foot">
                 {c.options.length > 0 && (
                   <button className="btn sm ghost" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? undefined : `${c.part}:${c.id}`)}>
@@ -289,15 +295,10 @@ function OptRow({ opt, value, onChange }: { opt: Opt; value: ClientValue | undef
 
 // ---------- HUD layout ----------
 
-/** The screen the preview stands for, in GUI pixels: 1920 × 1080 at GUI scale 4. */
-const SW = 480
-const SH = 270
-
-/** "#AARRGGBB" (or "#RRGGBB") as a CSS colour. */
-function css(argb: string): string {
-  const h = argb.replace('#', '')
-  const [a, rgb] = h.length === 8 ? [parseInt(h.slice(0, 2), 16) / 255, h.slice(2)] : [1, h]
-  return `rgba(${parseInt(rgb.slice(0, 2), 16)}, ${parseInt(rgb.slice(2, 4), 16)}, ${parseInt(rgb.slice(4, 6), 16)}, ${a.toFixed(3)})`
+/** The HUD's colours and shadow as the preview draws them. */
+function hudLook(hud: Record<string, ClientValue>): HudLook {
+  const g = <T extends ClientValue>(key: keyof typeof HUD_GLOBAL) => valueOf(hud, key, HUD_GLOBAL[key] as T)
+  return { textColor: argb(g<string>('textColor')), labelColor: argb(g<string>('labelColor')), backgroundColor: argb(g<string>('backgroundColor')), textShadow: g<boolean>('textShadow') }
 }
 
 interface Placed {
@@ -308,25 +309,29 @@ interface Placed {
   y: number
   scale: number
   background: boolean
-  label: boolean
+  /** The element as the game draws it, unscaled; null when it would show nothing. */
+  art: Drawn | null
   /** Where it is drawn: left, top, width, height in GUI pixels (kept on screen, as Resin HUD does). */
   rect: [number, number, number, number]
 }
 
-function place(hud: Record<string, ClientValue>, e: HudElement): Placed {
+function place(hud: Record<string, ClientValue>, e: HudElement, look: HudLook): Placed {
   const anchor = valueOf(hud, el(e.id, 'anchor'), e.anchor as string) as Anchor
   const a = ANCHOR_AT[anchor] ? anchor : e.anchor
   const x = valueOf(hud, el(e.id, 'x'), e.x)
   const y = valueOf(hud, el(e.id, 'y'), e.y)
   const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, valueOf(hud, el(e.id, 'scale'), 1)))
-  const label = e.text && valueOf(hud, el(e.id, 'showLabel'), true)
+  const background = valueOf(hud, el(e.id, 'background'), true)
+  const opts: Record<string, boolean | number | string> = {}
+  for (const o of e.options) opts[o.key] = valueOf(hud, el(e.id, o.key), o.def)
   const [fx, fy] = ANCHOR_AT[a]
-  // A text element without its label is narrower.
-  const w = (e.text && !label ? Math.round(e.size[0] * 0.62) : e.size[0]) * scale
-  const h = e.size[1] * scale
-  const left = Math.max(0, Math.min(SW - w, fx * (SW - w) + x))
-  const top = Math.max(0, Math.min(SH - h, fy * (SH - h) + y))
-  return { e, on: valueOf(hud, el(e.id, 'enabled'), e.on), anchor: a, x, y, scale, background: valueOf(hud, el(e.id, 'background'), true), label, rect: [left, top, w, h] }
+  const art = element({ id: e.id, opts, background, right: fx === 1 }, look)
+  const w = (art?.w ?? 40) * scale
+  const h = (art?.h ?? 14) * scale
+  // Resin HUD's Hud.place: from the anchor, then kept on screen, on whole pixels.
+  const left = Math.round(Math.max(0, Math.min(SW - w, fx * (SW - w) + x)))
+  const top = Math.round(Math.max(0, Math.min(SH - h, fy * (SH - h) + y)))
+  return { e, on: valueOf(hud, el(e.id, 'enabled'), e.on), anchor: a, x, y, scale, background, art, rect: [left, top, w, h] }
 }
 
 /** Where a dropped element belongs: the anchor of the third of the screen its middle is in, and the offset from it. */
@@ -339,13 +344,35 @@ function settle(left: number, top: number, w: number, h: number): { anchor: Anch
   return { anchor, x: round(left - fx * (SW - w)), y: round(top - fy * (SH - h)) }
 }
 
+/** A canvas drawn in GUI pixels: `paint` gets a Px with `k` CSS pixels per GUI pixel (sharp at any screen scale). */
+function PixelCanvas({ width, height, k, paint, className }: { width: number; height: number; k: number; paint: (p: Px) => void; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
+  const cw = Math.max(1, Math.round(width * k * dpr))
+  const ch = Math.max(1, Math.round(height * k * dpr))
+  useEffect(() => {
+    const c = ref.current
+    const ctx = c?.getContext('2d')
+    if (!c || !ctx) return
+    ctx.clearRect(0, 0, c.width, c.height)
+    ctx.imageSmoothingEnabled = false
+    paint(new Px(ctx, k * dpr))
+  })
+  return <canvas ref={ref} className={className} width={cw} height={ch} style={{ width: cw / dpr, height: ch / dpr }} aria-hidden />
+}
+
+/** The world behind the HUD, made once. */
+let world: HTMLCanvasElement | undefined
+
 function Layout({ p, change }: { p: ClientProfile; change: (part: Part, v: Patch) => void }) {
   const hud = p.hud
   const stage = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
   const [selected, setSelected] = useState<string>()
   const [drag, setDrag] = useState<{ id: string; left: number; top: number }>()
-  const start = useRef<{ px: number; py: number; left: number; top: number } | undefined>(undefined)
+  const [resize, setResize] = useState<{ id: string; scale: number }>()
+  const start = useRef<{ px: number; py: number; left: number; top: number; w: number; scale: number } | undefined>(undefined)
+  const [, setTick] = useState(0)
   useEffect(() => {
     const box = stage.current
     if (!box) return
@@ -355,19 +382,22 @@ function Layout({ p, change }: { p: ClientProfile; change: (part: Part, v: Patch
     return () => ro.disconnect()
   }, [])
   const k = width / SW
-  const placed = useMemo(() => HUD_ELEMENTS.map((e) => place(hud, e)), [hud])
+  const look = useMemo(() => hudLook(hud), [hud])
+  const placed = useMemo(() => HUD_ELEMENTS.map((e) => place(hud, e, look)), [hud, look])
   const sel = placed.find((x) => x.e.id === selected)
-  const g = <T extends ClientValue>(key: keyof typeof HUD_GLOBAL) => valueOf(hud, key, HUD_GLOBAL[key] as T)
-  const textColor = css(g<string>('textColor'))
-  const labelColor = css(g<string>('labelColor'))
-  const bg = css(g<string>('backgroundColor'))
-  const shadow = g<boolean>('textShadow')
+  // The clock shows the real time: drawn again every second while it's on.
+  const clockOn = placed.some((pl) => pl.e.id === 'clock' && pl.on)
+  useEffect(() => {
+    if (!clockOn) return
+    const id = window.setInterval(() => setTick((n) => n + 1), 1000)
+    return () => window.clearInterval(id)
+  }, [clockOn])
 
   const down = (ev: ReactPointerEvent, pl: Placed) => {
     ev.preventDefault()
     setSelected(pl.e.id)
     ;(ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId)
-    start.current = { px: ev.clientX, py: ev.clientY, left: pl.rect[0], top: pl.rect[1] }
+    start.current = { px: ev.clientX, py: ev.clientY, left: pl.rect[0], top: pl.rect[1], w: pl.rect[2], scale: pl.scale }
     setDrag({ id: pl.e.id, left: pl.rect[0], top: pl.rect[1] })
   }
   const move = (ev: ReactPointerEvent, pl: Placed) => {
@@ -385,6 +415,26 @@ function Layout({ p, change }: { p: ClientProfile; change: (part: Part, v: Patch
     start.current = undefined
     setDrag(undefined)
   }
+  // The corner handle: dragging it sizes the element, in Resin HUD's steps of 0.05.
+  const resizeDown = (ev: ReactPointerEvent, pl: Placed) => {
+    ev.preventDefault()
+    ev.stopPropagation()
+    ;(ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId)
+    start.current = { px: ev.clientX, py: ev.clientY, left: pl.rect[0], top: pl.rect[1], w: pl.rect[2], scale: pl.scale }
+    setResize({ id: pl.e.id, scale: pl.scale })
+  }
+  const resizeMove = (ev: ReactPointerEvent, pl: Placed) => {
+    const s = start.current
+    if (!s || resize?.id !== pl.e.id) return
+    const grow = (s.w + (ev.clientX - s.px) / k) / s.w
+    const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(s.scale * grow * 20) / 20))
+    setResize({ id: pl.e.id, scale })
+  }
+  const resizeUp = (pl: Placed) => {
+    if (resize?.id === pl.e.id && resize.scale !== pl.scale) change('hud', { [el(pl.e.id, 'scale')]: resize.scale })
+    start.current = undefined
+    setResize(undefined)
+  }
   // Arrow keys move the chosen element a pixel (Shift: ten), as in Resin HUD's own editor.
   const key = (ev: KeyboardEvent) => {
     if (!sel) return
@@ -394,28 +444,34 @@ function Layout({ p, change }: { p: ClientProfile; change: (part: Part, v: Patch
     ev.preventDefault()
     change('hud', { [el(sel.e.id, 'x')]: sel.x + d[0], [el(sel.e.id, 'y')]: sel.y + d[1] })
   }
+  const paintStage = useCallback((px: Px) => {
+    world ??= scene()
+    px.ctx.drawImage(world, 0, 0, px.ctx.canvas.width, px.ctx.canvas.height)
+    vanillaHud(px)
+  }, [])
+  const hudOn = valueOf(hud, 'enabled', true)
 
   return (
     <div className="client-layout">
       <div className="client-stage-wrap">
-        <div ref={stage} className="client-stage" tabIndex={0} onKeyDown={key} onPointerDown={(ev) => ev.target === ev.currentTarget && setSelected(undefined)} aria-label={t('client.layout.stage')}>
+        <div ref={stage} className={`client-stage ${hudOn ? '' : 'hud-off'}`} tabIndex={0} onKeyDown={key} onPointerDown={(ev) => ev.target === ev.currentTarget && setSelected(undefined)} aria-label={t('client.layout.stage')}>
+          <PixelCanvas className="client-world" width={SW} height={SH} k={k} paint={paintStage} />
           <div className="client-guides" aria-hidden>
             <span style={{ left: '33.333%' }} />
             <span style={{ left: '66.666%' }} />
             <span className="h" style={{ top: '33.333%' }} />
             <span className="h" style={{ top: '66.666%' }} />
           </div>
-          <div className="client-crosshair" aria-hidden />
-          <div className="client-hotbar" aria-hidden style={{ width: 182 * k, height: 22 * k }}>
-            {Array.from({ length: 9 }, (_, i) => (
-              <span key={i} className={i === 0 ? 'on' : ''} />
-            ))}
-          </div>
           {placed
-            .filter((pl) => pl.on)
+            .filter((pl) => pl.on && pl.art)
             .map((pl) => {
               const d = drag?.id === pl.e.id ? drag : undefined
-              const [left, top, w, h] = pl.rect
+              const r = resize?.id === pl.e.id ? resize.scale : undefined
+              const scale = r ?? pl.scale
+              const art = pl.art!
+              const [left, top] = pl.rect
+              const w = art.w * scale
+              const h = art.h * scale
               const style: CSSProperties = { left: (d?.left ?? left) * k, top: (d?.top ?? top) * k, width: w * k, height: h * k }
               return (
                 <div
@@ -428,12 +484,17 @@ function Layout({ p, change }: { p: ClientProfile; change: (part: Part, v: Patch
                   onPointerCancel={() => up(pl)}
                   title={t(pl.e.name)}
                 >
-                  <div
-                    className={`client-el-in ${shadow ? 'shadow' : ''}`}
-                    style={{ width: w / pl.scale, height: h / pl.scale, transform: `scale(${k * pl.scale})`, color: textColor, background: pl.background ? bg : 'transparent' }}
-                  >
-                    <ElementArt pl={pl} labelColor={labelColor} />
-                  </div>
+                  <PixelCanvas width={art.w} height={art.h} k={k * scale} paint={(px) => art.draw(px)} />
+                  {selected === pl.e.id && (
+                    <span
+                      className="client-el-resize"
+                      title={t('client.layout.resize')}
+                      onPointerDown={(ev) => resizeDown(ev, pl)}
+                      onPointerMove={(ev) => resizeMove(ev, pl)}
+                      onPointerUp={() => resizeUp(pl)}
+                      onPointerCancel={() => resizeUp(pl)}
+                    />
+                  )}
                 </div>
               )
             })}
@@ -448,42 +509,6 @@ function Layout({ p, change }: { p: ClientProfile; change: (part: Part, v: Patch
         <p className="hint">{t('client.layout.hint')}</p>
       </div>
       <aside className="client-side card">{sel ? <ElementPanel pl={sel} hud={hud} change={change} onClose={() => setSelected(undefined)} /> : <HudPanel hud={hud} change={change} />}</aside>
-    </div>
-  )
-}
-
-/** What an element looks like in the preview (close to the game's, not exact). */
-function ElementArt({ pl, labelColor }: { pl: Placed; labelColor: string }) {
-  if (pl.e.id === 'keystrokes') {
-    const key = (s: string, wide = false) => <span className={`client-key ${wide ? 'wide' : ''}`}>{s}</span>
-    return (
-      <div className="client-keys">
-        <div>{key('W')}</div>
-        <div>
-          {key('A')}
-          {key('S')}
-          {key('D')}
-        </div>
-        <div className="mouse">
-          {key('LMB 9')}
-          {key('RMB 2')}
-        </div>
-        <div>{key('', true)}</div>
-      </div>
-    )
-  }
-  return (
-    <div className={`client-lines ${pl.e.id === 'armor' ? 'armor' : ''}`}>
-      {pl.e.sample.map((line, i) => {
-        const [label, value] = line.split('|')
-        return (
-          <div key={i}>
-            {pl.e.id === 'armor' && <span className="client-item" />}
-            {pl.label && label && <span style={{ color: labelColor }}>{label} </span>}
-            <span>{value}</span>
-          </div>
-        )
-      })}
     </div>
   )
 }

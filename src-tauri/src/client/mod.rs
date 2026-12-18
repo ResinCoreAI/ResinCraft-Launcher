@@ -1,10 +1,11 @@
 //! ResinCraft Client (the Client page, src/renderer/src/pages/Client.tsx): our own client mods, Resin HUD
 //! (`gh:ResinCoreAI/ResinHUD`) and Resin Tweaks (`gh:ResinCoreAI/ResinTweaks`), set up once for every game.
 //!
-//! - While the client is on, every Fabric, Quilt, Forge and NeoForge instance gets both mods before its game starts
-//!   (where they have a file for its Minecraft and loader, from GitHub releases or the account's Dev build, as
-//!   content/cosmetics.rs does), unless the instance's switch (`resinClient`) is off. Mods the client added are taken
-//!   out again when it's turned off; ones the player added themselves stay.
+//! - The client is off until the player turns it on (the Client page's switch). While it's on, every Fabric, Quilt,
+//!   Forge and NeoForge instance gets both mods before its game starts (where they have a file for its Minecraft and
+//!   loader, from GitHub releases or the account's Dev build, as content/cosmetics.rs does), unless the instance's
+//!   switch (`resinClient`) is off. Mods the client added are taken out again when it's turned off; ones the player
+//!   added themselves stay.
 //! - One profile for all games (client.json in the data folder): values by dotted path, as the mods' own config files
 //!   name them (`elements.fps.x`, `zoom.level`). At launch, and at once for games already running (the mods read their
 //!   file again within a second), the profile is written into `config/resinhud.json` and `config/resintweaks.json` in
@@ -47,7 +48,8 @@ enum Part {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
-    #[serde(default = "on")]
+    /// The Client page's switch. Off until the player turns it on (a profile without it, or no profile, is off).
+    #[serde(default)]
     pub enabled: bool,
     #[serde(default)]
     pub hud: BTreeMap<String, Value>,
@@ -58,13 +60,9 @@ pub struct Profile {
     pub added: BTreeMap<String, Vec<String>>,
 }
 
-fn on() -> bool {
-    true
-}
-
 impl Default for Profile {
     fn default() -> Self {
-        Profile { enabled: true, hud: BTreeMap::new(), tweaks: BTreeMap::new(), added: BTreeMap::new() }
+        Profile { enabled: false, hud: BTreeMap::new(), tweaks: BTreeMap::new(), added: BTreeMap::new() }
     }
 }
 
@@ -101,7 +99,8 @@ pub fn supported(inst: &Instance) -> bool {
     matches!(inst.loader, LoaderType::Fabric | LoaderType::Quilt | LoaderType::Forge | LoaderType::Neoforge)
 }
 
-/// Whether this instance gets the client: the client is on, and the instance's switch isn't off.
+/// Whether this instance gets the client: the client is on, and the instance's switch isn't off. The instance's switch
+/// (None until set) only matters once the client is on, so nothing is added while the Client page's switch is off.
 pub fn wanted(inst: &Instance, p: &Profile) -> bool {
     p.enabled && inst.resin_client.unwrap_or(true) && supported(inst)
 }
@@ -291,22 +290,35 @@ mod tests {
     }
 
     #[test]
-    fn on_for_modded_games_unless_switched_off() {
+    fn off_until_turned_on() {
         let p = Profile::default();
+        assert!(!p.enabled);
+        for switch in [None, Some(true), Some(false)] {
+            assert!(!wanted(&inst(LoaderType::Fabric, switch), &p), "nothing is added while the client is off");
+        }
+    }
+
+    #[test]
+    fn on_for_modded_games_unless_switched_off() {
+        let p = Profile { enabled: true, ..Profile::default() };
         assert!(wanted(&inst(LoaderType::Fabric, None), &p));
         assert!(wanted(&inst(LoaderType::Neoforge, Some(true)), &p));
         assert!(!wanted(&inst(LoaderType::Fabric, Some(false)), &p), "the instance's switch");
         assert!(!wanted(&inst(LoaderType::Vanilla, None), &p));
-        let off = Profile { enabled: false, ..Profile::default() };
-        assert!(!wanted(&inst(LoaderType::Fabric, None), &off), "the client's switch");
     }
 
     #[test]
-    fn an_old_or_empty_profile_reads_as_on() {
+    fn a_profile_without_a_choice_reads_as_off() {
         let p: Profile = serde_json::from_value(json!({})).unwrap();
-        assert!(p.enabled && p.hud.is_empty());
+        assert!(!p.enabled && p.hud.is_empty());
         let p: Profile = serde_json::from_value(json!({ "hud": { "elements.fps.x": 4 } })).unwrap();
+        assert!(!p.enabled);
         assert_eq!(p.hud["elements.fps.x"], json!(4));
+        // A player who turned it on keeps it on.
+        let p: Profile = serde_json::from_value(json!({ "enabled": true })).unwrap();
+        assert!(p.enabled);
+        let back: Profile = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+        assert!(back.enabled);
     }
 
     #[tokio::test]
