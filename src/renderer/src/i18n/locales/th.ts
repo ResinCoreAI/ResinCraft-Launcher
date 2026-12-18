@@ -6177,6 +6177,8 @@ const dict: Dict = {
   "voice.yourScreen": "หน้าจอของคุณ",
   "voice.screenOf": "หน้าจอของ {name}",
   "voice.fullScreen": "เต็มหน้าจอ",
+  "voice.focusOn": "ดู {name} แบบขยาย",
+  "voice.unfocus": "กลับไปดูทุกคน",
   "voice.openChat": "เปิดแชท",
   "voice.allowSound": "เล่นเสียง",
   "voice.mic": "ไมโครโฟน",

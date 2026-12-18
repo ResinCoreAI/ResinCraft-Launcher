@@ -175,7 +175,7 @@
   font-size: 12px;
   color: var(--text-dim);
 }
-.call-person > .ellipsis {
+.call-person .ellipsis {
   max-width: 100%;
 }
 .call-face {
@@ -193,7 +193,7 @@
     0 0 0 2px var(--bg-sidebar),
     0 0 0 4px var(--play);
 }
-.call-person.speaking > .ellipsis {
+.call-person.speaking .ellipsis {
   color: var(--text);
 }
 .call-stage.with-screens .call-face :is(img, canvas, .chat-head, .chat-avatar-img) {
@@ -724,3 +724,109 @@
 .picker-quality svg { width: 14px; height: 14px; }
 .picker-gear.on { background: var(--surface-2); color: var(--accent); }
 @media (max-width: 640px) { .picker-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* A person's tile is a button: a click shows them big (Spotlight), a double click full screen. */
+.call-person-btn {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+}
+.call-person-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.call-person.focus .call-person-btn {
+  cursor: zoom-out;
+}
+.call-person.focus > .call-person-btn > .ellipsis {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* One person big: their camera, else their picture on a dark stage, with Full screen. */
+.call-spot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 220px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #0b0b0e;
+}
+.call-spot-face {
+  position: relative;
+  display: grid;
+  border-radius: 50%;
+  cursor: zoom-out;
+  box-shadow: 0 0 0 3px transparent;
+  transition: box-shadow 0.12s var(--ease);
+}
+.call-spot-face :is(img, canvas, .chat-head, .chat-avatar-img) {
+  border-radius: 50%;
+}
+.call-spot.speaking .call-spot-face {
+  box-shadow:
+    0 0 0 3px #0b0b0e,
+    0 0 0 6px var(--play);
+}
+.call-spot.cam {
+  place-items: stretch;
+}
+.call-spot.cam .call-spot-face {
+  border-radius: 0;
+  box-shadow: none;
+}
+.call-spot.cam video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+  background: #000;
+}
+.call-spot.cam video.mirror {
+  transform: scaleX(-1);
+}
+.call-spot.cam.speaking {
+  box-shadow: inset 0 0 0 3px var(--play);
+}
+.call-spot .call-badge {
+  right: 2px;
+  bottom: 2px;
+}
+.call-spot figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+.call-spot:hover .call-screen-full,
+.call-spot .call-screen-full:focus-visible {
+  opacity: 1;
+}
+/* Full screen: the whole screen is the stage. */
+.call-spot:fullscreen {
+  border-radius: 0;
+}
+.call-spot:fullscreen .call-spot-face :is(img, canvas, .chat-head, .chat-avatar-img) {
+  width: 30vh !important;
+  height: 30vh !important;
+}
+.call-spot.cam:fullscreen video {
+  max-height: none;
+}

@@ -607,8 +607,11 @@ export async function toggleShare(opts?: ShareOptions): Promise<void> {
       on,
       on
         ? {
-            audio: o.audio,
+            // The PC's sound without the launcher's own (the call's voices), or the others would hear themselves.
+            audio: o.audio ? { restrictOwnAudio: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
             systemAudio: o.audio ? 'include' : 'exclude',
+            selfBrowserSurface: 'exclude',
+            suppressLocalAudioPlayback: false,
             video: { displaySurface: o.surface },
             resolution: { width: Math.round((o.height * 16) / 9), height: o.height, frameRate: o.fps },
             contentHint: o.fps >= 60 ? 'motion' : 'detail'

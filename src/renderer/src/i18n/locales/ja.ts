@@ -6184,6 +6184,8 @@ const dict: Dict = {
   "voice.yourScreen": "あなたの画面",
   "voice.screenOf": "{name} の画面",
   "voice.fullScreen": "フルスクリーン",
+  "voice.focusOn": "{name} を大きく表示",
+  "voice.unfocus": "全員の表示に戻る",
   "voice.openChat": "チャットを開く",
   "voice.allowSound": "音声を再生",
   "voice.mic": "マイク",

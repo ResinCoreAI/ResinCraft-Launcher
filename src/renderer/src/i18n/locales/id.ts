@@ -6188,6 +6188,8 @@ const dict: Dict = {
   "voice.yourScreen": "Layarmu",
   "voice.screenOf": "Layar {name}",
   "voice.fullScreen": "Layar penuh",
+  "voice.focusOn": "Tampilkan {name} besar",
+  "voice.unfocus": "Kembali ke semua",
   "voice.openChat": "Buka obrolan",
   "voice.allowSound": "Putar suara",
   "voice.mic": "Mikrofon",

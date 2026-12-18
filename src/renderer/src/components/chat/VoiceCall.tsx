@@ -131,15 +131,61 @@ function Camera({ uuid, ver, me }: { uuid: string; ver: number; me: boolean }) {
   return <video ref={el} className={me ? 'mirror' : ''} autoPlay playsInline muted />
 }
 
-function Person({ conv, p, ver }: { conv: string; p: CallPerson; ver: number }) {
+const muteBadge = (p: CallPerson) =>
+  (!p.mic || p.deaf) && <span className="call-badge">{p.deaf ? <HeadphoneOff aria-label={t('voice.deafened')} /> : <MicOff aria-label={t('voice.muted')} />}</span>
+
+/** A tile in the people row: a click shows it big (again: back), a double click full screen. */
+function Person({ conv, p, ver, focus, onFocus, onFull }: { conv: string; p: CallPerson; ver: number; focus: boolean; onFocus: () => void; onFull: () => void }) {
+  const name = p.me ? t('voice.you') : displayName(conv, p.uuid)
   return (
-    <li className={`call-person ${p.speaking ? 'speaking' : ''} ${p.cam ? 'cam' : ''}`}>
-      <span className="call-face">
-        {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={52} />}
-        {(!p.mic || p.deaf) && <span className="call-badge">{p.deaf ? <HeadphoneOff aria-label={t('voice.deafened')} /> : <MicOff aria-label={t('voice.muted')} />}</span>}
-      </span>
-      <span className="ellipsis">{p.me ? t('voice.you') : displayName(conv, p.uuid)}</span>
+    <li className={`call-person ${p.speaking ? 'speaking' : ''} ${p.cam ? 'cam' : ''} ${focus ? 'focus' : ''}`}>
+      <button
+        type="button"
+        className="call-person-btn"
+        aria-pressed={focus}
+        title={focus ? t('voice.unfocus') : t('voice.focusOn', { name })}
+        onClick={onFocus}
+        onDoubleClick={onFull}
+      >
+        <span className="call-face">
+          {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={52} />}
+          {muteBadge(p)}
+        </span>
+        <span className="ellipsis">{name}</span>
+      </button>
     </li>
+  )
+}
+
+/** One person shown big (their camera, else their picture), with Full screen; a click goes back to everyone. */
+function Spotlight({ conv, p, ver, full, onDone, onBack }: { conv: string; p: CallPerson; ver: number; full: boolean; onDone: () => void; onBack: () => void }) {
+  const el = useRef<HTMLElement>(null)
+  const goFull = () => void el.current?.requestFullscreen().catch(() => {})
+  // A double click on a tile: full screen as soon as the big view is there.
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!full) {
+      asked.current = false
+      return
+    }
+    // Once per double click, also where effects run twice (React's strict mode).
+    if (asked.current) return
+    asked.current = true
+    goFull()
+    onDone()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full])
+  return (
+    <figure ref={el} className={`call-spot ${p.speaking ? 'speaking' : ''} ${p.cam ? 'cam' : ''}`} onClick={(e) => e.target === e.currentTarget && onBack()}>
+      <span className="call-spot-face" onClick={onBack}>
+        {p.cam ? <Camera uuid={p.uuid} ver={ver} me={p.me} /> : <ChatAvatar uuid={p.uuid} size={128} />}
+        {muteBadge(p)}
+      </span>
+      <figcaption>{p.me ? t('voice.you') : displayName(conv, p.uuid)}</figcaption>
+      <button className="call-screen-full" aria-label={t('voice.fullScreen')} title={t('voice.fullScreen')} onClick={goFull}>
+        <Maximize2 />
+      </button>
+    </figure>
   )
 }
 
@@ -148,6 +194,9 @@ export function CallStage({ conv }: { conv: string }) {
   const v = useChat()
   const c = useCall()
   const [focus, setFocus] = useState<string | null>(null)
+  // A person shown big (their uuid), and whether to go full screen once it shows.
+  const [spot, setSpot] = useState<string | null>(null)
+  const [spotFull, setSpotFull] = useState(false)
   const [settings, setSettings] = useState(false)
   useDeclined()
   if (!v.voiceOn) return null
@@ -190,9 +239,12 @@ export function CallStage({ conv }: { conv: string }) {
   }
   const screens = c.people.filter((p) => p.sharing)
   const shown = focus && screens.some((s) => s.uuid === focus) ? focus : null
+  const spotted = spot ? c.people.find((p) => p.uuid === spot) : undefined
+  const big = !!spotted || screens.length > 0
   return (
-    <section className={`call-stage ${screens.length ? 'with-screens' : ''}`} aria-label={t('voice.connected')}>
-      {screens.length > 0 && (
+    <section className={`call-stage ${big ? 'with-screens' : ''}`} aria-label={t('voice.connected')}>
+      {spotted && <Spotlight conv={conv} p={spotted} ver={c.screensV} full={spotFull} onDone={() => setSpotFull(false)} onBack={() => setSpot(null)} />}
+      {!spotted && screens.length > 0 && (
         <div className={`call-screens ${shown ? 'focused' : ''} n${Math.min(screens.length, 4)}`}>
           {screens
             .filter((s) => !shown || s.uuid === shown)
@@ -203,7 +255,18 @@ export function CallStage({ conv }: { conv: string }) {
       )}
       <ul className="call-people">
         {c.people.map((p) => (
-          <Person key={p.uuid} conv={conv} p={p} ver={c.screensV} />
+          <Person
+            key={p.uuid}
+            conv={conv}
+            p={p}
+            ver={c.screensV}
+            focus={p.uuid === spotted?.uuid}
+            onFocus={() => setSpot(p.uuid === spotted?.uuid ? null : p.uuid)}
+            onFull={() => {
+              setSpot(p.uuid)
+              setSpotFull(true)
+            }}
+          />
         ))}
       </ul>
       <div className="call-bar">

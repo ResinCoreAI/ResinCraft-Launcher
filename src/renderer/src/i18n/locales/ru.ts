@@ -6247,6 +6247,8 @@ const dict: Dict = {
   "voice.yourScreen": "Ваш экран",
   "voice.screenOf": "Экран: {name}",
   "voice.fullScreen": "Во весь экран",
+  "voice.focusOn": "Показать {name} крупно",
+  "voice.unfocus": "Вернуться ко всем",
   "voice.openChat": "Открыть чат",
   "voice.allowSound": "Воспроизвести звук",
   "voice.mic": "Микрофон",

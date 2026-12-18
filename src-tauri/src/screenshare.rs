@@ -505,8 +505,10 @@ mod win {
         if o.audio {
             // A window: its app's sound, or the whole PC's if asked. A screen: everything but the launcher (the
             // call's own voices).
+            // The launcher's own window shares the PC's sound but its own too: its app sound is the call itself, and
+            // the others would hear themselves.
             let (target, include) = match pid {
-                Some(p) if !o.system_sound => (p, true),
+                Some(p) if !o.system_sound && p != std::process::id() => (p, true),
                 _ => (std::process::id(), false),
             };
             let stop = audio_stop.clone();

@@ -29,6 +29,8 @@ export default {
   'voice.yourScreen': 'Your screen',
   'voice.screenOf': "{name}'s screen",
   'voice.fullScreen': 'Full screen',
+  'voice.focusOn': 'Show {name} big',
+  'voice.unfocus': 'Back to everyone',
   'voice.openChat': 'Open the chat',
   'voice.allowSound': 'Play sound',
   'voice.mic': 'Microphone',

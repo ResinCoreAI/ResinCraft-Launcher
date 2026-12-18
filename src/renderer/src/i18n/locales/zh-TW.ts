@@ -6175,6 +6175,8 @@ const dict: Dict = {
   "voice.yourScreen": "你的螢幕",
   "voice.screenOf": "{name} 的螢幕",
   "voice.fullScreen": "全螢幕",
+  "voice.focusOn": "放大顯示 {name}",
+  "voice.unfocus": "返回所有人",
   "voice.openChat": "開啟聊天",
   "voice.allowSound": "播放聲音",
   "voice.mic": "麥克風",

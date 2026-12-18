@@ -114,6 +114,10 @@
 }
 .chat-head-wrap {
   position: relative;
+  /* A box the size of the picture, also where it isn't a flex item (inside a button): the dot sits on its corner. */
+  display: inline-flex;
+  vertical-align: middle;
+  line-height: 0;
   flex: none;
 }
 .chat-presence {

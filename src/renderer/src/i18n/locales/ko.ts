@@ -6180,6 +6180,8 @@ const dict: Dict = {
   "voice.yourScreen": "내 화면",
   "voice.screenOf": "{name}님의 화면",
   "voice.fullScreen": "전체 화면",
+  "voice.focusOn": "{name} 크게 보기",
+  "voice.unfocus": "모두 보기로 돌아가기",
   "voice.openChat": "채팅 열기",
   "voice.allowSound": "소리 재생",
   "voice.mic": "마이크",

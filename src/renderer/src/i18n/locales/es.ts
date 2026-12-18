@@ -6231,6 +6231,8 @@ const dict: Dict = {
   "voice.yourScreen": "Tu pantalla",
   "voice.screenOf": "Pantalla de {name}",
   "voice.fullScreen": "Pantalla completa",
+  "voice.focusOn": "Ver a {name} en grande",
+  "voice.unfocus": "Volver a todos",
   "voice.openChat": "Abrir el chat",
   "voice.allowSound": "Reproducir sonido",
   "voice.mic": "Micrófono",
