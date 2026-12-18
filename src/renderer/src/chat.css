@@ -1733,3 +1733,210 @@
   gap: 8px;
   max-width: 520px;
 }
+
+/* Stickers (StickerManager.tsx, chatSticker.ts): in a message a big picture with no bubble, the picker's Stickers tab,
+   and the manager. */
+.chat-sticker {
+  display: block;
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+}
+.chat-sticker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.chat-sticker-img {
+  display: block;
+  max-width: 160px;
+  max-height: 160px;
+  object-fit: contain;
+}
+.chat-sticker .chat-img-wait {
+  display: block;
+  width: 160px;
+  height: 160px;
+  border-radius: var(--radius-sm);
+}
+.ep-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 0;
+}
+.ep-tabs button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ep-tabs button:hover {
+  color: var(--text);
+}
+.ep-tabs button.on {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.ep-tab-count {
+  margin-left: auto;
+  font-size: 11px;
+}
+.ep-stickers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding-top: 6px;
+}
+.ep-sticker {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.ep-sticker:hover,
+.ep-sticker:focus-visible {
+  background: var(--surface-2);
+}
+.ep-sticker-img,
+.ep-sticker .chat-img-wait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sk-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.sk-manager {
+  position: relative;
+  min-height: 240px;
+}
+.sk-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.sk-bar .em-search {
+  margin-bottom: 0;
+}
+.sk-count {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.sk-count.full {
+  color: var(--warning);
+}
+.sk-rules {
+  margin: 0 0 12px;
+}
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.sk-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.sk-pic,
+.sk-tile .chat-img-wait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.sk-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 6px;
+}
+.sk-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.sk-actions {
+  display: flex;
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.sk-tile:hover .sk-actions,
+.sk-tile:focus-within .sk-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .sk-actions {
+    opacity: 1;
+  }
+}
+.sk-actions .btn.danger:hover {
+  color: var(--danger);
+}
+.sk-rename {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  margin-top: 6px;
+}
+.sk-rename .input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  font-size: 12.5px;
+}
+.sk-drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-actions {
+    transition: none;
+  }
+}
+/* Admin → Chat: a reported sticker. */
+.admin-chat-sticker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: normal;
+}
+.admin-chat-sticker-img,
+.admin-chat-sticker .chat-img-wait {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}

@@ -1,8 +1,11 @@
 // Admin → Chat: friends and chat on the relay (relay chat.rs), as on the dashboard's Chat page: how big chat is,
 // reported messages (dismiss, delete, delete and mute the sender), muted players, gifts friends sent each other (take
-// one back), how long messages are kept and the gift rules, and the daily copies of chat.db.
+// one back), how long messages are kept and the gift rules, stickers (how many each player keeps, taking a reported one
+// from everyone), and the daily copies of chat.db.
 import { useEffect, useState } from 'react'
-import { Ban, Flag, Gift, MicOff, Save, ShieldCheck, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { Ban, Flag, Gift, MicOff, Save, ShieldCheck, Sticker, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import type { ChatStickerRef } from '@shared/types'
+import { FileImage } from '../chat/ChatMedia'
 import { money } from '../../storeStatus'
 import { t, type Key } from '../../i18n'
 import { ConfirmModal, Switch } from '../ui'
@@ -16,6 +19,7 @@ interface Msg {
   kind: string
   body: string
   deleted: number | null
+  data?: { sticker?: ChatStickerRef } | null
 }
 interface Report {
   id: number
@@ -31,6 +35,8 @@ interface Report {
   state: 'open' | 'handled'
   handledBy: string | null
   outcome: string | null
+  /** The reported message was a sticker: which one. */
+  sticker?: ChatStickerRef | null
 }
 interface Settings {
   enabled: boolean
@@ -43,6 +49,8 @@ interface Settings {
   dailyLimit: number
   minGift: number
   minAccountDays: number
+  /** Stickers each player keeps (0 to 500; 0: no new ones). */
+  maxStickers?: number
 }
 interface ChatAdminData {
   available: boolean
@@ -50,7 +58,7 @@ interface ChatAdminData {
   currency: string
   path: string
   settings: Settings
-  stats: { groups?: number; messages: number; today: number; online: number; friendships: number; bytes: number; freeBytes: number; oldest: number; conversations: number; players: number }
+  stats: { groups?: number; stickers?: number; stickerPlayers?: number; messages: number; today: number; online: number; friendships: number; bytes: number; freeBytes: number; oldest: number; conversations: number; players: number }
   reports: Report[]
   openReports: number
   mutes: { uuid: string; name: string; until: number; reason: string; by: string; at: number; kind?: 'mute' | 'ban' }[]
@@ -76,6 +84,7 @@ export function ChatAdmin() {
   const [muting, setMuting] = useState<{ report?: Report; kind: 'mute' | 'ban' } | null>(null)
   const [warning, setWarning] = useState<{ report?: Report } | null>(null)
   const [reversing, setReversing] = useState<ChatAdminData['gifts'][number]>()
+  const [unsticking, setUnsticking] = useState<Report>()
   useEffect(() => {
     if (data?.settings) setS(data.settings)
   }, [data?.settings])
@@ -118,6 +127,8 @@ export function ChatAdmin() {
         <Stat label={t('servers.admin.chat.online')} value={st.online} />
         <Stat label={t('servers.admin.chat.friendships')} value={st.friendships.toLocaleString()} />
         <Stat label={t('servers.admin.chat.groups')} value={(st.groups ?? 0).toLocaleString()} />
+        <Stat label={t('stickers.admin.stat')} value={(st.stickers ?? 0).toLocaleString()} />
+        <Stat label={t('stickers.admin.players')} value={(st.stickerPlayers ?? 0).toLocaleString()} />
         <Stat label={t('servers.admin.chat.size')} value={size(st.bytes)} />
         <Stat label={t('servers.admin.chat.openReports')} value={data.openReports} tone={data.openReports ? 'warn' : 'ok'} />
       </div>
@@ -137,7 +148,16 @@ export function ChatAdmin() {
                   <span>
                     {who(r.senderName, r.sender)} · <span className="chip compact warn">{t(REASON[r.reason] ?? 'chat.report.other')}</span> · {t('servers.admin.chat.reportedBy', { name: r.reporterName || shortId(r.reporter), when: ago(r.at) })}
                   </span>
-                  <span className="admin-chat-body">{r.body}</span>
+                  {r.sticker ? (
+                    <span className="admin-chat-body admin-chat-sticker">
+                      <FileImage id={r.sticker.file} alt={r.sticker.name} className="admin-chat-sticker-img" />
+                      <span>
+                        {t('stickers.admin.reported', { name: r.sticker.name })} <span className="hint mono">{r.sticker.file}</span>
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="admin-chat-body">{r.body}</span>
+                  )}
                   {r.context.length > 1 && (
                     <details>
                       <summary className="hint">{t('servers.admin.chat.before')}</summary>
@@ -147,7 +167,15 @@ export function ChatAdmin() {
                             <span className="hint">
                               {when(m.at)} · {m.sender === r.sender ? r.senderName || shortId(r.sender) : r.reporterName || shortId(r.reporter)}:
                             </span>{' '}
-                            {m.deleted ? <em className="hint">{t('chat.deleted')}</em> : m.kind === 'gift' ? <em>{t('chat.giftLine')}</em> : m.body}
+                            {m.deleted ? (
+                              <em className="hint">{t('chat.deleted')}</em>
+                            ) : m.kind === 'gift' ? (
+                              <em>{t('chat.giftLine')}</em>
+                            ) : m.data?.sticker ? (
+                              <em>{t('stickers.admin.reported', { name: m.data.sticker.name })}</em>
+                            ) : (
+                              m.body
+                            )}
                           </div>
                         ))}
                       </div>
@@ -172,6 +200,11 @@ export function ChatAdmin() {
                     <button className="btn sm danger" onClick={() => setMuting({ report: r, kind: 'ban' })}>
                       <Ban /> {t('servers.admin.chat.ban')}
                     </button>
+                    {r.sticker && (
+                      <button className="btn sm danger" onClick={() => setUnsticking(r)}>
+                        <Sticker /> {t('stickers.admin.remove')}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -315,6 +348,23 @@ export function ChatAdmin() {
                 </label>
               </div>
             </div>
+            <div className="setting stack">
+              <b>{t('stickers.admin.section')}</b>
+              <div className="field-row">
+                <label className="field">
+                  <span>{t('stickers.admin.max')}</span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={500}
+                    step={1}
+                    value={s.maxStickers ?? 500}
+                    onChange={(e) => setS({ ...s, maxStickers: Math.max(0, Math.min(500, Math.round(Number(e.target.value || 0)))) })}
+                  />
+                </label>
+              </div>
+            </div>
             <div className="setting">
               <div className="text" />
               <button className="btn sm primary" disabled={!changed} onClick={() => void act('/api/chat-admin/settings', s, 'servers.admin.chat.saved')}>
@@ -396,6 +446,18 @@ export function ChatAdmin() {
               : act('/api/chat-admin/mute', { player: v.player, kind: muting.kind, days: Number(v.days) || 7, reason: v.reason }, 'servers.admin.chat.mutedDone')
           }
           onClose={() => setMuting(null)}
+        />
+      )}
+      {unsticking?.sticker && (
+        <ConfirmModal
+          title={t('stickers.admin.removeTitle')}
+          body={t('stickers.admin.removeBody', { name: unsticking.sticker.name })}
+          confirm={t('stickers.admin.remove')}
+          onConfirm={async () => {
+            await act('/api/chat-admin/report', { id: unsticking.id, action: 'sticker' }, 'stickers.admin.removed')
+            setUnsticking(undefined)
+          }}
+          onClose={() => setUnsticking(undefined)}
         />
       )}
       {reversing && (

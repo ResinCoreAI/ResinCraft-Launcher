@@ -1,0 +1,46 @@
+// Русский. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "Стикеры",
+  "stickers.line": "Стикер: {name}",
+  "stickers.messageLabel": "Стикер {name}",
+  "stickers.send": "Отправить {name}",
+  "stickers.loading": "Загружаем ваши стикеры…",
+  "stickers.none": "Стикеров пока нет",
+  "stickers.noneHint": "Добавьте свои картинки как стикеры и отправляйте их в любом чате. Анимированные стикеры GIF, WebP и APNG двигаются.",
+  "stickers.noMatch": "Нет стикера с таким названием.",
+  "stickers.search": "Поиск по вашим стикерам",
+  "stickers.add": "Добавить стикеры",
+  "stickers.manage": "Управлять стикерами",
+  "stickers.managerTitle": "Мои стикеры",
+  "stickers.managerLead": "Ваши собственные стикеры для всех чатов. Выберите файлы, перетащите их сюда или вставьте картинку.",
+  "stickers.rules": "PNG, APNG, GIF, WebP или JPEG, не больше 512 КБ каждый. Большие неподвижные картинки уменьшаются; анимированные должны подходить как есть.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "Сколько у вас стикеров из максимума",
+  "stickers.uploading": "Добавляем… ({count})",
+  "stickers.added": "Добавлено стикеров: {count}",
+  "stickers.deleted": "{name} удалён",
+  "stickers.rename": "Переименовать",
+  "stickers.save": "Добавить в мои стикеры",
+  "stickers.saved": "{name} теперь в ваших стикерах",
+  "stickers.inYours": "Уже в ваших стикерах",
+  "stickers.full": "У вас столько стикеров, сколько можно хранить. Сначала удалите несколько.",
+  "stickers.off": "Стикеры отключены на этом ретрансляторе.",
+  "stickers.noDrive": "Этот ретранслятор пока не принимает файлы, поэтому добавить стикеры нельзя.",
+  "stickers.notPicture": "Стикером может быть только картинка.",
+  "stickers.badType": "{name}: стикер — это PNG, APNG, GIF, WebP или JPEG.",
+  "stickers.tooBig": "{name} больше 512 КБ. Анимированные стикеры здесь нельзя уменьшить.",
+  "stickers.dropHere": "Отпустите картинки, чтобы добавить их",
+  "stickers.admin.stat": "Стикеры",
+  "stickers.admin.players": "Игроки со стикерами",
+  "stickers.admin.section": "Стикеры",
+  "stickers.admin.max": "Стикеров у каждого игрока (от 0 до 500; 0: без новых стикеров)",
+  "stickers.admin.reported": "Стикер: {name}",
+  "stickers.admin.remove": "Убрать стикер",
+  "stickers.admin.removeTitle": "Убрать этот стикер у всех?",
+  "stickers.admin.removeBody": "Сообщение удаляется, а стикер {name} убирается у всех игроков, у которых он есть. Другие сообщения с ним ничего не покажут.",
+  "stickers.admin.removed": "Стикер убран"
+}
+
+export default dict

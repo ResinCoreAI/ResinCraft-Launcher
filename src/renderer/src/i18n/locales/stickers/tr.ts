@@ -1,0 +1,46 @@
+// Türkçe. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "Çıkartmalar",
+  "stickers.line": "Çıkartma: {name}",
+  "stickers.messageLabel": "Çıkartma {name}",
+  "stickers.send": "{name} gönder",
+  "stickers.loading": "Çıkartmaların yükleniyor…",
+  "stickers.none": "Henüz çıkartma yok",
+  "stickers.noneHint": "Kendi resimlerini çıkartma olarak ekle ve her sohbette gönder. Hareketli GIF, WebP ve APNG çıkartmalar hareket eder.",
+  "stickers.noMatch": "Bu adda bir çıkartma yok.",
+  "stickers.search": "Çıkartmalarında ara",
+  "stickers.add": "Çıkartma ekle",
+  "stickers.manage": "Çıkartmaları yönet",
+  "stickers.managerTitle": "Çıkartmalarım",
+  "stickers.managerLead": "Her sohbet için kendi çıkartmaların. Dosya seç, buraya bırak ya da bir resim yapıştır.",
+  "stickers.rules": "PNG, APNG, GIF, WebP veya JPEG, her biri en fazla 512 KB. Büyük sabit resimler küçültülür; hareketliler olduğu gibi sığmalı.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "Sahip olduğun çıkartmalar, tutabileceğin en fazla sayıdan",
+  "stickers.uploading": "Ekleniyor… ({count})",
+  "stickers.added": "Eklenen çıkartmalar: {count}",
+  "stickers.deleted": "{name} silindi",
+  "stickers.rename": "Yeniden adlandır",
+  "stickers.save": "Çıkartmalarıma ekle",
+  "stickers.saved": "{name} artık çıkartmalarında",
+  "stickers.inYours": "Çıkartmalarında var",
+  "stickers.full": "Tutabileceğin kadar çıkartman var. Önce birkaçını sil.",
+  "stickers.off": "Bu relay'de çıkartmalar kapalı.",
+  "stickers.noDrive": "Bu relay henüz dosya almıyor, bu yüzden çıkartma eklenemiyor.",
+  "stickers.notPicture": "Yalnızca resimler çıkartma olabilir.",
+  "stickers.badType": "{name}: çıkartma PNG, APNG, GIF, WebP veya JPEG olmalı.",
+  "stickers.tooBig": "{name} 512 KB'den büyük. Hareketli çıkartmalar burada küçültülemez.",
+  "stickers.dropHere": "Eklemek için resimleri bırak",
+  "stickers.admin.stat": "Çıkartmalar",
+  "stickers.admin.players": "Çıkartması olan oyuncular",
+  "stickers.admin.section": "Çıkartmalar",
+  "stickers.admin.max": "Oyuncu başına çıkartma (0 ile 500 arası; 0: yeni çıkartma yok)",
+  "stickers.admin.reported": "Bir çıkartma: {name}",
+  "stickers.admin.remove": "Çıkartmayı kaldır",
+  "stickers.admin.removeTitle": "Bu çıkartma herkesten kaldırılsın mı?",
+  "stickers.admin.removeBody": "Mesaj silinir ve {name} çıkartması onu tutan tüm oyunculardan alınır. Onu gönderen diğer mesajlar hiçbir şey göstermez.",
+  "stickers.admin.removed": "Çıkartma kaldırıldı"
+}
+
+export default dict

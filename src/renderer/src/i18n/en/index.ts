@@ -55,6 +55,7 @@ import capes from './capes'
 import tiktok from './tiktok'
 import together from './together'
 import client from './client'
+import stickers from './stickers'
 
 const en = {
   ...common,
@@ -111,6 +112,7 @@ const en = {
   ...tiktok,
   ...together,
   ...client,
+  ...stickers,
   ...engine
 }
 export default en

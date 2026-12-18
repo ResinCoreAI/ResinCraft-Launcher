@@ -1,0 +1,46 @@
+// 日本語. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "スタンプ",
+  "stickers.line": "スタンプ：{name}",
+  "stickers.messageLabel": "スタンプ {name}",
+  "stickers.send": "{name} を送る",
+  "stickers.loading": "スタンプを読み込み中…",
+  "stickers.none": "まだスタンプがありません",
+  "stickers.noneHint": "自分の画像をスタンプにして、どのチャットでも送れます。アニメーション GIF・WebP・APNG のスタンプは動きます。",
+  "stickers.noMatch": "その名前のスタンプはありません。",
+  "stickers.search": "スタンプを検索",
+  "stickers.add": "スタンプを追加",
+  "stickers.manage": "スタンプを管理",
+  "stickers.managerTitle": "マイスタンプ",
+  "stickers.managerLead": "すべてのチャットで使える自分のスタンプです。ファイルを選ぶか、ここにドロップするか、画像を貼り付けてください。",
+  "stickers.rules": "PNG・APNG・GIF・WebP・JPEG、1 つ 512 KB まで。大きな静止画は小さくします。アニメーションはそのままのサイズで収まる必要があります。",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "持っているスタンプ数 / 保存できる最大数",
+  "stickers.uploading": "追加中…（{count}）",
+  "stickers.added": "スタンプを追加しました：{count}",
+  "stickers.deleted": "{name} を削除しました",
+  "stickers.rename": "名前を変更",
+  "stickers.save": "マイスタンプに追加",
+  "stickers.saved": "{name} をマイスタンプに追加しました",
+  "stickers.inYours": "マイスタンプにあります",
+  "stickers.full": "保存できる数のスタンプを持っています。先にいくつか削除してください。",
+  "stickers.off": "このリレーではスタンプがオフになっています。",
+  "stickers.noDrive": "このリレーはまだファイルを受け付けないため、スタンプを追加できません。",
+  "stickers.notPicture": "スタンプにできるのは画像だけです。",
+  "stickers.badType": "{name}：スタンプは PNG・APNG・GIF・WebP・JPEG です。",
+  "stickers.tooBig": "{name} は 512 KB を超えています。アニメーションのスタンプはここでは小さくできません。",
+  "stickers.dropHere": "画像をドロップして追加",
+  "stickers.admin.stat": "スタンプ",
+  "stickers.admin.players": "スタンプを持つプレイヤー",
+  "stickers.admin.section": "スタンプ",
+  "stickers.admin.max": "プレイヤーごとのスタンプ数（0〜500、0：新しいスタンプは追加不可）",
+  "stickers.admin.reported": "スタンプ：{name}",
+  "stickers.admin.remove": "スタンプを削除",
+  "stickers.admin.removeTitle": "このスタンプをすべての人から削除しますか？",
+  "stickers.admin.removeBody": "メッセージが削除され、スタンプ {name} は持っているすべてのプレイヤーから取り除かれます。それを送った他のメッセージには何も表示されなくなります。",
+  "stickers.admin.removed": "スタンプを削除しました"
+}
+
+export default dict

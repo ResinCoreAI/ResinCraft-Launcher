@@ -22,6 +22,7 @@ import {
   Reply,
   Send,
   Smile,
+  Sticker,
   Trash2,
   Upload,
   UserMinus,
@@ -39,6 +40,8 @@ import { ConfirmModal, Empty, Modal, openContextMenu, type ContextEntry } from '
 import ChatText from './ChatText'
 import EmojiPicker from './EmojiPicker'
 import EmojiManager from './EmojiManager'
+import StickerManager, { StickerMessage } from './StickerManager'
+import { stickerOf } from './chatSticker'
 import { plainEmoji, resolveEmoji, withEmojiFiles } from './chatEmoji'
 import { ChatComposer, type ComposerHandle } from './ChatComposer'
 import GiftModal from './GiftModal'
@@ -92,6 +95,8 @@ function snippet(m: ChatMessage | undefined, me: string): string {
   if (m.deleted) return who + t('chat.deleted')
   if (m.kind === 'gift') return who + t('chat.giftLine')
   if (m.kind === 'system') return ''
+  const sticker = stickerOf(m)
+  if (sticker) return who + t('stickers.line', { name: sticker.name })
   const files = m.data && 'files' in m.data ? m.data.files ?? [] : []
   if (!m.body && files.length) return who + (files.some((f) => f.kind === 'voice') ? t('chat.voice.line') : files.every((f) => f.kind === 'image') ? t('chat.files.pictureLine') : t('chat.files.fileLine'))
   if (!m.body && m.data && 'embed' in m.data && m.data.embed) return who + m.data.embed.name
@@ -385,7 +390,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
       if (editing) setText('')
     } else if (e.key === 'ArrowUp' && !text) {
       // ↑ in an empty box edits your last message, like Discord.
-      const mine = [...messages].reverse().find((m) => m.sender === v.me && m.kind === 'text' && !m.deleted)
+      const mine = [...messages].reverse().find((m) => m.sender === v.me && m.kind === 'text' && !m.deleted && !stickerOf(m))
       if (mine) {
         e.preventDefault()
         setEditing(mine)
@@ -479,7 +484,29 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
   }
 
   const [emojiManager, setEmojiManager] = useState(false)
+  const [stickerManager, setStickerManager] = useState(false)
   const insert = (s: string) => box.current?.insert(s)
+  /** One of the player's stickers into the open chat (a message of its own, replying when a reply is set). */
+  const sendSticker = async (file: string) => {
+    if (!open || sending) return
+    setEmoji(false)
+    setSending(true)
+    try {
+      await chat.sendSticker(open, file, replyTo?.id)
+      setReplyTo(null)
+      pinned.current = true
+    } catch (e) {
+      fail(e)
+    } finally {
+      setSending(false)
+      box.current?.focus()
+    }
+  }
+  const saveSticker = (file: string, name: string) =>
+    void chat.saveSticker(file, name).then(
+      () => toast(t('stickers.saved', { name }), 'success'),
+      (e) => fail(e)
+    )
 
   const friendMenu = (p: ChatPerson): ContextEntry[] => [
     { label: t('chat.profile.view'), icon: <Users size={14} />, onSelect: () => setProfileOf(p.uuid) },
@@ -509,11 +536,19 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
     )
   const messageMenu = (m: ChatMessage): ContextEntry[] => {
     const mine = m.sender === v.me
+    const sticker = m.deleted ? null : stickerOf(m)
+    const haveSticker = !!sticker && !!v.stickers?.some((x) => x.file === sticker.file)
+    // Whether it's in yours shows once the list is known (asked for now the first time).
+    if (sticker && !v.stickers) void chat.stickers().catch(() => undefined)
     return [
       !m.deleted && { label: t('chat.reply'), icon: <Reply size={14} />, onSelect: () => (setEditing(null), setReplyTo(m), box.current?.focus()) },
+      sticker &&
+        (haveSticker
+          ? { label: t('stickers.inYours'), icon: <Check size={14} />, disabled: true }
+          : { label: t('stickers.save'), icon: <Sticker size={14} />, disabled: !v.drive || v.maxStickers === 0, onSelect: () => saveSticker(sticker.file, sticker.name) }),
       !m.deleted && m.kind !== 'system' && canPin && { label: t(m.pinned ? 'chat.pin.unpin' : 'chat.pin.pin'), icon: m.pinned ? <PinOff size={14} /> : <Pin size={14} />, onSelect: () => togglePin(m) },
-      !m.deleted && m.kind === 'text' && { label: t('chat.copyText'), icon: <Copy size={14} />, onSelect: () => void navigator.clipboard.writeText(plainEmoji(m.body)) },
-      mine && m.kind === 'text' && !m.deleted && { label: t('chat.edit'), icon: <Pencil size={14} />, onSelect: () => (setReplyTo(null), setEditing(m), setText(m.body), box.current?.focus()) },
+      !m.deleted && m.kind === 'text' && !sticker && { label: t('chat.copyText'), icon: <Copy size={14} />, onSelect: () => void navigator.clipboard.writeText(plainEmoji(m.body)) },
+      mine && m.kind === 'text' && !m.deleted && !sticker && { label: t('chat.edit'), icon: <Pencil size={14} />, onSelect: () => (setReplyTo(null), setEditing(m), setText(m.body), box.current?.focus()) },
       mine &&
         m.kind === 'text' &&
         !m.deleted && {
@@ -886,7 +921,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                     )}
                     <div
                       data-mid={m.id}
-                      className={`chat-msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${m.deleted ? 'deleted' : ''} ${editing?.id === m.id ? 'editing' : ''} ${m.pinned && !m.deleted ? 'is-pinned' : ''}`}
+                      className={`chat-msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${m.deleted ? 'deleted' : ''} ${stickerOf(m) && !m.deleted ? 'has-sticker' : ''} ${editing?.id === m.id ? 'editing' : ''} ${m.pinned && !m.deleted ? 'is-pinned' : ''}`}
                       onContextMenu={(e) => openContextMenu(e, messageMenu(m))}
                     >
                       {!grouped && (
@@ -926,6 +961,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                           </>
                         ) : (
                           <>
+                            {stickerOf(m) && <StickerMessage s={stickerOf(m)!} onManage={() => setStickerManager(true)} />}
                             {m.body && <ChatText text={m.body} emoji={group?.emoji} />}
                             {m.data && 'files' in m.data && m.data.files && <MessageFiles files={m.data.files} body={m.body} />}
                             <Embeds m={m} />
@@ -1056,6 +1092,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
                       groups={v.groups}
                       here={open ?? undefined}
                       onManage={() => (setEmoji(false), setEmojiManager(true))}
+                      stickers={{ onSend: (s) => void sendSticker(s.file), onManage: () => (setEmoji(false), setStickerManager(true)) }}
                     />
                   )}
                   {emojiManager && <EmojiManager onClose={() => setEmojiManager(false)} />}
@@ -1066,6 +1103,7 @@ export default function ChatPanel({ mode = 'full' }: { mode?: 'full' | 'pane' } 
             )}
           </>
         )}
+        {stickerManager && <StickerManager onClose={() => setStickerManager(false)} />}
         {pinsOpen && open && (
           <PinsModal
             conv={open}
@@ -1169,7 +1207,7 @@ function PinsModal({ conv, name, canPin, onUnpin, onJump, onClose }: { conv: str
                   <b>{name(m.sender)}</b>
                   <span className="hint">{new Date(m.at * 1000).toLocaleString(currentLanguage(), { dateStyle: 'medium', timeStyle: 'short' })}</span>
                 </span>
-                <span className="chat-pin-text">{m.body ? plainEmoji(m.body) : t('chat.pin.attachment')}</span>
+                <span className="chat-pin-text">{m.body ? plainEmoji(m.body) : stickerOf(m) ? t('stickers.line', { name: stickerOf(m)!.name }) : t('chat.pin.attachment')}</span>
               </button>
               {canPin && (
                 <button

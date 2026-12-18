@@ -1,0 +1,46 @@
+// 한국어. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "스티커",
+  "stickers.line": "스티커: {name}",
+  "stickers.messageLabel": "스티커 {name}",
+  "stickers.send": "{name} 보내기",
+  "stickers.loading": "스티커를 불러오는 중…",
+  "stickers.none": "아직 스티커가 없어요",
+  "stickers.noneHint": "내 사진을 스티커로 추가하고 어떤 채팅에서든 보내세요. 움직이는 GIF, WebP, APNG 스티커는 움직여요.",
+  "stickers.noMatch": "그 이름의 스티커가 없어요.",
+  "stickers.search": "내 스티커 검색",
+  "stickers.add": "스티커 추가",
+  "stickers.manage": "스티커 관리",
+  "stickers.managerTitle": "내 스티커",
+  "stickers.managerLead": "모든 채팅에서 쓰는 내 스티커예요. 파일을 고르거나, 여기에 끌어 놓거나, 사진을 붙여 넣으세요.",
+  "stickers.rules": "PNG, APNG, GIF, WebP, JPEG, 각각 최대 512 KB. 큰 정지 이미지는 작게 줄이고, 움직이는 이미지는 그대로 크기에 맞아야 해요.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "가진 스티커 수 / 최대로 보관할 수 있는 수",
+  "stickers.uploading": "추가하는 중… ({count})",
+  "stickers.added": "스티커 추가됨: {count}",
+  "stickers.deleted": "{name} 삭제됨",
+  "stickers.rename": "이름 바꾸기",
+  "stickers.save": "내 스티커에 추가",
+  "stickers.saved": "{name}이(가) 내 스티커에 추가됐어요",
+  "stickers.inYours": "내 스티커에 있음",
+  "stickers.full": "보관할 수 있는 만큼 스티커가 있어요. 먼저 몇 개 삭제하세요.",
+  "stickers.off": "이 릴레이에서는 스티커가 꺼져 있어요.",
+  "stickers.noDrive": "이 릴레이는 아직 파일을 받을 수 없어서 스티커를 추가할 수 없어요.",
+  "stickers.notPicture": "사진만 스티커가 될 수 있어요.",
+  "stickers.badType": "{name}: 스티커는 PNG, APNG, GIF, WebP, JPEG예요.",
+  "stickers.tooBig": "{name}이(가) 512 KB를 넘어요. 움직이는 스티커는 여기서 줄일 수 없어요.",
+  "stickers.dropHere": "사진을 놓아서 추가하기",
+  "stickers.admin.stat": "스티커",
+  "stickers.admin.players": "스티커가 있는 플레이어",
+  "stickers.admin.section": "스티커",
+  "stickers.admin.max": "플레이어마다 보관하는 스티커 수 (0~500, 0: 새 스티커 없음)",
+  "stickers.admin.reported": "스티커: {name}",
+  "stickers.admin.remove": "스티커 제거",
+  "stickers.admin.removeTitle": "이 스티커를 모두에게서 제거할까요?",
+  "stickers.admin.removeBody": "메시지가 삭제되고 스티커 {name}이(가) 가진 모든 플레이어에게서 제거돼요. 이 스티커를 보낸 다른 메시지에는 아무것도 보이지 않아요.",
+  "stickers.admin.removed": "스티커를 제거했어요"
+}
+
+export default dict

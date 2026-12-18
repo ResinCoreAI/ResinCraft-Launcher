@@ -1,0 +1,46 @@
+// 繁體中文. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "貼圖",
+  "stickers.line": "貼圖：{name}",
+  "stickers.messageLabel": "貼圖 {name}",
+  "stickers.send": "傳送 {name}",
+  "stickers.loading": "正在載入你的貼圖…",
+  "stickers.none": "還沒有貼圖",
+  "stickers.noneHint": "把你自己的圖片加為貼圖，在任何聊天中傳送。動態 GIF、WebP 和 APNG 貼圖會動。",
+  "stickers.noMatch": "沒有叫這個名稱的貼圖。",
+  "stickers.search": "搜尋你的貼圖",
+  "stickers.add": "新增貼圖",
+  "stickers.manage": "管理貼圖",
+  "stickers.managerTitle": "我的貼圖",
+  "stickers.managerLead": "你自己的貼圖，所有聊天都能用。選擇檔案、拖放到這裡，或貼上一張圖片。",
+  "stickers.rules": "PNG、APNG、GIF、WebP 或 JPEG，每張最多 512 KB。大的靜態圖片會縮小；動態圖片必須原樣就符合大小。",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "你擁有的貼圖數 / 最多可保存的數量",
+  "stickers.uploading": "正在新增…（{count}）",
+  "stickers.added": "已新增貼圖：{count}",
+  "stickers.deleted": "已刪除 {name}",
+  "stickers.rename": "重新命名",
+  "stickers.save": "加入我的貼圖",
+  "stickers.saved": "{name} 已加入你的貼圖",
+  "stickers.inYours": "已在你的貼圖中",
+  "stickers.full": "你的貼圖已達上限。請先刪除一些。",
+  "stickers.off": "此中繼已關閉貼圖。",
+  "stickers.noDrive": "此中繼還無法接收檔案，所以無法新增貼圖。",
+  "stickers.notPicture": "只有圖片可以當貼圖。",
+  "stickers.badType": "{name}：貼圖須為 PNG、APNG、GIF、WebP 或 JPEG。",
+  "stickers.tooBig": "{name} 超過 512 KB。動態貼圖無法在這裡縮小。",
+  "stickers.dropHere": "放開圖片即可新增",
+  "stickers.admin.stat": "貼圖",
+  "stickers.admin.players": "擁有貼圖的玩家",
+  "stickers.admin.section": "貼圖",
+  "stickers.admin.max": "每位玩家可保存的貼圖數（0 到 500；0：不能新增貼圖）",
+  "stickers.admin.reported": "一張貼圖：{name}",
+  "stickers.admin.remove": "移除貼圖",
+  "stickers.admin.removeTitle": "要從所有人那裡移除這張貼圖嗎？",
+  "stickers.admin.removeBody": "這則訊息會被刪除，貼圖 {name} 會從所有保存它的玩家那裡移除。傳送過它的其他訊息將不再顯示內容。",
+  "stickers.admin.removed": "已移除貼圖"
+}
+
+export default dict

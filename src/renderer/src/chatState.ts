@@ -3,7 +3,8 @@
 // (src-tauri chat.rs) in step. The Inbox's Chat tab reads it with useChat() and acts through `chat`.
 import { useEffect, useSyncExternalStore } from 'react'
 import { plainEmoji } from './components/chat/chatEmoji'
-import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, ChatGiftsList, ChatGroup, ChatMessage, ChatPerson, ChatProfile, ChatStatus, ChatSync, ChatVoicePass, ChatVoicePerson, FriendActivity } from '@shared/types'
+import { stickerOf } from './components/chat/chatSticker'
+import type { ChatEmbed, ChatFile, ChatFileKind, ChatFriends, ChatGiftOptions, ChatGiftsList, ChatGroup, ChatMessage, ChatPerson, ChatProfile, ChatStatus, ChatSticker, ChatSync, ChatVoicePass, ChatVoicePerson, FriendActivity } from '@shared/types'
 import { api } from './api'
 import { setChatBadge } from './inboxState'
 import { onRelaySync } from './sharedState'
@@ -43,10 +44,15 @@ export interface ChatView {
   voiceOn: boolean
   /** Friends' latest games, for the Friends page's Activity. */
   activity: FriendActivity[]
+  /** Stickers the relay lets each player keep (0: no new ones), how many this account has, and the list once it's
+   * been asked for (the picker and the manager ask). */
+  maxStickers: number
+  stickerCount: number
+  stickers: ChatSticker[] | null
 }
 
 const NO_FRIENDS: ChatFriends = { friends: [], incoming: [], outgoing: [], blocked: [] }
-const EMPTY: ChatView = { status: 'off', error: '', me: '', friends: NO_FRIENDS, convs: {}, older: {}, names: {}, unread: {}, reads: {}, enabled: true, muted: null, open: null, code: '', groups: [], profile: null, nicknames: {}, drive: false, maxUploadMb: 50, voice: {}, voiceOn: false, activity: [] }
+const EMPTY: ChatView = { status: 'off', error: '', me: '', friends: NO_FRIENDS, convs: {}, older: {}, names: {}, unread: {}, reads: {}, enabled: true, muted: null, open: null, code: '', groups: [], profile: null, nicknames: {}, drive: false, maxUploadMb: 50, voice: {}, voiceOn: false, activity: [], maxStickers: 500, stickerCount: 0, stickers: null }
 
 let view: ChatView = EMPTY
 const listeners = new Set<() => void>()
@@ -149,6 +155,8 @@ function popupTitle(m: ChatMessage): string {
 /** A line of the message: its text, or what it sent. */
 function popupText(m: ChatMessage): string {
   if (m.kind === 'gift') return t('chat.giftToast', { name: displayName(m.conv, m.sender) })
+  const sticker = stickerOf(m)
+  if (sticker) return t('stickers.line', { name: sticker.name })
   const files = m.data && 'files' in m.data ? m.data.files ?? [] : []
   const text = plainEmoji(m.body).replace(/```[\s\S]*?```/g, '[code]').replace(/\|\|[\s\S]*?\|\|/g, '▒▒▒').replace(/[*_~`>]/g, '').replace(/\s+/g, ' ').trim()
   if (text) return text
@@ -342,6 +350,10 @@ export function useChatWatch(accountId: string | undefined, onNew: (m: ChatMessa
             voice: r.voice ?? {},
             voiceOn: !!r.voiceOn,
             activity: r.activity ?? [],
+            maxStickers: r.maxStickers ?? 500,
+            stickerCount: r.stickers ?? view.stickerCount,
+            // Another of the account's launchers changed its stickers: the list is asked for again when it's shown.
+            stickers: r.stickers !== undefined && view.stickers && r.stickers !== view.stickers.length ? null : view.stickers,
             names: namesFrom(r.friends, view.names, r.groups ?? [])
           })
           cursor = Math.max(cursor, r.cursor)
@@ -401,6 +413,12 @@ export function markRead(conv: string) {
   })
 }
 
+type StickerList = { stickers: ChatSticker[]; max: number }
+function tookStickers(r: StickerList) {
+  set({ stickers: r.stickers, stickerCount: r.stickers.length, maxStickers: r.max })
+  return r.stickers
+}
+
 function took(m: ChatMessage) {
   set({ convs: merge([m]) })
   keep([m])
@@ -430,6 +448,33 @@ export const chat = {
   uploadPath: (conv: string, path: string, kind: ChatFileKind, extra?: { w?: number; h?: number; duration?: number; mime?: string }) => api.chat.upload(conv, path, kind, extra),
   async uploadBlob(conv: string, blob: Blob, name: string, kind: ChatFileKind, extra?: { w?: number; h?: number; duration?: number }) {
     return api.chat.uploadBytes(conv, name, blob.type || 'application/octet-stream', kind, await base64Of(blob), extra)
+  },
+  /** The player's stickers (asked for once, then kept in step as they change here). */
+  async stickers(force = false) {
+    if (view.stickers && !force) return view.stickers
+    return tookStickers(await call<StickerList>('GET', '/api/chat/stickers'))
+  },
+  /** Uploads a picture (chatSticker.ts prepareSticker) and adds it to the player's stickers. */
+  async addSticker(blob: Blob, fileName: string, name: string, size?: { w?: number; h?: number }) {
+    const f = await api.chat.uploadBytes('', fileName, blob.type || 'image/png', 'sticker', await base64Of(blob), size)
+    return tookStickers(await call<StickerList>('POST', '/api/chat/stickers/add', { file: f.id, name }))
+  },
+  /** Someone's sticker from a message, into the player's own. */
+  async saveSticker(file: string, name: string) {
+    return tookStickers(await call<StickerList>('POST', '/api/chat/stickers/add', { file, name }))
+  },
+  async renameSticker(file: string, name: string) {
+    return tookStickers(await call<StickerList>('POST', '/api/chat/stickers/rename', { file, name }))
+  },
+  async deleteSticker(file: string) {
+    return tookStickers(await call<StickerList>('POST', '/api/chat/stickers/delete', { file }))
+  },
+  /** One of the player's stickers into a conversation: a message of its own. */
+  async sendSticker(conv: string, file: string, reply?: number | null) {
+    const target = isGroup(conv) ? { conv } : { to: peerOf(conv, view.me) }
+    const r = await call<{ message: ChatMessage }>('POST', '/api/chat/send', { ...target, sticker: file, reply: reply ?? undefined })
+    playSound('message-sent')
+    return took(r.message)
   },
   async setStatus(status: Exclude<ChatStatus, 'offline'>, text?: string) {
     await call('POST', '/api/chat/status', text === undefined ? { status } : { status, text })

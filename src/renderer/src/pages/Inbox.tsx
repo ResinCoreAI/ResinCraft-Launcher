@@ -3,6 +3,7 @@
 // and the open mail or chat (with the friend's profile or the group's members beside it).
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { plainEmoji } from '../components/chat/chatEmoji'
+import { stickerOf } from '../components/chat/chatSticker'
 import { ArrowLeft, Ban, BellRing, Check, Clock, Copy, Download, Eye, EyeOff, Gift, Hourglass, Inbox as InboxIcon, LifeBuoy, Mail, MailOpen, MessageCircle, MoreHorizontal, PartyPopper, PenLine, Pin, PinOff, Plus, RefreshCw, Search, Trash2, Trophy, Upload, UserPlus, Users, Volume2, X } from 'lucide-react'
 import type { ChatGiftData, ChatGroup, ChatMessage, ChatPerson, InboxData, InboxMessage, InboxReward, TeamMailData, TeamThread } from '@shared/types'
 import { api } from '../api'
@@ -285,6 +286,8 @@ function chatLine(m: ChatMessage | undefined, me: string, conv: string, group: b
   if (m.deleted) return who + t('chat.deleted')
   if (m.kind === 'gift') return who + t('chat.giftLine')
   if (m.kind === 'system') return ''
+  const sticker = stickerOf(m)
+  if (sticker) return who + t('stickers.line', { name: sticker.name })
   const files = m.data && 'files' in m.data ? m.data.files ?? [] : []
   if (!m.body && files.length) return who + (files.some((f) => f.kind === 'voice') ? t('chat.voice.line') : files.every((f) => f.kind === 'image') ? t('chat.files.pictureLine') : t('chat.files.fileLine'))
   if (!m.body && m.data && 'embed' in m.data && m.data.embed) return who + m.data.embed.name
