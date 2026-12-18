@@ -1,5 +1,6 @@
 // What the Client page (pages/Client.tsx) can set in Resin HUD and Resin Tweaks: every key, default and range as the
-// mods read them (resin-hud: core/element/*.java and config/HudConfig.java; resin-tweaks: config/TweaksConfig.java).
+// mods read them (resin-hud: core/element/*.java and config/HudConfig.java; resin-tweaks: config/TweaksConfig.java),
+// as of the mods' 0.3.0. The layout preview draws each element as the mod does (client/hudPreview.ts).
 // Keep this in step with the mods: a key the mods don't know is written but ignored, and a wrong default shows the
 // player a value their game doesn't use.
 import type { ClientValue } from '@shared/types'
@@ -40,12 +41,21 @@ export interface HudElement {
   /** Text elements have a label ("FPS") the player can hide. */
   text: boolean
   options: Opt[]
-  /** What the layout preview draws, line by line ("label|value"), and its size in GUI pixels before scaling. */
-  sample: string[]
-  size: [number, number]
+  /** Shown on the card: where it works so far, for elements that need the game's version layer. */
+  note?: Key
 }
 
 const label = (): Opt => ({ key: 'showLabel', label: 'client.opt.showLabel', kind: 'bool', def: true })
+const hours = (): Opt => ({
+  key: 'format',
+  label: 'client.opt.format',
+  kind: 'choice',
+  def: '24h',
+  choices: [
+    { value: '24h', label: 'client.opt.format.24h' },
+    { value: '12h', label: 'client.opt.format.12h' }
+  ]
+})
 
 export const HUD_ELEMENTS: HudElement[] = [
   {
@@ -62,10 +72,8 @@ export const HUD_ELEMENTS: HudElement[] = [
       { key: 'showCps', label: 'client.opt.showCps', kind: 'bool', def: true },
       { key: 'showSpace', label: 'client.opt.showSpace', kind: 'bool', def: true }
     ],
-    sample: [],
-    size: [62, 80]
   },
-  { id: 'fps', name: 'client.hud.fps', desc: 'client.hud.fps.desc', on: true, anchor: 'top_left', x: 2, y: 86, text: true, options: [label()], sample: ['FPS|144'], size: [46, 13] },
+  { id: 'fps', name: 'client.hud.fps', desc: 'client.hud.fps.desc', on: true, anchor: 'top_left', x: 2, y: 86, text: true, options: [label()] },
   {
     id: 'cps',
     name: 'client.hud.cps',
@@ -76,8 +84,6 @@ export const HUD_ELEMENTS: HudElement[] = [
     y: 103,
     text: true,
     options: [label(), { key: 'showRight', label: 'client.opt.showRight', kind: 'bool', def: true }],
-    sample: ['CPS|9 | 2'],
-    size: [56, 13]
   },
   {
     id: 'ping',
@@ -93,8 +99,6 @@ export const HUD_ELEMENTS: HudElement[] = [
       { key: 'hideInSingleplayer', label: 'client.opt.hideInSingleplayer', kind: 'bool', def: true },
       { key: 'colored', label: 'client.opt.pingColored', kind: 'bool', def: true }
     ],
-    sample: ['Ping|38 ms'],
-    size: [62, 13]
   },
   {
     id: 'coords',
@@ -119,8 +123,6 @@ export const HUD_ELEMENTS: HudElement[] = [
         ]
       }
     ],
-    sample: ['X|-212.4', 'Y|64.0', 'Z|318.9'],
-    size: [62, 33]
   },
   {
     id: 'direction',
@@ -137,8 +139,6 @@ export const HUD_ELEMENTS: HudElement[] = [
       { key: 'showAxis', label: 'client.opt.showAxis', kind: 'bool', def: true },
       { key: 'showAngle', label: 'client.opt.showAngle', kind: 'bool', def: false }
     ],
-    sample: ['Facing|North (-Z)'],
-    size: [86, 13]
   },
   {
     id: 'armor',
@@ -163,8 +163,6 @@ export const HUD_ELEMENTS: HudElement[] = [
         ]
       }
     ],
-    sample: ['|363', '|528', '|495', '|429', '|1561'],
-    size: [44, 86]
   },
   {
     id: 'potions',
@@ -178,10 +176,9 @@ export const HUD_ELEMENTS: HudElement[] = [
     options: [
       label(),
       { key: 'colored', label: 'client.opt.potionColored', kind: 'bool', def: true },
-      { key: 'blink', label: 'client.opt.blink', kind: 'bool', def: true }
+      { key: 'blink', label: 'client.opt.blink', kind: 'bool', def: true },
+      { key: 'icons', label: 'client.opt.potionIcons', kind: 'bool', def: true }
     ],
-    sample: ['Speed II|1:24', 'Night Vision|6:02'],
-    size: [92, 23]
   },
   {
     id: 'combo',
@@ -193,8 +190,6 @@ export const HUD_ELEMENTS: HudElement[] = [
     y: 14,
     text: true,
     options: [label(), { key: 'showZero', label: 'client.opt.showZero', kind: 'bool', def: false }],
-    sample: ['Combo|3'],
-    size: [44, 13]
   },
   {
     id: 'reach',
@@ -210,8 +205,150 @@ export const HUD_ELEMENTS: HudElement[] = [
       { key: 'decimals', label: 'client.opt.decimals', kind: 'number', def: 2, min: 0, max: 3, step: 1 },
       { key: 'hideAfter', label: 'client.opt.hideAfter', kind: 'number', def: 3, min: 0, max: 60, step: 1, unit: 'client.unit.seconds' }
     ],
-    sample: ['Reach|2.87'],
-    size: [54, 13]
+  },
+  // 0.3.0: off until turned on.
+  {
+    id: 'clock',
+    name: 'client.hud.clock',
+    desc: 'client.hud.clock.desc',
+    on: false,
+    anchor: 'top_right',
+    x: -2,
+    y: 2,
+    text: true,
+    options: [label(), hours(), { key: 'showSeconds', label: 'client.opt.showSeconds', kind: 'bool', def: false }]
+  },
+  {
+    id: 'gameTime',
+    name: 'client.hud.gameTime',
+    desc: 'client.hud.gameTime.desc',
+    on: false,
+    anchor: 'top_right',
+    x: -2,
+    y: 16,
+    text: true,
+    options: [label(), { key: 'showDay', label: 'client.opt.showDay', kind: 'bool', def: true }, hours()],
+    note: 'client.hud.someVersions'
+  },
+  { id: 'biome', name: 'client.hud.biome', desc: 'client.hud.biome.desc', on: false, anchor: 'top_right', x: -2, y: 30, text: true, options: [label()], note: 'client.hud.someVersions' },
+  {
+    id: 'server',
+    name: 'client.hud.server',
+    desc: 'client.hud.server.desc',
+    on: false,
+    anchor: 'top_right',
+    x: -2,
+    y: 44,
+    text: true,
+    options: [label(), { key: 'hideInSingleplayer', label: 'client.opt.hideInSingleplayer', kind: 'bool', def: true }],
+    note: 'client.hud.someVersions'
+  },
+  {
+    id: 'memory',
+    name: 'client.hud.memory',
+    desc: 'client.hud.memory.desc',
+    on: false,
+    anchor: 'top_right',
+    x: -2,
+    y: 58,
+    text: true,
+    options: [
+      label(),
+      {
+        key: 'style',
+        label: 'client.opt.memoryStyle',
+        kind: 'choice',
+        def: 'both',
+        choices: [
+          { value: 'both', label: 'client.opt.memoryStyle.both' },
+          { value: 'percent', label: 'client.opt.memoryStyle.percent' },
+          { value: 'used', label: 'client.opt.memoryStyle.used' }
+        ]
+      },
+      { key: 'colored', label: 'client.opt.memoryColored', kind: 'bool', def: true }
+    ]
+  },
+  {
+    id: 'tps',
+    name: 'client.hud.tps',
+    desc: 'client.hud.tps.desc',
+    on: false,
+    anchor: 'top_right',
+    x: -2,
+    y: 72,
+    text: true,
+    options: [label(), { key: 'colored', label: 'client.opt.pingColored', kind: 'bool', def: true }],
+    note: 'client.hud.someVersions'
+  },
+  {
+    id: 'light',
+    name: 'client.hud.light',
+    desc: 'client.hud.light.desc',
+    on: false,
+    anchor: 'top_right',
+    x: -2,
+    y: 86,
+    text: true,
+    options: [label(), { key: 'showSky', label: 'client.opt.showSky', kind: 'bool', def: false }, { key: 'colored', label: 'client.opt.lightColored', kind: 'bool', def: true }],
+    note: 'client.hud.someVersions'
+  },
+  {
+    id: 'saturation',
+    name: 'client.hud.saturation',
+    desc: 'client.hud.saturation.desc',
+    on: false,
+    anchor: 'top_right',
+    x: -2,
+    y: 100,
+    text: true,
+    options: [label(), { key: 'showFood', label: 'client.opt.showFood', kind: 'bool', def: false }],
+    note: 'client.hud.someVersions'
+  },
+  { id: 'session', name: 'client.hud.session', desc: 'client.hud.session.desc', on: false, anchor: 'top_right', x: -2, y: 114, text: true, options: [label()] },
+  {
+    id: 'speed',
+    name: 'client.hud.speed',
+    desc: 'client.hud.speed.desc',
+    on: false,
+    anchor: 'top_left',
+    x: 2,
+    y: 191,
+    text: true,
+    options: [
+      label(),
+      { key: 'decimals', label: 'client.opt.decimals', kind: 'number', def: 2, min: 0, max: 3, step: 1 },
+      { key: 'vertical', label: 'client.opt.vertical', kind: 'bool', def: false }
+    ]
+  },
+  {
+    id: 'items',
+    name: 'client.hud.items',
+    desc: 'client.hud.items.desc',
+    on: false,
+    anchor: 'center_left',
+    x: 2,
+    y: 0,
+    text: false,
+    options: [
+      { key: 'showHeld', label: 'client.opt.showHeld', kind: 'bool', def: true },
+      { key: 'showArrows', label: 'client.opt.showArrows', kind: 'bool', def: true }
+    ],
+    note: 'client.hud.someVersions'
+  },
+  {
+    id: 'durabilityWarning',
+    name: 'client.hud.durabilityWarning',
+    desc: 'client.hud.durabilityWarning.desc',
+    on: false,
+    anchor: 'center',
+    x: 0,
+    y: -34,
+    text: false,
+    options: [
+      { key: 'threshold', label: 'client.opt.threshold', kind: 'number', def: 10, min: 1, max: 50, step: 1, unit: 'client.unit.percent' },
+      { key: 'showHand', label: 'client.opt.showHand', kind: 'bool', def: true },
+      { key: 'blink', label: 'client.opt.blinkWarn', kind: 'bool', def: true }
+    ]
   }
 ]
 
@@ -237,6 +374,8 @@ export interface Tweak {
   enabledDef?: boolean
   /** Full paths. */
   options: Opt[]
+  /** Shown on the card: where it works so far. */
+  note?: Key
 }
 
 export const TWEAKS: Tweak[] = [
@@ -255,13 +394,29 @@ export const TWEAKS: Tweak[] = [
       { key: 'zoom.smooth', label: 'client.opt.zoomSmooth', kind: 'bool', def: true },
       { key: 'zoom.smoothSpeed', label: 'client.opt.zoomSmoothSpeed', kind: 'number', def: 12, min: 0.5, max: 100, step: 0.5 },
       { key: 'zoom.lowerSensitivity', label: 'client.opt.zoomLowerSensitivity', kind: 'bool', def: true },
-      { key: 'zoom.resetLevel', label: 'client.opt.zoomResetLevel', kind: 'bool', def: true }
+      { key: 'zoom.resetLevel', label: 'client.opt.zoomResetLevel', kind: 'bool', def: true },
+      { key: 'zoom.sensitivity', label: 'client.opt.zoomSensitivity', kind: 'number', def: 1, min: 0.1, max: 2, step: 0.05, unit: 'client.unit.times' },
+      { key: 'zoom.lockHotbar', label: 'client.opt.zoomLockHotbar', kind: 'bool', def: true }
     ]
   },
   { id: 'toggleSprint', name: 'client.tw.toggleSprint', desc: 'client.tw.toggleSprint.desc', category: 'movement', enabledKey: 'toggleSprint.enabled', enabledDef: true, options: [] },
   { id: 'toggleSneak', name: 'client.tw.toggleSneak', desc: 'client.tw.toggleSneak.desc', category: 'movement', enabledKey: 'toggleSneak.enabled', enabledDef: false, options: [] },
   { id: 'toggleHud', name: 'client.tw.toggleHud', desc: 'client.tw.toggleHud.desc', category: 'movement', enabledKey: 'toggleHud.enabled', enabledDef: true, options: [] },
   { id: 'fullbright', name: 'client.tw.fullbright', desc: 'client.tw.fullbright.desc', category: 'visual', enabledKey: 'fullbright.enabled', enabledDef: false, options: [] },
+  // 0.3.0: drawing only, off until turned on.
+  { id: 'noHurtCam', name: 'client.tw.noHurtCam', desc: 'client.tw.noHurtCam.desc', category: 'visual', enabledKey: 'noHurtCam.enabled', enabledDef: false, options: [], note: 'client.tw.someVersions' },
+  { id: 'lowFire', name: 'client.tw.lowFire', desc: 'client.tw.lowFire.desc', category: 'visual', enabledKey: 'lowFire.enabled', enabledDef: false, options: [], note: 'client.tw.someVersions' },
+  {
+    id: 'clearFog',
+    name: 'client.tw.clearFog',
+    desc: 'client.tw.clearFog.desc',
+    category: 'visual',
+    options: [
+      { key: 'clearFog.water', label: 'client.opt.clearWater', kind: 'bool', def: false },
+      { key: 'clearFog.lava', label: 'client.opt.clearLava', kind: 'bool', def: false }
+    ],
+    note: 'client.tw.someVersions'
+  },
   {
     id: 'chat',
     name: 'client.tw.chat',

@@ -136,6 +136,12 @@
   font-size: 13px;
   line-height: 1.45;
 }
+.client-card-note {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .client-card-foot {
   display: flex;
   gap: 4px;
@@ -207,21 +213,52 @@
   flex-direction: column;
   gap: 10px;
 }
-/* The game's screen: a plain evening sky over the ground, so the HUD reads as it would over the world. */
+/* The game's screen: the world and the vanilla HUD are drawn on .client-world (client/hudPreview.ts). */
 .client-stage {
   position: relative;
   aspect-ratio: 16 / 9;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  background:
-    linear-gradient(180deg, #2b4a73 0%, #5b7fa6 52%, #7c9b6a 52.2%, #4f6b40 70%, #3a4f2f 100%);
+  background: #6f9fd8;
   touch-action: none;
   user-select: none;
   outline: none;
 }
 .client-stage:focus-visible {
   box-shadow: 0 0 0 2px var(--accent);
+}
+.client-stage canvas {
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.client-world {
+  position: absolute;
+  inset: 0;
+}
+.client-stage.hud-off .client-el {
+  opacity: 0.35;
+}
+.client-guides span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+.client-guides span.h {
+  left: 0 !important;
+  right: 0;
+  bottom: auto;
+  width: auto;
+  height: 0;
+  border-left: none;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.client-el {
+  opacity: 0.35;
 }
 .client-guides span {
   position: absolute;
@@ -289,58 +326,17 @@
   cursor: grabbing;
   z-index: 3;
 }
-.client-el-in {
-  transform-origin: top left;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 8px;
-  line-height: 10px;
-  padding: 1.5px 2px;
-  box-sizing: border-box;
-  white-space: nowrap;
-  overflow: hidden;
-  pointer-events: none;
-}
-.client-el-in.shadow {
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
-}
-.client-lines.armor > div {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 16px;
-}
-.client-item {
-  width: 12px;
-  height: 12px;
+/* The corner that sizes the chosen element. */
+.client-el-resize {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
   border-radius: 2px;
-  background: linear-gradient(135deg, #9fb7c9, #5d7486);
-  flex: none;
-}
-.client-keys {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.client-keys > div {
-  display: flex;
-  gap: 2px;
-}
-.client-key {
-  width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.35);
-  font-size: 7px;
-}
-.client-keys .mouse .client-key {
-  width: 27px;
-  height: 14px;
-}
-.client-key.wide {
-  width: 58px;
-  height: 8px;
+  background: var(--accent);
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  cursor: nwse-resize;
 }
 
 .client-el-list {
