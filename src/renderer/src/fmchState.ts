@@ -18,6 +18,8 @@ export interface FmchState {
   notYet: FmchFeatures
   /** Each server's latest mod/plugin job, followed while it runs. */
   jobs: Record<string, FmchJob>
+  /** The launcher account all this is for: FMCH is linked per account, so another account starts again. */
+  account?: string
 }
 
 let state: FmchState = { banned: false, notYet: {}, jobs: {} }
@@ -115,11 +117,13 @@ export function fmchPrice(o: FmchCreateOptions | null | undefined, v: Pick<FmchC
 }
 
 let loading: Promise<void> | undefined
+let loadSeq = 0
 
 /** FMCH's state plus what changes it; failures go through `fail` (a banned IP ends all further calls). */
 export function useFmch() {
   const s = useSyncExternalStore(subscribe, () => state)
-  const { toast } = useStore()
+  const { toast, activeAccount } = useStore()
+  const account = activeAccount?.id ?? ''
 
   const fail = useCallback(
     (e: unknown) => {
@@ -138,27 +142,37 @@ export function useFmch() {
   )
 
   const load = useCallback((): Promise<void> => {
+    // Another account: its own link, servers and credits (a banned IP stays banned).
+    if (state.account !== account) {
+      loading = undefined
+      setFmch({ status: undefined, servers: undefined, credits: undefined, loadError: undefined, notYet: {}, jobs: {}, account })
+    }
     if (loading) return loading
     if (state.banned) return Promise.resolve()
     setFmch({ loadError: undefined })
+    // An answer that comes back after the account changed is dropped.
+    const mine = () => state.account === account
+    const seq = ++loadSeq
     loading = (async () => {
       try {
         const st = await api.fmch.status()
+        if (!mine()) return
         setFmch({ status: st })
         if (!st.enabled || !st.linked) return setFmch({ servers: undefined, credits: undefined })
         const [list, cr] = await Promise.all([api.fmch.servers(), api.fmch.credits()])
-        setFmch({ servers: list, credits: cr })
+        if (mine()) setFmch({ servers: list, credits: cr })
       } catch (e) {
+        if (!mine()) return
         fail(e)
         if (!isBanned(e)) setFmch({ loadError: fmchMessage(e) })
         // A link FMCH dropped is forgotten by the engine: show Link again.
         if (isFmchCode(e, 'notLinked')) setFmch((x) => ({ status: x.status ? { ...x.status, linked: null } : x.status }))
       } finally {
-        loading = undefined
+        if (seq === loadSeq) loading = undefined
       }
     })()
     return loading
-  }, [fail])
+  }, [fail, account])
 
   const refreshServers = useCallback(() => api.fmch.servers().then((servers) => setFmch({ servers }), fail), [fail])
   /** After start, stop, restart or kill: the list again a few times while FMCH catches up. */

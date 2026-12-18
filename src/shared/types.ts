@@ -4816,6 +4816,12 @@ export interface ResinApi {
     relayRevoke(account: string, name: string): Promise<void>
     /** Changes a reserved name, for the servers here that use it too. */
     relayRename(account: string, name: string, newName: string): Promise<void>
+    /** Moves a reserved name to another signed-in account `to`, with the servers here that use it. It's freed and reserved
+     * again (no hand-over on the relay), so its Find servers listing and own domain are added again from that account.
+     * Not names the admin gave, names on FreeMcHosting servers, or names online now. */
+    relayMoveName(account: string, name: string, to: string): Promise<void>
+    /** Moves a server on this PC to another signed-in account `to` (its relay plan), with its ResinCraft name. Stopped only. */
+    moveAccount(id: string, to: string): Promise<void>
     /** Asks the relay's admin for `wanted` names in all. */
     relayRequestNames(account: string, wanted: number, reason: string): Promise<void>
     /** Another full relay session before the current one ends (same as typing `continue` in the console). */

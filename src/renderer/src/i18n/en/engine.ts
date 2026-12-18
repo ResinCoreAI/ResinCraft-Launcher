@@ -893,5 +893,9 @@ export default {
   'engine.worlds.sameInstance': 'Pick a different instance',
   'engine.worlds.unsafeZip': "That zip has a file outside its own folders ({path}), so it wasn't unpacked",
   'engine.worlds.writeFailed': 'Could not write level.dat',
-  'engine.worlds.writingZip': 'Writing zip…'
+  'engine.worlds.writingZip': 'Writing zip…',
+  'engine.hostRelay.moveGiven': '{name} was given to {account} by the relay\'s admin, so only they can move it.',
+  'engine.hostRelay.moveFmch': '{name} leads to a FreeMcHosting server, which stays with {account}\'s FreeMcHosting link.',
+  'engine.hostRelay.moveOnline': '{name} is online right now. Stop the server that uses it, then move it.',
+  'engine.hostRelay.moveFull': '{account} already has all the names it may have ({limit}).'
 }

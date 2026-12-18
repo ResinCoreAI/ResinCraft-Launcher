@@ -1,17 +1,18 @@
-// The Servers tab's list of reserved ResinCraft Relay names (go to the server, update, revoke), and the request to
-// the relay's admin for more names than the account's limit, also offered under a server's relay name.
+// The Servers tab's reserved ResinCraft Relay names, under the account each belongs to (go to the server, update,
+// move to another account, revoke), the request to the relay's admin for more names than the account's limit (also
+// offered under a server's relay name), and the window that moves a server or a name to another account.
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Loader2, Pencil, RefreshCw, Send, Tag, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Loader2, Pencil, Send, Tag, Trash2 } from 'lucide-react'
 import type { RelayNameAccount, RelayNameEntry, RelayNames as Names, ServerInfo } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
-import { t, tx } from '../i18n'
-import { ConfirmModal, Modal } from './ui'
+import { t } from '../i18n'
+import { Avatar, ConfirmModal, Modal } from './ui'
 import { relayNameOk } from './ServerRelay'
 import { setRemotePc } from '../remotePc'
 import { countText } from '../relayCount'
 
-function useNames() {
+export function useNames() {
   const [names, setNames] = useState<Names>()
   const load = useCallback(async () => {
     try {
@@ -21,11 +22,16 @@ function useNames() {
     }
   }, [])
   useEffect(() => void load(), [load])
+  // A move, a new name or a revoke elsewhere changes the list too.
+  useEffect(() => api.on.listChanged((what) => what === 'servers' && void load()), [load])
   return { names, load }
 }
 
+/** "2 of 3 names", or just how many when the account has no limit. */
+export const namesCount = (a: RelayNameAccount) => (a.limit > 0 ? t('servers.account.names', { used: a.used, limit: countText(a.limit) }) : t('servers.account.namesNoLimit', { used: a.used }))
+
 /** At the limit: "Ask for more names" with the state of the last request. */
-function AskLine({ a, showCount, reload }: { a: RelayNameAccount; showCount?: boolean; reload: () => Promise<void> }) {
+export function AskLine({ a, showCount, reload }: { a: RelayNameAccount; showCount?: boolean; reload: () => Promise<void> }) {
   const [asking, setAsking] = useState(false)
   const r = a.request
   const atLimit = a.limit > 0 && a.used >= a.limit
@@ -180,17 +186,14 @@ function UpdateModal({ n, onClose, onDone }: { n: RelayNameEntry; onClose: () =>
   )
 }
 
-export default function RelayNames({ reload }: { reload: () => Promise<void> }) {
+/** One account's reserved names on the Servers page: go to the server that uses it, update, move, revoke. `accounts`
+ * are every account's, for Move. */
+export function NameRows({ list, accounts, reload }: { list: RelayNameEntry[]; accounts: RelayNameAccount[]; reload: () => Promise<void> }) {
   const { go, toast } = useStore()
-  const { names, load } = useNames()
   const [updating, setUpdating] = useState<RelayNameEntry>()
   const [revoking, setRevoking] = useState<RelayNameEntry>()
+  const [moving, setMoving] = useState<RelayNameEntry>()
   const [finding, setFinding] = useState<string>()
-  if (!names?.available || (names.names.length === 0 && names.accounts.length === 0 && !names.error)) return null
-  const changed = async () => {
-    await load()
-    await reload()
-  }
 
   /** The server that uses the name: here, or on one of the player's other PCs with remote control on. */
   const goTo = async (n: RelayNameEntry) => {
@@ -221,63 +224,54 @@ export default function RelayNames({ reload }: { reload: () => Promise<void> }) 
     }
   }
 
+  if (list.length === 0) return <div className="sv-none">{t('servers.account.namesEmpty')}</div>
   return (
-    <div className="settings-section relay-names">
-      <div className="row">
-        <h3 className="grow">{t('servers.relayNames.title')}</h3>
-        <button className="btn ghost icon sm" title={t('common.refresh')} onClick={() => void load()}>
-          <RefreshCw />
-        </button>
-      </div>
-      <p className="hint">{t('servers.relayNames.hint')}</p>
-      {names.error && <p className="hint bad">{tx(names.error)}</p>}
-      {names.names.length > 0 && (
-        <div className="list">
-          {names.names.map((n) => {
-            const server = n.servers[0]
-            return (
-              <div key={`${n.account}/${n.name}`} className="list-row">
-                <div className="ico">
-                  <Tag />
-                </div>
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="title ellipsis mono">
-                    {n.address}
-                    {n.online && <span className="chip compact success">{t('servers.relayNames.online')}</span>}
-                    {n.assigned && <span className="chip compact">{t('servers.relayNames.given')}</span>}
-                    {n.fmch && <span className="chip compact">FreeMcHosting</span>}
-                  </div>
-                  <div className="hint ellipsis">
-                    {n.fmch
-                      ? t('servers.relayNames.onFmch', { account: n.accountName })
-                      : n.servers.length > 0
-                      ? t('servers.relayNames.usedBy', { servers: n.servers.map((s) => s.name).join(', '), account: n.accountName })
-                      : t('servers.relayNames.unused', { account: n.accountName })}
-                  </div>
-                </div>
-                <button
-                  className="btn sm"
-                  disabled={finding != null}
-                  title={server ? undefined : t('servers.relayNames.goToRemoteHint')}
-                  onClick={() => void goTo(n)}
-                >
-                  {finding === n.name ? <Loader2 className="spin" /> : <ArrowRight />} {t('servers.relayNames.goTo')}
-                </button>
-                <button className="btn sm" onClick={() => setUpdating(n)}>
-                  <Pencil /> {t('servers.relayNames.update')}
-                </button>
-                <button className="btn sm danger" onClick={() => setRevoking(n)}>
-                  <Trash2 /> {t('servers.relayNames.revoke')}
-                </button>
+    <>
+      <div className="list relay-names">
+        {list.map((n) => {
+          const server = n.servers[0]
+          // Names the admin gave, and names on FreeMcHosting servers, can't move (relay.rs move_name).
+          const movable = !n.assigned && !n.fmch && accounts.length > 1
+          return (
+            <div key={`${n.account}/${n.name}`} className="list-row">
+              <div className="ico">
+                <Tag />
               </div>
-            )
-          })}
-        </div>
-      )}
-      {names.accounts.map((a) => (
-        <AskLine key={a.account} a={a} showCount reload={load} />
-      ))}
-      {updating && <UpdateModal n={updating} onClose={() => setUpdating(undefined)} onDone={changed} />}
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="title ellipsis mono">
+                  {n.address}
+                  {n.online && <span className="chip compact success">{t('servers.relayNames.online')}</span>}
+                  {n.assigned && <span className="chip compact">{t('servers.relayNames.given')}</span>}
+                  {n.fmch && <span className="chip compact">FreeMcHosting</span>}
+                </div>
+                <div className="hint ellipsis">
+                  {n.fmch
+                    ? t('servers.account.onFmch')
+                    : n.servers.length > 0
+                      ? t('servers.account.usedBy', { servers: n.servers.map((s) => s.name).join(', ') })
+                      : t('servers.account.unused')}
+                </div>
+              </div>
+              <button className="btn sm" disabled={finding != null} title={server ? undefined : t('servers.relayNames.goToRemoteHint')} onClick={() => void goTo(n)}>
+                {finding === n.name ? <Loader2 className="spin" /> : <ArrowRight />} {t('servers.relayNames.goTo')}
+              </button>
+              <button className="btn sm" onClick={() => setUpdating(n)}>
+                <Pencil /> {t('servers.relayNames.update')}
+              </button>
+              {movable && (
+                <button className="btn sm" onClick={() => setMoving(n)}>
+                  <ArrowRightLeft /> {t('servers.move.button')}
+                </button>
+              )}
+              <button className="btn sm danger" onClick={() => setRevoking(n)}>
+                <Trash2 /> {t('servers.relayNames.revoke')}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      {updating && <UpdateModal n={updating} onClose={() => setUpdating(undefined)} onDone={reload} />}
+      {moving && <MoveAccountModal what={{ name: moving }} from={moving.account} accounts={accounts} onClose={() => setMoving(undefined)} onMoved={reload} />}
       {revoking && (
         <ConfirmModal
           title={t('servers.relayNames.revokeTitle', { name: revoking.name })}
@@ -288,13 +282,106 @@ export default function RelayNames({ reload }: { reload: () => Promise<void> }) 
             try {
               await api.server.relayRevoke(revoking.account, revoking.name)
               toast(t('servers.relayNames.revoked', { name: revoking.name }))
-              await changed()
+              await reload()
             } catch (e) {
               toast((e as Error).message, 'error')
             }
           }}
         />
       )}
-    </div>
+    </>
+  )
+}
+
+const plain = (u: string) => u.replace(/-/g, '').toLowerCase()
+/** Two ways of writing an account's UUID (with and without dashes) are the same account. */
+export const sameAccount = (a?: string | null, b?: string | null) => !!a && !!b && plain(a) === plain(b)
+
+/** Moves a server on this PC (`server`) or a reserved name (`name`) to another signed-in account. */
+export function MoveAccountModal({
+  what,
+  from,
+  accounts,
+  onClose,
+  onMoved
+}: {
+  what: { server: ServerInfo } | { name: RelayNameEntry }
+  /** The account it's with now (none: a server not tied to one). */
+  from?: string
+  accounts: RelayNameAccount[]
+  onClose: () => void
+  onMoved: () => Promise<void> | void
+}) {
+  const { toast, accounts: signedIn } = useStore()
+  const others = accounts.filter((a) => !sameAccount(a.account, from))
+  const label = 'server' in what ? what.server.name : what.name.address
+  // The name that moves along (a server's address), and the servers here that go with a name.
+  const name = 'server' in what ? what.server.relayName : what.name.name
+  const along = 'name' in what ? what.name.servers.map((s) => s.name) : []
+  const full = (a: RelayNameAccount) => !!name && a.limit > 0 && a.used >= a.limit
+  const [to, setTo] = useState(others.find((a) => !full(a))?.account)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const target = others.find((a) => a.account === to)
+
+  const move = async () => {
+    if (!target || busy) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      if ('server' in what) await api.server.moveAccount(what.server.id, target.account)
+      else await api.server.relayMoveName(what.name.account, what.name.name, target.account)
+      toast(t('servers.move.done', { name: label, account: target.accountName }), 'success')
+      await onMoved()
+      onClose()
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={t('servers.move.title', { name: label })}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" disabled={!target || busy} onClick={() => void move()}>
+            {busy ? <Loader2 className="spin" /> : <ArrowRightLeft />} {t('servers.move.button')}
+          </button>
+        </>
+      }
+    >
+      {others.length === 0 ? (
+        <p className="hint">{t('servers.move.none')}</p>
+      ) : (
+        <div className="field">
+          <label>{t('servers.move.to')}</label>
+          <div className="sv-move-list" role="radiogroup">
+            {others.map((a) => {
+              const view = signedIn.find((x) => sameAccount(x.uuid, a.account))
+              const off = full(a)
+              return (
+                <label key={a.account} className={`sv-move-item${to === a.account ? ' on' : ''}${off ? ' off' : ''}`}>
+                  <input type="radio" name="move-to" checked={to === a.account} disabled={off} onChange={() => setTo(a.account)} />
+                  {view ? <Avatar account={view} size={24} /> : <Tag />}
+                  <span className="grow">
+                    <b>{a.accountName}</b>
+                    <span className="hint">{off ? t('servers.move.full') : namesCount(a)}</span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {'server' in what && <p className="hint">{t('servers.move.serverBody')}</p>}
+      {name && <p className="hint">{t('servers.move.nameBody', { address: 'server' in what ? (what.server.relayName ?? '') : what.name.name })}</p>}
+      {along.length > 0 && <p className="hint">{t('servers.move.along', { servers: along.join(', ') })}</p>}
+      {error && <p className="hint it-warn">{error}</p>}
+    </Modal>
   )
 }

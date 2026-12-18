@@ -1069,6 +1069,80 @@ pub async fn rename_name(account: &str, name: &str, new: &str) -> Result<()> {
     Ok(())
 }
 
+/// Moves a reserved name to another signed-in account, with this PC's servers that use it. The relay has no hand-over,
+/// so the name is freed on `from` and reserved on `to` straight after (and put back on `from` if `to` can't have it).
+/// What hangs off the name on the relay goes with the free: its Find servers listing and its own domain are added
+/// again from the new account. Names the admin gave and names on FreeMcHosting servers don't move this way.
+pub async fn move_name(from: &str, name: &str, to: &str) -> Result<()> {
+    let s = settings().ok_or_else(not_configured)?;
+    let metas = store::list().await?;
+    let owner = name_owner(from, name, &metas).await?;
+    let target = accounts::microsoft_accounts().await.into_iter().find(|a| same_account(&a.uuid, to)).ok_or_else(needs_microsoft)?;
+    if same_account(&owner.uuid, &target.uuid) {
+        return Ok(());
+    }
+    let mut src = connect(&s, &owner).await.map_err(|f| f.into_error(name))?;
+    let mut dst = connect(&s, &target).await.map_err(|f| f.into_error(name))?;
+    if src.has_names() {
+        let mine = src.names_mine().await.map_err(|e| describe(&e, name))?;
+        if let Some(n) = mine.names.iter().find(|n| n.name == name) {
+            if n.assigned {
+                return Err(err_tr!("hostRelay.moveGiven", "{name} was given to {account} by the relay's admin, so only they can move it.", name = name.to_string(), account = owner.username.clone()));
+            }
+            if n.fmch {
+                return Err(err_tr!("hostRelay.moveFmch", "{name} leads to a FreeMcHosting server, which stays with {account}'s FreeMcHosting link.", name = name.to_string(), account = owner.username.clone()));
+            }
+            if n.online {
+                return Err(err_tr!("hostRelay.moveOnline", "{name} is online right now. Stop the server that uses it, then move it.", name = name.to_string()));
+            }
+        }
+    }
+    if dst.has_names() {
+        let theirs = dst.names_mine().await.map_err(|e| describe(&e, name))?;
+        let used = theirs.names.iter().filter(|n| !n.assigned && !n.fmch).count() as u32;
+        if theirs.limit > 0 && used >= theirs.limit {
+            return Err(err_tr!("hostRelay.moveFull", "{account} already has all the names it may have ({limit}).", account = target.username.clone(), limit = theirs.limit.to_string()));
+        }
+    }
+    src.release(name).await.map_err(|e| describe(&e, name))?;
+    if let Err(e) = dst.reserve(name, None).await {
+        // Back where it was, so nothing is lost.
+        let _ = src.reserve(name, None).await;
+        return Err(describe(&e, name));
+    }
+    for m in servers_with(&metas, &owner.uuid, name) {
+        let mut m = m.clone();
+        m.relay_account = Some(target.uuid.clone());
+        store::save(&m).await?;
+    }
+    crate::core::events::emit("listChanged", "servers");
+    Ok(())
+}
+
+/// Moves a server on this PC to another signed-in account: it uses that account's relay plan from now on, and its
+/// ResinCraft name goes with it (`move_name`, for the other servers here that share the name too).
+pub async fn move_server(id: &str, to: &str) -> Result<()> {
+    let meta = store::get(id).await?;
+    if super::runtime::is_running(id) {
+        return Err(err_tr!("hostRelay.stopFirst", "Stop {server} before you change its ResinCraft address.", server = meta.name.clone()));
+    }
+    let target = accounts::microsoft_accounts().await.into_iter().find(|a| same_account(&a.uuid, to)).ok_or_else(needs_microsoft)?;
+    if let Some(name) = meta.relay_name.clone() {
+        let from = match meta.relay_account.clone() {
+            Some(a) => Some(a),
+            None => accounts::microsoft_account(None).await.map(|a| a.uuid),
+        };
+        if let Some(from) = from.filter(|f| !same_account(f, &target.uuid)) {
+            move_name(&from, &name, &target.uuid).await?;
+        }
+    }
+    let mut m = store::get(id).await?;
+    m.relay_account = Some(target.uuid);
+    store::save(&m).await?;
+    crate::core::events::emit("listChanged", "servers");
+    Ok(())
+}
+
 /// The address friends type, e.g. for the card: `name.rscraft.resincore.tech`.
 pub fn address_of(meta: &ServerMeta) -> Option<String> {
     let s = settings()?;

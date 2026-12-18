@@ -23,7 +23,7 @@ import { OpenLinks } from './components/OpenLinks'
 import { OwnerReportsHost } from './components/OwnerReports'
 import { useGamepad } from './gamepad'
 import { bigScreenPrefs, setBigScreen, toggleBigScreen, useBigScreen } from './bigScreen'
-import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
 import type { AccountView } from '@shared/types'
 import { accountKindShort, Avatar, ContextMenuHost, Dock, Logo, openMenuBelow, type ContextEntry } from './components/ui'
 import DropImport from './components/DropImport'
@@ -374,6 +374,9 @@ export default function App() {
           )}
           <ErrorBoundary resetKey={JSON.stringify(route)} onHome={() => go({ page: 'home' })}>
           <Suspense fallback={null}>
+            {/* Another account: every page starts again, so what it shows (relay names, servers, FreeMcHosting, mail…)
+                is that account's. Not the Accounts page, where the switch is made. */}
+            <Fragment key={route.page === 'accounts' ? 'accounts' : (activeAccount?.id ?? '')}>
             {route.page === 'home' && <Home />}
             {route.page === 'library' && <Library />}
             {route.page === 'quickjoin' && <QuickJoin />}
@@ -401,6 +404,7 @@ export default function App() {
             {route.page === 'clips' && <Clips open={route.open} />}
             {route.page === 'client' && <Client />}
             {route.page === 'servers' && <Servers key={`${route.id ?? ''}${route.fromInstance ?? ''}`} id={route.id} fromInstance={route.fromInstance} />}
+            </Fragment>
           </Suspense>
           </ErrorBoundary>
         </div>

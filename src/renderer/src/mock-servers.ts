@@ -74,6 +74,9 @@ export function mockServers(): {
   const PUBLIC_IP = '203.0.113.7'
   const RELAY_DOMAIN = 'rscraft.resincore.tech'
   const PUIRKLE = '069a79f4-44e9-4726-a5be-fca90e38aaf5'
+  /** The preview's second account with relay names (Sprout_R, a Resin Account). */
+  const SPROUT = '1f0c3a2b-9d4e-8a11-b2c3-0123456789ab'
+  const ACCOUNT_NAME: Record<string, string> = { [PUIRKLE]: 'Puirkle', [SPROUT]: 'Sprout_R' }
   /** Mirrors proto::suggest_name in the relay crate. */
   const suggestRelayName = (text: string) => {
     let n = text
@@ -180,7 +183,9 @@ export function mockServers(): {
       memoryMb: 2048,
       port: 25567,
       createdAt: now - 3e6,
-      eulaAccepted: false
+      eulaAccepted: false,
+      relayName: 'sprout-vanilla',
+      relayAccount: SPROUT
     },
     {
       ...base,
@@ -352,7 +357,10 @@ export function mockServers(): {
   if (new URLSearchParams(location.search).has('svlimits'))
     servers = servers.map((s) => (s.id === 'smp' ? { ...s, storageLimitMb: 3072, cpuLimitPercent: 50 } : s))
   // Relay names no server here uses, and the preview's request for more.
-  let spareNames = ['old-smp']
+  let spareNames = ['old-smp', 'sprout-lobby']
+  /** Whose each name is (Puirkle's when not said). */
+  const nameOwner: Record<string, string> = { 'sprout-lobby': SPROUT, 'sprout-vanilla': SPROUT }
+  const ownerOf = (name: string) => nameOwner[name] ?? PUIRKLE
   // ResinCraft Relay plans (?plans=off: the relay sells nothing).
   const plansOn = new URLSearchParams(location.search).get('plans') !== 'off'
   const g = (servers: number, names: number, traffic_gb: number, unlimited_traffic = false, no_session_limit = false, whitelist_page = false, session_minutes = 0) => ({
@@ -1234,8 +1242,8 @@ export function mockServers(): {
       const entry = (name: string) => ({
         name,
         address: `${name}.${RELAY_DOMAIN}`,
-        account: PUIRKLE,
-        accountName: 'Puirkle',
+        account: ownerOf(name),
+        accountName: ACCOUNT_NAME[ownerOf(name)],
         online: servers.some((s) => s.relayName === name && s.net?.via === 'resin'),
         assigned: false,
         servers: servers.filter((s) => s.relayName === name).map((s) => ({ id: s.id, name: s.name }))
@@ -1245,7 +1253,12 @@ export function mockServers(): {
       return {
         available: true,
         names: [...list.map(entry), fmch],
-        accounts: [{ account: PUIRKLE, accountName: 'Puirkle', used: list.length, limit: list.length, requestsOn: true, request: nameRequest }]
+        accounts: [PUIRKLE, SPROUT].map((account) => {
+          const used = list.filter((n) => ownerOf(n) === account).length
+          return account === PUIRKLE
+            ? { account, accountName: ACCOUNT_NAME[account], used, limit: used, requestsOn: true, request: nameRequest }
+            : { account, accountName: ACCOUNT_NAME[account], used, limit: 3, requestsOn: true }
+        })
       }
     },
     relayPlans: async () => {
@@ -1561,6 +1574,19 @@ export function mockServers(): {
       await wait(null, 400)
       spareNames = spareNames.map((n) => (n === name ? newName : n))
       servers.filter((s) => s.relayName === name).forEach((s) => patch(s.id, { relayName: newName }))
+    },
+    relayMoveName: async (_from, name, to) => {
+      await wait(null, 700)
+      if (servers.some((s) => s.relayName === name && (s.state === 'running' || s.state === 'starting'))) throw new Error(`${name} is online right now. Stop the server that uses it, then move it.`)
+      nameOwner[name] = to
+      servers.filter((s) => s.relayName === name).forEach((s) => patch(s.id, { relayAccount: to }))
+    },
+    moveAccount: async (id, to) => {
+      await wait(null, 700)
+      const s = find(id)
+      if (s.state === 'running' || s.state === 'starting') throw new Error(`Stop ${s.name} before you change its ResinCraft address.`)
+      if (s.relayName) nameOwner[s.relayName] = to
+      servers.filter((x) => x.id === id || (s.relayName && x.relayName === s.relayName)).forEach((x) => patch(x.id, { relayAccount: to }))
     },
     appealListing: async () => undefined,
     relayRequestNames: async (_account, wanted) => {

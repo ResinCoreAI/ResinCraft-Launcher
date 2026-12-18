@@ -395,6 +395,14 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
             relay::rename_name(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?;
             done()
         }
+        "server:relayMoveName" => {
+            relay::move_name(&args.get::<String>(0)?, &args.get::<String>(1)?, &args.get::<String>(2)?).await?;
+            done()
+        }
+        "server:moveAccount" => {
+            relay::move_server(&args.get::<String>(0)?, &args.get::<String>(1)?).await?;
+            done()
+        }
         "server:relayRequestNames" => {
             relay::request_names(&args.get::<String>(0)?, args.get::<u32>(1)?, &args.get::<String>(2)?).await?;
             done()

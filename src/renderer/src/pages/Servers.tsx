@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import {
   Archive,
+  ArrowRightLeft,
   Ban,
   Blocks,
   ClipboardCopy,
   Clock,
+  Cloud,
   Copy,
   Crown,
   Eraser,
@@ -33,6 +35,7 @@ import {
   Settings2,
   SlidersHorizontal,
   Square,
+  Tag,
   Terminal,
   Trash2,
   UserMinus,
@@ -48,6 +51,8 @@ import type {
   ServerCreated,
   ServerEvent,
   ServerInfo,
+  RelayNameAccount,
+  RelayNameEntry,
   ServerListEntry,
   ServerTunnel,
   ServerUsage
@@ -70,7 +75,7 @@ import { ClientPackSettings, ServerListSettings } from '../components/ServerList
 import { RestoreModal } from '../components/BackupRestore'
 import { ServerOriginChips, ServerPackSettings } from '../components/ServerPacks'
 import { PackUpdateBadge } from '../components/PackUpdates'
-import RelayNames from '../components/RelayNames'
+import { AskLine, MoveAccountModal, NameRows, namesCount, sameAccount, useNames } from '../components/RelayNames'
 import { FmchGroup, SvGroupHead, useFmchFollow, useFmchOn, type Place } from '../components/FmchHosting'
 import FmchServerPage from '../components/FmchServerPage'
 import EulaModal from '../components/EulaModal'
@@ -435,14 +440,25 @@ function ServerList({
   onStop: (s: ServerInfo) => void
   reload: () => Promise<void>
 }) {
-  const { go, toast, info } = useStore()
+  const { go, toast, info, accounts: signedIn, activeAccount, switchAccount } = useStore()
   const copy = useCopy()
   const [deleting, setDeleting] = useState<ServerInfo>()
+  const [moving, setMoving] = useState<ServerInfo>()
   // Another PC's servers: its folders aren't here. On your own PCs you can make and import servers there too.
   const pc = useRemotePc()
   const canMake = !pc?.shared
   const fmch = useFmch()
   const [filter, setFilter] = useState<'all' | Place>('all')
+  // Every signed-in account's servers and reserved names, each under its account (this PC only).
+  const local = !pc && !isConsole
+  const { names, load: loadNames } = useNames()
+  const groups = useMemo(() => accountGroups(names?.available ? names : undefined, servers ?? [], activeAccount?.uuid), [names, servers, activeAccount?.uuid])
+  const grouped = local && !!names?.available
+  const nameAccounts = names?.accounts ?? []
+  const changed = async () => {
+    await loadNames()
+    await reload()
+  }
 
   const menuFor = (s: ServerInfo): ContextEntry[] => {
     const up = s.state === 'starting' || s.state === 'running'
@@ -457,12 +473,21 @@ function ServerList({
       { label: t('menu.server.openConsole'), icon: <Terminal />, shortcut: 'Enter', onSelect: () => go({ page: 'servers', id: s.id }) },
       '-',
       { label: t('servers.connect.copy'), icon: <Copy />, onSelect: () => void copy(address) },
+      grouped && { label: t('servers.move.menu'), icon: <ArrowRightLeft />, disabled: live(s) || nameAccounts.filter((a) => !sameAccount(a.account, s.relayAccount)).length === 0, onSelect: () => setMoving(s) },
       !isConsole && !pc && { label: t('common.openFolder'), icon: <FolderOpen />, onSelect: () => void api.server.openFolder(s.id) },
       info && !pc && { label: t('menu.copyPath'), icon: <ClipboardCopy />, onSelect: () => void copy(serverPath(info.dataDir, s.id)) },
       '-',
       { label: t('common.delete'), icon: <Trash2 />, danger: true, disabled: live(s), onSelect: () => setDeleting(s) }
     ]
   }
+
+  const rows = (list: ServerInfo[]) => (
+    <div className="sv-list">
+      {list.map((s) => (
+        <ServerRow key={s.id} s={s} menu={menuFor(s)} onStart={onStart} onStop={onStop} />
+      ))}
+    </div>
+  )
 
   const pcList = !servers ? (
       <div className="results">
@@ -490,45 +515,7 @@ function ServerList({
         {t('servers.empty.body')}
       </Empty>
     ) : (
-      <div className="sv-list">
-        {servers.map((s) => (
-          <div
-            key={s.id}
-            className={`sv-row ${s.state}`}
-            onClick={() => go({ page: 'servers', id: s.id })}
-            onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && go({ page: 'servers', id: s.id })}
-            onContextMenu={(e) => openContextMenu(e, menuFor(s))}
-            role="button"
-            tabIndex={0}
-          >
-            <ServerIcon s={s} />
-            <div className="grow" style={{ minWidth: 0 }}>
-              <div className="name ellipsis">{s.name}</div>
-              <div className="sub">
-                <span className="data">{describeServer(s)}</span>
-                {s.modpack && <span className="ellipsis">{s.modpack.name}</span>}
-                <PackUpdateBadge target="server" id={s.id} />
-                <span>{t('servers.portShort', { port: String(s.port) })}</span>
-                <span>{s.lastStarted ? t('servers.lastStarted', { when: timeAgo(s.lastStarted, true) }) : t('servers.neverStarted')}</span>
-                {storageOver(s) && (
-                  <span className="chip warn sv-over" title={t('servers.usage.overBody', { name: s.name, used: size(s.storageBytes!), limit: gbText(s.storageLimitMb!) })}>
-                    <HardDrive /> {t('servers.usage.overChip')}
-                  </span>
-                )}
-              </div>
-            </div>
-            {live(s) && (
-              <span className="sv-players" title={s.players.join(', ')}>
-                <Users /> {onlineCount(s)}
-              </span>
-            )}
-            <StatePill s={s} />
-            <div onClick={(e) => e.stopPropagation()}>
-              <StartStop s={s} onStart={onStart} onStop={onStop} />
-            </div>
-          </div>
-        ))}
-      </div>
+      rows(servers)
     )
 
   return (
@@ -559,8 +546,7 @@ function ServerList({
       </div>
       {!pc && <WebConsoleTip />}
 
-      {fmchOn ? (
-        <>
+      {fmchOn && (
           <div className="sv-filter">
             <Segmented<'all' | Place>
               value={filter}
@@ -572,6 +558,64 @@ function ServerList({
               ]}
             />
           </div>
+      )}
+      {grouped && servers && groups.length > 0 ? (
+        <>
+          {/* FreeMcHosting is the active account's: when that isn't an account with relay names, it stands on its own. */}
+          {fmchOn && filter !== 'pc' && !groups.some((g) => g.active) && <FmchGroup onCreate={() => onCreate('fmch')} />}
+          {groups.map((g) => {
+            const view = signedIn.find((a) => sameAccount(a.uuid, g.account))
+            return (
+              <section key={g.account || 'none'} className={`sv-account${g.active ? ' active' : ''}`}>
+                <div className="sv-account-head">
+                  {view ? <Avatar account={view} size={28} /> : <Tag />}
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <b className="ellipsis">{g.account ? g.name : t('servers.account.none')}</b>
+                    <span className="hint">{g.account ? (g.info ? namesCount(g.info) : '') : t('servers.account.noneHint')}</span>
+                  </div>
+                  {g.active && <span className="chip compact success">{t('servers.account.inUse')}</span>}
+                  {!g.active && view && (
+                    <button className="btn sm" onClick={() => void switchAccount(view.id)}>
+                      {t('servers.account.switch')}
+                    </button>
+                  )}
+                </div>
+                {filter !== 'fmch' && (
+                  <>
+                    <SvGroupHead
+                      icon={<Monitor />}
+                      title={t('servers.remote.thisPc')}
+                      hint={t('servers.place.pcHint')}
+                      onNew={canMake && g.active ? () => onCreate('pc') : undefined}
+                    />
+                    {g.servers.length === 0 ? <div className="sv-none">{t('servers.account.pcEmpty')}</div> : rows(g.servers)}
+                  </>
+                )}
+                {fmchOn && filter !== 'pc' && g.account && (g.active ? <FmchGroup onCreate={() => onCreate('fmch')} /> : (
+                  <>
+                    <SvGroupHead icon={<Cloud />} title={t('servers.fmch.title')} hint={t('servers.place.fmchHint')} />
+                    <div className="sv-none">{t('servers.account.fmchOther', { account: g.name })}</div>
+                  </>
+                ))}
+                {g.account && (
+                  <>
+                    <SvGroupHead icon={<Tag />} title={t('servers.relayNames.title')} hint={t('servers.account.namesHint')} />
+                    <NameRows list={g.names} accounts={nameAccounts} reload={changed} />
+                    {g.info && <AskLine a={g.info} reload={loadNames} />}
+                  </>
+                )}
+              </section>
+            )
+          })}
+          {names?.error && <p className="hint bad">{tx(names.error)}</p>}
+        </>
+      ) : local && servers && !names ? (
+        <div className="results">
+          <div className="skeleton" style={{ height: 76 }} />
+          <div className="skeleton" style={{ height: 76 }} />
+        </div>
+      ) : fmchOn ? (
+        <>
           {filter !== 'fmch' && (
             <>
               <SvGroupHead icon={<Monitor />} title={t('servers.remote.thisPc')} hint={t('servers.place.pcHint')} onNew={canMake ? () => onCreate('pc') : undefined} />
@@ -583,7 +627,15 @@ function ServerList({
       ) : (
         pcList
       )}
-      {!pc && !isConsole && <RelayNames reload={reload} />}
+      {moving && (
+        <MoveAccountModal
+          what={{ server: moving }}
+          from={moving.relayAccount}
+          accounts={nameAccounts}
+          onClose={() => setMoving(undefined)}
+          onMoved={changed}
+        />
+      )}
       {!pc && !isConsole && <ServerPriority />}
       {!pc && !isConsole && <StoreLink />}
       {deleting && (
@@ -599,24 +651,132 @@ function ServerList({
   )
 }
 
+/** One server on the list: click to open, right-click for its menu. */
+function ServerRow({ s, menu, onStart, onStop }: { s: ServerInfo; menu: ContextEntry[]; onStart: (s: ServerInfo) => void; onStop: (s: ServerInfo) => void }) {
+  const { go } = useStore()
+  return (
+    <div
+      className={`sv-row ${s.state}`}
+      onClick={() => go({ page: 'servers', id: s.id })}
+      onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && go({ page: 'servers', id: s.id })}
+      onContextMenu={(e) => openContextMenu(e, menu)}
+      role="button"
+      tabIndex={0}
+    >
+      <ServerIcon s={s} />
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="name ellipsis">{s.name}</div>
+        <div className="sub">
+          <span className="data">{describeServer(s)}</span>
+          {s.modpack && <span className="ellipsis">{s.modpack.name}</span>}
+          <PackUpdateBadge target="server" id={s.id} />
+          <span>{t('servers.portShort', { port: String(s.port) })}</span>
+          <span>{s.lastStarted ? t('servers.lastStarted', { when: timeAgo(s.lastStarted, true) }) : t('servers.neverStarted')}</span>
+          {storageOver(s) && (
+            <span className="chip warn sv-over" title={t('servers.usage.overBody', { name: s.name, used: size(s.storageBytes!), limit: gbText(s.storageLimitMb!) })}>
+              <HardDrive /> {t('servers.usage.overChip')}
+            </span>
+          )}
+        </div>
+      </div>
+      {live(s) && (
+        <span className="sv-players" title={s.players.join(', ')}>
+          <Users /> {onlineCount(s)}
+        </span>
+      )}
+      <StatePill s={s} />
+      <div onClick={(e) => e.stopPropagation()}>
+        <StartStop s={s} onStart={onStart} onStop={onStop} />
+      </div>
+    </div>
+  )
+}
+
+interface AccountGroup {
+  /** The account's UUID; '' for servers not tied to a signed-in account. */
+  account: string
+  name: string
+  info?: RelayNameAccount
+  active: boolean
+  servers: ServerInfo[]
+  names: RelayNameEntry[]
+}
+
+/** The Servers page by account: each signed-in account's servers on this PC and reserved names, the account in use
+ * first, then servers not tied to one of them. */
+function accountGroups(names: { accounts: RelayNameAccount[]; names: RelayNameEntry[] } | undefined, servers: ServerInfo[], active?: string): AccountGroup[] {
+  if (!names) return []
+  const out: AccountGroup[] = []
+  const add = (account: string, name: string) => {
+    let g = out.find((x) => sameAccount(x.account, account))
+    if (!g) out.push((g = { account, name, active: sameAccount(account, active), servers: [], names: [] }))
+    return g
+  }
+  for (const a of names.accounts) add(a.account, a.accountName).info = a
+  for (const n of names.names) add(n.account, n.accountName).names.push(n)
+  const none: ServerInfo[] = []
+  for (const s of servers) {
+    const g = out.find((x) => sameAccount(x.account, s.relayAccount))
+    if (g) g.servers.push(s)
+    else none.push(s)
+  }
+  out.sort((a, b) => Number(b.active) - Number(a.active))
+  if (none.length) out.push({ account: '', name: '', active: false, servers: none, names: [] })
+  return out
+}
+
 // ---------- Detail ----------
 
-/** The Microsoft account the server was made with: its head and name. The server uses that account's ResinCraft Relay plan. */
-function ServerOwnerChip({ s }: { s: ServerInfo }) {
+/** The account the server was made with: its head and name. The server uses that account's ResinCraft Relay plan.
+ * Clicking it moves the server to another signed-in account. */
+function ServerOwnerChip({ s, reload }: { s: ServerInfo; reload: () => Promise<void> }) {
   const { accounts } = useStore()
-  if (!s.relayAccount) return null
-  const plain = (u: string) => u.replace(/-/g, '').toLowerCase()
-  const owner = accounts.find((a) => a.type === 'msa' && plain(a.uuid) === plain(s.relayAccount!))
-  if (!owner)
-    return (
-      <span className="chip warn" title={t('servers.owner.goneHint')}>
-        {t('servers.owner.gone')}
-      </span>
-    )
-  return (
-    <span className="chip sv-owner" title={t('servers.owner.hint', { name: owner.username })}>
+  const { names, load } = useNames()
+  const [moving, setMoving] = useState(false)
+  const pc = useRemotePc()
+  const targets = names?.available ? names.accounts.filter((a) => !sameAccount(a.account, s.relayAccount)) : []
+  const canMove = !pc && !isConsole && targets.length > 0 && !live(s)
+  const owner = s.relayAccount ? accounts.find((a) => sameAccount(a.uuid, s.relayAccount)) : undefined
+  if (!s.relayAccount && !canMove) return null
+  const chip = !s.relayAccount ? (
+    <>
+      <ArrowRightLeft /> {t('servers.account.none')}
+    </>
+  ) : owner ? (
+    <>
       <Avatar account={owner} size={16} /> {owner.username}
-    </span>
+    </>
+  ) : (
+    t('servers.owner.gone')
+  )
+  const title = [owner ? t('servers.owner.hint', { name: owner.username }) : s.relayAccount ? t('servers.owner.goneHint') : '', canMove ? t('servers.move.menu') : '']
+    .filter(Boolean)
+    .join(' ')
+  const cls = `chip sv-owner${owner ? '' : ' warn'}`
+  return (
+    <>
+      {canMove ? (
+        <button type="button" className={cls} title={title} onClick={() => setMoving(true)}>
+          {chip}
+        </button>
+      ) : (
+        <span className={cls} title={title}>
+          {chip}
+        </span>
+      )}
+      {moving && names && (
+        <MoveAccountModal
+          what={{ server: s }}
+          from={s.relayAccount}
+          accounts={names.accounts}
+          onClose={() => setMoving(false)}
+          onMoved={async () => {
+            await load()
+            await reload()
+          }}
+        />
+      )}
+    </>
   )
 }
 
@@ -707,7 +867,7 @@ function ServerDetail({
             )}
             <ServerMemoryChip serverId={s.id} running={live(s)} />
             <ServerUsageChips s={s} usage={usage} />
-            <ServerOwnerChip s={s} />
+            <ServerOwnerChip s={s} reload={reload} />
           </div>
         </div>
         <button

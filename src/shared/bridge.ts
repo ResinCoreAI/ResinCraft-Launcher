@@ -488,6 +488,8 @@ export function buildApi(call: Call, on: Subscribe, pathForFile: (file: File) =>
       relayWalletPay: fn('server:relayWalletPay'),
       relayRevoke: fn('server:relayRevoke'),
       relayRename: fn('server:relayRename'),
+      relayMoveName: fn('server:relayMoveName'),
+      moveAccount: fn('server:moveAccount'),
       relayRequestNames: fn('server:relayRequestNames'),
       relayContinue: fn('server:relayContinue'),
       relayTopUp: fn('server:relayTopUp'),

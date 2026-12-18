@@ -1819,3 +1819,91 @@ a svg.inline {
 .fmch-job-done span {
   color: var(--text-dim);
 }
+
+/* The Servers page by account (pages/Servers.tsx accountGroups): one block per signed-in account, the one in use first. */
+.sv-account {
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.sv-account.active {
+  border-color: var(--border-strong);
+}
+.sv-account-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sv-account-head > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-dim);
+  flex: none;
+}
+.sv-account-head .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sv-account-head b {
+  font: 600 15px var(--font-display);
+  color: var(--text);
+}
+.sv-account-head .hint {
+  font-size: 12.5px;
+}
+.sv-account .sv-group-head {
+  margin-top: 14px;
+}
+.sv-account .relay-names {
+  margin-top: 0;
+}
+/* Move to another account: one row per account to pick. */
+.sv-move-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sv-move-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.sv-move-item.on {
+  border-color: var(--accent);
+}
+.sv-move-item.off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sv-move-item .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sv-move-item > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-dim);
+}
+/* The server page's account chip moves the server to another account when clicked. */
+button.chip.sv-owner {
+  font: inherit;
+  cursor: pointer;
+}
+button.chip.sv-owner:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+button.chip.sv-owner svg {
+  width: 13px;
+  height: 13px;
+}
