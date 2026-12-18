@@ -797,17 +797,40 @@ export const serverVersions = (kind: ServerKind): Promise<string[]> =>
     return old.length ? old : mojangReleases(legacyFabricFits)
   })
 
+/** Mojang's releases that have a Forge or NeoForge build (their lists are one cached file each, so this is quick). */
+async function withBuilds(loader: 'forge' | 'neoforge', fits: (v: string) => boolean): Promise<string[]> {
+  const list = await mojangReleases(fits)
+  const has = (v: string) =>
+    api.versions.loaders(loader, v).then(
+      (l) => l.length > 0,
+      () => false
+    )
+  if (!list.length) return list
+  // The first answer fills the engine's cache; the rest then read it.
+  const first = await has(list[0])
+  const rest = await Promise.all(list.slice(1).map(has))
+  return list.filter((_, i) => (i === 0 ? first : rest[i - 1]))
+}
+
 const softwareVersions = new Map<string, Promise<string[]>>()
-/** The Minecraft versions `software` comes for, newest first: its own list, or Mojang's for Vanilla and Fabric. */
+/** The Minecraft versions `software` comes for, newest first: its own list, or Mojang's for Vanilla and the mod
+ * loaders (which the engine has no list of its own for, as on this PC's Create window). */
 export function fmchSoftwareVersions(software: string): Promise<string[]> {
   let p = softwareVersions.get(software)
   if (!p) {
     p =
       software === 'vanilla'
         ? mojangReleases()
-        : software === 'fabric'
+        : software === 'fabric' || software === 'quilt'
           ? mojangReleases(fabricFits)
-          : serverVersions(software as ServerKind)
+          : software === 'forge'
+            ? withBuilds('forge', () => true)
+            : software === 'neoforge'
+              ? withBuilds('neoforge', (v) => {
+                  const m = minorOf(v)
+                  return m == null || m >= 20
+                })
+              : serverVersions(software as ServerKind)
     p.catch(() => softwareVersions.delete(software))
     softwareVersions.set(software, p)
   }
