@@ -76,6 +76,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "การย้ายต้องใช้ {need} แต่ไดรฟ์นั้นว่างเพียง {free}",
   'engine.gamelib.notConnected': "{name} อยู่ในดิสก์ที่ไม่ได้เชื่อมต่อ ({path}) เสียบดิสก์เพื่อเล่น",
   'engine.gamelib.notEmpty': "{path} ยังมี {count} อินสแตนซ์ ย้ายไปยังคลังเกมอื่นก่อน",
+  'engine.gamelib.serversLeft': "{path} ยังมีเซิร์ฟเวอร์อยู่ {count} เครื่อง ลบออกก่อน",
   'engine.gamelib.notEmptyMissing': "{path} มี {count} อินสแตนซ์ และไม่ได้เชื่อมต่อดิสก์ของคลังนี้ เสียบดิสก์เพื่อย้ายอินสแตนซ์ หรือลืมคลังนี้",
   'engine.gamelib.oneAtATime': "กำลังย้ายอินสแตนซ์อื่นอยู่ รอให้เสร็จก่อน",
   'engine.gamelib.running': "ปิด {name} ก่อน: ยังทำงานอยู่",

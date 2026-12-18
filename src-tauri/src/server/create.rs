@@ -66,7 +66,8 @@ pub async fn create(req: NewServer) -> Result<ServerCreated> {
     let plan = resolve(&req).await?;
     let name = Some(req.name.trim()).filter(|n| !n.is_empty()).map(str::to_string).unwrap_or_else(|| plan.name.clone());
     let id = store::new_id(&name);
-    let dir = store::dir(&id)?;
+    // Checked before anything is made: a library whose disk is unplugged is refused here.
+    crate::core::gamelib::servers_folder(req.library.as_deref().unwrap_or_default())?;
     let modded = plan.kind.modded();
     let total = total_memory_mb() as u32;
     let memory = req.memory_mb.or(plan.memory).unwrap_or(if modded { 4096 } else { 2048 }).min((total / 2).max(1024)).max(512);
@@ -111,7 +112,7 @@ pub async fn create(req: NewServer) -> Result<ServerCreated> {
         storage_limit_mb: req.storage_limit_mb.filter(|mb| *mb > 0),
         cpu_limit_percent: req.cpu_limit_percent.filter(|p| *p > 0).map(|p| super::limits::clamp_cpu(p as u64)),
     };
-    tokio::fs::create_dir_all(&dir).await?;
+    let dir = store::place_new(&id, req.library.as_deref())?;
     store::save(&meta).await?;
     // On the server list at once, with the "Creating" task's progress (the task carries the server's id).
     crate::core::events::list_changed("servers");

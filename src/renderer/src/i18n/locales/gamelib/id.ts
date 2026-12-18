@@ -76,6 +76,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Pemindahan membutuhkan {need}, tetapi drive itu hanya punya {free} kosong.",
   'engine.gamelib.notConnected': "{name} ada di disk yang tidak terhubung ({path}). Colokkan disk untuk bermain.",
   'engine.gamelib.notEmpty': "{path} masih berisi {count} instalasi. Pindahkan dulu ke pustaka game lain.",
+  'engine.gamelib.serversLeft': "{path} masih punya {count} server. Hapus dulu.",
   'engine.gamelib.notEmptyMissing': "{path} berisi {count} instalasi, dan disknya tidak terhubung. Colokkan untuk memindahkannya, atau lupakan pustaka ini.",
   'engine.gamelib.oneAtATime': "Instalasi lain sedang dipindahkan. Tunggu hingga selesai.",
   'engine.gamelib.running': "Tutup {name} dulu: masih berjalan.",

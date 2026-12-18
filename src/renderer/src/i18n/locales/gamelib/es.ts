@@ -80,6 +80,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Mover necesita {need}, pero esa unidad solo tiene {free} libres.",
   'engine.gamelib.notConnected': "{name} está en un disco que no está conectado ({path}). Conéctalo para jugar.",
   'engine.gamelib.notEmpty': "{path} aún tiene {count} instancias. Muévelas primero a otra biblioteca de juegos.",
+  'engine.gamelib.serversLeft': "{path} todavía tiene {count} servidores. Bórralos primero.",
   'engine.gamelib.notEmptyMissing': "{path} tenía {count} instancias y su disco no está conectado. Conéctalo para moverlas u olvida la biblioteca.",
   'engine.gamelib.oneAtATime': "Se está moviendo otra instancia. Espera a que termine.",
   'engine.gamelib.running': "Cierra {name} primero: sigue en ejecución.",

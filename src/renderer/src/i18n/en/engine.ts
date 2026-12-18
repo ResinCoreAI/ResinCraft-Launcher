@@ -380,6 +380,8 @@ export default {
   'engine.gamelib.noSpace': 'Moving needs {need}, but that drive has only {free} free.',
   'engine.gamelib.notConnected': "{name} is on a disk that isn't connected ({path}). Plug it in to play.",
   'engine.gamelib.notEmpty': '{path} still has {count} instances. Move them to another library first.',
+  'engine.gamelib.serversLeft': "{path} still has {count} servers. Delete them first.",
+  'engine.server.noRecycleBin': "{name} is on a removable disk, which has no Recycle Bin: deleting it there would be permanent. Delete its folder yourself.",
   'engine.gamelib.notEmptyMissing': "{path} had {count} instances, and its disk isn't connected. Plug it in to move them, or forget the library.",
   'engine.gamelib.oneAtATime': 'Another instance is being moved. Wait for that to finish.',
   'engine.gamelib.running': "Close {name} first: it's still running.",

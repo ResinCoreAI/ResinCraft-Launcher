@@ -76,6 +76,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "移動には {need} 必要ですが、そのドライブの空きは {free} しかありません。",
   'engine.gamelib.notConnected': "{name} は接続されていないディスク({path})にあります。プレイするには接続してください。",
   'engine.gamelib.notEmpty': "{path} にはまだ {count} 個のインスタンスがあります。先に別のゲームライブラリへ移動してください。",
+  'engine.gamelib.serversLeft': "{path} にはまだ {count} 個のサーバーがあります。先に削除してください。",
   'engine.gamelib.notEmptyMissing': "{path} には {count} 個のインスタンスがありましたが、ディスクが接続されていません。接続して移動するか、ライブラリの登録を解除してください。",
   'engine.gamelib.oneAtATime': "別のインスタンスを移動中です。完了するまでお待ちください。",
   'engine.gamelib.running': "先に {name} を終了してください。まだ実行中です。",

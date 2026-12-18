@@ -88,6 +88,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Для переноса нужно {need}, а на этом диске свободно только {free}.",
   'engine.gamelib.notConnected': "{name} на диске, который не подключён ({path}). Подключи его, чтобы играть.",
   'engine.gamelib.notEmpty': "В {path} ещё есть сборки ({count}). Сначала перенеси их в другую игровую библиотеку.",
+  'engine.gamelib.serversLeft': "В {path} ещё есть серверы ({count}). Сначала удалите их.",
   'engine.gamelib.notEmptyMissing': "В {path} были сборки ({count}), а её диск не подключён. Подключи его, чтобы перенести их, или забудь библиотеку.",
   'engine.gamelib.oneAtATime': "Сейчас переносится другая сборка. Дождись окончания.",
   'engine.gamelib.running': "Сначала закрой {name}: сборка ещё запущена.",

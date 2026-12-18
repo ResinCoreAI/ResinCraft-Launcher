@@ -13,7 +13,8 @@ import type {
   ServerMachine,
   ServerSource
 } from '@shared/types'
-import { api } from '../api'
+import { api, isConsole } from '../api'
+import { InstallTo, useInstallTarget } from './GameLibraries'
 import { useStore } from '../store'
 import { compact, describe } from '../util'
 import { t, type Key } from '../i18n'
@@ -93,6 +94,9 @@ export default function NewServerModal({
   useEffect(() => void remoteMemoryMb().then(setPcMem), [pc?.id])
   // This PC asks in two pages too: what it runs, then the resources, with the most this PC has.
   const [localPage, setLocalPage] = useState<1 | 2>(1)
+  // Which drive (game library, Settings → Storage) the server's folder goes on. Only for this PC's own servers.
+  const [library, setLibrary, libraries] = useInstallTarget()
+  const drives = !pc && !isConsole
   const [machine, setMachine] = useState<ServerMachine>()
   useEffect(() => {
     if (pc) return
@@ -321,7 +325,8 @@ export default function NewServerModal({
       memoryMb: limitReq.memoryMb,
       storageLimitMb: limitReq.storageLimitMb,
       cpuLimitPercent: limitReq.cpuLimitPercent,
-      source
+      source,
+      library: drives ? library : undefined
     })
     onClose()
     const from = mode === 'instance' ? instance?.id : undefined
@@ -460,6 +465,23 @@ export default function NewServerModal({
             <span className="chip accent">{t('servers.place.stepResources')}</span>
           </div>
           <LocalLimits value={limits} onChange={setLimits} autoMb={autoMb} modded={modded} withRam={withRam} remote={!!pc} machine={most} />
+          {drives &&
+            (libraries && libraries.length > 1 ? (
+              <InstallTo value={library} onChange={setLibrary} needBytes={mode === 'modpack' ? 2 * (1 << 30) : 1 << 30} libs={libraries} />
+            ) : (
+              <p className="hint sv-drive-hint">
+                {t('servers.create.otherDrive')}{' '}
+                <button
+                  className="btn sm ghost"
+                  onClick={() => {
+                    onClose()
+                    go({ page: 'settings', section: 'storage' })
+                  }}
+                >
+                  {t('servers.create.addDrive')}
+                </button>
+              </p>
+            ))}
         </div>
       )}
       {!onFmch && localPage === 1 && (

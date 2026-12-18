@@ -76,6 +76,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "이동하려면 {need}가 필요한데, 그 드라이브에는 {free}만 남아 있어요.",
   'engine.gamelib.notConnected': "{name}은(는) 연결되지 않은 디스크({path})에 있어요. 플레이하려면 디스크를 연결하세요.",
   'engine.gamelib.notEmpty': "{path}에 아직 인스턴스 {count}개가 있어요. 먼저 다른 게임 라이브러리로 옮기세요.",
+  'engine.gamelib.serversLeft': "{path}에 아직 서버 {count}개가 있습니다. 먼저 삭제하세요.",
   'engine.gamelib.notEmptyMissing': "{path}에 인스턴스 {count}개가 있었는데, 디스크가 연결되어 있지 않아요. 옮기려면 디스크를 연결하거나, 라이브러리 등록을 해제하세요.",
   'engine.gamelib.oneAtATime': "다른 인스턴스를 이동하는 중이에요. 끝날 때까지 기다려 주세요.",
   'engine.gamelib.running': "먼저 {name}을(를) 종료하세요. 아직 실행 중이에요.",

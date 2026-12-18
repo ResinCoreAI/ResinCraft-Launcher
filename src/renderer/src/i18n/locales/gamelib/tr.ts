@@ -80,6 +80,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Taşıma için {need} gerekiyor, ancak o sürücüde yalnızca {free} boş.",
   'engine.gamelib.notConnected': "{name}, bağlı olmayan bir diskte ({path}). Oynamak için diski tak.",
   'engine.gamelib.notEmpty': "{path} içinde hâlâ {count} kurulum var. Önce onları başka bir oyun kitaplığına taşı.",
+  'engine.gamelib.serversLeft': "{path} içinde hâlâ {count} sunucu var. Önce onları sil.",
   'engine.gamelib.notEmptyMissing': "{path} içinde {count} kurulum vardı ve diski bağlı değil. Taşımak için diski tak ya da kitaplığı unut.",
   'engine.gamelib.oneAtATime': "Başka bir kurulum taşınıyor. Bitmesini bekle.",
   'engine.gamelib.running': "Önce kapat: {name} hâlâ çalışıyor.",

@@ -1,8 +1,9 @@
 //! Game libraries (Settings → Storage), like Steam's library folders: besides the main games folder
 //! (`paths::games()`, always library #1), the player can add folders on other drives, and each instance lives in
-//! one of them. A library folder holds `instances/<id>` and a `resincraft-library.json` marker; everything else
-//! (libraries, assets, versions, Java, caches, hosted servers) stays in the main games folder, so an instance on a
-//! USB disk still shares the downloads every other instance uses.
+//! one of them. A library folder holds `instances/<id>`, hosted servers made there (`servers/<id>`, see
+//! server/store.rs) and a `resincraft-library.json` marker; everything else (libraries, assets, versions, Java,
+//! caches) stays in the main games folder, so an instance on a USB disk still shares the downloads every other
+//! instance uses.
 //!
 //! The list is kept in `<launcher folder>/game-libraries.json`. Which library an instance is in is found by looking
 //! (main first, then each library), and remembered. So an unplugged disk's instances don't vanish, each library's
@@ -69,6 +70,10 @@ pub struct Libs {
 impl LibConf {
     pub fn instances(&self) -> PathBuf {
         self.path.join("instances")
+    }
+    /// Hosted servers made in this library.
+    pub fn servers(&self) -> PathBuf {
+        self.path.join("servers")
     }
     /// The folder is there (the disk is plugged in).
     pub fn connected(&self) -> bool {
@@ -368,6 +373,29 @@ pub fn instance_roots() -> Vec<PathBuf> {
     out
 }
 
+/// Every connected library's servers folder (besides the main games folder's), for the server list.
+pub fn server_roots() -> Vec<PathBuf> {
+    libs().read().unwrap().extra.iter().filter(|l| l.connected()).map(LibConf::servers).collect()
+}
+
+/// The servers folder a new server goes in for library `lib`: None for the main games folder. A library that is gone
+/// or whose disk is unplugged is refused.
+pub fn servers_folder(lib: &str) -> Result<Option<PathBuf>> {
+    if lib.is_empty() || lib == MAIN {
+        return Ok(None);
+    }
+    let l = libs().read().unwrap();
+    let lib = l.lib(lib).cloned().ok_or_else(|| err_tr!("gamelib.unknown", "That library isn't in Settings → Storage any more."))?;
+    if !lib.connected() {
+        return Err(not_connected_lib(&lib.path));
+    }
+    Ok(Some(lib.servers()))
+}
+
+fn count_servers(dir: &Path) -> usize {
+    std::fs::read_dir(dir).map(|rd| rd.flatten().filter(|e| e.path().join("server.json").is_file()).count()).unwrap_or(0)
+}
+
 /// The library folders besides the main one (connected or not).
 pub fn library_folders() -> Vec<PathBuf> {
     libs().read().unwrap().extra.iter().map(|l| l.path.clone()).collect()
@@ -583,6 +611,11 @@ pub async fn remove(id: &str, forget: bool) -> Result<Vec<LibraryInfo>> {
                 bail_tr!("gamelib.notEmpty", "{path} still has {count} instances. Move them to another library first.", path = storage::display(&lib.path), count = count);
             }
             bail_tr!("gamelib.notEmptyMissing", "{path} had {count} instances, and its disk isn't connected. Plug it in to move them, or forget the library.", path = storage::display(&lib.path), count = count);
+        }
+        // Servers made there would drop off the list (they aren't remembered while a disk is unplugged).
+        let servers = if lib.connected() { count_servers(&lib.servers()) } else { 0 };
+        if servers > 0 {
+            bail_tr!("gamelib.serversLeft", "{path} still has {count} servers. Delete them first.", path = storage::display(&lib.path), count = servers);
         }
         l.extra.retain(|x| x.id != id);
         l.found.retain(|_, lib| lib != id);

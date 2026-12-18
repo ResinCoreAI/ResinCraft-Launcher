@@ -76,6 +76,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Việc chuyển cần {need}, nhưng ổ đó chỉ còn trống {free}.",
   'engine.gamelib.notConnected': "{name} nằm trên một ổ đĩa chưa được kết nối ({path}). Hãy cắm ổ vào để chơi.",
   'engine.gamelib.notEmpty': "{path} vẫn còn {count} bản cài đặt. Hãy chuyển chúng sang thư viện trò chơi khác trước.",
+  'engine.gamelib.serversLeft': "{path} vẫn còn {count} máy chủ. Hãy xóa chúng trước.",
   'engine.gamelib.notEmptyMissing': "{path} có {count} bản cài đặt, và ổ đĩa của nó chưa được kết nối. Hãy cắm ổ vào để chuyển chúng, hoặc quên thư viện.",
   'engine.gamelib.oneAtATime': "Một bản cài đặt khác đang được chuyển. Hãy đợi hoàn tất.",
   'engine.gamelib.running': "Hãy đóng {name} trước: nó vẫn đang chạy.",

@@ -76,6 +76,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "移动需要 {need}，但该驱动器只剩 {free}。",
   'engine.gamelib.notConnected': "{name} 位于未连接的磁盘上（{path}）。插入磁盘即可游玩。",
   'engine.gamelib.notEmpty': "{path} 中还有 {count} 个实例。请先把它们移到其他库文件夹。",
+  'engine.gamelib.serversLeft': "{path} 中还有 {count} 个服务器。请先删除它们。",
   'engine.gamelib.notEmptyMissing': "{path} 中有 {count} 个实例，但它的磁盘未连接。请插入磁盘后移动它们，或忘记此库文件夹。",
   'engine.gamelib.oneAtATime': "另一个实例正在移动。请等待完成。",
   'engine.gamelib.running': "请先关闭 {name}：它仍在运行。",

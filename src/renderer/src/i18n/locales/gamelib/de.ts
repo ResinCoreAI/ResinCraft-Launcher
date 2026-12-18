@@ -80,6 +80,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Zum Verschieben werden {need} benötigt, auf diesem Laufwerk sind aber nur {free} frei.",
   'engine.gamelib.notConnected': "{name} liegt auf einem Datenträger, der nicht angeschlossen ist ({path}). Schließe ihn an, um zu spielen.",
   'engine.gamelib.notEmpty': "In {path} liegen noch {count} Instanzen. Verschiebe sie zuerst in eine andere Spielbibliothek.",
+  'engine.gamelib.serversLeft': "In {path} liegen noch {count} Server. Lösche sie zuerst.",
   'engine.gamelib.notEmptyMissing': "In {path} lagen {count} Instanzen, und sein Datenträger ist nicht angeschlossen. Schließe ihn an, um sie zu verschieben, oder vergiss die Spielbibliothek.",
   'engine.gamelib.oneAtATime': "Gerade wird eine andere Instanz verschoben. Warte, bis das abgeschlossen ist.",
   'engine.gamelib.running': "Beende zuerst {name}: Es läuft noch.",

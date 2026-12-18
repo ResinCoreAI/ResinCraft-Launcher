@@ -100,11 +100,21 @@ pub async fn handle(channel: &str, args: Args) -> Result<Value> {
                 bail!("Stop the server before deleting it");
             }
             let meta = store::get(&id).await?;
+            let name = meta.name.clone();
             let gone = id.clone();
             let freed = meta.clone();
             tokio::spawn(async move { listing::forget(&gone, &meta).await });
+            // A removable disk has no Recycle Bin: deleting there would be for good.
+            let dir = store::dir(&id)?;
+            if crate::core::storage::drive_root(&dir).as_deref().is_some_and(crate::core::storage::is_removable) {
+                crate::bail_tr!(
+                    "server.noRecycleBin",
+                    "{name} is on a removable disk, which has no Recycle Bin: deleting it there would be permanent. Delete its folder yourself.",
+                    name = name
+                );
+            }
             runtime::forget_link(&id);
-            shell::trash(&store::dir(&id)?).await?;
+            shell::trash(&dir).await?;
             // Its ResinCraft address goes too (once the folder is gone, so this server no longer counts as using it).
             tokio::spawn(relay::release_after_delete(freed));
             let _ = cloudflare::set_token(&id, None).await;

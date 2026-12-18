@@ -80,6 +80,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Lo spostamento richiede {need}, ma quell'unità ha solo {free} liberi.",
   'engine.gamelib.notConnected': "{name} si trova su un disco non collegato ({path}). Collegalo per giocare.",
   'engine.gamelib.notEmpty': "{path} contiene ancora {count} istanze. Prima spostale in un'altra libreria di gioco.",
+  'engine.gamelib.serversLeft': "{path} ha ancora {count} server. Eliminali prima.",
   'engine.gamelib.notEmptyMissing': "{path} conteneva {count} istanze e il suo disco non è collegato. Collegalo per spostarle, o dimentica la libreria.",
   'engine.gamelib.oneAtATime': "È in corso lo spostamento di un'altra istanza. Aspetta che finisca.",
   'engine.gamelib.running': "Chiudi prima {name}: è ancora in esecuzione.",

@@ -3173,6 +3173,8 @@ export interface NewServer {
   cpuLimitPercent?: number
   port?: number
   source?: ServerSource
+  /** The game library (Settings → Storage, a drive) to make it in; unset or 'main': the main games folder. */
+  library?: string
 }
 
 /** Paper's anti-xray: mode 1 hides ores as stone, mode 2 also shows fake ores everywhere (stronger, more CPU). */

@@ -88,6 +88,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "Przeniesienie wymaga {need}, a na tym dysku jest tylko {free} wolnego miejsca.",
   'engine.gamelib.notConnected': "{name} jest na dysku, który nie jest podłączony ({path}). Podłącz go, aby zagrać.",
   'engine.gamelib.notEmpty': "W {path} wciąż są instancje ({count}). Najpierw przenieś je do innej biblioteki gier.",
+  'engine.gamelib.serversLeft': "{path} wciąż ma serwery ({count}). Najpierw je usuń.",
   'engine.gamelib.notEmptyMissing': "W {path} były instancje ({count}), a jej dysk nie jest podłączony. Podłącz go, aby je przenieść, albo zapomnij bibliotekę.",
   'engine.gamelib.oneAtATime': "Trwa przenoszenie innej instancji. Poczekaj, aż to się skończy.",
   'engine.gamelib.running': "Najpierw zamknij {name}: nadal działa.",

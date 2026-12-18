@@ -1690,6 +1690,9 @@ pub struct NewServer {
     pub port: Option<u16>,
     #[serde(default)]
     pub source: Option<ServerSource>,
+    /// The game library (Settings → Storage, a drive) to make it in; none or "main": the main games folder.
+    #[serde(default)]
+    pub library: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

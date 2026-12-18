@@ -76,6 +76,7 @@ const dict: GameLibStrings = {
   'engine.gamelib.noSpace': "移動需要 {need}，但該磁碟機只剩 {free}。",
   'engine.gamelib.notConnected': "{name} 位於未連接的磁碟上（{path}）。插入磁碟即可遊玩。",
   'engine.gamelib.notEmpty': "{path} 中還有 {count} 個實例。請先把它們移至其他庫資料夾。",
+  'engine.gamelib.serversLeft': "{path} 中還有 {count} 個伺服器。請先刪除它們。",
   'engine.gamelib.notEmptyMissing': "{path} 中有 {count} 個實例，但它的磁碟未連接。請插入磁碟後移動它們，或忘記此庫資料夾。",
   'engine.gamelib.oneAtATime': "另一個實例正在移動。請等待完成。",
   'engine.gamelib.running': "請先關閉 {name}：它仍在執行。",

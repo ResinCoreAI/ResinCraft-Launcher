@@ -219,6 +219,8 @@ export default {
   'servers.create.fileHint': 'Pick a Modrinth (.mrpack) or CurseForge (.zip) modpack file. Its server-side files are installed.',
   'servers.create.chooseAndCreate': 'Choose file…',
   'servers.create.create': 'Create',
+  'servers.create.otherDrive': "Want it on another drive? Add one in Settings → Storage.",
+  'servers.create.addDrive': "Storage settings",
   'servers.create.working': 'Downloading and installing… see progress at the bottom right.',
   'servers.create.done': 'Created {name}',
 
