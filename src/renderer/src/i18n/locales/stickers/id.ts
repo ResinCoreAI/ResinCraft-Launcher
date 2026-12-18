@@ -1,0 +1,46 @@
+// Bahasa Indonesia. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "Stiker",
+  "stickers.line": "Stiker: {name}",
+  "stickers.messageLabel": "Stiker {name}",
+  "stickers.send": "Kirim {name}",
+  "stickers.loading": "Memuat stikermu…",
+  "stickers.none": "Belum ada stiker",
+  "stickers.noneHint": "Tambahkan gambarmu sendiri sebagai stiker dan kirim di chat mana pun. Stiker animasi GIF, WebP, dan APNG bisa bergerak.",
+  "stickers.noMatch": "Tidak ada stiker dengan nama itu.",
+  "stickers.search": "Cari stikermu",
+  "stickers.add": "Tambah stiker",
+  "stickers.manage": "Kelola stiker",
+  "stickers.managerTitle": "Stiker saya",
+  "stickers.managerLead": "Stikermu sendiri, untuk semua chat. Pilih file, letakkan di sini, atau tempel gambar.",
+  "stickers.rules": "PNG, APNG, GIF, WebP, atau JPEG, maksimal 512 KB masing-masing. Gambar diam yang besar diperkecil; yang animasi harus muat apa adanya.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "Stiker yang kamu punya, dari jumlah terbanyak yang bisa disimpan",
+  "stickers.uploading": "Menambahkan… ({count})",
+  "stickers.added": "Stiker ditambahkan: {count}",
+  "stickers.deleted": "{name} dihapus",
+  "stickers.rename": "Ganti nama",
+  "stickers.save": "Tambahkan ke stiker saya",
+  "stickers.saved": "{name} sekarang ada di stikermu",
+  "stickers.inYours": "Sudah ada di stikermu",
+  "stickers.full": "Stikermu sudah sebanyak yang bisa disimpan. Hapus beberapa dulu.",
+  "stickers.off": "Stiker dimatikan di relay ini.",
+  "stickers.noDrive": "Relay ini belum bisa menerima file, jadi stiker belum bisa ditambahkan.",
+  "stickers.notPicture": "Hanya gambar yang bisa jadi stiker.",
+  "stickers.badType": "{name}: stiker berupa PNG, APNG, GIF, WebP, atau JPEG.",
+  "stickers.tooBig": "{name} lebih dari 512 KB. Stiker animasi tidak bisa diperkecil di sini.",
+  "stickers.dropHere": "Letakkan gambar untuk menambahkannya",
+  "stickers.admin.stat": "Stiker",
+  "stickers.admin.players": "Pemain dengan stiker",
+  "stickers.admin.section": "Stiker",
+  "stickers.admin.max": "Stiker yang disimpan tiap pemain (0 sampai 500; 0: tidak ada stiker baru)",
+  "stickers.admin.reported": "Sebuah stiker: {name}",
+  "stickers.admin.remove": "Hapus stiker",
+  "stickers.admin.removeTitle": "Hapus stiker ini dari semua orang?",
+  "stickers.admin.removeBody": "Pesannya dihapus dan stiker {name} diambil dari semua pemain yang menyimpannya. Pesan lain yang mengirimnya tidak menampilkan apa pun.",
+  "stickers.admin.removed": "Stiker dihapus"
+}
+
+export default dict

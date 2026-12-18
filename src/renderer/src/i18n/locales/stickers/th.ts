@@ -1,0 +1,46 @@
+// ไทย. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "สติกเกอร์",
+  "stickers.line": "สติกเกอร์: {name}",
+  "stickers.messageLabel": "สติกเกอร์ {name}",
+  "stickers.send": "ส่ง {name}",
+  "stickers.loading": "กำลังโหลดสติกเกอร์ของคุณ…",
+  "stickers.none": "ยังไม่มีสติกเกอร์",
+  "stickers.noneHint": "เพิ่มรูปของคุณเองเป็นสติกเกอร์แล้วส่งได้ในทุกแชท สติกเกอร์ GIF, WebP และ APNG แบบเคลื่อนไหวจะขยับได้",
+  "stickers.noMatch": "ไม่มีสติกเกอร์ที่ชื่อนี้",
+  "stickers.search": "ค้นหาสติกเกอร์ของคุณ",
+  "stickers.add": "เพิ่มสติกเกอร์",
+  "stickers.manage": "จัดการสติกเกอร์",
+  "stickers.managerTitle": "สติกเกอร์ของฉัน",
+  "stickers.managerLead": "สติกเกอร์ของคุณเอง ใช้ได้ทุกแชท เลือกไฟล์ ลากมาวางตรงนี้ หรือวางรูปจากคลิปบอร์ด",
+  "stickers.rules": "PNG, APNG, GIF, WebP หรือ JPEG ไม่เกิน 512 KB ต่อรูป รูปนิ่งที่ใหญ่จะถูกย่อให้เล็กลง ส่วนรูปเคลื่อนไหวต้องมีขนาดพอดีตั้งแต่แรก",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "จำนวนสติกเกอร์ที่คุณมี จากจำนวนสูงสุดที่เก็บได้",
+  "stickers.uploading": "กำลังเพิ่ม… ({count})",
+  "stickers.added": "เพิ่มสติกเกอร์แล้ว: {count}",
+  "stickers.deleted": "ลบ {name} แล้ว",
+  "stickers.rename": "เปลี่ยนชื่อ",
+  "stickers.save": "เพิ่มในสติกเกอร์ของฉัน",
+  "stickers.saved": "{name} อยู่ในสติกเกอร์ของคุณแล้ว",
+  "stickers.inYours": "อยู่ในสติกเกอร์ของคุณแล้ว",
+  "stickers.full": "คุณมีสติกเกอร์ครบจำนวนที่เก็บได้แล้ว ลบบางอันออกก่อน",
+  "stickers.off": "รีเลย์นี้ปิดสติกเกอร์อยู่",
+  "stickers.noDrive": "รีเลย์นี้ยังรับไฟล์ไม่ได้ จึงยังเพิ่มสติกเกอร์ไม่ได้",
+  "stickers.notPicture": "ใช้ได้เฉพาะรูปภาพเป็นสติกเกอร์",
+  "stickers.badType": "{name}: สติกเกอร์ต้องเป็น PNG, APNG, GIF, WebP หรือ JPEG",
+  "stickers.tooBig": "{name} ใหญ่เกิน 512 KB สติกเกอร์เคลื่อนไหวย่อขนาดที่นี่ไม่ได้",
+  "stickers.dropHere": "วางรูปที่นี่เพื่อเพิ่ม",
+  "stickers.admin.stat": "สติกเกอร์",
+  "stickers.admin.players": "ผู้เล่นที่มีสติกเกอร์",
+  "stickers.admin.section": "สติกเกอร์",
+  "stickers.admin.max": "จำนวนสติกเกอร์ที่ผู้เล่นแต่ละคนเก็บได้ (0 ถึง 500; 0: เพิ่มใหม่ไม่ได้)",
+  "stickers.admin.reported": "สติกเกอร์: {name}",
+  "stickers.admin.remove": "ลบสติกเกอร์",
+  "stickers.admin.removeTitle": "ลบสติกเกอร์นี้ออกจากทุกคนไหม?",
+  "stickers.admin.removeBody": "ข้อความจะถูกลบ และสติกเกอร์ {name} จะถูกเอาออกจากผู้เล่นทุกคนที่เก็บไว้ ข้อความอื่นที่เคยส่งสติกเกอร์นี้จะไม่แสดงรูป",
+  "stickers.admin.removed": "ลบสติกเกอร์แล้ว"
+}
+
+export default dict

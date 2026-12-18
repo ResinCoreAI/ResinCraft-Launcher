@@ -1,0 +1,46 @@
+// Tiếng Việt. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "Nhãn dán",
+  "stickers.line": "Nhãn dán: {name}",
+  "stickers.messageLabel": "Nhãn dán {name}",
+  "stickers.send": "Gửi {name}",
+  "stickers.loading": "Đang tải nhãn dán của bạn…",
+  "stickers.none": "Chưa có nhãn dán nào",
+  "stickers.noneHint": "Thêm ảnh của riêng bạn làm nhãn dán và gửi trong mọi cuộc trò chuyện. Nhãn dán động GIF, WebP và APNG sẽ chuyển động.",
+  "stickers.noMatch": "Không có nhãn dán nào tên như vậy.",
+  "stickers.search": "Tìm nhãn dán của bạn",
+  "stickers.add": "Thêm nhãn dán",
+  "stickers.manage": "Quản lý nhãn dán",
+  "stickers.managerTitle": "Nhãn dán của tôi",
+  "stickers.managerLead": "Nhãn dán của riêng bạn, dùng cho mọi cuộc trò chuyện. Chọn tệp, thả vào đây hoặc dán một ảnh.",
+  "stickers.rules": "PNG, APNG, GIF, WebP hoặc JPEG, mỗi tệp tối đa 512 KB. Ảnh tĩnh lớn sẽ được thu nhỏ; ảnh động phải vừa kích thước sẵn có.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "Số nhãn dán bạn có, trên số tối đa có thể giữ",
+  "stickers.uploading": "Đang thêm… ({count})",
+  "stickers.added": "Đã thêm nhãn dán: {count}",
+  "stickers.deleted": "Đã xóa {name}",
+  "stickers.rename": "Đổi tên",
+  "stickers.save": "Thêm vào nhãn dán của tôi",
+  "stickers.saved": "{name} đã có trong nhãn dán của bạn",
+  "stickers.inYours": "Đã có trong nhãn dán của bạn",
+  "stickers.full": "Bạn đã có số nhãn dán tối đa có thể giữ. Hãy xóa bớt trước.",
+  "stickers.off": "Nhãn dán đang tắt trên relay này.",
+  "stickers.noDrive": "Relay này chưa nhận tệp nên chưa thể thêm nhãn dán.",
+  "stickers.notPicture": "Chỉ ảnh mới có thể làm nhãn dán.",
+  "stickers.badType": "{name}: nhãn dán là PNG, APNG, GIF, WebP hoặc JPEG.",
+  "stickers.tooBig": "{name} lớn hơn 512 KB. Nhãn dán động không thể thu nhỏ ở đây.",
+  "stickers.dropHere": "Thả ảnh để thêm",
+  "stickers.admin.stat": "Nhãn dán",
+  "stickers.admin.players": "Người chơi có nhãn dán",
+  "stickers.admin.section": "Nhãn dán",
+  "stickers.admin.max": "Số nhãn dán mỗi người chơi giữ (0 đến 500; 0: không thêm nhãn dán mới)",
+  "stickers.admin.reported": "Một nhãn dán: {name}",
+  "stickers.admin.remove": "Gỡ nhãn dán",
+  "stickers.admin.removeTitle": "Gỡ nhãn dán này khỏi mọi người?",
+  "stickers.admin.removeBody": "Tin nhắn bị xóa và nhãn dán {name} bị lấy khỏi mọi người chơi đang giữ. Các tin nhắn khác đã gửi nó sẽ không hiện gì.",
+  "stickers.admin.removed": "Đã gỡ nhãn dán"
+}
+
+export default dict

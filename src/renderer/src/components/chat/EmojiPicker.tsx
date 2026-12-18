@@ -1,8 +1,10 @@
 // The emoji picker under the chat's message box: recent ones first, then by group, with a search by name (English
-// words, as emoji are named in most pickers). Picking one puts it where the cursor was.
+// words, as emoji are named in most pickers). Picking one puts it where the cursor was. Its Stickers tab has the
+// player's own stickers: picking one sends it (chatSticker.ts).
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Search, Settings2 } from 'lucide-react'
-import type { ChatGroup } from '@shared/types'
+import { ImagePlus, Search, Settings2 } from 'lucide-react'
+import type { ChatGroup, ChatSticker } from '@shared/types'
+import { chat, useChat } from '../../chatState'
 import { t, type Key } from '../../i18n'
 import { FileImage } from './ChatMedia'
 import { emojiText, myEmoji } from './chatEmoji'
@@ -44,6 +46,7 @@ const ALL: { group: Key; list: Emoji[] }[] = GROUPS.map(([group, text]) => ({
   })
 }))
 const RECENT_KEY = 'resin.chat.recentEmoji'
+const TAB_KEY = 'resin.chat.pickerTab'
 
 function recent(): string[] {
   try {
@@ -53,13 +56,82 @@ function recent(): string[] {
   }
 }
 
+/** The Stickers tab: the player's stickers, newest first, searchable by name; picking one sends it. */
+function StickerTab({ query, onSend, onManage }: { query: string; onSend: (s: ChatSticker) => void; onManage: () => void }) {
+  const v = useChat()
+  const [error, setError] = useState('')
+  const list = v.stickers
+  // Asked for when it isn't known yet (or another of the account's launchers changed it: chatState sets it back to null).
+  useEffect(() => {
+    if (!list) void chat.stickers().catch((e) => setError((e as Error).message))
+  }, [list])
+  const q = query.trim().toLowerCase()
+  const shown = (list ?? []).filter((s) => !q || s.name.toLowerCase().includes(q))
+  if (!list) return <p className="hint ep-none">{error || t('stickers.loading')}</p>
+  if (!list.length)
+    return (
+      <div className="ep-none sk-empty">
+        <p className="hint">{t('stickers.noneHint')}</p>
+        {v.drive && v.maxStickers > 0 && (
+          <button type="button" className="btn sm primary" onClick={onManage}>
+            <ImagePlus /> {t('stickers.add')}
+          </button>
+        )}
+      </div>
+    )
+  return (
+    <>
+      {shown.length ? (
+        <div className="ep-stickers">
+          {shown.map((s) => (
+            <button key={s.file} type="button" className="ep-sticker" title={s.name} aria-label={t('stickers.send', { name: s.name })} onClick={() => onSend(s)}>
+              <FileImage id={s.file} alt={s.name} className="ep-sticker-img" />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="hint ep-none">{t('stickers.noMatch')}</p>
+      )}
+    </>
+  )
+}
+
 /**
  * `groups`: every group's emoji shows (they work in every chat), the open chat's group (`here`) first. `onPick` gets a
  * group emoji as it's written in this chat: `:name:` in its own group, `:groupid|name:` elsewhere. `onManage`: the
- * emoji manager.
+ * emoji manager. `stickers`: the Stickers tab (sending one, and the sticker manager).
  */
-export default function EmojiPicker({ onPick, onClose, groups = [], here, onManage }: { onPick: (emoji: string) => void; onClose: () => void; groups?: ChatGroup[]; here?: string; onManage?: () => void }) {
+export default function EmojiPicker({
+  onPick,
+  onClose,
+  groups = [],
+  here,
+  onManage,
+  stickers
+}: {
+  onPick: (emoji: string) => void
+  onClose: () => void
+  groups?: ChatGroup[]
+  here?: string
+  onManage?: () => void
+  stickers?: { onSend: (s: ChatSticker) => void; onManage: () => void }
+}) {
   const [query, setQuery] = useState('')
+  const [tab, setTabState] = useState<'emoji' | 'stickers'>(() => {
+    try {
+      return stickers && localStorage.getItem(TAB_KEY) === 'stickers' ? 'stickers' : 'emoji'
+    } catch {
+      return 'emoji'
+    }
+  })
+  const setTab = (next: 'emoji' | 'stickers') => {
+    setTabState(next)
+    setQuery('')
+    try {
+      localStorage.setItem(TAB_KEY, next)
+    } catch {}
+  }
+  const v = useChat()
   const box = useRef<HTMLDivElement>(null)
   const recents = useMemo(recent, [])
   useEffect(() => {
@@ -106,19 +178,39 @@ export default function EmojiPicker({ onPick, onClose, groups = [], here, onMana
       ))}
     </div>
   )
+  const onStickers = tab === 'stickers' && !!stickers
   return (
-    <div className="chat-emoji" ref={box} role="dialog" aria-label={t('chat.emoji.title')}>
+    <div className="chat-emoji" ref={box} role="dialog" aria-label={t(onStickers ? 'stickers.title' : 'chat.emoji.title')}>
+      {stickers && (
+        <div className="ep-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={!onStickers} className={!onStickers ? 'on' : ''} onClick={() => setTab('emoji')}>
+            {t('chat.emoji.title')}
+          </button>
+          <button type="button" role="tab" aria-selected={onStickers} className={onStickers ? 'on' : ''} onClick={() => setTab('stickers')}>
+            {t('stickers.title')}
+          </button>
+          {onStickers && <span className="ep-tab-count hint mono">{t('stickers.ofMax', { count: v.stickers?.length ?? v.stickerCount, max: v.maxStickers })}</span>}
+        </div>
+      )}
       <div className="ep-search">
         <Search aria-hidden />
-        <input className="input" autoFocus placeholder={t('chat.emoji.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        {onManage && (
-          <button type="button" className="btn ghost icon sm" title={t('chat.emoji.manage')} aria-label={t('chat.emoji.manage')} onClick={onManage}>
+        <input className="input" autoFocus placeholder={t(onStickers ? 'stickers.search' : 'chat.emoji.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        {onStickers ? (
+          <button type="button" className="btn ghost icon sm" title={t('stickers.manage')} aria-label={t('stickers.manage')} onClick={stickers.onManage}>
             <Settings2 />
           </button>
+        ) : (
+          onManage && (
+            <button type="button" className="btn ghost icon sm" title={t('chat.emoji.manage')} aria-label={t('chat.emoji.manage')} onClick={onManage}>
+              <Settings2 />
+            </button>
+          )
         )}
       </div>
       <div className="ep-body">
-        {q ? (
+        {onStickers ? (
+          <StickerTab query={query} onSend={stickers.onSend} onManage={stickers.onManage} />
+        ) : q ? (
           found.length || customFound.length ? (
             <>
               {customFound.length > 0 && customGrid(customFound)}

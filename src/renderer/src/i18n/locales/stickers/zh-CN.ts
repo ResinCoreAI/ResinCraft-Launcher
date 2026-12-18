@@ -1,0 +1,46 @@
+// 简体中文. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "贴纸",
+  "stickers.line": "贴纸：{name}",
+  "stickers.messageLabel": "贴纸 {name}",
+  "stickers.send": "发送 {name}",
+  "stickers.loading": "正在加载你的贴纸…",
+  "stickers.none": "还没有贴纸",
+  "stickers.noneHint": "把你自己的图片添加为贴纸，在任何聊天里发送。动态 GIF、WebP 和 APNG 贴纸会动。",
+  "stickers.noMatch": "没有叫这个名字的贴纸。",
+  "stickers.search": "搜索你的贴纸",
+  "stickers.add": "添加贴纸",
+  "stickers.manage": "管理贴纸",
+  "stickers.managerTitle": "我的贴纸",
+  "stickers.managerLead": "你自己的贴纸，所有聊天都能用。选择文件、拖到这里，或粘贴一张图片。",
+  "stickers.rules": "PNG、APNG、GIF、WebP 或 JPEG，每张不超过 512 KB。大的静态图片会缩小；动态图片必须按原样就符合大小。",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "你拥有的贴纸数 / 最多可保存的数量",
+  "stickers.uploading": "正在添加…（{count}）",
+  "stickers.added": "已添加贴纸：{count}",
+  "stickers.deleted": "已删除 {name}",
+  "stickers.rename": "重命名",
+  "stickers.save": "添加到我的贴纸",
+  "stickers.saved": "{name} 已加入你的贴纸",
+  "stickers.inYours": "已在你的贴纸中",
+  "stickers.full": "你的贴纸已达到上限。请先删除一些。",
+  "stickers.off": "此中继已关闭贴纸。",
+  "stickers.noDrive": "此中继还不能接收文件，所以无法添加贴纸。",
+  "stickers.notPicture": "只有图片可以做贴纸。",
+  "stickers.badType": "{name}：贴纸须为 PNG、APNG、GIF、WebP 或 JPEG。",
+  "stickers.tooBig": "{name} 超过 512 KB。动态贴纸无法在这里缩小。",
+  "stickers.dropHere": "放下图片即可添加",
+  "stickers.admin.stat": "贴纸",
+  "stickers.admin.players": "拥有贴纸的玩家",
+  "stickers.admin.section": "贴纸",
+  "stickers.admin.max": "每位玩家可保存的贴纸数（0 到 500；0：不能添加新贴纸）",
+  "stickers.admin.reported": "一张贴纸：{name}",
+  "stickers.admin.remove": "移除贴纸",
+  "stickers.admin.removeTitle": "要从所有人那里移除这张贴纸吗？",
+  "stickers.admin.removeBody": "这条消息会被删除，贴纸 {name} 会从所有保存它的玩家那里移除。发送过它的其他消息将不再显示内容。",
+  "stickers.admin.removed": "已移除贴纸"
+}
+
+export default dict

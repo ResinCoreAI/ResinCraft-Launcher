@@ -1,0 +1,46 @@
+// Polski. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "Naklejki",
+  "stickers.line": "Naklejka: {name}",
+  "stickers.messageLabel": "Naklejka {name}",
+  "stickers.send": "Wyślij {name}",
+  "stickers.loading": "Wczytywanie twoich naklejek…",
+  "stickers.none": "Nie masz jeszcze naklejek",
+  "stickers.noneHint": "Dodaj własne obrazki jako naklejki i wysyłaj je na dowolnym czacie. Animowane naklejki GIF, WebP i APNG się ruszają.",
+  "stickers.noMatch": "Żadna naklejka nie ma takiej nazwy.",
+  "stickers.search": "Szukaj w swoich naklejkach",
+  "stickers.add": "Dodaj naklejki",
+  "stickers.manage": "Zarządzaj naklejkami",
+  "stickers.managerTitle": "Moje naklejki",
+  "stickers.managerLead": "Twoje własne naklejki do każdego czatu. Wybierz pliki, upuść je tutaj albo wklej obrazek.",
+  "stickers.rules": "PNG, APNG, GIF, WebP lub JPEG, każdy do 512 KB. Duże nieruchome obrazki są zmniejszane; animowane muszą się zmieścić takie, jakie są.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "Twoje naklejki, z największej liczby, jaką możesz mieć",
+  "stickers.uploading": "Dodawanie… ({count})",
+  "stickers.added": "Dodane naklejki: {count}",
+  "stickers.deleted": "Usunięto {name}",
+  "stickers.rename": "Zmień nazwę",
+  "stickers.save": "Dodaj do moich naklejek",
+  "stickers.saved": "{name} jest teraz w twoich naklejkach",
+  "stickers.inYours": "W twoich naklejkach",
+  "stickers.full": "Masz już tyle naklejek, ile możesz mieć. Najpierw usuń kilka.",
+  "stickers.off": "Naklejki są wyłączone na tym przekaźniku.",
+  "stickers.noDrive": "Ten przekaźnik nie przyjmuje jeszcze plików, więc nie można dodać naklejek.",
+  "stickers.notPicture": "Naklejką może być tylko obrazek.",
+  "stickers.badType": "{name}: naklejka to PNG, APNG, GIF, WebP lub JPEG.",
+  "stickers.tooBig": "{name} ma ponad 512 KB. Animowanych naklejek nie da się tu zmniejszyć.",
+  "stickers.dropHere": "Upuść obrazki, aby je dodać",
+  "stickers.admin.stat": "Naklejki",
+  "stickers.admin.players": "Gracze z naklejkami",
+  "stickers.admin.section": "Naklejki",
+  "stickers.admin.max": "Naklejki na gracza (od 0 do 500; 0: bez nowych naklejek)",
+  "stickers.admin.reported": "Naklejka: {name}",
+  "stickers.admin.remove": "Usuń naklejkę",
+  "stickers.admin.removeTitle": "Usunąć tę naklejkę wszędzie?",
+  "stickers.admin.removeBody": "Wiadomość zostanie usunięta, a naklejka {name} zabrana wszystkim graczom, którzy ją mają. Inne wiadomości, które ją wysłały, nic nie pokażą.",
+  "stickers.admin.removed": "Naklejka usunięta"
+}
+
+export default dict

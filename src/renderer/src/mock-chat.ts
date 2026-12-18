@@ -1,7 +1,7 @@
 // The browser preview's friends and chat: a small stand-in for the relay's /api/chat… (relay chat.rs) and the
 // launcher's own copy (src-tauri chat.rs). Steve answers a few seconds after each message, so live updates show.
 import { mockSharePagesSync } from './mock-sharepage'
-import type { ChatFile, ChatFriends, ChatGiftOptions, ChatGroup, ChatLocal, ChatMessage, ChatPerson, ChatProfile, ChatVoicePerson, FriendActivity, ResinApi } from '@shared/types'
+import type { ChatFile, ChatFriends, ChatGiftOptions, ChatGroup, ChatLocal, ChatMessage, ChatPerson, ChatProfile, ChatSticker, ChatVoicePerson, FriendActivity, ResinApi } from '@shared/types'
 
 const ME = '8667ba71b85a4004af54457a9734eed7'
 const STEVE = '1f2e3d4c5b6a49788796a5b4c3d2e1f0'
@@ -116,6 +116,37 @@ const sentWorld = newFile('file', 'Riverside Homestead.rcworld', 'application/oc
 const sentPack = newFile('file', 'Faithful 32x.resinrp', 'application/octet-stream', 17_900_000)
 void picture('#8b5cf6').then((d) => stored.set(castle.id, { mime: 'image/png', data: d }))
 stored.set(clip.id, { mime: 'audio/wav', data: tone() })
+/** A sticker for the preview: a round badge with a face or a word, 320 px, on a clear background. */
+function stickerPic(text: string, color: string, name: string): ChatFile {
+  const f = newFile('sticker', `${name}.png`, 'image/png', 24_000, { w: 320, h: 320 })
+  const c = new OffscreenCanvas(320, 320)
+  const g = c.getContext('2d')!
+  g.fillStyle = color
+  g.beginPath()
+  g.arc(160, 160, 140, 0, Math.PI * 2)
+  g.fill()
+  g.lineWidth = 14
+  g.strokeStyle = '#ffffff'
+  g.stroke()
+  g.fillStyle = '#0b0b10'
+  g.font = `bold ${text.length > 3 ? 64 : 120}px sans-serif`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(text, 160, 172)
+  void c.convertToBlob({ type: 'image/png' }).then((blob) => {
+    const r = new FileReader()
+    r.onload = () => stored.set(f.id, { mime: 'image/png', data: String(r.result).split(',')[1] })
+    r.readAsDataURL(blob)
+  })
+  stickerFiles.set(f.id, f)
+  return f
+}
+// Every sticker picture the preview knows (uploads of kind sticker join it), and the player's own stickers.
+const stickerFiles = new Map<string, ChatFile>()
+const asSticker = (f: ChatFile, name: string, ago: number): ChatSticker => ({ file: f.id, name, mime: f.mime, w: f.w, h: f.h, size: f.size, at: now() - ago })
+const myStickers: ChatSticker[] = [asSticker(stickerPic('GG', '#22c55e', 'gg'), 'GG', 600), asSticker(stickerPic(':)', '#facc15', 'smile'), 'Big smile', 86400), asSticker(stickerPic('GO!', '#38bdf8', 'go'), "Let's go", 86400 * 3)]
+const steveSticker = stickerPic('ZZZ', '#a78bfa', 'sleepy')
+const stickerList = () => ({ stickers: myStickers, max: adminSettings.maxStickers })
 const profiles: Record<string, ChatProfile> = {}
 const nicknames: Record<string, Record<string, string>> = {}
 
@@ -206,6 +237,8 @@ add(CREW, ALEX, '', 3700, { data: { files: [clip] } })
 add(CREW, STEVE, 'here is the mod', 3600, { data: { files: [modFile] } })
 add(CREW, ALEX, 'our world and pack https://rscraft.resincore.tech/mod/AANobbMI?v=OihdIimA', 3500, { data: { files: [sentWorld, sentPack] } })
 add(CREW, ME, 'we should get this for the server', 4000, { data: { embed: { type: 'store', product: 'relay-plus', name: 'Relay Plus', description: 'More servers and data', icon: 'rocket', monthly: 9900, yearly: 99000, currency: 'thb' } } })
+// Steve's own sticker (not in yours: "Add to my stickers" on it).
+add(s, STEVE, '', 1300, { data: { sticker: { file: steveSticker.id, name: 'Sleepy', mime: 'image/png', w: 320, h: 320 } } })
 const reads: Record<string, Record<string, number>> = { [s]: { [ME]: 7, [STEVE]: 6 }, [dm(ME, ALEX)]: { [ME]: 0, [ALEX]: 9 }, [CREW]: { [ME]: 12, [STEVE]: nextId, [ALEX]: 12 } }
 
 let v = 1
@@ -320,12 +353,21 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
         })
       }
       const list = messages.filter((m) => m.seq > after).sort((x, y) => x.seq - y.seq)
-      return { me: ME, v, cursor: list.length ? list[list.length - 1].seq : after, more: false, messages: list, unread: unread(), reads, friends, enabled: true, muted: null, code: myCode, groups, profile: profileOf(ME), nicknames, drive: true, maxUploadMb: 50, voice, voiceOn: true, activity: activityNow(), sharePages: mockSharePagesSync() }
+      return { me: ME, v, cursor: list.length ? list[list.length - 1].seq : after, more: false, messages: list, unread: unread(), reads, friends, enabled: true, muted: null, code: myCode, groups, profile: profileOf(ME), nicknames, drive: true, maxUploadMb: 50, maxStickers: adminSettings.maxStickers, stickers: myStickers.length, voice, voiceOn: true, activity: activityNow(), sharePages: mockSharePagesSync() }
     }
     case 'GET /api/chat/history':
       return { messages: messages.filter((m) => m.conv === q.get('conv') && m.id < Number(q.get('before') || Infinity)).reverse().slice(0, 50), more: false }
     case 'POST /api/chat/send': {
       const conv = b.conv ? String(b.conv) : dm(ME, String(b.to))
+      if (b.sticker) {
+        const st = myStickers.find((x) => x.file === b.sticker)
+        if (!st) return err("that sticker isn't in your stickers")
+        const m = add(conv, ME, '', 0, { reply: (b.reply as number) ?? null, data: { sticker: { file: st.file, name: st.name, mime: st.mime, w: st.w, h: st.h } } })
+        reads[m.conv] = { ...reads[m.conv], [ME]: m.id }
+        changed()
+        if (conv === dm(ME, STEVE)) reply(m.conv, STEVE)
+        return { message: m }
+      }
       const text = String(b.body ?? '').trim()
       const embed = b.embed as { product?: string } | undefined
       if (!text && !embed && !(b.files as string[] | undefined)?.length) return err('the message is empty')
@@ -363,6 +405,34 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
       if (me) me.sharing = !!b.on
       changed()
       return { ok: true }
+    }
+    case 'GET /api/chat/stickers':
+      return stickerList()
+    case 'POST /api/chat/stickers/add': {
+      const f = stickerFiles.get(String(b.file))
+      const name = String(b.name ?? '').replace(/\s+/g, ' ').trim()
+      if (!f) return err('file: a picture uploaded as a sticker')
+      if (!name) return err('give the sticker a name')
+      if ([...name].length > 32) return err("a sticker's name is at most 32 characters")
+      if (myStickers.some((x) => x.file === f.id)) return err('that sticker is in your stickers already')
+      if (!adminSettings.maxStickers) return err('stickers are turned off on this relay')
+      if (myStickers.length >= adminSettings.maxStickers) return err(`you have ${adminSettings.maxStickers} stickers, the most you can keep; delete one first`)
+      myStickers.unshift(asSticker(f, name, 0))
+      return stickerList()
+    }
+    case 'POST /api/chat/stickers/rename': {
+      const st = myStickers.find((x) => x.file === b.file)
+      const name = String(b.name ?? '').replace(/\s+/g, ' ').trim()
+      if (!st) return err("that sticker isn't in your stickers")
+      if (!name || [...name].length > 32) return err("a sticker's name is 1 to 32 characters")
+      st.name = name
+      return stickerList()
+    }
+    case 'POST /api/chat/stickers/delete': {
+      const i = myStickers.findIndex((x) => x.file === b.file)
+      if (i < 0) return err("that sticker isn't in your stickers")
+      myStickers.splice(i, 1)
+      return stickerList()
     }
     case 'POST /api/chat/status': {
       const p = profileOf(ME)
@@ -712,9 +782,17 @@ export function mockChat(): ResinApi['chat'] {
     },
     async uploadBytes(_conv, name, mime, kind, data, extra) {
       await new Promise((r) => setTimeout(r, 500))
-      const f = newFile(kind, name, mime, Math.round((data.length * 3) / 4), extra)
+      const size = Math.round((data.length * 3) / 4)
+      // As the relay checks a sticker (chat.rs upload): a picture of at most 512 KB, with room for it.
+      if (kind === 'sticker') {
+        if (!['image/png', 'image/apng', 'image/gif', 'image/webp', 'image/jpeg'].includes(mime)) throw new Error('ResinCraft Relay: a sticker is a PNG, APNG, GIF, WebP or JPEG')
+        if (size > 512_000) throw new Error('ResinCraft Relay: this kind of file is at most 512 KB on this relay')
+        if (myStickers.length >= adminSettings.maxStickers) throw new Error(`ResinCraft Relay: you have ${adminSettings.maxStickers} stickers, the most you can keep; delete one first`)
+      }
+      const f = newFile(kind, name, mime, size, extra)
       stored.set(f.id, { mime, data })
       uploads.set(f.id, f)
+      if (kind === 'sticker') stickerFiles.set(f.id, f)
       return f
     },
     async fileData(id) {
@@ -753,8 +831,8 @@ export function mockChat(): ResinApi['chat'] {
 }
 
 // The admins' Chat page (Admin → Chat, relay `/api/chat-admin…`).
-const adminSettings = { enabled: true, keepDays: 180, maxMb: 2048, backups: 7, giftCredit: true, giftItems: true, givenSendable: false, dailyLimit: 100000, minGift: 100, minAccountDays: 3 }
-const ctx = (body: string, id: number, sender: string, ago: number) => ({ id, sender, at: now() - ago, kind: 'text', body, deleted: null })
+const adminSettings = { enabled: true, keepDays: 180, maxMb: 2048, backups: 7, giftCredit: true, giftItems: true, givenSendable: false, dailyLimit: 100000, minGift: 100, minAccountDays: 3, maxStickers: 500 }
+const ctx = (body: string, id: number, sender: string, ago: number, data: unknown = null) => ({ id, sender, at: now() - ago, kind: 'text', body, deleted: null, data })
 const adminReports = [
   {
     id: 1,
@@ -769,7 +847,25 @@ const adminReports = [
     context: [ctx('hey', 40, NOTCH, 1000), ctx('hi?', 41, STEVE, 960), ctx('free 1000 resin credit!! send me your password at free-credit.example', 42, NOTCH, 950)],
     state: 'open' as 'open' | 'handled',
     handledBy: null as string | null,
-    outcome: null as string | null
+    outcome: null as string | null,
+    sticker: null as { file: string; name: string; mime: string; w: number; h: number } | null
+  },
+  // A reported sticker: the admins can take it from every player who keeps it.
+  {
+    id: 2,
+    at: now() - 600,
+    reporter: ALEX,
+    reporterName: 'Alex_Builds',
+    message: 57,
+    sender: NOTCH,
+    senderName: 'CreeperFan42',
+    reason: 'inappropriate',
+    body: '',
+    context: [ctx('look what I made', 56, NOTCH, 640), ctx('', 57, NOTCH, 620, { sticker: { file: steveSticker.id, name: 'Rude face', mime: 'image/png', w: 320, h: 320 } })],
+    state: 'open' as 'open' | 'handled',
+    handledBy: null as string | null,
+    outcome: null as string | null,
+    sticker: { file: steveSticker.id, name: 'Rude face', mime: 'image/png', w: 320, h: 320 } as { file: string; name: string; mime: string; w: number; h: number } | null
   }
 ]
 const adminMutes: { uuid: string; name: string; until: number; reason: string; by: string; at: number }[] = []
@@ -785,7 +881,7 @@ export function mockChatAdmin(method: string, path: string, b: Record<string, un
     currency: 'thb',
     path: 'C:\\ResinCraft\\relay\\data\\chat.db',
     settings: { ...adminSettings },
-    stats: { messages: messages.length + 1240, today: 86, online: 3, friendships: 57, bytes: 2_310_144, freeBytes: 65_536, oldest: now() - 86400 * 41, conversations: 61, players: 140 },
+    stats: { stickers: myStickers.length + 2310, stickerPlayers: 74, messages: messages.length + 1240, today: 86, online: 3, friendships: 57, bytes: 2_310_144, freeBytes: 65_536, oldest: now() - 86400 * 41, conversations: 61, players: 140 },
     reports: adminReports,
     openReports: adminReports.filter((r) => r.state === 'open').length,
     mutes: adminMutes,
@@ -802,7 +898,7 @@ export function mockChatAdmin(method: string, path: string, b: Record<string, un
       if (r) {
         r.state = 'handled'
         r.handledBy = 'Admin Puirkle'
-        r.outcome = b.action === 'dismiss' ? 'dismissed' : b.action === 'delete' ? 'message deleted' : `message deleted, sender muted ${b.days} days`
+        r.outcome = b.action === 'dismiss' ? 'dismissed' : b.action === 'delete' ? 'message deleted' : b.action === 'sticker' ? 'message deleted, sticker taken from every player' : `message deleted, sender muted ${b.days} days`
         if (b.action === 'mute') adminMutes.push({ uuid: r.sender, name: r.senderName, until: now() + Number(b.days) * 86400, reason: String(b.reason ?? ''), by: 'Admin Puirkle', at: now() })
       }
       return view()

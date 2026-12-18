@@ -2622,8 +2622,22 @@ export interface ChatSystemData {
   until?: number
   reason?: string
 }
-export type ChatFileKind = 'image' | 'voice' | 'file' | 'avatar' | 'emoji' | 'icon'
-/** A file on the relay's Telegram drive: in a message, a profile picture or a group's emoji. */
+export type ChatFileKind = 'image' | 'voice' | 'file' | 'avatar' | 'emoji' | 'icon' | 'sticker'
+/** A sticker as a message carries it (`data.sticker`): its picture's file and its name when it was sent. */
+export interface ChatStickerRef {
+  file: string
+  name: string
+  mime: string
+  w?: number | null
+  h?: number | null
+}
+/** One of the player's own stickers (`GET /api/chat/stickers`), newest first. */
+export interface ChatSticker extends ChatStickerRef {
+  size: number
+  /** When it was added (Unix seconds). */
+  at: number
+}
+/** A file on the relay's Telegram drive: in a message, a profile picture, a group's emoji or a sticker. */
 export interface ChatFile {
   id: string
   name: string
@@ -2705,8 +2719,8 @@ export interface ChatMessage {
   kind: 'text' | 'gift' | 'system'
   /** Plain text with **bold**, *italic*, ~~strike~~, `code`, ``` code blocks ```, ||spoilers|| and > quotes. */
   body: string
-  /** A gift's (kind gift), a note's (system), or a shared item's ({embed}). */
-  data: ChatGiftData | ChatSystemData | { embed?: ChatEmbed; files?: ChatFile[] } | null
+  /** A gift's (kind gift), a note's (system), a shared item's ({embed}), files, or a sticker (a message of its own). */
+  data: ChatGiftData | ChatSystemData | { embed?: ChatEmbed; files?: ChatFile[]; sticker?: ChatStickerRef } | null
   reply: number | null
   edited: number | null
   deleted: number | null
@@ -2775,6 +2789,9 @@ export interface ChatSync {
   /** The relay takes files (it has its Telegram drive), up to this size. */
   drive?: boolean
   maxUploadMb?: number
+  /** Stickers each player may keep (0: no new ones), and how many this account has. */
+  maxStickers?: number
+  stickers?: number
   /** Chat calls going on that the account can see: conv → who's in it (voice.rs on the relay). */
   voice?: Record<string, ChatVoicePerson[]>
   /** Friends' latest games (those who share what they play), playing now first. */

@@ -1,0 +1,46 @@
+// Italiano. Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "Sticker",
+  "stickers.line": "Sticker: {name}",
+  "stickers.messageLabel": "Sticker {name}",
+  "stickers.send": "Invia {name}",
+  "stickers.loading": "Caricamento dei tuoi sticker…",
+  "stickers.none": "Ancora nessuno sticker",
+  "stickers.noneHint": "Aggiungi le tue immagini come sticker e inviale in qualsiasi chat. Gli sticker animati GIF, WebP e APNG si muovono.",
+  "stickers.noMatch": "Nessuno sticker ha quel nome.",
+  "stickers.search": "Cerca nei tuoi sticker",
+  "stickers.add": "Aggiungi sticker",
+  "stickers.manage": "Gestisci sticker",
+  "stickers.managerTitle": "I miei sticker",
+  "stickers.managerLead": "I tuoi sticker, per ogni chat. Scegli dei file, trascinali qui o incolla un’immagine.",
+  "stickers.rules": "PNG, APNG, GIF, WebP o JPEG, al massimo 512 KB ciascuno. Le immagini fisse grandi vengono ridotte; quelle animate devono starci così come sono.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "Sticker che hai, sul massimo che puoi tenere",
+  "stickers.uploading": "Aggiunta… ({count})",
+  "stickers.added": "Sticker aggiunti: {count}",
+  "stickers.deleted": "{name} eliminato",
+  "stickers.rename": "Rinomina",
+  "stickers.save": "Aggiungi ai miei sticker",
+  "stickers.saved": "{name} ora è tra i tuoi sticker",
+  "stickers.inYours": "Già tra i tuoi sticker",
+  "stickers.full": "Hai tutti gli sticker che puoi tenere. Eliminane qualcuno prima.",
+  "stickers.off": "Gli sticker sono disattivati su questo relay.",
+  "stickers.noDrive": "Questo relay non accetta ancora file, quindi non si possono aggiungere sticker.",
+  "stickers.notPicture": "Solo le immagini possono essere sticker.",
+  "stickers.badType": "{name}: uno sticker è un PNG, APNG, GIF, WebP o JPEG.",
+  "stickers.tooBig": "{name} supera i 512 KB. Gli sticker animati non si possono ridurre qui.",
+  "stickers.dropHere": "Rilascia le immagini per aggiungerle",
+  "stickers.admin.stat": "Sticker",
+  "stickers.admin.players": "Giocatori con sticker",
+  "stickers.admin.section": "Sticker",
+  "stickers.admin.max": "Sticker per giocatore (da 0 a 500; 0: nessuno sticker nuovo)",
+  "stickers.admin.reported": "Uno sticker: {name}",
+  "stickers.admin.remove": "Rimuovi sticker",
+  "stickers.admin.removeTitle": "Rimuovere questo sticker ovunque?",
+  "stickers.admin.removeBody": "Il messaggio viene eliminato e lo sticker {name} viene tolto a tutti i giocatori che lo hanno. Gli altri messaggi che l’hanno inviato non mostrano nulla.",
+  "stickers.admin.removed": "Sticker rimosso"
+}
+
+export default dict

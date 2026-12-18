@@ -1,0 +1,46 @@
+// Português (Brasil). Stickers in chat: keys and {placeholders} match ../../en/stickers.ts.
+import type { StickersStrings } from './types'
+
+const dict: StickersStrings = {
+  "stickers.title": "Figurinhas",
+  "stickers.line": "Figurinha: {name}",
+  "stickers.messageLabel": "Figurinha {name}",
+  "stickers.send": "Enviar {name}",
+  "stickers.loading": "Carregando suas figurinhas…",
+  "stickers.none": "Nenhuma figurinha ainda",
+  "stickers.noneHint": "Adicione suas próprias imagens como figurinhas e envie em qualquer chat. Figurinhas animadas GIF, WebP e APNG se mexem.",
+  "stickers.noMatch": "Nenhuma figurinha tem esse nome.",
+  "stickers.search": "Buscar nas suas figurinhas",
+  "stickers.add": "Adicionar figurinhas",
+  "stickers.manage": "Gerenciar figurinhas",
+  "stickers.managerTitle": "Minhas figurinhas",
+  "stickers.managerLead": "Suas próprias figurinhas, para todos os chats. Escolha arquivos, solte aqui ou cole uma imagem.",
+  "stickers.rules": "PNG, APNG, GIF, WebP ou JPEG, com até 512 KB cada. Imagens paradas grandes são reduzidas; as animadas precisam caber como estão.",
+  "stickers.ofMax": "{count} / {max}",
+  "stickers.countHint": "Figurinhas que você tem, do máximo que pode guardar",
+  "stickers.uploading": "Adicionando… ({count})",
+  "stickers.added": "Figurinhas adicionadas: {count}",
+  "stickers.deleted": "{name} excluída",
+  "stickers.rename": "Renomear",
+  "stickers.save": "Adicionar às minhas figurinhas",
+  "stickers.saved": "{name} agora está nas suas figurinhas",
+  "stickers.inYours": "Nas suas figurinhas",
+  "stickers.full": "Você já tem o máximo de figurinhas que pode guardar. Exclua algumas primeiro.",
+  "stickers.off": "As figurinhas estão desativadas neste relay.",
+  "stickers.noDrive": "Este relay ainda não aceita arquivos, então não dá para adicionar figurinhas.",
+  "stickers.notPicture": "Só imagens podem ser figurinhas.",
+  "stickers.badType": "{name}: uma figurinha é PNG, APNG, GIF, WebP ou JPEG.",
+  "stickers.tooBig": "{name} passa de 512 KB. Figurinhas animadas não podem ser reduzidas aqui.",
+  "stickers.dropHere": "Solte imagens para adicioná-las",
+  "stickers.admin.stat": "Figurinhas",
+  "stickers.admin.players": "Jogadores com figurinhas",
+  "stickers.admin.section": "Figurinhas",
+  "stickers.admin.max": "Figurinhas por jogador (0 a 500; 0: sem figurinhas novas)",
+  "stickers.admin.reported": "Uma figurinha: {name}",
+  "stickers.admin.remove": "Remover figurinha",
+  "stickers.admin.removeTitle": "Remover esta figurinha de todo mundo?",
+  "stickers.admin.removeBody": "A mensagem é excluída e a figurinha {name} é tirada de todos os jogadores que a têm. Outras mensagens que a enviaram não mostram nada.",
+  "stickers.admin.removed": "Figurinha removida"
+}
+
+export default dict
