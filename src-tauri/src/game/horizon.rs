@@ -176,6 +176,11 @@ async fn installed() -> Option<Build> {
     None
 }
 
+/// The newest installed build's horizon-ctl (for the MCP server's list of Horizon tools), without downloading anything.
+pub async fn installed_ctl() -> Option<PathBuf> {
+    installed().await.map(|b| super::horizon_agent::ctl_next_to(&b.client()))
+}
+
 /// The id of the newest build installed, without asking GitHub.
 pub async fn current_id() -> Option<String> {
     installed().await.map(|b| b.id)
@@ -469,7 +474,9 @@ pub async fn build_for(inst: &Instance, task: &Arc<Task>) -> Result<Build> {
 
 /// The newest build for an instance, and how to start it. The instance follows the Minecraft version of the build.
 /// With native mods, it plays the game built with them (`horizon_native`), from the same game folder.
-pub async fn prepare_launch(inst: &Instance, width: u32, height: u32, target: Option<&Target>, task: &Arc<Task>) -> Result<(String, Vec<String>)> {
+/// `control`: the agent-control endpoint when assistants may play (horizon_agent.rs); a build that offers no control
+/// option starts without it.
+pub async fn prepare_launch(inst: &Instance, width: u32, height: u32, target: Option<&Target>, control: Option<&Path>, task: &Arc<Task>) -> Result<(String, Vec<String>)> {
     let build = build_for(inst, task).await?;
     if build.mc != inst.mc_version {
         crate::core::instances::update(&inst.id, json!({ "mcVersion": build.mc })).await?;
@@ -481,7 +488,11 @@ pub async fn prepare_launch(inst: &Instance, width: u32, height: u32, target: Op
     let options = launch_options(&exe).await?;
     let game_dir = paths::game_dir(&inst.id);
     tokio::fs::create_dir_all(&game_dir).await.context("Couldn't make the game folder")?;
-    Ok((plain(&exe), game_args(&options, &res, &game_dir, width, height, target)))
+    let mut args = game_args(&options, &res, &game_dir, width, height, target);
+    if let Some((control, _)) = control.and_then(|e| super::horizon_agent::control_args(&options, e)) {
+        args.extend(control);
+    }
+    Ok((plain(&exe), args))
 }
 
 #[cfg(test)]

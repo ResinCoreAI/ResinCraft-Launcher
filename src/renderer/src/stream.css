@@ -435,3 +435,21 @@ html.stream-mode #root {
 .tt-log li.paused span:last-of-type {
   color: var(--warning);
 }
+
+/* "AI playing" over a Horizon game (pages/AgentBadge.tsx). */
+.agent-badge {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  background: rgba(20, 20, 22, 0.88);
+  border: 1px solid #e5484d;
+  color: #ececee;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bot, Copy, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Bot, Copy, Gamepad2, RefreshCw } from 'lucide-react'
 import type { McpInfo } from '@shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -7,6 +7,8 @@ import { t } from '../i18n'
 import { Switch } from './ui'
 
 const DEFAULT_PORT = 47615
+/** The Java versions Resin Agent has a jar for (game/agent.rs JARS). */
+const AGENT_VERSIONS = 'Fabric 26.3'
 
 /**
  * Settings → AI assistants: the MCP server (mcp.rs) that lets Claude Code, Claude Desktop, Cursor, VS Code and other
@@ -120,6 +122,50 @@ export function McpSection() {
                 </button>
               </div>
             </div>
+            <div className="setting">
+              <div className="text">
+                <b>
+                  <Gamepad2 size={15} /> {t('settings.mcp.play')}
+                </b>
+                <span>{t('settings.mcp.playHint', { versions: AGENT_VERSIONS })}</span>
+              </div>
+              <Switch
+                on={!!settings.mcpPlay}
+                onChange={(v) => void updateSettings({ mcpPlay: v }).catch((e) => toast((e as Error).message, 'error'))}
+                label={t('settings.mcp.play')}
+              />
+            </div>
+            <div className="setting">
+              <div className="text grow">
+                <b className="row" style={{ gap: 6 }}>
+                  <AlertTriangle size={15} /> {t('settings.mcp.playWarn')}
+                </b>
+                <span>{t('settings.mcp.playKey')}</span>
+              </div>
+            </div>
+            {settings.mcpPlay && (
+              <div className="setting">
+                <div className="text grow">
+                  <b>{t('settings.mcp.playServers')}</b>
+                  <span>{t('settings.mcp.playServersHint')}</span>
+                  <textarea
+                    className="input"
+                    rows={3}
+                    spellCheck={false}
+                    placeholder="example.net"
+                    aria-label={t('settings.mcp.playServers')}
+                    defaultValue={(settings.mcpPlayServers ?? []).join('\n')}
+                    onBlur={(e) => {
+                      const next = e.target.value
+                        .split(/[\n,]/)
+                        .map((x) => x.trim())
+                        .filter(Boolean)
+                      if (next.join('\n') !== (settings.mcpPlayServers ?? []).join('\n')) void updateSettings({ mcpPlayServers: next })
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>

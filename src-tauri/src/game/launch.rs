@@ -800,6 +800,10 @@ fn build_args(inst: &Instance, settings: &Settings, p: &Prepared, auth: &LaunchA
         args.push(super::livemods::agent_argument()?);
         args.extend(super::livemods::enhanced_argument(std::path::Path::new(&p.java)));
     }
+    // Assistants may play this game (Settings → AI assistants): Resin Agent, given its token and the own servers.
+    if super::agent::wanted(inst, settings) {
+        args.extend(super::agent::launch_args(inst, settings)?);
+    }
     // VR mode: Resin VR opens the game in the headset when a VR runtime is running (game/vr.rs).
     args.extend(super::vr::start_argument(inst, settings.vr_mode));
     args.extend(jvm.iter().map(sub));
@@ -1031,7 +1035,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     let prepared = if horizon {
         Task::run(title, Some(id.to_string()), |t| {
             let (inst, width, height) = (inst.clone(), settings.game_width, settings.game_height);
-            async move { super::horizon::prepare_launch(&inst, width, height, target, &t).await }
+            let control = super::horizon_agent::wanted(settings).then(|| super::horizon_agent::endpoint_for(&run.run_id));
+            async move { super::horizon::prepare_launch(&inst, width, height, target, control.as_deref(), &t).await }
         })
         .await
         // Horizon runs no Java, so no Java version picks the memory flags shown to commands.
@@ -1144,6 +1149,7 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
             crate::activity::line(&run_id, &l.text);
             crate::clips::game_line(&run_id, &l.text);
             super::livemods::line(&run_id, &l.text);
+            super::agent::line(&run_id, &l.text);
             pending.lock().unwrap().push(l)
         }
     };
@@ -1156,7 +1162,21 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
 
     let own = commands::effective(settings, &inst);
     let env = commands::merged_env(settings, &inst);
-    let vars = commands::command_vars(&inst, &java, &memory_and_user_flags(&inst, settings, java_major), &env);
+    let mut vars = commands::command_vars(&inst, &java, &memory_and_user_flags(&inst, settings, java_major), &env);
+    // A Horizon game under agent control: where its control endpoint is, for horizon-ctl to find (horizon_agent.rs).
+    let horizon_control = (horizon && args.iter().any(|a| a == "--control-socket" || a == "--control")).then(|| {
+        let endpoint = args.iter().position(|a| a == "--control-socket").map(|_| super::horizon_agent::endpoint_for(&run.run_id));
+        if let Some(e) = &endpoint {
+            if let Some(dir) = e.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            vars.push(("HORIZON_CONTROL".into(), super::mojang::plain(e)));
+        }
+        endpoint
+    });
+    if horizon && super::horizon_agent::wanted(settings) && horizon_control.is_none() {
+        push(LogLine { text: "Assistants can't play this Horizon build: it offers no agent control (update Horizon)".into(), level: "warn" });
+    }
     if !env.is_empty() {
         push(LogLine { text: format!("Environment: {}", commands::shown_env(&env)), level: "info" });
     }
@@ -1426,6 +1446,12 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
     } else if super::livemods::stream_wanted(&inst, settings) {
         super::livemods::started_for_stream(&run.run_id);
     }
+    if super::agent::wanted(&inst, settings) {
+        super::agent::started(&run.run_id, id);
+    }
+    if let Some(endpoint) = horizon_control {
+        super::horizon_agent::started(&run.run_id, id, super::horizon_agent::ctl_next_to(std::path::Path::new(&java)), endpoint, settings);
+    }
 
     // Readers: stdout as-is, stderr with "info" promoted to "warn".
     let mut readers = Vec::new();
@@ -1509,6 +1535,8 @@ pub async fn launch_instance_to(id: &str, settings: &Settings, auth: LaunchAuth,
         crate::friends::game_exited(&run.run_id);
         super::rejoin::exited(&run.run_id);
         super::livemods::exited(&run.run_id);
+        super::agent::exited(&run.run_id);
+        super::horizon_agent::exited(&run.run_id);
         // Let the readers drain what's left in the pipes.
         for r in readers {
             let _ = tokio::time::timeout(Duration::from_secs(5), r).await;

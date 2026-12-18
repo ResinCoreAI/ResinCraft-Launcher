@@ -147,6 +147,8 @@ pub fn run() {
             });
             // The in-game mod store's hotkey, while a game runs.
             overlay::init();
+            // "AI playing" over a Horizon game while an assistant plays it.
+            game::agent_badge::init();
             // Streamers' chat and alerts: the connections, the OBS page and the panel over the game.
             stream::init();
             // Clips (beta): the replay buffer while a game runs, and its hotkey.

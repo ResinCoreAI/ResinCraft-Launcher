@@ -21,6 +21,10 @@ if (overlay) document.documentElement.classList.add('overlay-mode')
 const stream = (window as { __RESIN_STREAM__?: boolean }).__RESIN_STREAM__ === true || (!isTauri && new URLSearchParams(location.search).has('stream'))
 const StreamPanel = lazy(() => import('./pages/StreamPanel'))
 if (stream) document.documentElement.classList.add('stream-mode')
+/** "AI playing" over a Horizon game (src-tauri/src/game/agent_badge.rs), or ?agent in the browser preview. */
+const agent = (window as { __RESIN_AGENT__?: boolean }).__RESIN_AGENT__ === true || (!isTauri && new URLSearchParams(location.search).has('agent'))
+const AgentBadge = lazy(() => import('./pages/AgentBadge'))
+if (agent) document.documentElement.classList.add('stream-mode', 'agent-mode')
 
 /** Follows the Language setting; the whole UI re-renders in the new language when it changes. */
 function Localized() {
@@ -57,16 +61,20 @@ async function carryStorage() {
 const holder = window as unknown as { __resinRoot?: Root }
 
 // The panel over the game keeps its own size: no interface zoom there.
-if (!stream) installDesktopBehaviour()
+if (!stream && !agent) installDesktopBehaviour()
 // The store's window is short-lived and shares the launcher's storage: the main window does both of these.
-if (!overlay && !stream) watchMemory()
-void (overlay || stream ? Promise.resolve() : carryStorage())
+if (!overlay && !stream && !agent) watchMemory()
+void (overlay || stream || agent ? Promise.resolve() : carryStorage())
   .then(() => restoreLanguage())
   .finally(() =>
     (holder.__resinRoot ??= createRoot(document.getElementById('root')!)).render(
       <StrictMode>
         <ErrorBoundary>
-          {stream ? (
+          {agent ? (
+            <Suspense fallback={null}>
+              <AgentBadge />
+            </Suspense>
+          ) : stream ? (
             // Light: no launcher store, only the panel (its language is the one restoreLanguage read).
             <Suspense fallback={null}>
               <StreamPanel />

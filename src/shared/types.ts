@@ -655,6 +655,10 @@ export interface Settings {
   mcp?: boolean
   /** Its port on 127.0.0.1 (0 or unset = 47615). */
   mcpPort?: number
+  /** Assistants may play the game through the MCP server: Resin Agent in Java games, Horizon's agent control in Horizon (off by default). */
+  mcpPlay?: boolean
+  /** The player's own servers besides this PC's (`host` for any port, or `host:port`), where assistants may play too. */
+  mcpPlayServers?: string[]
   /** 'system' follows the OS locale; otherwise a locale code such as 'de' or 'pt-BR'. */
   language: string
   /** Memory for instances that use Settings' amount, and for all of them while autoMemory is off. */

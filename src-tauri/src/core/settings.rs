@@ -36,6 +36,12 @@ pub struct Settings {
     pub mcp: bool,
     /// Its port on 127.0.0.1 (0 = mcp::DEFAULT_PORT).
     pub mcp_port: u16,
+    /// Assistants may play the game through the MCP server (Settings → AI assistants; off by default): Java games on a
+    /// supported Fabric version start with Resin Agent (game/agent.rs), Horizon games with Horizon's own agent control
+    /// (game/horizon_agent.rs). Only in singleplayer and on own servers.
+    pub mcp_play: bool,
+    /// The player's own servers besides this PC's (`host` for any port, or `host:port`), where assistants may play too.
+    pub mcp_play_servers: Vec<String>,
     /// Remote control may also use the file manager, Java settings and plugins from any link (they can run programs
     /// on this PC). Off by default.
     pub remote_full_control: bool,
@@ -187,6 +193,8 @@ impl Default for Settings {
             remote_control: false,
             mcp: false,
             mcp_port: 0,
+            mcp_play: false,
+            mcp_play_servers: Vec::new(),
             remote_full_control: false,
             language: "system".into(),
             // A quarter of system RAM, kept between 2 GB and 6 GB, suits most packs.

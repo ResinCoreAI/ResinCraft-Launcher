@@ -1,10 +1,13 @@
 //! Minecraft versions, mod loaders, Java and launching (`versions:*`, `java:*`, `instances:launch|kill|running|runs`).
 
+pub mod agent;
+pub mod agent_badge;
 pub mod commands;
 pub mod crashfix;
 pub mod forge;
 pub mod gamepad;
 pub mod horizon;
+pub mod horizon_agent;
 pub mod horizon_native;
 pub mod jarmods;
 pub mod java;
