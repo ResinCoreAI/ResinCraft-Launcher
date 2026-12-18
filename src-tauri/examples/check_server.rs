@@ -163,6 +163,7 @@ async fn check(t: &str, opts: &Opts, port: u16) -> Result<()> {
         cpu_limit_percent: None,
         port: Some(port),
         source,
+        library: None,
     };
     let created = create::create(req).await?;
     let id = created.server.meta.id.clone();

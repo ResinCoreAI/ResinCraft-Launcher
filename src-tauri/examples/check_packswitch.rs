@@ -233,7 +233,7 @@ fn host_kept(dir: &Path, before: &BTreeMap<String, String>) -> Result<()> {
 }
 
 fn new_server(name: &str, source: ServerSource) -> NewServer {
-    NewServer { name: name.into(), kind: None, mc_version: None, loader_version: None, memory_mb: Some(1024), storage_limit_mb: None, cpu_limit_percent: None, port: None, source: Some(source) }
+    NewServer { name: name.into(), kind: None, mc_version: None, loader_version: None, memory_mb: Some(1024), storage_limit_mb: None, cpu_limit_percent: None, port: None, source: Some(source), library: None }
 }
 
 /// A server made from a modpack: switch its pack up and down, cancel one switch.
